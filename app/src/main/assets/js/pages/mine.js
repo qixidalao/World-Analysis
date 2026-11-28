@@ -312,7 +312,16 @@
         $('#fbModel', body).value = ''; $('#fbReason', body).value = ''; $('#fbContact', body).value = '';
       }, function (e) {
         try { navigator.clipboard.writeText(model + '\n' + reason + '\n' + contact); } catch (x) { }
-        UI.toast('提交失败，已尝试复制：' + (e.message || e));
+        UI.toast('云端反馈不可用，内容已复制');
+        UI.sheet('<div class="sheet-hd">反馈通道不可用</div>' +
+          '<div class="st-note">云端反馈接口暂时离线。内容已复制到剪贴板，' +
+          '也可以到 GitHub Issues 提交。</div>' +
+          '<div class="btn-row"><button class="btn" data-gh-issue>复制 Issues 地址</button></div>', {});
+        var g = document.querySelector('[data-gh-issue]');
+        if (g) g.onclick = function () {
+          try { navigator.clipboard.writeText('https://github.com/qixidalao/World-Analysis/issues/new'); } catch (x) { }
+          UI.toast('已复制 Issues 地址');
+        };
       });
     };
   };

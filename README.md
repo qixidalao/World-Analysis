@@ -14,15 +14,21 @@
 
 | 包 | 适用 |
 |---|---|
-| [JieXi-1.10.36-arm64.apk](releases/JieXi-1.10.36-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 |
-| [JieXi-1.10.36-x86_64.apk](releases/JieXi-1.10.36-x86_64.apk) | x86_64 模拟器/设备，含 Python |
-| [JieXi-1.10.36-lean.apk](releases/JieXi-1.10.36-lean.apk) | 无 Python 运行时，体积小 |
+| [JieXi-1.10.36-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.36/JieXi-1.10.36-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 · 27.4 MB |
+| [JieXi-1.10.36-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.36/JieXi-1.10.36-x86_64.apk) | x86_64 模拟器/设备，含 Python |
+| [JieXi-1.10.36-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.36/JieXi-1.10.36-lean.apk) | 无 Python 运行时，体积小 |
 
 校验值和安装说明见 [releases/README.md](releases/README.md)。
 
-```sh
-adb install -r releases/JieXi-1.10.36-arm64.apk
-```
+APK 不打进 Git 工作树（`.gitignore` 排除 `*.apk`），文件在 **GitHub Releases**。
+点上面表格里的链接下载，然后任选一种安装：
+
+- **手机**：直接点下载好的 APK 安装（需允许「安装未知应用」）
+- **电脑 / adb**：
+
+  ```sh
+  adb install -r ~/Downloads/JieXi-1.10.36-arm64.apk
+  ```
 
 - minSdk：Python 包 24，lean 23
 - ABI：arm64-v8a / x86_64
@@ -90,7 +96,7 @@ adb install -r releases/JieXi-1.10.36-arm64.apk
 - [编辑器 SDK](docs/EDITOR.md)
 - [UI 组件](docs/UI.md)
 
-App 内：**设置 → 关于 → 文档中心**（在线读取；失败提示 QQ 群 123456789）。
+App 内：**设置 → 关于 → 文档中心**（在线读取；失败提示 QQ 群 452480715）。
 
 ---
 
@@ -140,7 +146,7 @@ app/                 Android 应用
   src/main/python/   CPython 脚本引擎
 pyruntime/           Chaquopy 打包运行时
 docs/                文档
-releases/            已编译 APK
+releases/            发布说明 + SHA-256（APK 在 GitHub Releases）
 build.ps1            手工构建脚本
 ```
 

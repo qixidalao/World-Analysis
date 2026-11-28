@@ -1702,7 +1702,7 @@ App.pages['settings.packs'] = guard('settings.packs', renderSettingsPacks);
     var body = document.createElement('div');
     body.className = 'doc-body';
     root.appendChild(body);
-    body.innerHTML = '<div class="st-note">文档在线读取；访问失败请到 QQ 群 123456789。</div>';
+    body.innerHTML = '<div class="st-note">文档在线读取；访问失败请到 QQ 群 452480715。</div>';
     var fallback = '# 扩展包文档\n\n### 1. manifest\n必须包含 id / version / engines.jiexi / contributes。\n\n### 2. code\n调用 api.addSyntax / addComponent / addParserTemplate / addTheme / addPage / addLayout。\n\n### 3. 安装\n把 JSON 放到 https 地址，在 设置 → 扩展包 → 从 URL 安装。';
     function md(txt) {
       var out = [], code = false;
@@ -1749,11 +1749,11 @@ App.pages['settings.packs'] = guard('settings.packs', renderSettingsPacks);
       body.innerHTML = '<div class="st-note">正在读取在线文档 ' + esc(name) + '…</div>';
       function fail(e) {
         body.innerHTML = '<div class="st-note">文档访问失败：' + esc((e && e.message) || e) + '<br>' +
-          '请到 QQ 群 <b>123456789</b> 获取文档或反馈。</div>' +
+          '请到 QQ 群 <b>452480715</b> 获取文档或反馈。</div>' +
           '<div class="btn-row"><button class="btn" data-copy-qq>复制群号</button>' +
           '<button class="btn ghost" data-retry-doc>重试</button></div>';
         var q = $('[data-copy-qq]', body);
-        if (q) q.onclick = function () { try { navigator.clipboard.writeText('123456789') } catch (x) { } UI.toast('群号已复制'); };
+        if (q) q.onclick = function () { try { navigator.clipboard.writeText('452480715') } catch (x) { } UI.toast('群号已复制'); };
         var rt = $('[data-retry-doc]', body);
         if (rt) rt.onclick = function () { load(name, url); };
       }

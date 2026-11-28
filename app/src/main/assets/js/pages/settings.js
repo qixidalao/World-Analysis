@@ -1563,7 +1563,36 @@
           UI.toast('开始下载更新包…');
           try { Native.updateApk(o.url); } catch (e) { UI.toast('下载失败：' + (e.message || e)); }
         };
-      }).catch(function (e) { UI.toast('检查失败：' + (e.message || e)); });
+      }).catch(function (e) {
+        // 主通道（cloud.lenv.top）不可用时，回退 GitHub Releases API
+        var GH = 'https://api.github.com/repos/qixidalao/World-Analysis/releases/latest';
+        Promise.resolve(Net.request('GET', GH)).then(function (r2) {
+          var t2 = (r2 && (r2.txt || r2.text)) || '';
+          var o2 = JSON.parse(t2);
+          var tag = String(o2.tag_name || '').replace(/^v/, '');
+          var curName = String((App.info && (App.info.versionName || App.info.version)) || VERSION || '');
+          if (tag && curName && tag === curName) { UI.toast('已是最新 ' + curName + '（GitHub）'); return; }
+          var assets = o2.assets || [], a = null;
+          for (var i = 0; i < assets.length; i++) { if (/arm64\.apk$/i.test(assets[i].name)) { a = assets[i]; break; } }
+          if (!a && assets.length) a = assets[0];
+          var dl = a ? (a.browser_download_url || '') : '';
+          UI.sheet('<div class="sheet-hd">发现新版本（GitHub）</div><div class="st-note">' +
+            esc(tag || '') + (dl ? '<br>' + esc(a.name) : '') + '</div>' +
+            '<div class="btn-row">' + (dl ? '<button class="btn" data-upd-install>下载并安装</button>' : '') +
+            '<button class="btn ghost" data-copy-gh>复制下载地址</button></div>', {});
+          var sheet = document.querySelector('.sheet') || document;
+          var ins2 = document.querySelector('[data-upd-install]');
+          if (ins2) ins2.onclick = function () {
+            if (!dl || !window.Native || !Native.updateApk) { UI.toast('当前安装包不支持应用内安装'); return; }
+            UI.toast('开始下载更新包…');
+            try { Native.updateApk(dl); } catch (e2) { UI.toast('下载失败：' + (e2.message || e2)); }
+          };
+          var cp2 = document.querySelector('[data-copy-gh]');
+          if (cp2) cp2.onclick = function () {
+            copyText(dl || 'https://github.com/qixidalao/World-Analysis/releases/latest', '已复制下载地址');
+          };
+        }).catch(function () { UI.toast('检查失败：发布通道与 GitHub 均不可用'); });
+      });
     };
 
     var lk = $('[data-act=lic]', body);

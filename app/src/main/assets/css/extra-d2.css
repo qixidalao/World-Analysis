@@ -412,3 +412,6 @@ body.code-editor-open #sheet{z-index:1400}
 .ed-scroll:active{color:var(--accent)}
 
 @media (max-width:719px){.code-actionbar{height:auto;min-height:44px}}
+
+.ed-status .ed-diag{margin-left:6px;flex:0 0 auto;min-width:22px;height:20px;padding:0 4px;border:1px solid var(--line);border-radius:6px;background:var(--surface2);color:var(--txt3);font:11px/1 var(--sans);cursor:pointer}
+.ed-status .ed-diag:active{color:var(--accent);border-color:var(--accent)}

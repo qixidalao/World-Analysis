@@ -647,6 +647,11 @@
       "methods": []
     },
     {
+      "id": "pages/home-bg",
+      "file": "js/pages/home-bg.js",
+      "methods": []
+    },
+    {
       "id": "pages/home",
       "file": "js/pages/home.js",
       "methods": []

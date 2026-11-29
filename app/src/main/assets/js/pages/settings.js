@@ -1202,26 +1202,6 @@
         });
       }
 
-      body.insertAdjacentHTML('beforeend', '<div class="st-grp">开发</div><div class="rows">' +
-        '<div class="row tap" data-packsdoc><div class="t"><div class="nm">扩展包文档与示例</div>' +
-        '<div class="ds">manifest / code / 贡献点 / 文档地址</div></div><div class="arw">›</div></div></div>');
-      var docEl = $('[data-packsdoc]', body);
-      if (docEl) docEl.onclick = function () {
-        var sample = '{\n  "manifest": {\n    "id": "my.pack",\n    "name": "示例",\n    "version": "1.0.0",\n    "engines": { "jiexi": ">=1.8.0" },\n    "permissions": [],\n    "contributes": { "components": ["my-card"] }\n  },\n  "code": "api.addComponent(\'my-card\', (it) => \'<div>\' + it.title + \'</div>\')"\n}';
-        UI.sheet('<div class="sheet-hd">扩展包文档</div>' +
-          '<div class="st-note">使用步骤：1）写 manifest；2）写 code，调用 api.addSyntax / addComponent / addParserTemplate / addTheme / addPage / addLayout；3）把 JSON 放到 https 地址；4）回到扩展包页点“安装”从 URL 拉取。</div><div class="st-note">manifest 必须有 id / version / engines.jiexi / contributes。code 会与 App 同上下文执行，只安装可信来源。</div>' +
-          '<div class="st-grp">最小示例</div><pre class="mono" style="white-space:pre-wrap;font-size:12px">' + esc(sample) + '</pre>' +
-          '<div class="st-note">文档：docs/PLUGINS.md；也可以在 GitHub 仓库查看最新版本。</div>' +
-          '<div class="btn-row"><button class="btn ghost" data-doccopy>复制文档地址</button>' +
-          '<button class="btn" data-docopen>打开 GitHub 文档</button></div>', {
-            onOpen: function (pb) {
-              var u = 'https://github.com/qixidalao/World-Analysis/blob/main/docs/PLUGINS.md';
-              $('[data-doccopy]', pb).onclick = function () { try { navigator.clipboard.writeText(u) } catch (e) { } UI.toast('已复制文档地址'); };
-              $('[data-docopen]', pb).onclick = function () { UI.closeSheet(); App.go('packdocs'); };
-            }
-          });
-      };
-
       var insBtn = $('[data-install]', body);
       if (insBtn) insBtn.onclick = function () {
         UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">安装扩展包</div>' +
@@ -1510,6 +1490,8 @@
 
     root.innerHTML = '';
     root.appendChild(UI.topbar({ title: '关于' }));
+    var sig = {};
+    try { if (window.Native && Native.signatureInfo) sig = JSON.parse(Native.signatureInfo() || '{}') || {}; } catch (e) { }
     var body = document.createElement('div');
     body.innerHTML = [
       '<div class="st-about-hd"><div class="st-about-ico">🧩</div>' +
@@ -1519,20 +1501,20 @@
       '<div class="rows">',
       UI.row({ title: '版本', desc: '当前安装包版本', right: VERSION }),
       UI.row({ title: 'build', desc: 'build.ps1 直编（aapt2 + javac + d8）', right: '#' + ((window.App && App.info && App.info.versionCode) || 0) }),
-      UI.row({ title: '签名指纹', desc: 'apkdev.jks 自签（debug 用），非发布签名；指纹需 Native 桥读取，当前不可用', right: 'debug 签名' }),
+      UI.row({ title: '签名指纹', desc: sig.ok ? ('SHA-256 · ' + (sig.subject || '')) : '签名信息读取失败', right: sig.ok ? ('SHA-256 ' + String(sig.sha256 || '').slice(0, 16) + '…') : '不可用' }),
       UI.row({ title: '引擎', desc: 'WebView 内核（系统自带）· ' + hlsInfo(), right: engineInfo() }),
       '</div>',
       '<div class="st-grp">运行时</div>',
       '<div class="rows">',
       (function () { var ok = !!(window.Py && Py.available()); return UI.row({ title: 'Python', desc: ok ? '内置 CPython，可执行/检查脚本' : '当前 APK 无 Python 解释器；终端 shell 仍可用', right: ok ? Py.versionText() : '未接入' }); })(),
       (function () { var ok = !!(window.Py && Py.available()); var v = ok ? Py.versionText() : ''; return UI.row({ title: 'Chaquopy', desc: ok ? '内置 CPython，可执行/检查脚本' : '当前安装包未内置 Python 运行时', right: ok ? v : '未接入' }); })(),
-      UI.row({ title: 'AGP', desc: '仅 Gradle 工程配置，当前 APK 由 build.ps1 直编', right: '8.1.4' }),
       '</div>',
       '<div class="st-grp">其它</div>',
       '<div class="rows">',
       UI.row({ title: '开源许可', desc: 'hls.js · OkHttp · Okio · Chaquopy', right: lic.length + ' 项', arrow: true, act: 'lic' }),
-      UI.row({ title: '反馈', desc: '模块商店内反馈，或复制联系邮箱', right: '反馈', act: 'mail' }),
-      UI.row({ title: '项目主页', desc: '未发布', right: '—' }),
+      UI.row({ title: '文档中心', desc: '快速上手 · 高级用法 · 扩展包 · 脚本 API · 模块 · 终端 · FAQ', right: '打开', arrow: true, act: 'docs' }),
+      UI.row({ title: '反馈与问题', desc: 'QQ 群 452480715 · GitHub Issues', right: '联系', arrow: true, act: 'feedbackHelp' }),
+      UI.row({ title: '项目主页', desc: 'GitHub 仓库 · 在线文档', right: '打开', arrow: true, act: 'gh' }),
       '</div>',
       '<div class="st-about-foot">解析器 ' + VERSION + ' · 解析规则与扩展包由用户自行配置，安装前确认来源可信</div>'
     ].join('');
@@ -1630,8 +1612,31 @@
       }).join('') +
         '<div class="st-note">hls.js / OkHttp / Okio 随 APK 分发；Chaquopy 仅在 with-python 包中。</div>');
     };
-    var ml = $('[data-act=mail]', body);
-    if (ml) ml.onclick = function () { copyText('feedback@rouparser.example', '已复制邮箱') };
+    var docsEl = $('[data-act=docs]', body);
+    if (docsEl) docsEl.onclick = function () { App.go('packdocs'); };
+
+    var fh = $('[data-act=feedbackHelp]', body);
+    if (fh) fh.onclick = function () {
+      UI.sheet('<div class="sheet-hd">反馈与问题</div>' +
+        '<div class="st-note">QQ 群 452480715；也可以到 GitHub Issues。</div>' +
+        '<div class="btn-row"><button class="btn" data-copy-qq>复制 QQ 群</button>' +
+        '<button class="btn ghost" data-open-issues>打开 Issues</button></div>', {
+          onOpen: function (pb) {
+            $('[data-copy-qq]', pb).onclick = function () { try { navigator.clipboard.writeText('452480715') } catch (e) { } UI.toast('群号已复制'); };
+            $('[data-open-issues]', pb).onclick = function () {
+              var u = 'https://github.com/qixidalao/World-Analysis/issues/new';
+              if (window.Native && Native.openUrl) { try { Native.openUrl(u); return; } catch (e) { } }
+              UI.toast(u);
+            };
+          }
+        });
+    };
+    var gh = $('[data-act=gh]', body);
+    if (gh) gh.onclick = function () {
+      var u = 'https://github.com/qixidalao/World-Analysis';
+      if (window.Native && Native.openUrl) { try { Native.openUrl(u); return; } catch (e) { } }
+      UI.toast(u);
+    };
   }
 
   /* ================= P-18 日志 ================= */
@@ -1746,20 +1751,23 @@ App.pages['settings.packs'] = guard('settings.packs', renderSettingsPacks);
   /* ================= 扩展包文档（读取仓库 docs 并展示） ================= */
   App.pages['packdocs'] = function (root) {
     root.innerHTML = '';
-    root.appendChild(UI.topbar({ title: '扩展包文档与示例' }));
+    root.appendChild(UI.topbar({ title: '文档中心' }));
     var tabs = document.createElement('div');
     tabs.className = 'doc-tools';
-    tabs.innerHTML = '<button class="btn ghost" data-doc="PLUGINS">扩展包</button>' +
+    tabs.innerHTML = '<button class="btn ghost" data-doc="QUICKSTART">快速上手</button>' +
+      '<button class="btn ghost" data-doc="ADVANCED">高级用法</button>' +
+      '<button class="btn ghost" data-doc="PLUGINS">扩展包</button>' +
       '<button class="btn ghost" data-doc="SCRIPT_API">脚本 API</button>' +
       '<button class="btn ghost" data-doc="BUILD">构建</button>' +
       '<button class="btn ghost" data-doc="EDITOR">编辑器</button>' +
-      '<button class="btn ghost" data-doc="CUSTOMIZE">界面自定义</button>';
+      '<button class="btn ghost" data-doc="CUSTOMIZE">界面自定义</button>' +
+      '<button class="btn ghost" data-doc="MODULES">模块</button>' +
+      '<button class="btn ghost" data-doc="TERMINAL">终端</button>' +
+      '<button class="btn ghost" data-doc="FAQ">FAQ</button>';
     root.appendChild(tabs);
     var body = document.createElement('div');
     body.className = 'doc-body';
     root.appendChild(body);
-    body.innerHTML = '<div class="st-note">文档在线读取；访问失败请到 QQ 群 452480715。</div>';
-    var fallback = '# 扩展包文档\n\n### 1. manifest\n必须包含 id / version / engines.jiexi / contributes。\n\n### 2. code\n调用 api.addSyntax / addComponent / addParserTemplate / addTheme / addPage / addLayout。\n\n### 3. 安装\n把 JSON 放到 https 地址，在 设置 → 扩展包 → 从 URL 安装。';
     function md(txt) {
       var out = [], code = false;
       String(txt || '').split('\n').forEach(function (line) {
@@ -1774,71 +1782,28 @@ App.pages['settings.packs'] = guard('settings.packs', renderSettingsPacks);
       });
       return out.join('');
     }
-    function sampleCard(title, note, code) {
-      return '<div class="st-grp">' + esc(title) + '</div>' +
-        '<div class="st-note">' + esc(note) + '</div>' +
-        '<pre class="doc-code">' + esc(code) + '</pre>' +
-        '<div class="btn-row"><button class="btn ghost" data-copy-sample>复制代码</button></div>';
+    function fail(e) {
+      body.innerHTML = '<div class="st-note">文档访问失败：' + esc((e && e.message) || e) + '<br>' +
+        '请到 QQ 群 <b>452480715</b> 获取文档或反馈。</div>' +
+        '<div class="btn-row"><button class="btn" data-copy-qq>复制群号</button>' +
+        '<button class="btn ghost" data-retry-doc>重试</button></div>';
+      var q = $('[data-copy-qq]', body);
+      if (q) q.onclick = function () { try { navigator.clipboard.writeText('452480715') } catch (x) { } UI.toast('群号已复制'); };
+      var rt = $('[data-retry-doc]', body);
+      if (rt) rt.onclick = function () { load(current); };
     }
-    function pack(contributes, code) {
-      return JSON.stringify({
-        manifest: {
-          id: 'my.pack', name: '我的扩展', version: '1.0.0',
-          engines: { jiexi: '>=1.8.0' }, permissions: [],
-          contributes: contributes || {}
-        },
-        code: code
-      }, null, 2);
-    }
-    function samples() {
-      var h = '<div class="st-grp">可直接使用的示例</div>';
-      h += sampleCard('组件', '注册详情页组件 my-card。', pack({ components: ['my-card'] }, "api.addComponent('my-card', function (it) { return '<div class=\"card\">' + it.title + '</div>'; });"));
-      h += sampleCard('规则模板', '注册一个规则模板。', pack({ parsers: ['示例列表'] }, "api.addParserTemplate({ name: '示例列表', desc: '演示', rule: { list: { url: 'https://example.com', item: 'a', title: 'a' } } });"));
-      h += sampleCard('主题', '注册主题，安装后在扩展包主题里应用。', pack({ themes: ['mytheme'] }, "api.addTheme('mytheme', { accent: '#3BA7FF', bg: '#08111E' });"));
-      h += sampleCard('页面', '注册可打开页面。', pack({ pages: ['mypage'] }, "api.addPage('mypage', { title: '我的页面', render: function (body) { body.innerHTML = '<h2>Hello</h2>'; } });"));
-      h += sampleCard('首页布局块', '首页显示自定义布局块。', pack({ layouts: ['myblock'] }, "api.addLayout('myblock', { title: '我的布局块', render: function (el) { el.innerHTML = '<b>你好</b>'; } });"));
-      h += sampleCard('自定义语法', '注册扩展名语法高亮。', pack({ syntax: ['mylang'] }, "api.addSyntax('mylang', { keywords: ['if', 'else'], types: ['int'], lineComment: '//' });"));
-      h += '<div class="st-note">每个代码块都是完整 JSON。保存成 https 地址，在扩展包页从 URL 安装；同 id 更高版本会升级。</div>';
-      return h;
-    }
-    function load(name, url) {
+    var current = 'PLUGINS';
+    function load(name) {
+      current = name;
       body.innerHTML = '<div class="st-note">正在读取在线文档 ' + esc(name) + '…</div>';
-      function fail(e) {
-        body.innerHTML = '<div class="st-note">文档访问失败：' + esc((e && e.message) || e) + '<br>' +
-          '请到 QQ 群 <b>452480715</b> 获取文档或反馈。</div>' +
-          '<div class="btn-row"><button class="btn" data-copy-qq>复制群号</button>' +
-          '<button class="btn ghost" data-retry-doc>重试</button></div>';
-        var q = $('[data-copy-qq]', body);
-        if (q) q.onclick = function () { try { navigator.clipboard.writeText('452480715') } catch (x) { } UI.toast('群号已复制'); };
-        var rt = $('[data-retry-doc]', body);
-        if (rt) rt.onclick = function () { load(name, url); };
-      }
+      var url = 'https://raw.githubusercontent.com/qixidalao/World-Analysis/main/docs/' + name + '.md';
       Promise.race([
-        fetch(url).then(function (r) {
-          if (!r.ok) throw new Error('HTTP ' + r.status);
-          return r.text();
-        }),
+        fetch(url).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }),
         new Promise(function (_, rej) { setTimeout(function () { rej(new Error('请求超时')); }, 10000); })
-      ]).then(function (txt) {
-        try {
-          body.innerHTML = '<div class="doc-wrap">' + md(txt) + '</div>' + samples();
-        } catch (e) {
-          body.innerHTML = '<div class="doc-wrap">' + md(txt) + '</div>';
-        }
-        $$('[data-copy-sample]', body).forEach(function (b) {
-          b.onclick = function () {
-            var pre = b.parentNode.previousElementSibling;
-            try { navigator.clipboard.writeText(pre ? pre.textContent : ''); } catch (e) { }
-            UI.toast('已复制');
-          };
-        });
-      }, fail);
+      ]).then(function (txt) { body.innerHTML = '<div class="doc-wrap">' + md(txt) + '</div>'; }, fail);
     }
     $$('[data-doc]', tabs).forEach(function (b) {
-      b.onclick = function () {
-        var n = b.dataset.doc;
-        load(n, 'https://raw.githubusercontent.com/qixidalao/World-Analysis/main/docs/' + n + '.md');
-      };
+      b.onclick = function () { load(b.dataset.doc); };
     });
-    load('PLUGINS', 'https://raw.githubusercontent.com/qixidalao/World-Analysis/main/docs/PLUGINS.md');
+    load('PLUGINS');
   };

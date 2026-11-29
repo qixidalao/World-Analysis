@@ -608,13 +608,13 @@ const UI = {
         const r = b.radius == null ? '999px' : this._num(b.radius, 0, 60, 12) + 'px';
         const src = esc(b.url || b.src || '');
         const fallback = `<span>${esc((b.fallback || '?').slice(0, 2))}</span>`;
-        return this._cbWrap('avatar', b, `<div class="cb-avatar${b.ring ? ' ring' : ''}"${linkAttr(b.link)} style="width:${size}px;height:${size}px;border-radius:${r}">${src ? `<img src="${src}" alt="${esc(b.alt || '')}" onerror="this.style.display='none'">` : ''}${fallback}</div>`);
+        return this._cbWrap('avatar', b, `<div class="cb-avatar${b.ring ? ' ring' : ''}"${linkAttr(b.link)} style="width:${size}px;height:${size}px;border-radius:${r}">${src ? `<img loading="lazy" src="${src}" alt="${esc(b.alt || '')}" onerror="this.style.display='none'">` : ''}${fallback}</div>`);
       }
       case 'hero': {
         const src = esc(b.url || b.src || '');
         const h = this._num(b.height, 100, 600, 200);
         return this._cbWrap('hero', b, `<div class="cb-hero"${linkAttr(b.link)} style="height:${h}px">` +
-          (src ? `<img src="${src}" alt="">` : '<div class="phg"></div>') +
+          (src ? `<img loading="lazy" src="${src}" alt="">` : '<div class="phg"></div>') +
           `<span class="cb-ov"></span><div class="cb-hero-c">${b.title ? `<div class="cb-hero-t">${esc(b.title)}</div>` : ''}${b.desc ? `<div class="cb-hero-d">${esc(b.desc)}</div>` : ''}</div></div>`);
       }
       case 'title': {
@@ -679,14 +679,14 @@ const UI = {
         const arr = b.items || [];
         return this._cbWrap('list', b, `<div class="cb-list">${arr.map(x => {
           const u = x.url || '';
-          return `<div class="cb-li"${linkAttr(u)}>${x.pic ? `<img src="${esc(x.pic)}" alt="">` : ''}<div class="t"><div class="n">${esc(x.title || '')}</div>${x.desc ? `<div class="d">${esc(x.desc)}</div>` : ''}</div><b>›</b></div>`;
+          return `<div class="cb-li"${linkAttr(u)}>${x.pic ? `<img loading="lazy" src="${esc(x.pic)}" alt="">` : ''}<div class="t"><div class="n">${esc(x.title || '')}</div>${x.desc ? `<div class="d">${esc(x.desc)}</div>` : ''}</div><b>›</b></div>`;
         }).join('')}</div>`);
       }
       case 'gallery': {
         const imgs = b.items || b.images || [];
         return this._cbWrap('gallery', b, `<div class="cb-gallery" style="--cols:${this._num(b.cols, 1, 6, 3)};--gap:${this._num(b.gap, 0, 30, 6)}px">${imgs.map(x => {
           const u = typeof x === 'string' ? x : (x.url || x.src || '');
-          return `<div class="cb-g"${linkAttr(typeof x === 'object' ? x.link : '')} style="border-radius:${this._num(b.radius, 0, 40, 8)}px;aspect-ratio:${this._num(b.ratio, 0.3, 4, 1)}"><img src="${esc(u)}" alt=""></div>`;
+          return `<div class="cb-g"${linkAttr(typeof x === 'object' ? x.link : '')} style="border-radius:${this._num(b.radius, 0, 40, 8)}px;aspect-ratio:${this._num(b.ratio, 0.3, 4, 1)}"><img loading="lazy" src="${esc(u)}" alt=""></div>`;
         }).join('')}</div>`);
       }
       case 'quote':
@@ -874,7 +874,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '1.10.38', versionCode: 94, packageName: 'com.rou.parser' };
+App.info = { version: '1.10.39', versionCode: 95, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

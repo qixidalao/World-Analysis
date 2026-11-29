@@ -8,6 +8,8 @@ import android.os.Environment;
 import android.database.Cursor;
 
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.os.Build;
 import android.util.Base64;
 import android.util.Log;
@@ -18,6 +20,10 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.security.MessageDigest;
+import java.security.cert.CertificateFactory;
+import java.security.cert.X509Certificate;
+import java.io.ByteArrayInputStream;
 
 /**
  * JS → Java 桥，暴露为 window.Native。
@@ -499,6 +505,36 @@ public class JsBridge {
         String n = s == null ? "" : s.replaceAll("[^A-Za-z0-9._-]", "_");
         if (n.length() == 0) n = "bg";
         return n.length() > 60 ? n.substring(0, 60) : n;
+    }
+
+    @JavascriptInterface
+    public String signatureInfo() {
+        try {
+            PackageManager pm = act.getPackageManager();
+            PackageInfo pi;
+            Signature[] sigs;
+            if (Build.VERSION.SDK_INT >= 28) {
+                pi = pm.getPackageInfo(act.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
+                sigs = pi.signingInfo == null ? null : pi.signingInfo.getApkContentsSigners();
+            } else {
+                pi = pm.getPackageInfo(act.getPackageName(), PackageManager.GET_SIGNATURES);
+                sigs = pi.signatures;
+            }
+            if (sigs == null || sigs.length == 0) return "{\"ok\":false}";
+            CertificateFactory cf = CertificateFactory.getInstance("X.509");
+            X509Certificate cert = (X509Certificate) cf.generateCertificate(new ByteArrayInputStream(sigs[0].toByteArray()));
+            byte[] d = MessageDigest.getInstance("SHA-256").digest(cert.getEncoded());
+            StringBuilder hex = new StringBuilder();
+            for (byte b : d) hex.append(String.format("%02X", b));
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("sha256", hex.toString());
+            o.put("subject", cert.getSubjectX500Principal().getName());
+            o.put("scheme", "APK");
+            return o.toString();
+        } catch (Throwable e) {
+            return "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}";
+        }
     }
 
     @JavascriptInterface

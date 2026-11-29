@@ -67,30 +67,7 @@
     return s.trim();
   }
   /* ==== 纯函数区结束 ==== */
-
-  function copyText(txt, okMsg, failMsg) {
-    const ok = function () { UI.toast(okMsg || '已复制') };
-    const bad = function () { UI.toast(failMsg || '复制失败') };
-    const fallback = function () {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = txt;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        ta.setSelectionRange(0, String(txt).length);
-        const good = document.execCommand && document.execCommand('copy');
-        document.body.removeChild(ta);
-        if (good) ok(); else bad();
-      } catch (e) { bad() }
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(txt).then(ok, fallback);
-      return;
-    }
-    fallback();
-  }
+  function copyText(txt, okMsg, failMsg) { UI.copyText(txt, okMsg, failMsg); }
 function hideState(el) { el.classList.remove('on'); el.innerHTML = '' }
 
   /* ============================================================

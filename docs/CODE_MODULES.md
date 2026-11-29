@@ -1,12 +1,13 @@
 # 代码模块与 API
 
-> 版本：源界 / SourceVerse **1.10.74 / 130**  
+> 版本：源界 / SourceVerse **1.10.78 / 134**  
 > 机器可读清单：[modules.json](modules.json)  
 > 参数级索引：[API_INDEX.md](API_INDEX.md)  
 > 生成脚本：[scripts/module-inventory.py](../scripts/module-inventory.py)  
 > 静态审计：[scripts/audit-modules.py](../scripts/audit-modules.py)  
 > JS 语法审计：[scripts/audit-js-syntax.py](../scripts/audit-js-syntax.py)  
-> CSS 孤儿审计：[scripts/audit-css-orphans.py](../scripts/audit-css-orphans.py)
+> CSS 孤儿审计：[scripts/audit-css-orphans.py](../scripts/audit-css-orphans.py)  
+> Kit 迁移进度：[scripts/audit-ui-migration.py](../scripts/audit-ui-migration.py)
 
 ## 1. 分层
 

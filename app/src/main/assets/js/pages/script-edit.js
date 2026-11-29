@@ -1,14 +1,19 @@
 (function () {
-const TYPE_NAME = { rule: 'RULE', js: 'JS', py: 'PY' };
-const TYPE_FULL = { rule: '硬解规则', js: 'JavaScript', py: 'Python' };
-const TYPE_ICON = { rule: '📋', js: '📜', py: '🐍' };
-const EMOJIS = ['🔥', '📚', '🖼', '🎬', '📺', '🐍', '🎧', '📖', '🌐', '🎵', '⭐', '🧩'];
-const UAS = [
-    { label: '默认（跟随全局）', val: '' },
-    { label: 'Android Chrome', val: 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36' },
-    { label: 'iPhone Safari', val: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1' },
-    { label: '桌面 Chrome', val: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36' }
-  ];
+const RULE_FORM = [
+  { g: '列表规则', f: [
+    ['list.container', '列表容器', '可留空（用「每一项」即可）'],
+    ['list.item', '每一项', 'li'],
+    ['list.title', '标题', 'h3'],
+    ['list.pic', '封面', 'img'],
+    ['list.url', '链接', 'a']
+  ] },
+  { g: '详情与搜索', f: [
+    ['detail.title', '详情标题', 'h1'],
+    ['detail.playRe', '播放正则', 'm3u8\\?url=([^&]+)'],
+    ['search.template', '搜索模板', 'https://example.com/search?q=**'],
+    ['page.param', '分页参数', 'page']
+  ] }
+];
   function renderScriptEdit(root, params) {
     ensureStyles();
     const id = params ? params.id : '';
@@ -16,7 +21,7 @@ const UAS = [
     const site = draftSite || DB.site(id);
     root.innerHTML = '';
     if (!site) {
-      root.appendChild(UI.topbar({ title: '脚本编辑' }));
+      root.appendChild(Kit.topbar({ title: '脚本编辑' }));
       const box = document.createElement('div');
       root.appendChild(box);
       UI.state(box, 'invalid', { msg: '脚本不存在或已删除' });
@@ -60,15 +65,15 @@ const UAS = [
     const page = document.createElement('div');
     page.className = 'd1-edpage';
     root.appendChild(page);
-    const bar = UI.topbar({ title: site.name || id, sub: TYPE_NAME[type] });
+    const bar = Kit.topbar({ title: site.name || id, sub: TYPE_NAME[type] });
     page.appendChild(bar);
-    const actions = document.createElement('div');
-    actions.className = 'top-actions';
-    actions.innerHTML = '<div class="ico" data-more>⋯</div>';
+    const actions = Kit.el('div', 'top-actions');
+    const more = Kit.el('div', 'ico', { text: '⋯' });
+    more.addEventListener('click', function () { openMore(); });
+    actions.appendChild(more);
     bar.appendChild(actions);
     const saveBtn = null;
     const subEl = $('.tt small', bar);
-    $('[data-more]', actions).onclick = function () { openMore() };
 
     const strip = document.createElement('div');
     strip.className = 'file-strip';
@@ -81,18 +86,23 @@ const UAS = [
     }
     function renderStrip() {
       if (type === 'rule') return;
-      strip.innerHTML = Object.keys(files).map(function (n) {
-        return '<div class="file-tab' + (n === activeFile ? ' on' : '') + '" data-f="' + esc(n) + '">' +
-          (dirtyFiles[n] ? '<i class="dot"></i>' : '') +
-          (n === entry ? '<span class="star">★</span>' : '') + esc(n) + '</div>';
-      }).join('') + '<div class="file-add" data-add title="新建文件">＋</div>';
-      $$('[data-f]', strip).forEach(function (el) {
-        const n = el.dataset.f;
-        el.onclick = function () { switchFile(n) };
-        bindLongPress(el, function () { openFileMenu(n) });
+      strip.innerHTML = '';
+      Object.keys(files).forEach(function (n) {
+        const tab = Kit.el('div', 'file-tab' + (n === activeFile ? ' on' : ''));
+        tab.dataset.f = n;
+        if (dirtyFiles[n]) tab.appendChild(Kit.el('i', 'dot'));
+        if (n === entry) tab.appendChild(Kit.el('span', 'star', { text: '★' }));
+        tab.appendChild(document.createTextNode(n));
+        tab.addEventListener('click', function () { switchFile(n); });
+        bindLongPress(tab, function () { openFileMenu(n); });
+        strip.appendChild(tab);
       });
-      $('[data-add]', strip).onclick = newFile;
+      const add = Kit.el('div', 'file-add', { text: '＋', title: '新建文件' });
+      add.dataset.add = '1';
+      add.addEventListener('click', newFile);
+      strip.appendChild(add);
     }
+
     function switchFile(n) {
       if (!files[n] || n === activeFile) return;
       if (ceEd) files[activeFile] = ceEd.getValue();
@@ -213,11 +223,14 @@ const UAS = [
 
     let seg = null;
     if (type === 'rule') {
-      seg = document.createElement('div');
-      seg.className = 'd1-subseg';
-      seg.innerHTML = '<div class="seg">' +
-        '<b data-mode="form" class="' + (mode === 'form' ? 'on' : '') + '">表单</b>' +
-        '<b data-mode="code" class="' + (mode === 'code' ? 'on' : '') + '">源码</b></div>';
+      seg = Kit.el('div', 'd1-subseg');
+      const inner = Kit.el('div', 'seg');
+      [['form', '表单'], ['code', '源码']].forEach(function (x) {
+        const b = Kit.el('b', mode === x[0] ? 'on' : '', { text: x[1] });
+        b.dataset.mode = x[0];
+        inner.appendChild(b);
+      });
+      seg.appendChild(inner);
       page.appendChild(seg);
     }
 
@@ -1186,8 +1199,10 @@ const UAS = [
     if (initRuleError) showErr(initRuleError);
     return Promise.resolve();
   }
-  App.pages['scriptEdit'] = function (root, params) {
+  var page = function (root, params) {
     try { return renderScriptEdit(root, params); }
     catch (e) { UI.state(root, 'error', { msg: e.message, retry: function () { App.go('scriptEdit', params); } }); }
   };
+  App.pages['scriptEdit'] = page;
+  if (window.Kernel) Kernel.registerPage('scriptEdit', page);
 })();

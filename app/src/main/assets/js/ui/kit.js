@@ -1,0 +1,99 @@
+/* ui/kit.js — Kit 门面：DOM + layout + overlay + 基础控件。
+   页面优先用 Kit；旧页面继续使用 UI，二者共享同一套 class/token。 */
+(function () {
+  'use strict';
+  const { el } = window.KitDom;
+
+  const controls = {
+    button(o) {
+      o = o || {};
+      const b = el('button', 'btn ' + (o.variant || ''), {
+        type: 'button',
+        disabled: o.disabled ? 'disabled' : null,
+        text: o.label || ''
+      });
+      if (o.block) b.classList.add('block');
+      if (o.onClick) b.addEventListener('click', o.onClick);
+      return b;
+    },
+
+    input(o) {
+      o = o || {};
+      const i = el('input', 'input', {
+        type: o.type || 'text',
+        placeholder: o.placeholder || '',
+        value: o.value == null ? '' : o.value,
+        autocapitalize: 'off',
+        autocomplete: 'off',
+        spellcheck: 'false'
+      });
+      if (o.onInput) i.addEventListener('input', e => o.onInput(e.target.value, e));
+      return i;
+    },
+
+    select(o) {
+      o = o || {};
+      const s = el('select', 'input ' + (o.cls || ''));
+      (o.options || []).forEach(function (item) {
+        const opt = el('option', '', { value: item.v, text: item.label });
+        if (item.v === o.value) opt.selected = true;
+        s.appendChild(opt);
+      });
+      if (o.onChange) s.addEventListener('change', function () { o.onChange(s.value); });
+      return s;
+    },
+
+    textarea(o) {
+      o = o || {};
+      const t = el('textarea', 'input', { rows: o.rows || 4, placeholder: o.placeholder || '' });
+      t.value = o.value == null ? '' : o.value;
+      if (o.onInput) t.addEventListener('input', function () { o.onInput(t.value); });
+      return t;
+    },
+
+    field(o) {
+      o = o || {};
+      const box = el('div', 'st-field');
+      if (o.label || o.title) {
+        const head = el('div', 'st-fh');
+        head.appendChild(el('span', 'nm', { text: o.label || o.title }));
+        if (o.value != null) head.appendChild(el('span', 'v', { text: String(o.value) }));
+        box.appendChild(head);
+      }
+      box.appendChild(o.control || controls.input(o));
+      if (o.desc) box.appendChild(el('div', 'st-fd', { text: o.desc }));
+      return box;
+    },
+
+    slider(o) {
+      o = o || {};
+      const r = el('input', 'input', { type: 'range', min: o.min, max: o.max, step: o.step, value: o.value });
+      const field = controls.field({ title: o.title, desc: o.desc, value: o.format ? o.format(o.value) : o.value, control: r });
+      const v = field.querySelector('.st-fh .v');
+      r.addEventListener('input', function () {
+        if (v) v.textContent = o.format ? o.format(r.value) : r.value;
+        if (o.onChange) o.onChange(Number(r.value));
+      });
+      return field;
+    },
+
+    segmented(o) {
+      o = o || {};
+      const seg = el('div', 'seg lg');
+      (o.items || []).forEach(item => {
+        const b = el('b', item.v === o.value ? 'on' : '', { text: item.label });
+        b.addEventListener('click', () => {
+          Array.from(seg.children).forEach(x => x.classList.remove('on'));
+          b.classList.add('on');
+          if (o.onChange) o.onChange(item.v);
+        });
+        seg.appendChild(b);
+      });
+      return seg;
+    }
+  };
+
+  const Kit = Object.assign({}, window.KitDom, window.KitLayout, window.KitOverlay, controls);
+  window.Kit = Kit;
+  if (window.Kernel) Kernel.registerService('uiKit', Kit);
+})();

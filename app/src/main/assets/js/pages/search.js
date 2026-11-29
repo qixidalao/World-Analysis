@@ -33,30 +33,36 @@
     root.innerHTML = '';
 
     /* ---------- 顶部：搜索框 + 搜索按钮 + 取消 ---------- */
-    const top = document.createElement('div');
-    top.className = 'p3-top';
-    top.innerHTML =
-      '<div class="p3-field">' +
-      '<input class="input p3-inp" id="p3kw" type="search" inputmode="search" autocomplete="off" ' +
-      'placeholder="搜索内容 / 演员" autofocus>' +
-      '<button class="p3-go" type="button">搜索</button>' +
-      '</div>' +
-      '<div class="p3-cancel" role="button">取消</div>';
+    const top = Kit.el('div', 'p3-top');
+    const field = Kit.el('div', 'p3-field');
+    const input = Kit.input({ type: 'search', placeholder: '搜索内容 / 演员' });
+    input.id = 'p3kw';
+    input.classList.add('p3-inp');
+    input.setAttribute('inputmode', 'search');
+    input.setAttribute('autofocus', '1');
+    field.appendChild(input);
+    const go = Kit.el('button', 'p3-go', { type: 'button', text: '搜索' });
+    field.appendChild(go);
+    top.appendChild(field);
+    const cancel = Kit.el('div', 'p3-cancel', { text: '取消' });
+    cancel.setAttribute('role', 'button');
+    top.appendChild(cancel);
     root.appendChild(top);
 
-    const input = $('.p3-inp', top);
     if (params.q) input.value = String(params.q);
-    $('.p3-cancel', top).onclick = function () { App.back(); };
-    $('.p3-go', top).onclick = function () { submit(input.value); };
+    cancel.onclick = function () { App.back(); };
+    go.onclick = function () { submit(input.value); };
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); submit(input.value); }
     });
-    /* Android WebView 的 autofocus 不一定生效，补一次聚焦（页面被替换时 input 已脱离文档，focus 无害） */
     setTimeout(function () { try { input.focus(); } catch (e) { } }, 80);
 
-    const body = document.createElement('div');
-    body.className = 'p3-body';
-    body.innerHTML = '<div id="p3hint"></div><div id="p3hist"></div><div id="p3hot"></div><div id="p3empty"></div>';
+    const body = Kit.el('div', 'p3-body');
+    ['p3hint', 'p3hist', 'p3hot', 'p3empty'].forEach(function (id) {
+      const d = Kit.el('div');
+      d.id = id;
+      body.appendChild(d);
+    });
     root.appendChild(body);
 
     const rec = siteId ? DB.site(siteId) : null;

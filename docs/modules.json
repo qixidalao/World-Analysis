@@ -1,7 +1,12 @@
 {
   "generatedFrom": "app/src/main",
   "indexOrder": [
+    "js/kernel.js",
     "js/core.js",
+    "js/ui/dom.js",
+    "js/ui/layout.js",
+    "js/ui/overlay.js",
+    "js/ui/kit.js",
     "js/net.js",
     "js/data.js",
     "js/pyr.js",
@@ -22,6 +27,7 @@
     "js/pages/search.js",
     "js/pages/player.js",
     "js/pages/media.js",
+    "js/pages/scripts-meta.js",
     "js/pages/scripts-utils.js",
     "js/pages/scripts-list.js",
     "js/pages/script-detail.js",
@@ -606,6 +612,11 @@
       ]
     },
     {
+      "id": "kernel",
+      "file": "js/kernel.js",
+      "methods": []
+    },
+    {
       "id": "net",
       "file": "js/net.js",
       "methods": [
@@ -840,6 +851,11 @@
       "methods": []
     },
     {
+      "id": "pages/scripts-meta",
+      "file": "js/pages/scripts-meta.js",
+      "methods": []
+    },
+    {
       "id": "pages/scripts-utils",
       "file": "js/pages/scripts-utils.js",
       "methods": []
@@ -913,6 +929,26 @@
       "id": "pages/terminal",
       "file": "js/pages/terminal.js",
       "methods": []
+    },
+    {
+      "id": "ui/dom",
+      "file": "js/ui/dom.js",
+      "methods": []
+    },
+    {
+      "id": "ui/kit",
+      "file": "js/ui/kit.js",
+      "methods": []
+    },
+    {
+      "id": "ui/layout",
+      "file": "js/ui/layout.js",
+      "methods": []
+    },
+    {
+      "id": "ui/overlay",
+      "file": "js/ui/overlay.js",
+      "methods": []
     }
   ],
   "pages": [
@@ -968,8 +1004,8 @@
     },
     {
       "page": "logs",
-      "params": "root",
-      "file": "js/pages/settings-logs.js"
+      "params": "root, params, st",
+      "file": "manual"
     },
     {
       "page": "mine",
@@ -1003,13 +1039,13 @@
     },
     {
       "page": "scriptDetail",
-      "params": "root, params",
-      "file": "js/pages/script-detail.js"
+      "params": "root, params, st",
+      "file": "manual"
     },
     {
       "page": "scriptEdit",
-      "params": "root, params",
-      "file": "js/pages/script-edit.js"
+      "params": "root, params, st",
+      "file": "manual"
     },
     {
       "page": "scripts",
@@ -1033,23 +1069,23 @@
     },
     {
       "page": "settings.editor",
-      "params": "root",
-      "file": "js/pages/settings-editor.js"
+      "params": "root, params, st",
+      "file": "manual"
     },
     {
       "page": "settings.net",
-      "params": "root",
-      "file": "js/pages/settings-network.js"
+      "params": "root, params, st",
+      "file": "manual"
     },
     {
       "page": "settings.packs",
-      "params": "root",
-      "file": "js/pages/settings-packs.js"
+      "params": "root, params, st",
+      "file": "manual"
     },
     {
       "page": "settings.play",
-      "params": "root",
-      "file": "js/pages/settings-play.js"
+      "params": "root, params, st",
+      "file": "manual"
     },
     {
       "page": "settings.py",
@@ -1058,18 +1094,18 @@
     },
     {
       "page": "settings.site",
-      "params": "root",
-      "file": "js/pages/settings-site.js"
+      "params": "root, params, st",
+      "file": "manual"
     },
     {
       "page": "settings.storage",
-      "params": "root",
-      "file": "js/pages/settings-storage.js"
+      "params": "root, params, st",
+      "file": "manual"
     },
     {
       "page": "settings.ui",
-      "params": "root",
-      "file": "js/pages/settings-ui.js"
+      "params": "root, params, st",
+      "file": "manual"
     },
     {
       "page": "terminal",

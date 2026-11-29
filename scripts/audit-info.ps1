@@ -3,8 +3,8 @@
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $repo = Split-Path $PSScriptRoot -Parent
-$expectedVersion = '1.10.77'
-$expectedCode = '133'
+$expectedVersion = '1.10.78'
+$expectedCode = '134'
 $expectedBrand = '源界'
 $expectedEn = 'SourceVerse'
 $fail = New-Object System.Collections.Generic.List[string]
@@ -83,3 +83,4 @@ if ($fail.Count -gt 0) {
   exit 1
 }
 Write-Host ("AUDIT PASSED: {0} / {1} / {2}" -f $expectedBrand, $expectedVersion, $expectedCode) -ForegroundColor Green
+

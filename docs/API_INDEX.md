@@ -158,6 +158,11 @@
 - 依赖：无
 - 方法：见页面/工具入口
 
+## `kernel`
+
+- 文件：`js/kernel.js`
+- 方法：见页面/工具入口
+
 ## `net`
 
 - 文件：`js/net.js`
@@ -304,6 +309,11 @@
 - 文件：`js/pages/scripts-list.js`
 - 方法：见页面/工具入口
 
+## `pages/scripts-meta`
+
+- 文件：`js/pages/scripts-meta.js`
+- 方法：见页面/工具入口
+
 ## `pages/scripts-utils`
 
 - 文件：`js/pages/scripts-utils.js`
@@ -382,6 +392,26 @@
 - 依赖：`core`, `data`, `pyr`, `net`
 - 方法：见页面/工具入口
 
+## `ui/dom`
+
+- 文件：`js/ui/dom.js`
+- 方法：见页面/工具入口
+
+## `ui/kit`
+
+- 文件：`js/ui/kit.js`
+- 方法：见页面/工具入口
+
+## `ui/layout`
+
+- 文件：`js/ui/layout.js`
+- 方法：见页面/工具入口
+
+## `ui/overlay`
+
+- 文件：`js/ui/overlay.js`
+- 方法：见页面/工具入口
+
 ## 页面路由
 
 | 页面 | 参数 | 文件 |
@@ -396,27 +426,27 @@
 | `home` | `root` | `manual` |
 | `images` | `root, params, st` | `js/pages/media.js` |
 | `list` | `root, params, st` | `js/pages/list.js` |
-| `logs` | `root` | `js/pages/settings-logs.js` |
+| `logs` | `root, params, st` | `manual` |
 | `mine` | `root` | `manual` |
 | `module` | `root, params` | `js/pages/modules.js` |
 | `modules` | `root, params, st` | `manual` |
 | `newscript` | `root, params` | `js/pages/newscript.js` |
 | `packdocs` | `root` | `js/pages/packdocs.js` |
 | `player` | `root, params, st` | `js/pages/player.js` |
-| `scriptDetail` | `root, params` | `js/pages/script-detail.js` |
-| `scriptEdit` | `root, params` | `js/pages/script-edit.js` |
+| `scriptDetail` | `root, params, st` | `manual` |
+| `scriptEdit` | `root, params, st` | `manual` |
 | `scripts` | `root` | `js/pages/scripts-list.js` |
 | `search` | `root, params, st` | `js/pages/search.js` |
 | `settings` | `root` | `js/pages/settings-main.js` |
 | `settings.about` | `root` | `js/pages/settings-about.js` |
-| `settings.editor` | `root` | `js/pages/settings-editor.js` |
-| `settings.net` | `root` | `js/pages/settings-network.js` |
-| `settings.packs` | `root` | `js/pages/settings-packs.js` |
-| `settings.play` | `root` | `js/pages/settings-play.js` |
+| `settings.editor` | `root, params, st` | `manual` |
+| `settings.net` | `root, params, st` | `manual` |
+| `settings.packs` | `root, params, st` | `manual` |
+| `settings.play` | `root, params, st` | `manual` |
 | `settings.py` | `root` | `js/pages/settings-py.js` |
-| `settings.site` | `root` | `js/pages/settings-site.js` |
-| `settings.storage` | `root` | `js/pages/settings-storage.js` |
-| `settings.ui` | `root` | `js/pages/settings-ui.js` |
+| `settings.site` | `root, params, st` | `manual` |
+| `settings.storage` | `root, params, st` | `manual` |
+| `settings.ui` | `root, params, st` | `manual` |
 | `terminal` | `root, params, st` | `js/pages/terminal.js` |
 
 ## 原生桥

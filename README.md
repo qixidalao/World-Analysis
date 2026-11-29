@@ -1,128 +1,112 @@
-# 源界 · SourceVerse
+﻿# 婧愮晫 路 SourceVerse
 
-一个可编程的 Android 解析客户端。
-
-站点规则、JS/Python 脚本、界面组件、扩展包都在本地；不依赖远程后端。原生 Android + WebView SPA，安装即用。
-
-> 本项目用于学习 Android / WebView / 脚本引擎 / 解析技术。请遵守目标站点条款与当地法律，不要用于侵权或非法内容。
-
+涓€涓彲缂栫▼鐨?Android 瑙ｆ瀽瀹㈡埛绔€?
+绔欑偣瑙勫垯銆丣S/Python 鑴氭湰銆佺晫闈㈢粍浠躲€佹墿灞曞寘閮藉湪鏈湴锛涗笉渚濊禆杩滅▼鍚庣銆傚師鐢?Android + WebView SPA锛屽畨瑁呭嵆鐢ㄣ€?
+> 鏈」鐩敤浜庡涔?Android / WebView / 鑴氭湰寮曟搸 / 瑙ｆ瀽鎶€鏈€傝閬靛畧鐩爣绔欑偣鏉℃涓庡綋鍦版硶寰嬶紝涓嶈鐢ㄤ簬渚垫潈鎴栭潪娉曞唴瀹广€?
 ---
 
-## 当前版本
+## 褰撳墠鐗堟湰
 
-**1.10.77 / versionCode 133**
+**1.10.78 / versionCode 134**
 
-| 包 | 适用 |
+| 鍖?| 閫傜敤 |
 |---|---|
-| [SourceVerse-1.10.77-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.77/SourceVerse-1.10.77-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 · 27.4 MB |
-| [SourceVerse-1.10.77-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.77/SourceVerse-1.10.77-x86_64.apk) | x86_64 模拟器/设备，含 Python |
-| [SourceVerse-1.10.77-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.77/SourceVerse-1.10.77-lean.apk) | 无 Python 运行时，体积小 |
+| [SourceVerse-1.10.78-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.78/SourceVerse-1.10.78-arm64.apk) | 鎵嬫満銆乤rm64 璁惧锛屽惈 CPython 3.14 路 27.4 MB |
+| [SourceVerse-1.10.78-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.78/SourceVerse-1.10.78-x86_64.apk) | x86_64 妯℃嫙鍣?璁惧锛屽惈 Python |
+| [SourceVerse-1.10.78-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.78/SourceVerse-1.10.78-lean.apk) | 鏃?Python 杩愯鏃讹紝浣撶Н灏?|
 
-校验值和安装说明见 [releases/README.md](releases/README.md)。
+鏍￠獙鍊煎拰瀹夎璇存槑瑙?[releases/README.md](releases/README.md)銆?
+APK 涓嶆墦杩?Git 宸ヤ綔鏍戯紙`.gitignore` 鎺掗櫎 `*.apk`锛夛紝鏂囦欢鍦?**GitHub Releases**銆?鐐逛笂闈㈣〃鏍奸噷鐨勯摼鎺ヤ笅杞斤紝鐒跺悗浠婚€変竴绉嶅畨瑁咃細
 
-APK 不打进 Git 工作树（`.gitignore` 排除 `*.apk`），文件在 **GitHub Releases**。
-点上面表格里的链接下载，然后任选一种安装：
-
-- **手机**：直接点下载好的 APK 安装（需允许「安装未知应用」）
-- **电脑 / adb**：
-
+- **鎵嬫満**锛氱洿鎺ョ偣涓嬭浇濂界殑 APK 瀹夎锛堥渶鍏佽銆屽畨瑁呮湭鐭ュ簲鐢ㄣ€嶏級
+- **鐢佃剳 / adb**锛?
   ```sh
-  adb install -r ~/Downloads/SourceVerse-1.10.77-arm64.apk
+  adb install -r ~/Downloads/SourceVerse-1.10.78-arm64.apk
   ```
 
-- minSdk：Python 包 24，lean 23
-- ABI：arm64-v8a / x86_64
-- 当前为开发签名 `apkdev`，不是商店正式签名
-
+- minSdk锛歅ython 鍖?24锛宭ean 23
+- ABI锛歛rm64-v8a / x86_64
+- 褰撳墠涓哄紑鍙戠鍚?`apkdev`锛屼笉鏄晢搴楁寮忕鍚?
 ---
 
-## 功能
+## 鍔熻兘
 
-| 模块 | 说明 |
+| 妯″潡 | 璇存槑 |
 |---|---|
-| 站点 | 新建/编辑/启停/删除；默认站点；禁用站点仍显示 |
-| 解析 | 规则（CSS 选择器）/ JS / Python 三种方式 |
-| 多文件 | 文件标签、入口、相对 import、动态 `import()`、CommonJS |
-| 参数 | `CONFIG` / `config` 自动生成表单，运行时 `CFG` |
-| 组件 | 图片、标题、正文、头像、头图、键值、统计、进度、评分、列表、图集、按钮等 |
-| 规则 | CSS 表单/JSON 源码；列表/详情/分页/频道；在线规则源与签名源 |
-| 主页 | 欢迎语、功能卡、站点、继续观看、公告、自定义区块、背景图 |
-| 自定义布局 | 模块顺序、轮播高度、卡片列数；保存返回目标 |
-| 浏览 | 主页缓存 0–1440 分钟；列表自动翻页 |
-| 播放 | HLS / m3u8、WebView 播放、横屏、手势、续播、分片 IndexedDB 缓存 |
-| 模块 | 开发者/官方 PyPI/第三方商店，搜索、来源、依赖、自动加载、预编译提示 |
-| 终端 | shell、Python、JS、文件面板、快捷键 |
-| 扩展包 | 语法、组件、规则模板、主题、页面、首页布局块 |
-| 自定义语法 | 关键字/类型/常量/函数/注释，按扩展名生效 |
-| 语法配色 | 预设色 + 自定义色，所有语言共用 |
-| 热修复 | RSA-SHA256 签名、rollout 灰度、回滚 |
-| 更新 | 关于页检查更新、下载并安装 APK |
-| 日志 | 多选、全选、复制选中、错误过滤 |
+| 绔欑偣 | 鏂板缓/缂栬緫/鍚仠/鍒犻櫎锛涢粯璁ょ珯鐐癸紱绂佺敤绔欑偣浠嶆樉绀?|
+| 瑙ｆ瀽 | 瑙勫垯锛圕SS 閫夋嫨鍣級/ JS / Python 涓夌鏂瑰紡 |
+| 澶氭枃浠?| 鏂囦欢鏍囩銆佸叆鍙ｃ€佺浉瀵?import銆佸姩鎬?`import()`銆丆ommonJS |
+| 鍙傛暟 | `CONFIG` / `config` 鑷姩鐢熸垚琛ㄥ崟锛岃繍琛屾椂 `CFG` |
+| 缁勪欢 | 鍥剧墖銆佹爣棰樸€佹鏂囥€佸ご鍍忋€佸ご鍥俱€侀敭鍊笺€佺粺璁°€佽繘搴︺€佽瘎鍒嗐€佸垪琛ㄣ€佸浘闆嗐€佹寜閽瓑 |
+| 瑙勫垯 | CSS 琛ㄥ崟/JSON 婧愮爜锛涘垪琛?璇︽儏/鍒嗛〉/棰戦亾锛涘湪绾胯鍒欐簮涓庣鍚嶆簮 |
+| 涓婚〉 | 娆㈣繋璇€佸姛鑳藉崱銆佺珯鐐广€佺户缁鐪嬨€佸叕鍛娿€佽嚜瀹氫箟鍖哄潡銆佽儗鏅浘 |
+| 鑷畾涔夊竷灞€ | 妯″潡椤哄簭銆佽疆鎾珮搴︺€佸崱鐗囧垪鏁帮紱淇濆瓨杩斿洖鐩爣 |
+| 娴忚 | 涓婚〉缂撳瓨 0鈥?440 鍒嗛挓锛涘垪琛ㄨ嚜鍔ㄧ炕椤?|
+| 鎾斁 | HLS / m3u8銆乄ebView 鎾斁銆佹í灞忋€佹墜鍔裤€佺画鎾€佸垎鐗?IndexedDB 缂撳瓨 |
+| 妯″潡 | 寮€鍙戣€?瀹樻柟 PyPI/绗笁鏂瑰晢搴楋紝鎼滅储銆佹潵婧愩€佷緷璧栥€佽嚜鍔ㄥ姞杞姐€侀缂栬瘧鎻愮ず |
+| 缁堢 | shell銆丳ython銆丣S銆佹枃浠堕潰鏉裤€佸揩鎹烽敭 |
+| 鎵╁睍鍖?| 璇硶銆佺粍浠躲€佽鍒欐ā鏉裤€佷富棰樸€侀〉闈€侀椤靛竷灞€鍧?|
+| 鑷畾涔夎娉?| 鍏抽敭瀛?绫诲瀷/甯搁噺/鍑芥暟/娉ㄩ噴锛屾寜鎵╁睍鍚嶇敓鏁?|
+| 璇硶閰嶈壊 | 棰勮鑹?+ 鑷畾涔夎壊锛屾墍鏈夎瑷€鍏辩敤 |
+| 鐑慨澶?| RSA-SHA256 绛惧悕銆乺ollout 鐏板害銆佸洖婊?|
+| 鏇存柊 | 鍏充簬椤垫鏌ユ洿鏂般€佷笅杞藉苟瀹夎 APK |
+| 鏃ュ織 | 澶氶€夈€佸叏閫夈€佸鍒堕€変腑銆侀敊璇繃婊?|
 
 ---
 
-## 文档
+## 鏂囨。
 
-完整目录见 [docs/index.md](docs/index.md)。
+瀹屾暣鐩綍瑙?[docs/index.md](docs/index.md)銆?
+鍦ㄧ嚎鏂囨。绔欙細**https://qixidalao.github.io/World-Analysis/**
 
-在线文档站：**https://qixidalao.github.io/World-Analysis/**
+### 鍏ラ棬
 
-### 入门
-
-- [快速上手](docs/QUICKSTART.md)
-- [用户手册](docs/USER_GUIDE.md)
-- [脚本 API](docs/SCRIPT_API.md)
-- [规则 API](docs/RULE_API.md)
+- [蹇€熶笂鎵媇(docs/QUICKSTART.md)
+- [鐢ㄦ埛鎵嬪唽](docs/USER_GUIDE.md)
+- [鑴氭湰 API](docs/SCRIPT_API.md)
+- [瑙勫垯 API](docs/RULE_API.md)
 - [Python API](docs/PYTHON_API.md)
 
-### 进阶
+### 杩涢樁
 
-- [高级用法](docs/ADVANCED.md)
-- [扩展包](docs/PLUGINS.md)
-- [界面自定义](docs/CUSTOMIZE.md)
-- [模块商店](docs/MODULES.md)
-- [终端](docs/TERMINAL.md)
+- [楂樼骇鐢ㄦ硶](docs/ADVANCED.md)
+- [鎵╁睍鍖匽(docs/PLUGINS.md)
+- [鐣岄潰鑷畾涔塢(docs/CUSTOMIZE.md)
+- [妯″潡鍟嗗簵](docs/MODULES.md)
+- [缁堢](docs/TERMINAL.md)
 
-### 维护
+### 缁存姢
 
-- [热修复与更新](docs/HOTFIX_UPDATE.md)
-- [安全模型](docs/SECURITY.md)
+- [鐑慨澶嶄笌鏇存柊](docs/HOTFIX_UPDATE.md)
+- [瀹夊叏妯″瀷](docs/SECURITY.md)
 - [FAQ](docs/FAQ.md)
-- [构建](docs/BUILD.md)
-- [发布记录](docs/RELEASE.md)
-- [架构](docs/ARCHITECTURE.md)
-- [页面树](docs/APP_TREE.md)
-- [状态](docs/STATE.md)
-- [编辑器 SDK](docs/EDITOR.md)
-- [UI 组件](docs/UI.md)
-- [架构思维导图](docs/MINDMAP.md)
-- [信息同步审计](docs/AUDIT.md)
-- [代码模块与 API](docs/CODE_MODULES.md)
-- [模块 API 索引](docs/API_INDEX.md)
-- [模块化收尾状态](docs/MODULARIZATION_STATUS.md)
-- [架构 V2](docs/ARCHITECTURE_V2.md)
-- [自动循环余额检查](docs/BALANCE.md)
-- [模块清单 JSON](docs/modules.json)
+- [鏋勫缓](docs/BUILD.md)
+- [鍙戝竷璁板綍](docs/RELEASE.md)
+- [鏋舵瀯](docs/ARCHITECTURE.md)
+- [椤甸潰鏍慮(docs/APP_TREE.md)
+- [鐘舵€乚(docs/STATE.md)
+- [缂栬緫鍣?SDK](docs/EDITOR.md)
+- [UI 缁勪欢](docs/UI.md)
+- [鏋舵瀯鎬濈淮瀵煎浘](docs/MINDMAP.md)
+- [淇℃伅鍚屾瀹¤](docs/AUDIT.md)
+- [浠ｇ爜妯″潡涓?API](docs/CODE_MODULES.md)
+- [妯″潡 API 绱㈠紩](docs/API_INDEX.md)
+- [妯″潡鍖栨敹灏剧姸鎬乚(docs/MODULARIZATION_STATUS.md)
+- [鏋舵瀯 V2](docs/ARCHITECTURE_V2.md)
+- [鑷姩寰幆浣欓妫€鏌(docs/BALANCE.md)
+- [妯″潡娓呭崟 JSON](docs/modules.json)
 - [DSH Project Compass](docs/DSH_COMPASS.md)
-- 信息审计脚本：`scripts/audit-info.ps1`
+- 淇℃伅瀹¤鑴氭湰锛歚scripts/audit-info.ps1`
 
-App 内：**设置 → 关于 → 文档中心**（在线读取；失败提示 QQ 群 452480715）。
-
+App 鍐咃細**璁剧疆 鈫?鍏充簬 鈫?鏂囨。涓績**锛堝湪绾胯鍙栵紱澶辫触鎻愮ず QQ 缇?452480715锛夈€?
 ---
 
-## 快速跑通
-
-1. 新建站点 → 选择规则 / JS / Python；
-2. 写 `parse(url, html)`，返回 `home` / `list` / `detail` / `player`；
-3. 编辑器测试 URL；
-4. 回主页选择站点；
-5. 浏览、搜索、详情、播放。
-
-最小 JS：
-
+## 蹇€熻窇閫?
+1. 鏂板缓绔欑偣 鈫?閫夋嫨瑙勫垯 / JS / Python锛?2. 鍐?`parse(url, html)`锛岃繑鍥?`home` / `list` / `detail` / `player`锛?3. 缂栬緫鍣ㄦ祴璇?URL锛?4. 鍥炰富椤甸€夋嫨绔欑偣锛?5. 娴忚銆佹悳绱€佽鎯呫€佹挱鏀俱€?
+鏈€灏?JS锛?
 ```js
 export default {
-  name: '示例站点',
+  name: '绀轰緥绔欑偣',
   site: 'https://example.com',
   home() { return this.site + '/'; },
   parse(url, html) {
@@ -131,62 +115,43 @@ export default {
 };
 ```
 
-更多见 [快速上手](docs/QUICKSTART.md)。
-
+鏇村瑙?[蹇€熶笂鎵媇(docs/QUICKSTART.md)銆?
 ---
 
-## 构建
+## 鏋勫缓
 
-手工构建，不依赖 Gradle 出包：
-
+鎵嬪伐鏋勫缓锛屼笉渚濊禆 Gradle 鍑哄寘锛?
 ```powershell
 powershell -ExecutionPolicy Bypass -File build.ps1 -WithPython -PyAbi arm64-v8a -PyVersion 3.14 -OutName SourceVerse-arm64.apk
 ```
 
-细节、签名、三 ABI、Python 资产见 [BUILD.md](docs/BUILD.md)。
-
+缁嗚妭銆佺鍚嶃€佷笁 ABI銆丳ython 璧勪骇瑙?[BUILD.md](docs/BUILD.md)銆?
 ---
 
-## 目录
+## 鐩綍
 
 ```text
-app/                 Android 应用
-  src/main/assets/   WebView SPA（js/css/pages）
-  src/main/java/     JsBridge / NetClient / TermBridge / HotFix
-  src/main/python/   CPython 脚本引擎
-pyruntime/           Chaquopy 打包运行时
-docs/                文档
-releases/            发布说明 + SHA-256（APK 在 GitHub Releases）
-build.ps1            手工构建脚本
+app/                 Android 搴旂敤
+  src/main/assets/   WebView SPA锛坖s/css/pages锛?  src/main/java/     JsBridge / NetClient / TermBridge / HotFix
+  src/main/python/   CPython 鑴氭湰寮曟搸
+pyruntime/           Chaquopy 鎵撳寘杩愯鏃?docs/                鏂囨。
+releases/            鍙戝竷璇存槑 + SHA-256锛圓PK 鍦?GitHub Releases锛?build.ps1            鎵嬪伐鏋勫缓鑴氭湰
 ```
 
 ---
 
-## 安全与限制
-
-已做：
-
-- 热修复验签、回滚、灰度；
-- 扩展包权限确认、升级/卸载清理；
-- 规则源签名校验；
-- 外链不劫持 SPA；
-- 发布 APK 扫描 R18/备份文件。
-
-未做：
-
-- 扩展包强沙箱；
-- 支付/许可证（商业功能）。
-- 原生播放器/持久 PTY；
-- 生产商店签名。
-
-详见 [SECURITY.md](docs/SECURITY.md)。
-
+## 瀹夊叏涓庨檺鍒?
+宸插仛锛?
+- 鐑慨澶嶉獙绛俱€佸洖婊氥€佺伆搴︼紱
+- 鎵╁睍鍖呮潈闄愮‘璁ゃ€佸崌绾?鍗歌浇娓呯悊锛?- 瑙勫垯婧愮鍚嶆牎楠岋紱
+- 澶栭摼涓嶅姭鎸?SPA锛?- 鍙戝竷 APK 鎵弿 R18/澶囦唤鏂囦欢銆?
+鏈仛锛?
+- 鎵╁睍鍖呭己娌欑锛?- 鏀粯/璁稿彲璇侊紙鍟嗕笟鍔熻兘锛夈€?- 鍘熺敓鎾斁鍣?鎸佷箙 PTY锛?- 鐢熶骇鍟嗗簵绛惧悕銆?
+璇﹁ [SECURITY.md](docs/SECURITY.md)銆?
 ---
 
-## 许可
+## 璁稿彲
 
-本项目以 **AGPL-3.0** 发布，见 [LICENSE](LICENSE)。
-
-第三方依赖（hls.js / OkHttp / Okio / Chaquopy 等）保留各自许可。
-
-本项目**不内置任何站点规则或成人内容**；仓库中的示例只使用 `example.com`。
+鏈」鐩互 **AGPL-3.0** 鍙戝竷锛岃 [LICENSE](LICENSE)銆?
+绗笁鏂逛緷璧栵紙hls.js / OkHttp / Okio / Chaquopy 绛夛級淇濈暀鍚勮嚜璁稿彲銆?
+鏈」鐩?*涓嶅唴缃换浣曠珯鐐硅鍒欐垨鎴愪汉鍐呭**锛涗粨搴撲腑鐨勭ず渚嬪彧浣跨敤 `example.com`銆?

@@ -1,7 +1,7 @@
 (function () {
   App.pages['packdocs'] = function (root) {
     root.innerHTML = '';
-    root.appendChild(UI.topbar({ title: '文档中心' }));
+    root.appendChild(Kit.topbar({ title: '文档中心' }));
     var tabs = document.createElement('div');
     tabs.className = 'doc-tools';
     tabs.innerHTML = '<button class="btn ghost" data-doc="QUICKSTART">快速上手</button>' +

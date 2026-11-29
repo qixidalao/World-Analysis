@@ -50,7 +50,7 @@
 
     /* 顶栏：标题随分段变化；「清空」只对历史段有意义（DB.clearHist） */
     const right = isHist && hist.length ? [{ i: '清空', act: 'clear', cls: 'txtico', on: askClearHist }] : [];
-    root.appendChild(UI.topbar({ back: false, title: isHist ? '历史' : '收藏', right: right }));
+    root.appendChild(Kit.topbar({ back: false, title: isHist ? '历史' : '收藏', right: right }));
 
     const body = document.createElement('div');
     root.appendChild(body);

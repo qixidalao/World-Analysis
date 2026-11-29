@@ -14,10 +14,19 @@
   };
 
   function firstLine(s) { return String(s == null ? '' : s).split('\n')[0].slice(0, 120) }
-  function el(tag, cls, html) {
+  function el(tag, cls, content) {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
-    if (html != null) n.innerHTML = html;
+    if (content != null && typeof content === 'object') {
+      Object.keys(content).forEach(function (k) {
+        if (k === 'text') n.textContent = content[k];
+        else if (k === 'html') n.innerHTML = content[k];
+        else if (k === 'onClick') n.addEventListener('click', content[k]);
+        else if (content[k] != null) n.setAttribute(k, content[k]);
+      });
+    } else if (content != null) {
+      n.innerHTML = content;
+    }
     return n;
   }
   function hostOf(u) { return String(u || '').replace(/^https?:\/\//, '').replace(/\/+$/, '') }
@@ -76,7 +85,7 @@
     /* ---------- 顶栏：左「解析器 v1.0」，右「站点名 ▾」+ 🎨 ---------- */
     const siteLabel = (site ? site.name : '选择站点') + ' ▾';
     const offDot = site && site.enabled === false ? ' <i class="dot off"></i>' : '';
-    const bar = UI.topbar({
+    const bar = Kit.topbar({
       back: false,
       title: '源界 v' + VER,
       right: [
@@ -186,10 +195,16 @@
       .replace(/^可编程解析客户端\s*·\s*/, '');   // 默认文案自带标题，去掉避免重复
     const box = el('div', 'home-wel');
     var title = String((DB.cfg().home || {}).welcomeTitle || '可编程解析客户端').trim() || '可编程解析客户端';
-    box.innerHTML = '<div class="hw-kicker"><i></i><span>PROGRAMMABLE PARSER</span><b>v' + VER + '</b></div>' +
-      '<h1>' + esc(title) + '</h1>' +
-      (txt ? '<p>' + esc(txt) + '</p>' : '') +
-      '<div class="hw-chips"><span>规则</span><span>JS</span><span>Python</span><span>本地优先</span></div>';
+    const kicker = el('div', 'hw-kicker');
+    kicker.appendChild(el('i'));
+    kicker.appendChild(el('span', '', { text: 'PROGRAMMABLE PARSER' }));
+    kicker.appendChild(el('b', '', { text: 'v' + VER }));
+    box.appendChild(kicker);
+    box.appendChild(el('h1', '', { text: title }));
+    if (txt) box.appendChild(el('p', '', { text: txt }));
+    const chips = el('div', 'hw-chips');
+    ['规则', 'JS', 'Python', '本地优先'].forEach(function (x) { chips.appendChild(el('span', '', { text: x })); });
+    box.appendChild(chips);
     body.appendChild(box);
   }
 
@@ -218,10 +233,14 @@
       { k: 'log', i: '📋', n: '日志' }
     ];
     const box = el('div', 'tiles' + cls);
-    box.innerHTML = tiles.map(t =>
-      '<div class="tile" data-tile="' + t.k + '"><div class="i">' + t.i + '</div>' +
-      '<div class="n">' + esc(t.n) + '</div>' +
-      (t.c != null ? '<div class="cnt">' + esc(t.c) + '</div>' : '') + '</div>').join('');
+    tiles.forEach(function (t) {
+      const tile = el('div', 'tile');
+      tile.dataset.tile = t.k;
+      tile.appendChild(el('div', 'i', { text: t.i }));
+      tile.appendChild(el('div', 'n', { text: t.n }));
+      if (t.c != null) tile.appendChild(el('div', 'cnt', { text: String(t.c) }));
+      box.appendChild(tile);
+    });
     body.appendChild(box);
 
     $$('[data-tile]', box).forEach(node => {
@@ -263,40 +282,55 @@
     const grid = hc.siteLayout === 'grid';
 
     const sec = el('div', 'sec');
-    sec.innerHTML =
-      '<div class="sec-h"><h3>我的站点</h3><s class="more" data-manage>管理 ›</s></div>' +
-      '<div class="' + (grid ? 'site-grid' : 'site-list') + '">' + sites.map(siteCardHTML).join('') + '</div>' +
-      '<div class="site-add' + (sites.length ? '' : ' big') + '" data-add>＋ 添加站点' +
-      (sites.length ? '' : '<small>新建脚本后，站点会出现在这里</small>') + '</div>';
+    const head = el('div', 'sec-h');
+    head.appendChild(el('h3', '', { text: '我的站点' }));
+    const more = el('s', 'more', { text: '管理 ›' });
+    more.dataset.manage = '1';
+    head.appendChild(more);
+    sec.appendChild(head);
+
+    const wrap = el('div', grid ? 'site-grid' : 'site-list');
+    sites.forEach(function (s) { wrap.appendChild(siteCard(s)); });
+    sec.appendChild(wrap);
+
+    const add = el('div', 'site-add' + (sites.length ? '' : ' big'));
+    add.dataset.add = '1';
+    add.appendChild(document.createTextNode('＋ 添加站点'));
+    if (!sites.length) add.appendChild(el('small', '', { text: '新建脚本后，站点会出现在这里' }));
+    sec.appendChild(add);
     body.appendChild(sec);
 
     $$('[data-site]', sec).forEach(card => {
       card.onclick = () => {
         const s = DB.site(card.dataset.site);
         if (!s) return UI.toast('站点已删除');
-        if (s.enabled === false) return UI.toast('已停用');   // docs/07：停用卡点击 → Toast「已停用」
+        if (s.enabled === false) return UI.toast('已停用');
         openSite(s.id);
       };
     });
-    /* 长按（含停用卡）→ 站点操作菜单；右键等价 */
     bindLongPress($$('[data-site]', sec), card => openSiteMenu(card.dataset.site));
     const mgr = $('[data-manage]', sec);
     if (mgr) mgr.onclick = () => App.go('scripts');
-    const add = $('[data-add]', sec);
-    if (add) add.onclick = () => App.go('newscript');
+    const addBtn = $('[data-add]', sec);
+    if (addBtn) addBtn.onclick = () => App.go('newscript');
   }
 
-  function siteCardHTML(s) {
+  function siteCard(s) {
     const on = s.enabled !== false;
-    return '<div class="site' + (on ? '' : ' off') + '" data-site="' + esc(s.id) + '">' +
-      '<div class="ic">' + iconHTML(s) + '</div>' +
-      '<div class="t"><div class="nm">' + esc(s.name || s.id) + '</div>' +
-      '<div class="ds">' + esc(hostOf(s.site) || '未设置域名') + '</div></div>' +
-      '<div class="st' + (on ? ' on' : '') + '">' + (on ? '启用' : '已停用') + '</div>' +
-      '<div class="arw">›</div></div>';
+    const card = el('div', 'site' + (on ? '' : ' off'));
+    card.dataset.site = s.id;
+    const ic = el('div', 'ic');
+    ic.innerHTML = iconHTML(s);
+    card.appendChild(ic);
+    const t = el('div', 't');
+    t.appendChild(el('div', 'nm', { text: s.name || s.id }));
+    t.appendChild(el('div', 'ds', { text: hostOf(s.site) || '未设置域名' }));
+    card.appendChild(t);
+    card.appendChild(el('div', 'st' + (on ? ' on' : ''), { text: on ? '启用' : '已停用' }));
+    card.appendChild(el('div', 'arw', { text: '›' }));
+    return card;
   }
 
-  /* 切站点：写 lastSite（启动恢复用）+ 切到浏览 Tab 并加载该站点（docs/07 T-1 规则） */
   function openSite(id) {
     DB._set('lastSite', id);
     App.siteId = id;
@@ -537,13 +571,17 @@
     if (!rows.length) return;      // 无历史 → 隐藏整块（docs/07）
 
     const head = el('div', 'sec');
-    head.innerHTML = '<div class="sec-h"><h3>继续观看</h3><s class="more" data-all>全部 ›</s></div>';
+    const hd = el('div', 'sec-h');
+    hd.appendChild(el('h3', '', { text: '继续观看' }));
+    const all = el('s', 'more', { text: '全部 ›' });
+    all.dataset.all = '1';
+    all.onclick = () => { LS.set(FAV_SEG_KEY, 'hist'); App.setTab('fav'); };
+    hd.appendChild(all);
+    head.appendChild(hd);
     body.appendChild(head);
-    const all = $('[data-all]', head);
-    if (all) all.onclick = () => { LS.set(FAV_SEG_KEY, 'hist'); App.setTab('fav') };
 
     const box = el('div', 'hscroll');
-    box.innerHTML = rows.map(contCardHTML).join('');
+    rows.forEach(function (r) { box.appendChild(contCard(r)); });
     body.appendChild(box);
 
     $$('[data-url]', box).forEach(node => {
@@ -648,19 +686,37 @@
     });
   }
 
-  function contCardHTML(r) {
+  function contCard(r) {
     const it = r.it || {};
     const p = r.p;
     const pct = p ? (p.dur ? Math.min(100, Math.round(p.pos / p.dur * 100)) : 0) : 0;
-    const pic = it.pic
-      ? '<img loading="lazy" src="' + esc(it.pic) + '" alt="" onerror="this.style.display=\'none\'">'
-      : '<div class="phg phg-full"></div>';
-    const meta = p ? '<div class="prog"><i style="width:' + pct + '%"></i></div>' +
-      '<div class="pt">看到 ' + fmtTime(p.pos) + '</div>'
-      : '<div class="pt">' + esc(ago(it.at)) + '</div>';
-    return '<div class="cont" data-url="' + esc(it.url || '') + '" data-site="' + esc(it.site || '') + '">' +
-      '<div class="ph">' + pic + '</div>' +
-      '<div class="tt">' + esc(it.title || '未命名') + '</div>' + meta + '</div>';
+    const card = el('div', 'cont');
+    card.dataset.url = it.url || '';
+    card.dataset.site = it.site || '';
+    const ph = el('div', 'ph');
+    if (it.pic) {
+      const img = el('img');
+      img.loading = 'lazy';
+      img.src = it.pic;
+      img.alt = '';
+      img.onerror = function () { img.style.display = 'none'; };
+      ph.appendChild(img);
+    } else {
+      ph.appendChild(el('div', 'phg phg-full'));
+    }
+    card.appendChild(ph);
+    card.appendChild(el('div', 'tt', { text: it.title || '未命名' }));
+    if (p) {
+      const prog = el('div', 'prog');
+      const bar = el('i');
+      bar.style.width = pct + '%';
+      prog.appendChild(bar);
+      card.appendChild(prog);
+      card.appendChild(el('div', 'pt', { text: '看到 ' + fmtTime(p.pos) }));
+    } else {
+      card.appendChild(el('div', 'pt', { text: ago(it.at) }));
+    }
+    return card;
   }
 
   /* ---------------- 公告条 ---------------- */
@@ -670,15 +726,20 @@
       ? '网络不可用 · 点此去设置网络'
       : '站点网络：' + netModeName((DB.cfg().net || {}).mode) + ' · 网络异常时点此调整';
     const box = el('div', 'notice');
-    box.innerHTML = '<div class="ni">📡</div><div class="nt" data-net>' + esc(txt) + '</div>' +
-      '<div class="nx" data-close>✕</div>';
-    body.appendChild(box);
-    $('[data-net]', box).onclick = () => App.go('settings.net');
-    $('[data-close]', box).onclick = () => {
+    box.appendChild(el('div', 'ni', { text: '📡' }));
+    const nt = el('div', 'nt', { text: txt });
+    nt.dataset.net = '1';
+    nt.onclick = () => App.go('settings.net');
+    box.appendChild(nt);
+    const nx = el('div', 'nx', { text: '✕' });
+    nx.dataset.close = '1';
+    nx.onclick = () => {
       LS.set(NOTICE_KEY, '1');
       box.remove();
       UI.toast('已隐藏公告');
     };
+    box.appendChild(nx);
+    body.appendChild(box);
   }
 
   function scopeCustomCss(css) {

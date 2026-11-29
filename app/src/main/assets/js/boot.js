@@ -2,6 +2,19 @@
 (function () {
   Engine.init();
 
+  if (window.Kernel) {
+    Kernel.registerService('app', App);
+    Kernel.registerService('ui', UI);
+    Kernel.registerService('db', DB);
+    Kernel.registerService('net', Net);
+    Kernel.registerService('engine', Engine);
+    Kernel.registerService('python', Py);
+    Kernel.registerService('packs', Packs);
+    Object.keys(App.pages).forEach(function (name) {
+      if (!Kernel.page(name)) Kernel.registerPage(name, App.pages[name]);
+    });
+  }
+
   /* 首次启动：写入内置站点（脚本源码留空 = 永远用 index.html 里的最新内置版；
      用户在 P-05 编辑保存后会写入 site.script，从此以用户的为准） */
   const BUILTIN_VER = 3;

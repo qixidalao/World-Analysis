@@ -26,35 +26,50 @@
     });
 
     root.innerHTML = '';
-    root.appendChild(UI.topbar({ title: '关于' }));
+    root.appendChild(Kernel.service('uiKit') ? Kit.topbar({ title: '关于' }) : Kit.topbar({ title: '关于' }));
     var sig = {};
     try { if (window.Native && Native.signatureInfo) sig = JSON.parse(Native.signatureInfo() || '{}') || {}; } catch (e) { }
-    var body = document.createElement('div');
-    body.innerHTML = [
-      '<div class="st-about-hd"><div class="st-about-ico">🧩</div>' +
-      '<div><div class="st-about-nm">源界</div>' +
-      '<div class="st-about-ds">' + VERSION + ' · WebView 前端</div></div></div>',
-      '<div class="st-grp">构建</div>',
-      '<div class="rows">',
-      UI.row({ title: '版本', desc: '当前安装包版本', right: VERSION }),
-      UI.row({ title: 'build', desc: 'build.ps1 直编（aapt2 + javac + d8）', right: '#' + ((window.App && App.info && App.info.versionCode) || 0) }),
-      UI.row({ title: '签名指纹', desc: sig.ok ? ('SHA-256 · ' + (sig.subject || '')) : '签名信息读取失败', right: sig.ok ? ('SHA-256 ' + String(sig.sha256 || '').slice(0, 16) + '…') : '不可用' }),
-      UI.row({ title: '引擎', desc: 'WebView 内核（系统自带）· ' + hlsInfo(), right: engineInfo() }),
-      '</div>',
-      '<div class="st-grp">运行时</div>',
-      '<div class="rows">',
-      (function () { var ok = !!(window.Py && Py.available()); return UI.row({ title: 'Python', desc: ok ? '内置 CPython，可执行/检查脚本' : '当前 APK 无 Python 解释器；终端 shell 仍可用', right: ok ? Py.versionText() : '未接入' }); })(),
-      (function () { var ok = !!(window.Py && Py.available()); var v = ok ? Py.versionText() : ''; return UI.row({ title: 'Chaquopy', desc: ok ? '内置 CPython，可执行/检查脚本' : '当前安装包未内置 Python 运行时', right: ok ? v : '未接入' }); })(),
-      '</div>',
-      '<div class="st-grp">其它</div>',
-      '<div class="rows">',
-      UI.row({ title: '开源许可', desc: 'hls.js · OkHttp · Okio · Chaquopy', right: lic.length + ' 项', arrow: true, act: 'lic' }),
-      UI.row({ title: '文档中心', desc: '快速上手 · 高级用法 · 扩展包 · 脚本 API · 模块 · 终端 · FAQ', right: '打开', arrow: true, act: 'docs' }),
-      UI.row({ title: '反馈与问题', desc: 'QQ 群 452480715 · GitHub Issues', right: '联系', arrow: true, act: 'feedbackHelp' }),
-      UI.row({ title: '项目主页', desc: 'GitHub 仓库 · 在线文档', right: '打开', arrow: true, act: 'gh' }),
-      '</div>',
-      '<div class="st-about-foot">解析器 ' + VERSION + ' · 解析规则与扩展包由用户自行配置，安装前确认来源可信</div>'
-    ].join('');
+    var body = Kit.el('div');
+    var row = function (o) {
+      var r = Kit.row(o);
+      if (o.act) r.dataset.act = o.act;
+      return r;
+    };
+    var group = function (title) { return Kit.el('div', 'st-grp', { text: title }); };
+
+    body.appendChild(Kit.el('div', 'st-about-hd', {
+      html: '<div class="st-about-ico">🧩</div>' +
+        '<div><div class="st-about-nm">源界</div>' +
+        '<div class="st-about-ds">' + VERSION + ' · WebView 前端</div></div>'
+    }));
+
+    body.appendChild(group('构建'));
+    var buildRows = Kit.el('div', 'rows');
+    buildRows.appendChild(row({ title: '版本', desc: '当前安装包版本', right: VERSION }));
+    buildRows.appendChild(row({ title: 'build', desc: 'build.ps1 直编（aapt2 + javac + d8）', right: '#' + ((window.App && App.info && App.info.versionCode) || 0) }));
+    buildRows.appendChild(row({ title: '签名指纹', desc: sig.ok ? ('SHA-256 · ' + (sig.subject || '')) : '签名信息读取失败', right: sig.ok ? ('SHA-256 ' + String(sig.sha256 || '').slice(0, 16) + '…') : '不可用' }));
+    buildRows.appendChild(row({ title: '引擎', desc: 'WebView 内核（系统自带）· ' + hlsInfo(), right: engineInfo() }));
+    body.appendChild(buildRows);
+
+    body.appendChild(group('运行时'));
+    var runRows = Kit.el('div', 'rows');
+    var pyOk = !!(window.Py && Py.available());
+    runRows.appendChild(row({ title: 'Python', desc: pyOk ? '内置 CPython，可执行/检查脚本' : '当前 APK 无 Python 解释器；终端 shell 仍可用', right: pyOk ? Py.versionText() : '未接入' }));
+    runRows.appendChild(row({ title: 'Chaquopy', desc: pyOk ? '内置 CPython，可执行/检查脚本' : '当前安装包未内置 Python 运行时', right: pyOk ? Py.versionText() : '未接入' }));
+    body.appendChild(runRows);
+
+    body.appendChild(group('其它'));
+    var otherRows = Kit.el('div', 'rows');
+    otherRows.appendChild(row({ title: '开源许可', desc: 'hls.js · OkHttp · Okio · Chaquopy', right: lic.length + ' 项', arrow: true, act: 'lic' }));
+    otherRows.appendChild(row({ title: '文档中心', desc: '快速上手 · 高级用法 · 扩展包 · 脚本 API · 模块 · 终端 · FAQ', right: '打开', arrow: true, act: 'docs' }));
+    otherRows.appendChild(row({ title: '反馈与问题', desc: 'QQ 群 452480715 · GitHub Issues', right: '联系', arrow: true, act: 'feedbackHelp' }));
+    otherRows.appendChild(row({ title: '项目主页', desc: 'GitHub 仓库 · 在线文档', right: '打开', arrow: true, act: 'gh' }));
+    body.appendChild(otherRows);
+
+    var foot = Kit.el('div', 'st-about-foot', {
+      text: '解析器 ' + VERSION + ' · 解析规则与扩展包由用户自行配置，安装前确认来源可信'
+    });
+    body.appendChild(foot);
     root.appendChild(body);
 
     function cmpVersion(a, b) {
@@ -84,10 +99,8 @@
       return apks.filter(function (a) { return a.name.indexOf(want) >= 0 && !/lean/i.test(a.name); })[0] || null;
     }
 
-    var updHtml = UI.row({ title: '检查更新', desc: '从发布通道读取版本与下载地址', right: '检查', arrow: true, act: 'upd' });
-    var foot = body.querySelector('.st-about-foot');
-    if (foot) foot.insertAdjacentHTML('beforebegin', updHtml); else body.insertAdjacentHTML('beforeend', updHtml);
-    var upd = $('[data-act=upd]', body);
+    var upd = row({ title: '检查更新', desc: '从发布通道读取版本与下载地址', right: '检查', arrow: true, act: 'upd' });
+    body.insertBefore(upd, foot);
     if (upd) upd.onclick = function () {
       UI.toast('正在检查更新…');
       Promise.resolve(Net.request('GET', 'https://cloud.lenv.top/pub/jiexi/version.json')).then(function (r) {

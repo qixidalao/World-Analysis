@@ -32,7 +32,7 @@ App.pages['module'] = function (root, params) {
   var queue = [], pendingLoads = [];
 
   root.innerHTML = '';
-  root.appendChild(UI.topbar({ title: '模块商店' }));
+  root.appendChild(Kit.topbar({ title: '模块商店' }));
   var body = document.createElement('div');
   body.className = 'ms-body';
   root.appendChild(body);

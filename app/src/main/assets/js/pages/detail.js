@@ -4,7 +4,7 @@ App.pages['detail'] = function (root, params) {
   const siteId = params.site || App.siteId;
   const url = params.url;
   root.innerHTML = '';
-  const back = UI.topbar({ title: '', solid: false });
+  const back = Kit.topbar({ title: '', solid: false });
   back.style.position = 'absolute'; back.style.left = '0'; back.style.right = '0';
   back.style.zIndex = '20';
   root.appendChild(back);

@@ -274,7 +274,7 @@ function themeName(t) { return t === 'light' ? '浅色' : '深色' }
       '<input class="input" id="fbModel" placeholder="模块名 / 问题标题">' +
       '<input class="input" id="fbContact" placeholder="联系方式（可选）">' +
       '<textarea class="input" id="fbReason" rows="5" placeholder="用途 / 复现步骤 / 设备与版本"></textarea>' +
-      '<label class="fb-mail-row"><input type="checkbox" id="fbMail" checked> 同时发送一份到 2797876825@qq.com</label>' +
+      '<div class="fb-mail-row"><span>同时发送一份到 2797876825@qq.com</span><div class="switch on" id="fbMail"><i></i></div></div>' +
       '<button class="btn pri block" id="fbSend">提交反馈</button>' +
       '<button class="btn ghost block" id="fbMailOnly">只发邮件</button></div>' +
       '<div class="st-note">反馈写入云端；勾选后会打开系统邮件，点发送即可。</div>';
@@ -295,6 +295,8 @@ function themeName(t) { return t === 'light' ? '浅色' : '深色' }
       try { navigator.clipboard.writeText(u); } catch (e) { }
       UI.toast('没有可用邮箱，已复制邮件内容');
     }
+    var fbMail = $('#fbMail', body);
+    if (fbMail) fbMail.onclick = function () { fbMail.classList.toggle('on'); };
     $('#fbMailOnly', body).onclick = function () {
       var model = String($('#fbModel', body).value || '').trim();
       var reason = String($('#fbReason', body).value || '').trim();
@@ -306,7 +308,7 @@ function themeName(t) { return t === 'light' ? '浅色' : '深色' }
       var model = String($('#fbModel', body).value || '').trim();
       var reason = String($('#fbReason', body).value || '').trim();
       var contact = String($('#fbContact', body).value || '').trim();
-      var wantMail = !!($('#fbMail', body) && $('#fbMail', body).checked);
+      var wantMail = !!($('#fbMail', body) && $('#fbMail', body).classList.contains('on'));
       if (!model || !reason) { UI.toast('标题和说明必填'); return }
       var url = 'https://cloud.lenv.top/api/feedback?module=' + encodeURIComponent(model) +
         '&reason=' + encodeURIComponent(reason) + '&contact=' + encodeURIComponent(contact);

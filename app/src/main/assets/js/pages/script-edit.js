@@ -75,32 +75,13 @@ const RULE_FORM = [
     const saveBtn = null;
     const subEl = $('.tt small', bar);
 
-    const strip = document.createElement('div');
-    strip.className = 'file-strip';
-    if (type !== 'rule') page.appendChild(strip);
-
     function fileLang(name) {
       if (window.Packs && Packs.langForFile) return Packs.langForFile(name);
       const ext = String(name || '').split('.').pop().toLowerCase();
       return ext === 'py' ? 'py' : (ext === 'json' ? 'json' : 'js');
     }
     function renderStrip() {
-      if (type === 'rule') return;
-      strip.innerHTML = '';
-      Object.keys(files).forEach(function (n) {
-        const tab = Kit.el('div', 'file-tab' + (n === activeFile ? ' on' : ''));
-        tab.dataset.f = n;
-        if (dirtyFiles[n]) tab.appendChild(Kit.el('i', 'dot'));
-        if (n === entry) tab.appendChild(Kit.el('span', 'star', { text: '★' }));
-        tab.appendChild(document.createTextNode(n));
-        tab.addEventListener('click', function () { switchFile(n); });
-        bindLongPress(tab, function () { openFileMenu(n); });
-        strip.appendChild(tab);
-      });
-      const add = Kit.el('div', 'file-add', { text: '＋', title: '新建文件' });
-      add.dataset.add = '1';
-      add.addEventListener('click', newFile);
-      strip.appendChild(add);
+      if (ceShell && ceShell.refreshTabs) ceShell.refreshTabs();
     }
 
     function switchFile(n) {
@@ -380,6 +361,7 @@ const RULE_FORM = [
 
     /* ---------- 编辑器 ---------- */
     function buildEditor() {
+      if (bar) bar.style.display = 'none';
       if (ceShell) { try { ceShell.destroy(); } catch (e) { } ceShell = null; ceEd = null; }
       holder.innerHTML = '';
       const lang = type === 'rule' ? 'json' : fileLang(activeFile);
@@ -389,6 +371,27 @@ const RULE_FORM = [
           lang: lang,
           filename: activeFile,
           draftKey: 'script-' + id + '-' + activeFile,
+          fileTabs: {
+            files: function () { return Object.keys(files); },
+            active: function () { return activeFile; },
+            entry: function () { return entry; },
+            dirty: function () { return dirtyFiles; },
+            onSelect: function (n) { switchFile(n); },
+            onAdd: function () { newFile(); },
+            onLongPress: function (n) { openFileMenu(n); }
+          },
+          onBack: function () {
+            if (dirty) { confirmUnsaved(); return; }
+            allowBack = true; App.back();
+          },
+          extraActions: [
+            { label: '语法检查', onClick: check },
+            { label: '测试运行', onClick: run },
+            { label: '组件库', onClick: openBlocks },
+            { label: '站点参数', onClick: openConfig },
+            { label: '在终端里跑', onClick: toTerminal },
+            { label: '关闭编辑器', onClick: function () { if (dirty) confirmUnsaved(); else { allowBack = true; App.back(); } } }
+          ],
           getFiles: function () {
             var out = {};
             Object.keys(files).forEach(function (n) { out[n] = files[n] || ''; });
@@ -455,6 +458,7 @@ const RULE_FORM = [
       return base;
     }
     function buildForm() {
+      if (bar) bar.style.display = '';
       let h = '<div class="d1-form">';
       for (let i = 0; i < RULE_FORM.length; i++) {
         const grp = RULE_FORM[i];
@@ -554,12 +558,12 @@ const RULE_FORM = [
         if (type === 'boolean') {
           input = '<div class="switch' + ((v === true || v === 'true') ? ' on' : '') + '" data-cfg="' + i + '" data-type="bool"><i></i></div>';
         } else if (type === 'select') {
-          input = '<select class="input" data-cfg="' + i + '" data-type="select">' +
+          input = '<div class="ed-menu-row" data-cfg="' + i + '" data-type="select">' +
             (f.options || []).map(o => {
               const ov = typeof o === 'string' ? o : o.value;
               const ol = typeof o === 'string' ? o : (o.label || o.value);
-              return '<option value="' + esc(ov) + '"' + (String(ov) === String(v) ? ' selected' : '') + '>' + esc(ol) + '</option>';
-            }).join('') + '</select>';
+              return '<button type="button" data-val="' + esc(ov) + '" class="' + (String(ov) === String(v) ? 'on' : '') + '">' + esc(ol) + '</button>';
+            }).join('') + '</div>';
         } else if (type === 'textarea') {
           input = '<textarea class="input" rows="3" data-cfg="' + i + '" data-type="string">' + esc(v) + '</textarea>';
         } else {
@@ -579,6 +583,9 @@ const RULE_FORM = [
           $$('[data-cfg][data-type="bool"]', pb).forEach(el => {
             el.onclick = function () { el.classList.toggle('on') };
           });
+          $$('[data-cfg][data-type="select"] button', pb).forEach(function (b) {
+            b.onclick = function () { Array.from(b.parentNode.children).forEach(function (x) { x.classList.toggle('on', x === b); }); };
+          });
           $('[data-cfgc]', pb).onclick = function () { UI.closeSheet() };
           $('[data-cfgs]', pb).onclick = function () {
             const cfg = {};
@@ -587,7 +594,10 @@ const RULE_FORM = [
               const el = $('[data-cfg="' + i + '"]', pb);
               if (!el) return;
               if (el.dataset.type === 'bool') cfg[k] = el.classList.contains('on');
-              else if (el.dataset.type === 'number') cfg[k] = el.value === '' ? '' : Number(el.value);
+              else if (el.dataset.type === 'select') {
+                const on = el.querySelector('button.on');
+                cfg[k] = on ? on.dataset.val : '';
+              } else if (el.dataset.type === 'number') cfg[k] = el.value === '' ? '' : Number(el.value);
               else cfg[k] = el.value;
             });
             if (draftSite) {

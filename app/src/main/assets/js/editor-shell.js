@@ -7,18 +7,56 @@
     root.className = 'editor-shell';
     const bar = document.createElement('div');
     bar.className = 'code-actionbar';
+    const filebar = document.createElement('div');
+    filebar.className = 'ed-filebar';
+    const findbar = document.createElement('div');
+    findbar.className = 'ed-findbar';
+    findbar.hidden = true;
     const host = document.createElement('div');
     host.className = 'editor-shell-host';
     const bottom = document.createElement('div');
     bottom.className = 'ed-bottom';
-    root.appendChild(bar); root.appendChild(host); root.appendChild(bottom);
+    root.appendChild(bar); root.appendChild(filebar); root.appendChild(findbar);
+    root.appendChild(host); root.appendChild(bottom);
     mount.innerHTML = ''; mount.appendChild(root);
 
     const filename = opt.filename || 'index.js';
     let lang = opt.lang || 'js';
+    function renderFileBar() {
+      filebar.innerHTML = '';
+      if (opt.fileTabs && typeof opt.fileTabs.files === 'function') {
+        const tabs = opt.fileTabs;
+        const names = tabs.files() || [];
+        const active = tabs.active ? tabs.active() : '';
+        const entry = tabs.entry ? tabs.entry() : '';
+        const dirty = tabs.dirty ? tabs.dirty() : {};
+        names.forEach(function (n) {
+          const tab = document.createElement('button');
+          tab.type = 'button';
+          tab.className = 'ed-filetab' + (n === active ? ' on' : '');
+          if (dirty[n]) tab.appendChild(document.createElement('i')).className = 'dot';
+          if (n === entry) tab.appendChild(document.createTextNode('★ '));
+          tab.appendChild(document.createTextNode(n));
+          tab.addEventListener('click', function () { if (tabs.onSelect) tabs.onSelect(n); });
+          if (typeof bindLongPress === 'function' && tabs.onLongPress) bindLongPress(tab, function () { tabs.onLongPress(n); });
+          filebar.appendChild(tab);
+        });
+        const add = document.createElement('button');
+        add.type = 'button'; add.className = 'ed-fileadd'; add.title = '新建文件'; add.textContent = '+';
+        add.addEventListener('click', function () { if (tabs.onAdd) tabs.onAdd(); });
+        filebar.appendChild(add);
+        const state = document.createElement('small');
+        state.dataset.edFileState = '1';
+        state.textContent = autoOn ? '自动保存' : '手动保存';
+        filebar.appendChild(state);
+      } else {
+        filebar.innerHTML = '<span class="star">★</span><b>' + esc(filename) + '</b><small data-ed-file-state>就绪</small>';
+      }
+    }
     let ed = null, ta = null, autoTimer = 0;
     let autoOn = true;
     try { autoOn = localStorage.getItem('rouparser.editor.auto') !== '0'; } catch (e) { }
+    renderFileBar();
     const draftKey = 'rouparser.draft.' + (opt.draftKey || filename || 'editor');
 
     function lineCol() {
@@ -30,6 +68,8 @@
     function status(text) {
       const el = $('[data-ed-state]', root);
       if (el) el.textContent = text;
+      const fs = $('[data-ed-file-state]', root);
+      if (fs) fs.textContent = text;
     }
     function caret() {
       const p = lineCol();
@@ -153,60 +193,72 @@ function toggleComment() {
       setAll(ta.value.replace(re, findState.r));
       const c = $('[data-fcount]', pb); if (c) c.textContent = '已替换 ' + n + ' 处';
     }
+    function closeFind() {
+      findbar.hidden = true;
+      findbar.innerHTML = '';
+    }
     function openFind() {
       const sel = ta ? ta.value.slice(ta.selectionStart, ta.selectionEnd) : '';
       const canGlobal = typeof opt.getFiles === 'function';
-      UI.sheet('<div class="sheet-hd">查找与替换</div>' +
-        '<input class="input" data-fq placeholder="查找内容" value="' + esc(sel) + '">' +
-        '<input class="input" data-fr placeholder="替换为（可空）">' +
-        '<div class="st-note" data-fcount>输入内容后逐个或全部替换</div>' +
-        (canGlobal ? '<div class="btn-row"><button class="btn ghost" data-find-global>同站点全局查找</button></div>' : '') +
-        '<div class="btn-row"><button class="btn ghost" data-find-prev>上一个</button>' +
-        '<button class="btn ghost" data-find-next>下一个</button>' +
-        '<button class="btn" data-find-replace>替换</button></div>' +
-        '<div class="btn-row"><button class="btn ghost" data-find-all>全部替换</button>' +
-        '<button class="btn ghost" data-find-close>关闭</button></div>', {
-          onOpen: function (pb) {
-            const fq = $('[data-fq]', pb), fr = $('[data-fr]', pb);
-            const refresh = function () {
-              findState.q = fq.value; findState.r = fr.value;
-              const n = fq.value ? (ta.value.toLowerCase().split(fq.value.toLowerCase()).length - 1) : 0;
-              $('[data-fcount]', pb).textContent = fq.value ? ('找到 ' + n + ' 处') : '输入内容后逐个或全部替换';
-            };
-            fq.oninput = refresh; fr.oninput = refresh; refresh();
-            $('[data-find-prev]', pb).onclick = function () { findNext(true, fq.value); refresh(); };
-            $('[data-find-next]', pb).onclick = function () { findNext(false, fq.value); refresh(); };
-            $('[data-find-replace]', pb).onclick = function () { findState.q = fq.value; findState.r = fr.value; replaceOne(pb); };
-            $('[data-find-all]', pb).onclick = function () { findState.q = fq.value; findState.r = fr.value; replaceAll(pb); };
-            $('[data-find-close]', pb).onclick = function () { UI.closeSheet(); };
-            const g = $('[data-find-global]', pb);
-            if (g) g.onclick = function () { UI.closeSheet(); openGlobalSearch(fq.value); };
-            fq.focus();
-          }
-        });
+      findbar.innerHTML = '<div class="ed-find-row">' +
+          '<input class="input" data-fq placeholder="查找内容" value="' + esc(sel) + '">' +
+          '<button class="ed-k" data-find-close title="关闭">✕</button></div>' +
+        '<div class="ed-find-row">' +
+          '<input class="input" data-fr placeholder="替换为（可空）">' +
+          '<button class="ed-k" data-find-prev title="上一个">↑</button>' +
+          '<button class="ed-k" data-find-next title="下一个">↓</button>' +
+          '<button class="ed-k" data-find-replace title="替换">替</button>' +
+          '<button class="ed-k" data-find-all title="全部替换">全</button>' +
+          (canGlobal ? '<button class="ed-k" data-find-global title="同站点全局查找">站</button>' : '') + '</div>' +
+        '<div class="ed-find-row"><span class="ed-find-count" data-fcount>输入内容后逐个或全部替换</span></div>';
+      findbar.hidden = false;
+      const fq = $('[data-fq]', findbar), fr = $('[data-fr]', findbar);
+      const refresh = function () {
+        findState.q = fq.value; findState.r = fr.value;
+        const n = (fq.value && ta) ? (ta.value.toLowerCase().split(fq.value.toLowerCase()).length - 1) : 0;
+        $('[data-fcount]', findbar).textContent = fq.value ? ('找到 ' + n + ' 处') : '输入内容后逐个或全部替换';
+      };
+      fq.oninput = refresh; fr.oninput = refresh; refresh();
+      $('[data-find-prev]', findbar).onclick = function () { findNext(true, fq.value); refresh(); };
+      $('[data-find-next]', findbar).onclick = function () { findNext(false, fq.value); refresh(); };
+      $('[data-find-replace]', findbar).onclick = function () { findState.q = fq.value; findState.r = fr.value; replaceOne(findbar); refresh(); };
+      $('[data-find-all]', findbar).onclick = function () { findState.q = fq.value; findState.r = fr.value; replaceAll(findbar); refresh(); };
+      $('[data-find-close]', findbar).onclick = closeFind;
+      const g = $('[data-find-global]', findbar);
+      if (g) g.onclick = function () { closeFind(); openGlobalSearch(fq.value); };
+      fq.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeFind(); });
+      fr.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeFind(); });
+      fq.focus();
     }
     function openGlobalSearch(initial) {
       if (typeof opt.getFiles !== 'function') return;
       UI.sheet('<div class="sheet-hd">同站点全局查找</div>' +
         '<input class="input" data-gq placeholder="查找内容 / 文件名" value="' + esc(initial || '') + '">' +
-        '<label class="ed-cat"><input type="checkbox" data-g-global checked><span>同站点全部文件</span><small>global</small></label>' +
-        '<div class="btn-row"><select class="input" data-g-target style="flex:1"><option value="content">文件内容</option><option value="name">文件名</option></select>' +
-        '<select class="input" data-g-mode style="flex:1"><option value="fuzzy">模糊匹配</option><option value="exact">全匹配</option><option value="regex">正则匹配</option></select></div>' +
+        '<div class="ed-menu-row"><button data-g-global class="on">同站点全部文件</button></div>' +
+        '<div class="ed-menu-row"><button data-g-target="content" class="on">文件内容</button><button data-g-target="name">文件名</button></div>' +
+        '<div class="ed-menu-row"><button data-g-mode="fuzzy" class="on">模糊</button><button data-g-mode="exact">全匹配</button><button data-g-mode="regex">正则</button></div>' +
         '<div class="ed-search-results" data-gres><div class="st-note">输入后自动搜索；点结果跳转。</div></div>' +
         '<div class="btn-row"><button class="btn ghost" data-gclose>关闭</button></div>', {
           onOpen: function (pb) {
-            const q = $('[data-gq]', pb), g = $('[data-g-global]', pb);
-            const target = $('[data-g-target]', pb), mode = $('[data-g-mode]', pb);
+            const q = $('[data-gq]', pb);
             const res = $('[data-gres]', pb);
-            let timer = 0;
+            let timer = 0, globalOn = true, targetVal = 'content', modeVal = 'fuzzy';
+            const g = $('[data-g-global]', pb);
+            if (g) g.onclick = function () { globalOn = !globalOn; g.classList.toggle('on', globalOn); run(); };
+            $$('[data-g-target]', pb).forEach(function (b) {
+              b.onclick = function () { targetVal = b.dataset.gTarget; $$('[data-g-target]', pb).forEach(function (x) { x.classList.toggle('on', x === b); }); run(); };
+            });
+            $$('[data-g-mode]', pb).forEach(function (b) {
+              b.onclick = function () { modeVal = b.dataset.gMode; $$('[data-g-mode]', pb).forEach(function (x) { x.classList.toggle('on', x === b); }); run(); };
+            });
             function run() {
               const query = String(q.value || '');
               if (!query) { res.innerHTML = '<div class="st-note">输入后自动搜索；点结果跳转。</div>'; return; }
               let all = opt.getFiles() || {};
               let names = Object.keys(all);
-              if (!g.checked) names = names.filter(function (n) { return n === filename; });
-              if (target.value === 'name') {
-                const hits = names.filter(function (n) { return matchText(n, query, mode.value); });
+              if (!globalOn) names = names.filter(function (n) { return n === filename; });
+              if (targetVal === 'name') {
+                const hits = names.filter(function (n) { return matchText(n, query, modeVal); });
                 res.innerHTML = '<div class="st-note">文件名匹配 ' + hits.length + ' 个</div>' + hits.map(function (n) {
                   return '<div class="ed-g-hit" data-gfile="' + esc(n) + '" data-gstart="0"><b>' + esc(n) + '</b><small>文件名</small></div>';
                 }).join('');
@@ -214,7 +266,7 @@ function toggleComment() {
                 let out = [], total = 0;
                 names.forEach(function (n) {
                   const text = String(all[n] || '');
-                  const hits = findHits(text, query, mode.value);
+                  const hits = findHits(text, query, modeVal);
                   total += hits.length;
                   hits.slice(0, 40).forEach(function (h) {
                     const line = text.slice(0, h.start).split('\n').length;
@@ -232,8 +284,7 @@ function toggleComment() {
               });
             }
             q.oninput = function () { clearTimeout(timer); timer = setTimeout(run, 160); };
-            g.onchange = run; target.onchange = run; mode.onchange = run;
-            $('[data-gclose]', pb).onclick = function () { UI.closeSheet(); };
+                        $('[data-gclose]', pb).onclick = function () { UI.closeSheet(); };
             run(); q.focus();
           }
         });
@@ -300,30 +351,59 @@ function toggleComment() {
       if (v !== getValue()) setAll(v);
       if (!silent) UI.toast('已按 ' + String(lang).toUpperCase() + ' 格式化');
     }
+    function closeMenu() {
+      const old = $('.ed-menu', root);
+      if (old) old.remove();
+    }
+    function showMenu(html, onOpen) {
+      const old = $('.ed-menu', root);
+      if (old) { old.remove(); return; }
+      const menu = document.createElement('div');
+      menu.className = 'ed-menu';
+      menu.innerHTML = html;
+      root.appendChild(menu);
+      if (onOpen) onOpen(menu);
+    }
+    function openLangMenu() {
+      closeFind();
+      const langs = ['js', 'py', 'html', 'css', 'json', 'md'];
+      showMenu('<div class="ed-menu-h">语法</div><div class="ed-menu-row">' +
+        langs.map(function (x) { return '<button data-lang="' + x + '" class="' + (x === lang ? 'on' : '') + '">' + x.toUpperCase() + '</button>'; }).join('') +
+        '</div>', function (menu) {
+          $$('[data-lang]', menu).forEach(function (b) {
+            b.onclick = function () { setLang(b.dataset.lang); closeMenu(); };
+          });
+        });
+    }
     function openMore() {
-      UI.sheet('<div class="sheet-hd">编辑操作</div>' +
-        '<div class="btn-row"><button class="btn ghost" data-mo="dup">复制当前行</button>' +
-        '<button class="btn ghost" data-mo="comment">切换注释</button></div>' +
-        '<div class="btn-row"><button class="btn ghost" data-mo="in">增加缩进</button>' +
-        '<button class="btn ghost" data-mo="out">减少缩进</button></div>' +
-        '<div class="btn-row"><button class="btn ghost" data-mo="all">全选</button></div>' +
-        '<div class="sh-grp">语法</div><select class="input" data-mo-lang>' +
-        ['js', 'py', 'html', 'css', 'json', 'md'].map(function (x) { return '<option value="' + x + '"' + (x === lang ? ' selected' : '') + '>' + x.toUpperCase() + '</option>'; }).join('') +
-        '</select>', {
-          onOpen: function (pb) {
-            const ml = $('[data-mo-lang]', pb);
-            if (ml) ml.onchange = function () { setLang(ml.value); UI.closeSheet(); };
-            $$('[data-mo]', pb).forEach(function (b) {
-              b.onclick = function () {
-                UI.closeSheet();
-                if (b.dataset.mo === 'dup') duplicateLine();
-                else if (b.dataset.mo === 'comment') toggleComment();
-                else if (b.dataset.mo === 'in') indentBlock(false);
-                else if (b.dataset.mo === 'out') indentBlock(true);
-                else if (b.dataset.mo === 'all') { if (ta) { ta.focus(); ta.select(); } }
-              };
-            });
-          }
+      closeFind();
+      let html = '<div class="ed-menu-h">编辑操作</div><div class="ed-menu-row">' +
+          '<button data-mo="dup">复制当前行</button><button data-mo="comment">切换注释</button></div>' +
+        '<div class="ed-menu-row"><button data-mo="in">增加缩进</button><button data-mo="out">减少缩进</button></div>' +
+        '<div class="ed-menu-row"><button data-mo="all">全选</button></div>';
+      if (opt.extraActions && opt.extraActions.length) {
+        html += '<div class="ed-menu-h">脚本</div><div class="ed-menu-row">' +
+          opt.extraActions.map(function (a, i) { return '<button data-extra="' + i + '">' + esc(a.label) + '</button>'; }).join('') +
+          '</div>';
+      }
+      showMenu(html, function (menu) {
+          $$('[data-mo]', menu).forEach(function (b) {
+            b.onclick = function () {
+              closeMenu();
+              if (b.dataset.mo === 'dup') duplicateLine();
+              else if (b.dataset.mo === 'comment') toggleComment();
+              else if (b.dataset.mo === 'in') indentBlock(false);
+              else if (b.dataset.mo === 'out') indentBlock(true);
+              else if (b.dataset.mo === 'all') { if (ta) { ta.focus(); ta.select(); } }
+            };
+          });
+          $$('[data-extra]', menu).forEach(function (b) {
+            b.onclick = function () {
+              closeMenu();
+              const a = opt.extraActions[Number(b.dataset.extra)];
+              if (a && a.onClick) a.onClick();
+            };
+          });
         });
     }
 
@@ -372,20 +452,27 @@ function toggleComment() {
         '<b class="ed-custom" data-e="customize" title="自定义底部栏">⚙</b></div>' +
         '<div class="ed-status"><span data-ed-pos>行 1 · 列 1</span><i></i><span>' + esc(lang.toUpperCase()) + '</span><i></i><span data-ed-state>' + (autoOn ? '自动保存 开' : '手动保存') + '</span></div>';
       $$('[data-b]', bottom).forEach(function (b) { b.onclick = function () { doBottom(bottomDef(b.dataset.b)); }; });
+      const symbols = $('.ed-symbols', bottom);
+      if (symbols) symbols.addEventListener('wheel', function (e) {
+        if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+        symbols.scrollLeft += e.deltaY;
+        e.preventDefault();
+      }, { passive: false });
       const c = $('[data-e=customize]', bottom); if (c) c.onclick = openBottomCustomize;
       caret();
     }
     function openBottomCustomize() {
       const chosen = {}; bottomIds.forEach(function (id) { chosen[id] = true; });
       const list = BOTTOM_CAT.map(function (d) {
-        return '<label class="ed-cat"><input type="checkbox" data-add="' + d.id + '"' + (chosen[d.id] ? ' checked' : '') + '><span>' + esc(d.label) + '</span><small>' + esc(d.id) + '</small></label>';
+        return '<button type="button" class="ed-cat' + (chosen[d.id] ? ' on' : '') + '" data-add="' + d.id + '"><span>' + esc(d.label) + '</span><small>' + esc(d.id) + '</small></button>';
       }).join('');
       UI.sheet('<div class="sheet-hd">自定义底部栏</div><div class="st-note">勾选需要的按键；可加入撤销、重做、保存、查找、整理、注释、缩进和光标移动。</div><div class="ed-cat-grid">' + list + '</div>' +
         '<div class="btn-row"><button class="btn ghost" data-bottom-reset>恢复默认</button><button class="btn" data-bottom-save>保存</button></div>', {
           onOpen: function (pb) {
+            $$('[data-add]', pb).forEach(function (b) { b.onclick = function () { b.classList.toggle('on'); }; });
             $('[data-bottom-reset]', pb).onclick = function () { bottomIds = DEFAULT_BOTTOM.slice(); renderBottom(); UI.closeSheet(); };
             $('[data-bottom-save]', pb).onclick = function () {
-              const ids = []; $$('[data-add]', pb).forEach(function (x) { if (x.checked) ids.push(x.dataset.add); });
+              const ids = []; $$('[data-add]', pb).forEach(function (x) { if (x.classList.contains('on')) ids.push(x.dataset.add); });
               bottomIds = ids.length ? ids : ['brace'];
               try { localStorage.setItem('rouparser.editor.bottom', JSON.stringify(bottomIds)); } catch (e) { }
               renderBottom(); UI.closeSheet(); UI.toast('底部栏已保存');
@@ -397,19 +484,19 @@ function toggleComment() {
     function setLang(v) {
       lang = v || 'js';
       if (ed.setLang) ed.setLang(lang);
-      const s = $('[data-ed-lang]', bar); if (s) s.value = lang;
+      const s = $('[data-e="lang"]', bar); if (s) s.textContent = String(lang).toUpperCase();
       status('语法 ' + lang.toUpperCase());
       renderBottom();
     }
 
-    bar.innerHTML = '<div class="ed-file"><span>★</span><b>' + esc(filename) + '</b></div>' +
+    bar.innerHTML = (opt.onBack ? '<button class="ed-k ed-back" data-e="back" title="返回">‹</button>' : '') +
       '<button class="ed-k" data-e="undo" title="撤销">↶</button>' +
       '<button class="ed-k" data-e="redo" title="重做">↷</button>' +
       '<button class="ed-k ed-save" data-e="save" title="保存" aria-label="保存">✓</button>' +
-      '<label class="ed-auto"><input type="checkbox" data-ed-auto' + (autoOn ? ' checked' : '') + '><span>自动</span></label>' +
+      '<button class="ed-auto' + (autoOn ? ' on' : '') + '" data-ed-auto title="自动保存">自动</button>' +
       '<button class="ed-k" data-e="find" title="查找替换">⌕</button>' +
       '<button class="ed-k" data-e="format" title="整理/格式化">≡</button>' +
-      '<select class="ed-lang" data-ed-lang>' + ['js', 'py', 'html', 'css', 'json', 'md'].map(function (x) { return '<option value="' + x + '"' + (x === lang ? ' selected' : '') + '>' + x.toUpperCase() + '</option>'; }).join('') + '</select>' +
+      '<button class="ed-k ed-lang" data-e="lang" title="语法">' + lang.toUpperCase() + '</button>' +
       '<button class="ed-k" data-e="more" title="更多">⋯</button>';
 
     try {
@@ -426,23 +513,24 @@ function toggleComment() {
     bar.querySelectorAll('[data-e]').forEach(function (b) {
       b.onclick = function () {
         const k = b.dataset.e;
+        if (k === 'back') { opt.onBack(); return; }
         if (k === 'undo') { if (!ed.undo || !ed.undo()) UI.toast('没有可撤销的编辑'); return; }
         if (k === 'redo') { if (!ed.redo || !ed.redo()) UI.toast('没有可重做的编辑'); return; }
         if (k === 'save') { save(); return; }
         if (k === 'find') { openFind(); return; }
         if (k === 'format') { formatCurrent(); return; }
+        if (k === 'lang') { openLangMenu(); return; }
         if (k === 'more') { openMore(); return; }
       };
     });
     const auto = $('[data-ed-auto]', bar);
-    if (auto) auto.onchange = function () {
-      autoOn = !!auto.checked;
+    if (auto) auto.onclick = function () {
+      autoOn = !autoOn;
+      auto.classList.toggle('on', autoOn);
       try { localStorage.setItem('rouparser.editor.auto', autoOn ? '1' : '0'); } catch (e) { }
       status(autoOn ? '自动保存 开' : '手动保存');
       if (autoOn) notify();
     };
-    const sel = $('[data-ed-lang]', bar);
-    if (sel) sel.onchange = function () { setLang(sel.value); };
 
     renderBottom();
     return {
@@ -453,6 +541,7 @@ function toggleComment() {
       focus: function () { if (ta) ta.focus(); },
       select: function (start, len) { if (!ta) return; ta.focus(); const a = Math.max(0, Math.min(ta.value.length, start || 0)); ta.setSelectionRange(a, Math.min(ta.value.length, a + (len || 0))); const line = ta.value.slice(0, a).split('\n').length; const lh = Math.max(16, Math.round(ta.scrollHeight / Math.max(1, ta.value.split('\n').length))); ta.scrollTop = Math.max(0, (line - 4) * lh); caret(); },
       setLang: setLang,
+      refreshTabs: renderFileBar,
       destroy: function () { if (autoTimer) clearTimeout(autoTimer); try { if (ed && ed.destroy) ed.destroy(); } catch (e) { } root.remove(); },
       shell: true
     };

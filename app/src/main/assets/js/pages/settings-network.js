@@ -36,7 +36,7 @@
 
     body.appendChild(Kit.section('DoH 端点'));
     var dohInput;
-    var presetSel = Kit.select({
+    var presetSel = Kit.picker({
       cls: 'st-select', value: preset,
       options: K.DOH_PRESETS.map(function (p) { return { v: p[0], label: p[1] }; }),
       onChange: function (v) {

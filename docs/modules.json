@@ -32,6 +32,7 @@
     "js/pages/settings-ui.js",
     "js/pages/settings-main.js",
     "js/pages/settings-site.js",
+    "js/pages/settings-logs.js",
     "js/boot.js"
   ],
   "dependencies": {
@@ -820,6 +821,11 @@
       "methods": []
     },
     {
+      "id": "pages/settings-logs",
+      "file": "js/pages/settings-logs.js",
+      "methods": []
+    },
+    {
       "id": "pages/settings-main",
       "file": "js/pages/settings-main.js",
       "methods": []
@@ -908,8 +914,8 @@
     },
     {
       "page": "logs",
-      "params": "root, params, st",
-      "file": "manual"
+      "params": "root",
+      "file": "js/pages/settings-logs.js"
     },
     {
       "page": "mine",

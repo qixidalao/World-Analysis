@@ -84,6 +84,9 @@ World-Analysis 仓库名
 ## 6. 复检命令
 
 ```powershell
+# 一键审计（版本/品牌/文档镜像/本地链接）
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/audit-info.ps1
+
 # 版本
 Select-String -Path app\src\main\AndroidManifest.xml,app\build.gradle,app\src\main\assets\js\core.js -Pattern '1\.10\.42|98'
 

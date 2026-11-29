@@ -11,6 +11,7 @@
     "js/plugins.js",
     "js/home-presets.js",
     "js/pages/home-bg.js",
+    "js/pages/home-render.js",
     "js/pages/home.js",
     "js/pages/home-customize.js",
     "js/pages/browse.js",
@@ -776,6 +777,11 @@
     {
       "id": "pages/home-customize",
       "file": "js/pages/home-customize.js",
+      "methods": []
+    },
+    {
+      "id": "pages/home-render",
+      "file": "js/pages/home-render.js",
       "methods": []
     },
     {

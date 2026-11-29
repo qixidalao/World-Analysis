@@ -346,3 +346,10 @@
 
 /* sheets opened from the full-screen editor must sit above the editor overlay */
 body.code-editor-open #sheet{z-index:1400}
+
+/* Global site search results */
+.ed-search-results{max-height:36vh;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface);margin:4px 0}
+.ed-g-hit{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-bottom:1px solid color-mix(in srgb,var(--line) 55%,transparent);cursor:pointer}
+.ed-g-hit:active{background:var(--surface2)}
+.ed-g-hit b{font:11px var(--mono);color:var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ed-g-hit small{font:11px/1.4 var(--mono);color:var(--txt2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

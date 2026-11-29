@@ -163,10 +163,12 @@
     }
     function openFind() {
       const sel = ta ? ta.value.slice(ta.selectionStart, ta.selectionEnd) : '';
+      const canGlobal = typeof opt.getFiles === 'function';
       UI.sheet('<div class="sheet-hd">查找与替换</div>' +
         '<input class="input" data-fq placeholder="查找内容" value="' + esc(sel) + '">' +
         '<input class="input" data-fr placeholder="替换为（可空）">' +
         '<div class="st-note" data-fcount>输入内容后逐个或全部替换</div>' +
+        (canGlobal ? '<div class="btn-row"><button class="btn ghost" data-find-global>同站点全局查找</button></div>' : '') +
         '<div class="btn-row"><button class="btn ghost" data-find-prev>上一个</button>' +
         '<button class="btn ghost" data-find-next>下一个</button>' +
         '<button class="btn" data-find-replace>替换</button></div>' +
@@ -185,9 +187,94 @@
             $('[data-find-replace]', pb).onclick = function () { findState.q = fq.value; findState.r = fr.value; replaceOne(pb); };
             $('[data-find-all]', pb).onclick = function () { findState.q = fq.value; findState.r = fr.value; replaceAll(pb); };
             $('[data-find-close]', pb).onclick = function () { UI.closeSheet(); };
+            const g = $('[data-find-global]', pb);
+            if (g) g.onclick = function () { UI.closeSheet(); openGlobalSearch(fq.value); };
             fq.focus();
           }
         });
+    }
+    function openGlobalSearch(initial) {
+      if (typeof opt.getFiles !== 'function') return;
+      UI.sheet('<div class="sheet-hd">同站点全局查找</div>' +
+        '<input class="input" data-gq placeholder="查找内容 / 文件名" value="' + esc(initial || '') + '">' +
+        '<label class="ed-cat"><input type="checkbox" data-g-global checked><span>同站点全部文件</span><small>global</small></label>' +
+        '<div class="btn-row"><select class="input" data-g-target style="flex:1"><option value="content">文件内容</option><option value="name">文件名</option></select>' +
+        '<select class="input" data-g-mode style="flex:1"><option value="fuzzy">模糊匹配</option><option value="exact">全匹配</option><option value="regex">正则匹配</option></select></div>' +
+        '<div class="ed-search-results" data-gres><div class="st-note">输入后自动搜索；点结果跳转。</div></div>' +
+        '<div class="btn-row"><button class="btn ghost" data-gclose>关闭</button></div>', {
+          onOpen: function (pb) {
+            const q = $('[data-gq]', pb), g = $('[data-g-global]', pb);
+            const target = $('[data-g-target]', pb), mode = $('[data-g-mode]', pb);
+            const res = $('[data-gres]', pb);
+            let timer = 0;
+            function run() {
+              const query = String(q.value || '');
+              if (!query) { res.innerHTML = '<div class="st-note">输入后自动搜索；点结果跳转。</div>'; return; }
+              let all = opt.getFiles() || {};
+              let names = Object.keys(all);
+              if (!g.checked) names = names.filter(function (n) { return n === filename; });
+              if (target.value === 'name') {
+                const hits = names.filter(function (n) { return matchText(n, query, mode.value); });
+                res.innerHTML = '<div class="st-note">文件名匹配 ' + hits.length + ' 个</div>' + hits.map(function (n) {
+                  return '<div class="ed-g-hit" data-gfile="' + esc(n) + '" data-gstart="0"><b>' + esc(n) + '</b><small>文件名</small></div>';
+                }).join('');
+              } else {
+                let out = [], total = 0;
+                names.forEach(function (n) {
+                  const text = String(all[n] || '');
+                  const hits = findHits(text, query, mode.value);
+                  total += hits.length;
+                  hits.slice(0, 40).forEach(function (h) {
+                    const line = text.slice(0, h.start).split('\n').length;
+                    const lineText = text.slice(text.lastIndexOf('\n', h.start - 1) + 1, text.indexOf('\n', h.start) < 0 ? text.length : text.indexOf('\n', h.start)).trim();
+                    out.push('<div class="ed-g-hit" data-gfile="' + esc(n) + '" data-gstart="' + h.start + '" data-glen="' + h.length + '"><b>' + esc(n) + ':' + line + '</b><small>' + esc(lineText.slice(0, 90) || '(空行)') + '</small></div>');
+                  });
+                });
+                res.innerHTML = '<div class="st-note">共 ' + total + ' 处' + (total > out.length ? '，显示前 ' + out.length + ' 处' : '') + '</div>' + (out.join('') || '<div class="st-note">没有匹配</div>');
+              }
+              $$('.ed-g-hit', res).forEach(function (row) {
+                row.onclick = function () {
+                  UI.closeSheet();
+                  if (opt.onOpenFile) opt.onOpenFile(row.dataset.gfile, Number(row.dataset.gstart || 0), Number(row.dataset.glen || 0));
+                };
+              });
+            }
+            q.oninput = function () { clearTimeout(timer); timer = setTimeout(run, 160); };
+            g.onchange = run; target.onchange = run; mode.onchange = run;
+            $('[data-gclose]', pb).onclick = function () { UI.closeSheet(); };
+            run(); q.focus();
+          }
+        });
+    }
+    function matchText(text, q, mode) {
+      if (!q) return false;
+      if (mode === 'regex') { try { return new RegExp(q).test(text); } catch (e) { return false; } }
+      if (mode === 'exact') return String(text).indexOf(q) >= 0;
+      return String(text).toLowerCase().indexOf(String(q).toLowerCase()) >= 0;
+    }
+    function findHits(text, q, mode) {
+      const out = [];
+      if (!q) return out;
+      if (mode === 'regex') {
+        let re;
+        try { re = new RegExp(q, 'g'); } catch (e) { return out; }
+        let m;
+        while ((m = re.exec(text)) && out.length < 200) {
+          if (m[0].length === 0) { re.lastIndex++; continue; }
+          out.push({ start: m.index, length: m[0].length });
+        }
+        return out;
+      }
+      const hay = mode === 'fuzzy' ? text.toLowerCase() : text;
+      const needle = mode === 'fuzzy' ? q.toLowerCase() : q;
+      let at = 0;
+      while (out.length < 200) {
+        const i = hay.indexOf(needle, at);
+        if (i < 0) break;
+        out.push({ start: i, length: q.length });
+        at = i + Math.max(1, q.length);
+      }
+      return out;
     }
     function openFormat() {
       UI.sheet('<div class="sheet-hd">整理与格式化</div>' +
@@ -360,6 +447,7 @@
       getValue: getValue,
       setValue: setValue,
       focus: function () { if (ta) ta.focus(); },
+      select: function (start, len) { if (!ta) return; ta.focus(); const a = Math.max(0, Math.min(ta.value.length, start || 0)); ta.setSelectionRange(a, Math.min(ta.value.length, a + (len || 0))); const line = ta.value.slice(0, a).split('\n').length; const lh = Math.max(16, Math.round(ta.scrollHeight / Math.max(1, ta.value.split('\n').length))); ta.scrollTop = Math.max(0, (line - 4) * lh); caret(); },
       setLang: setLang,
       destroy: function () { if (autoTimer) clearTimeout(autoTimer); try { if (ed && ed.destroy) ed.destroy(); } catch (e) { } root.remove(); },
       shell: true

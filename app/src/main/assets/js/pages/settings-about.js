@@ -1,9 +1,6 @@
 (function () {
   var VERSION = 'v' + ((window.App && App.info && App.info.version) || '0.0.0');
-  function copyText(txt, okMsg) {
-    try { navigator.clipboard.writeText(String(txt || '')); if (okMsg) UI.toast(okMsg); }
-    catch (e) { UI.toast('复制失败'); }
-  }
+  function copyText(txt, okMsg) { UI.copyText(txt, okMsg); }
   function engineInfo() {
     var ua = navigator.userAgent || '';
     var m = ua.match(/Chrome\/(\d+(?:\.\d+)*)/);

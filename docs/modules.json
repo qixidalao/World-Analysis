@@ -272,6 +272,10 @@
           "params": ""
         },
         {
+          "name": "copyText",
+          "params": "text, okMsg"
+        },
+        {
           "name": "toast",
           "params": "msg, ms = 1600"
         },

@@ -85,6 +85,14 @@
     function indentBlock(out) {
       selectionLines(function (x) { return x.split('\n').map(function (l) { return l ? (out ? l.replace(/^ {1,2}/, '') : '  ' + l) : l; }).join('\n'); });
     }
+    function jsonPretty() {
+      try { setAll(JSON.stringify(JSON.parse(getValue()), null, 2)); UI.toast('JSON 已美化'); }
+      catch (e) { UI.toast('JSON 语法错误：' + e.message); }
+    }
+    function formatLite() {
+      setAll(getValue().replace(/[ \t]+$/gm, '').replace(/\t/g, '  '));
+      UI.toast('已整理空白');
+    }
     function toggleComment() {
       if (!ta) return;
       selectionLines(function (block) {

@@ -687,6 +687,11 @@
       "methods": []
     },
     {
+      "id": "pages/settings-editor",
+      "file": "js/pages/settings-editor.js",
+      "methods": []
+    },
+    {
       "id": "pages/settings",
       "file": "js/pages/settings.js",
       "methods": []
@@ -815,8 +820,8 @@
     },
     {
       "page": "settings.editor",
-      "params": "root, params, st",
-      "file": "manual"
+      "params": "root",
+      "file": "js/pages/settings-editor.js"
     },
     {
       "page": "settings.net",

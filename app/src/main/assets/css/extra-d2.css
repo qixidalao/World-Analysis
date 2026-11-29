@@ -286,7 +286,7 @@
 
 /* Editor 2.0: actionbar + find + command bottom, mobile-first */
 .code-overlay{background:var(--bg)}
-.code-actionbar{flex:0 0 auto;display:flex;align-items:center;gap:4px;height:48px;padding:0 6px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--surface) 92%,transparent);overflow-x:auto;scrollbar-width:none}
+.code-actionbar{flex:0 0 auto;display:flex;align-items:center;flex-wrap:wrap;row-gap:4px;gap:4px;min-height:48px;height:auto;padding:4px 6px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--surface) 92%,transparent);overflow:visible}
 .code-actionbar::-webkit-scrollbar{display:none}
 .code-actionbar .ed-file{display:flex;align-items:center;gap:4px;min-width:0;max-width:98px;padding:0 4px;flex:0 1 auto;color:var(--txt2);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .code-actionbar .ed-file span{color:var(--accent)}
@@ -404,3 +404,11 @@ body.code-editor-open #sheet{z-index:1400}
   .code-actionbar .ed-lang{height:31px;padding:0 5px;font-size:10px}
   .ed-filetab{max-width:38vw}
 }
+
+.ed-symwrap{display:flex;align-items:stretch;width:100%;min-width:0;gap:2px}
+.ed-symwrap .ed-symbols{flex:1 1 auto;min-width:0}
+.ed-scroll{flex:0 0 24px;border:0;border-radius:7px;background:color-mix(in srgb,var(--surface2) 80%,transparent);color:var(--txt2);font:16px/1 var(--sans);cursor:pointer;padding:0}
+.ed-scroll:disabled{opacity:.25}
+.ed-scroll:active{color:var(--accent)}
+
+@media (max-width:719px){.code-actionbar{height:auto;min-height:44px}}

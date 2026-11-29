@@ -30,6 +30,7 @@
     "js/pages/settings-play.js",
     "js/pages/settings-network.js",
     "js/pages/settings-ui.js",
+    "js/pages/settings-main.js",
     "js/boot.js"
   ],
   "dependencies": {
@@ -818,6 +819,11 @@
       "methods": []
     },
     {
+      "id": "pages/settings-main",
+      "file": "js/pages/settings-main.js",
+      "methods": []
+    },
+    {
       "id": "pages/settings-network",
       "file": "js/pages/settings-network.js",
       "methods": []
@@ -951,8 +957,8 @@
     },
     {
       "page": "settings",
-      "params": "root, params, st",
-      "file": "manual"
+      "params": "root",
+      "file": "js/pages/settings-main.js"
     },
     {
       "page": "settings.about",

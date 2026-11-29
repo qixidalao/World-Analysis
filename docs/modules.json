@@ -27,6 +27,7 @@
     "js/pages/settings.js",
     "js/pages/settings-about.js",
     "js/pages/settings-editor.js",
+    "js/pages/settings-play.js",
     "js/boot.js"
   ],
   "dependencies": {
@@ -811,6 +812,11 @@
       "methods": []
     },
     {
+      "id": "pages/settings-play",
+      "file": "js/pages/settings-play.js",
+      "methods": []
+    },
+    {
       "id": "pages/settings",
       "file": "js/pages/settings.js",
       "methods": []
@@ -954,8 +960,8 @@
     },
     {
       "page": "settings.play",
-      "params": "root, params, st",
-      "file": "manual"
+      "params": "root",
+      "file": "js/pages/settings-play.js"
     },
     {
       "page": "settings.py",

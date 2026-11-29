@@ -365,12 +365,16 @@ App.pages['module'] = function (root, params) {
   function bind() {
     var search = $('#msSearch', body);
     if (search) {
+      var searchTimer = 0;
       search.oninput = function () {
         q = search.value;
         var pos = search.selectionStart;
-        render();
-        var s2 = $('#msSearch', body);
-        if (s2) { s2.focus(); try { s2.setSelectionRange(pos, pos); } catch (e) { } }
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(function () {
+          render();
+          var s2 = $('#msSearch', body);
+          if (s2) { s2.focus(); try { s2.setSelectionRange(pos, pos); } catch (e) { } }
+        }, 120);
       };
     }
     $$('[data-cat]', body).forEach(function (b) {

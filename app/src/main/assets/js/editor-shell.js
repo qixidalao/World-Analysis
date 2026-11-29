@@ -458,6 +458,30 @@ function toggleComment() {
         symbols.scrollLeft += e.deltaY;
         e.preventDefault();
       }, { passive: false });
+      if (symbols) {
+        let down = null, dragged = false;
+        symbols.addEventListener('pointerdown', function (e) {
+          if (e.pointerType === 'mouse') return;
+          down = { x: e.clientX, left: symbols.scrollLeft };
+          dragged = false;
+          try { symbols.setPointerCapture(e.pointerId); } catch (err) { }
+        });
+        symbols.addEventListener('pointermove', function (e) {
+          if (!down) return;
+          const dx = e.clientX - down.x;
+          if (Math.abs(dx) > 3) dragged = true;
+          if (dragged) {
+            symbols.scrollLeft = down.left - dx;
+            e.preventDefault();
+          }
+        });
+        const end = function () { down = null; setTimeout(function () { dragged = false; }, 30); };
+        symbols.addEventListener('pointerup', end);
+        symbols.addEventListener('pointercancel', end);
+        symbols.addEventListener('click', function (e) {
+          if (dragged) { e.preventDefault(); e.stopPropagation(); }
+        }, true);
+      }
       const c = $('[data-e=customize]', bottom); if (c) c.onclick = openBottomCustomize;
       caret();
     }

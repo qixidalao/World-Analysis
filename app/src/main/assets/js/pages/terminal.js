@@ -2125,26 +2125,7 @@ App.pages['terminal'] = function (root, params, st) {
   }
 
   /* ---------------- 长按输出行菜单 / 双击打开常用命令 ---------------- */
-  function copyText(txt) {
-    var text = String(txt == null ? '' : txt);
-    var ok = function () { UI.toast('已复制') };
-    var fallback = function () {
-      try {
-        var t = document.createElement('textarea');
-        t.value = text; t.setAttribute('readonly', 'readonly');
-        t.style.position = 'fixed'; t.style.left = '-9999px'; t.style.top = '0'; t.style.opacity = '0';
-        document.body.appendChild(t);
-        t.select(); t.setSelectionRange(0, text.length);
-        var r = document.execCommand('copy');
-        document.body.removeChild(t);
-        if (r) { ok(); return }
-      } catch (e) { }
-      UI.toast('复制失败');
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(ok, fallback);
-    } else fallback();
-  }
+  function copyText(txt) { UI.copyText(txt); }
   (function bindGestures() {
     var timer = null, sx = 0, sy = 0, lpAt = 0;
     var cancel = function () { clearTimeout(timer); timer = null };

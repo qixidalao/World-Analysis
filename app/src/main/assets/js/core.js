@@ -480,7 +480,7 @@ const UI = {
   closeDialog() { $('#dialog').classList.remove('on') },
 
   _tt: null,
-  copyText(text, okMsg) {
+  copyText(text, okMsg, failMsg) {
     const txt = String(text == null ? '' : text);
     const done = () => UI.toast(okMsg || '已复制');
     const fallback = () => {
@@ -888,7 +888,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '1.10.76', versionCode: 132, packageName: 'com.rou.parser' };
+App.info = { version: '1.10.77', versionCode: 133, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

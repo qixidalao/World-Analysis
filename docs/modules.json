@@ -285,7 +285,7 @@
         },
         {
           "name": "copyText",
-          "params": "text, okMsg"
+          "params": "text, okMsg, failMsg"
         },
         {
           "name": "toast",

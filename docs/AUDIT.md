@@ -102,3 +102,11 @@ https://github.com/qixidalao/World-Analysis/releases/tag/v1.10.42
 # 文档站
 https://qixidalao.github.io/World-Analysis/
 ```
+
+## 7. 编码
+
+- 已扫描仓库、Android assets、插件目录的 `.md/.js/.html/.css/.xml/.json/.yml/.ps1/.py` 文本；
+- 没有 UTF-8 解码失败，也没有 `U+FFFD` 替换字符；
+- `.editorconfig` 固定 `charset = utf-8`；
+- PowerShell 审计脚本保存为 UTF-8 BOM，并显式 `Get-Content -Encoding UTF8`；
+- 终端里看到的乱码是 Windows 控制台代码页显示问题，不是项目文件内容。

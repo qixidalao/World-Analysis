@@ -33,6 +33,7 @@
     "js/pages/settings-main.js",
     "js/pages/settings-site.js",
     "js/pages/settings-logs.js",
+    "js/pages/settings-packs.js",
     "js/boot.js"
   ],
   "dependencies": {
@@ -836,6 +837,11 @@
       "methods": []
     },
     {
+      "id": "pages/settings-packs",
+      "file": "js/pages/settings-packs.js",
+      "methods": []
+    },
+    {
       "id": "pages/settings-play",
       "file": "js/pages/settings-play.js",
       "methods": []
@@ -989,8 +995,8 @@
     },
     {
       "page": "settings.packs",
-      "params": "root, params, st",
-      "file": "manual"
+      "params": "root",
+      "file": "js/pages/settings-packs.js"
     },
     {
       "page": "settings.play",

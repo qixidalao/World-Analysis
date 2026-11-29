@@ -791,6 +791,23 @@
           lang: lang,
           filename: activeFile,
           draftKey: 'script-' + id + '-' + activeFile,
+          getFiles: function () {
+            var out = {};
+            Object.keys(files).forEach(function (n) { out[n] = files[n] || ''; });
+            if (ceShell) out[activeFile] = ceShell.getValue();
+            return out;
+          },
+          onOpenFile: function (name, start, len) {
+            if (!Object.prototype.hasOwnProperty.call(files, name)) return;
+            if (ceShell) files[activeFile] = ceShell.getValue();
+            if (name !== activeFile) {
+              activeFile = name;
+              src = files[name] || '';
+              renderStrip();
+              renderMode();
+            }
+            setTimeout(function () { if (ceShell) ceShell.select(start || 0, len || 0); }, 80);
+          },
           onChange: function () {
             src = ceShell.getValue();
             files[activeFile] = src;

@@ -64,6 +64,18 @@ Get-ChildItem (Join-Path $repo 'docs'), (Join-Path $repo 'README.md') -Recurse -
     }
   }
 if ($broken.Count -eq 0) { Ok 'local.links' 'all targets exist' } else { Bad 'local.links' ($broken -join '; ') }
+# UTF-8 integrity: no replacement characters in project text.
+$replacement = [char]0xFFFD
+$encBad = @()
+Get-ChildItem (Join-Path $repo 'app/src/main'), (Join-Path $repo 'docs'), (Join-Path $repo 'README.md'), (Join-Path $repo 'scripts') -Recurse -File -ErrorAction SilentlyContinue |
+  Where-Object { $_.Extension -in '.js', '.html', '.md', '.xml', '.css', '.yml', '.ps1' } |
+  ForEach-Object {
+    $txt = Get-Content $_.FullName -Raw -Encoding UTF8
+    if ($txt.Contains($replacement)) { $encBad += $_.FullName.Replace($repo + '\','') }
+  }
+if ($encBad.Count -eq 0) { Ok 'encoding.utf8' 'no replacement characters' } else { Bad 'encoding.utf8' ($encBad -join ', ') }
+
+
 
 Write-Host ''
 if ($fail.Count -gt 0) {

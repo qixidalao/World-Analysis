@@ -800,6 +800,7 @@ const UI = {
     opt = opt || {};
     const ov = document.createElement('div');
     ov.className = 'code-overlay';
+    document.body.classList.add('code-editor-open');
     let wide = false;
     try {
       if (window.Native && Native.termInfo) {
@@ -812,6 +813,7 @@ const UI = {
     function close() {
       if (shell) { try { shell.destroy(); } catch (e) { } shell = null; }
       ov.remove();
+      document.body.classList.remove('code-editor-open');
       window.__codeOverlayBack = null;
     }
     if (wide) {
@@ -855,7 +857,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '1.10.45', versionCode: 101, packageName: 'com.rou.parser' };
+App.info = { version: '1.10.46', versionCode: 102, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

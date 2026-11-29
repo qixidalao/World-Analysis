@@ -343,3 +343,6 @@
 .editor-shell-host{flex:1 1 auto;min-height:0;overflow:hidden}
 .d1-holder .editor-shell{height:100%}
 .d1-holder .editor-shell-host{min-height:180px}
+
+/* sheets opened from the full-screen editor must sit above the editor overlay */
+body.code-editor-open #sheet{z-index:1400}

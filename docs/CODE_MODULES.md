@@ -40,6 +40,27 @@ Python
 | `editor-shell` | `js/editor-shell.js` | 工具栏、查找、格式化、自动保存、底部栏 | `EditorShell` |
 | `plugins` | `js/plugins.js` | 扩展包 manifest、贡献点、卸载清理 | `Packs` |
 | `boot` | `js/boot.js` | 启动、返回键、横屏、生命周期 | `window.__back` |
+| `home-render` | `js/pages/home-render.js` | 首页渲染、站点卡片、继续观看、公告、长按菜单 | `HomeRender.render()` |
+| `home-bg` | `js/pages/home-bg.js` | 首页背景、图片压缩、在线缓存 | `HomeBg.apply/open` |
+| `home-customize` | `js/pages/home-customize.js` | 首页自定义浮层、模块排序、预设 | `HomeCustomize()` |
+| `scripts-utils` | `js/pages/scripts-utils.js` | 脚本页公共工具、规则预览、UA 预设 | 全局函数 |
+| `scripts-list` | `js/pages/scripts-list.js` | 脚本列表/导入/新建入口 | `renderScripts()` |
+| `script-edit` | `js/pages/script-edit.js` | 脚本编辑、规则表单、测试、保存 | `renderScriptEdit()` |
+| `script-detail` | `js/pages/script-detail.js` | 脚本详情、类型、导出、入口 | `renderScriptDetail()` |
+| `newscript` | `js/pages/newscript.js` | 三步新建脚本向导 | `renderNewScript()` |
+| `packdocs` | `js/pages/packdocs.js` | 文档中心、远程 MD 查看 | `App.pages.packdocs` |
+| `settings-kit` | `js/pages/settings-kit.js` | 设置共享控件、绑定、常量 | `window.SettingsKit` |
+| `settings-main` | `js/pages/settings-main.js` | 设置入口 | `App.pages.settings` |
+| `settings-site` | `js/pages/settings-site.js` | 站点与脚本设置 | `App.pages['settings.site']` |
+| `settings-logs` | `js/pages/settings-logs.js` | 日志查看/筛选/复制 | `App.pages.logs` |
+| `settings-packs` | `js/pages/settings-packs.js` | 扩展包 | `App.pages['settings.packs']` |
+| `settings-py` | `js/pages/settings-py.js` | Python 设置 | `App.pages['settings.py']` |
+| `settings-storage` | `js/pages/settings-storage.js` | 存储占用/清理/导出 | `App.pages['settings.storage']` |
+| `settings-ui` | `js/pages/settings-ui.js` | 外观与语法配色入口 | `App.pages['settings.ui']` |
+| `settings-network` | `js/pages/settings-network.js` | 网络/DoH/代理 | `App.pages['settings.net']` |
+| `settings-play` | `js/pages/settings-play.js` | 播放设置 | `App.pages['settings.play']` |
+| `settings-editor` | `js/pages/settings-editor.js` | 编辑器设置 | `App.pages['settings.editor']` |
+| `settings-about` | `js/pages/settings-about.js` | 关于/许可证/更新 | `App.pages['settings.about']` |
 | `home-presets` | `js/home-presets.js` | 二次元区块预设数据 | `HOME_PRESETS` |
 
 ## 依赖与审计
@@ -244,7 +265,7 @@ App.tabs['home'] = function (root) { ... };
 
 - `scripts.js` 仍偏大，下一步拆 `script-editor-page`、`rule-editor`、`wizard`；
 - `settings.js` 拆 `settings-editor`、`settings-ui`、`settings-network`；
-- `home.js` 拆 `home-render`、`home-customize`、`home-presets`；
+- `home.js` 已只保留 Tab 注册/自定义入口；`home-render`、`home-customize`、`home-bg` 已独立；
 - 页面与 `App` 的隐式全局依赖逐步改为显式注入；
 - 做一次全仓库未引用函数/类扫描。
 

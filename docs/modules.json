@@ -28,6 +28,7 @@
     "js/pages/settings-about.js",
     "js/pages/settings-editor.js",
     "js/pages/settings-play.js",
+    "js/pages/settings-network.js",
     "js/boot.js"
   ],
   "dependencies": {
@@ -812,6 +813,11 @@
       "methods": []
     },
     {
+      "id": "pages/settings-network",
+      "file": "js/pages/settings-network.js",
+      "methods": []
+    },
+    {
       "id": "pages/settings-play",
       "file": "js/pages/settings-play.js",
       "methods": []
@@ -950,8 +956,8 @@
     },
     {
       "page": "settings.net",
-      "params": "root, params, st",
-      "file": "manual"
+      "params": "root",
+      "file": "js/pages/settings-network.js"
     },
     {
       "page": "settings.packs",

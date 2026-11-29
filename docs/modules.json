@@ -24,6 +24,7 @@
     "js/pages/scripts-utils.js",
     "js/pages/scripts.js",
     "js/pages/script-detail.js",
+    "js/pages/newscript.js",
     "js/pages/modules.js",
     "js/pages/terminal.js",
     "js/pages/settings.js",
@@ -802,6 +803,11 @@
       "methods": []
     },
     {
+      "id": "pages/newscript",
+      "file": "js/pages/newscript.js",
+      "methods": []
+    },
+    {
       "id": "pages/packdocs",
       "file": "js/pages/packdocs.js",
       "methods": []
@@ -971,7 +977,7 @@
     {
       "page": "newscript",
       "params": "root, params",
-      "file": "js/pages/scripts.js"
+      "file": "js/pages/newscript.js"
     },
     {
       "page": "packdocs",

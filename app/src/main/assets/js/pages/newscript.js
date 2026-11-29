@@ -1,0 +1,1271 @@
+(function () {
+const EMOJIS = ['🔥', '📚', '🖼', '🎬', '📺', '🐍', '🎧', '📖', '🌐', '🎵', '⭐', '🧩'];
+const UAS = [
+    { label: '默认（跟随全局）', val: '' },
+    { label: 'Android Chrome', val: 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36' },
+    { label: 'iPhone Safari', val: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1' },
+    { label: '桌面 Chrome', val: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36' }
+  ];
+  function renderNewScript(root, params) {
+    ensureStyles();
+    root.innerHTML = '';
+
+    const W = {
+      step: 1,
+      type: 'rule',
+      name: '',
+      id: '',
+      idManual: false,
+      site: '',
+      icon: '🔥',
+      group: '',
+      uaPreset: '默认（跟随全局）',
+      uaCustom: '',
+      referer: '',
+      enc: 'utf-8',
+      rule: emptyRule(),
+      code: '',
+      result: null
+    };
+    let killed = false;
+    let lastStep = 0;
+    let wizEd = null;
+    let wizShell = null;
+
+    const page = document.createElement('div');
+    page.className = 'd1-wizpage';
+    root.appendChild(page);
+    const bar = UI.topbar({ title: '新建脚本' });
+    page.appendChild(bar);
+    const scroll = document.createElement('div');
+    scroll.className = 'd1-wizbody';
+    page.appendChild(scroll);
+    const foot = document.createElement('div');
+    foot.className = 'd1-stepbar';
+    page.appendChild(foot);
+
+    function setTitle() {
+      const t = $('.tt', bar);
+      if (!t) return;
+      const stepTxt = W.step === 1 ? '选择类型' : (W.step === 2 ? '基本信息' :
+        (W.type === 'rule' ? '规则' : (W.type === 'js' ? 'JavaScript' : 'Python')));
+      t.innerHTML = esc(W.step === 1 ? '新建脚本' : '新建 · ' + W.step + '/3') + '<small>' + esc(stepTxt) + '</small>';
+    }
+
+    function field(key, label, value, ph, mono) {
+      return '<div class="d1-field"><div class="lb">' + label + '</div>' +
+        '<input data-f="' + key + '" class="' + (mono ? 'mono' : '') + '" value="' + esc(value) +
+        '" placeholder="' + esc(ph) + '" spellcheck="false" autocomplete="off" autocapitalize="off"></div>';
+    }
+
+    /* ---------- ID 规则 ---------- */
+    function idTaken(v) {
+      if (!v) return false;
+      if (DB.site(v)) return true;
+      return Object.prototype.hasOwnProperty.call(Engine.builtin, v);
+    }
+    function idError(v) {
+      const v2 = String(v || '').trim();
+      if (!v2) return '请填写 ID';
+      if (!/^[a-z][a-z0-9_]{2,31}$/.test(v2)) return 'ID 需字母开头，3–32 位小写字母/数字/下划线';
+      if (idTaken(v2)) return 'ID 已存在，请换一个';
+      return '';
+    }
+    function slugBase(name) {
+      let s = String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 24);
+      if (!s) s = 'site';
+      if (!/^[a-z]/.test(s)) s = 's' + s;
+      if (s.length < 3) s = (s + '_site').slice(0, 32);
+      return s.replace(/_+$/, '') || 'site';
+    }
+    function makeId(name) {
+      const base = slugBase(name);
+      if (!idError(base)) return base;
+      for (let n = 2; n < 100; n++) {
+        const id = base.slice(0, 29) + '_' + n;
+        if (!idError(id)) return id;
+      }
+      return base;
+    }
+
+    /* ---------- 第 1 步：类型 ---------- */
+    function renderStep1() {
+      const types = [
+        ['rule', '📋', '硬解规则', '填选择器即可，不用写代码（默认）'],
+        ['js', '📜', 'JavaScript', '写解析函数，需要会 JS'],
+        ['py', '🐍', 'Python', (window.Py && Py.available()) ? ('内置 CPython ' + (Py.versionText() || '') + '，可执行') : '当前包未内置 Python'],
+        ['import', '⤓', '导入现成脚本', 'URL / 剪贴板 / 文件，兼容海阔规则 JSON']
+      ];
+      let h = '<div class="d1-note">三步新建：① 类型 → ② 基本信息 → ③ 规则/代码 → 保存并启用。</div>';
+      h += '<div class="d1-types">';
+      for (let i = 0; i < types.length; i++) {
+        const t = types[i];
+        h += '<div class="d1-type' + (t[0] !== 'import' && W.type === t[0] ? ' on' : '') + '" data-type="' + t[0] + '">' +
+          '<div class="d1-type-i">' + t[1] + '</div>' +
+          '<div class="d1-type-body"><div class="d1-type-n">' + t[2] + '</div>' +
+          '<div class="d1-type-d">' + t[3] + '</div></div></div>';
+      }
+      h += '</div>';
+      h += '<div class="d1-note">硬解规则 90% 的站点够用；JS 适合需要逻辑判断的站点；' +
+        'Python 使用内置 CPython（支持 pip 装包）。导入兼容海阔视界 JSON（含 name/site/list）。</div>';
+      scroll.innerHTML = h;
+      $$('[data-type]', scroll).forEach(function (el) {
+        el.onclick = function () {
+          const t = el.dataset.type;
+          if (t === 'import') { openImportSheet(); return }
+          const changed = W.type !== t;
+          W.type = t;
+          if (changed && t === 'js') W.code = Engine.template('js');
+          if (changed && t === 'py') W.code = Engine.template('py');
+          W.step = 2;
+          render();
+        };
+      });
+    }
+
+    /* ---------- 第 2 步：基本信息 ---------- */
+    function renderStep2() {
+      const ie = idError(W.id);
+      let h = '<div class="d1-note">ID 建后不可改；只能小写字母、数字、下划线，3–32 位，首位必须是字母。</div>';
+      h += '<div class="rows">' +
+        field('name', '名称 <b class="d1-req">*</b>', W.name, '必填，如 示例站点', false) +
+        field('id', 'ID', W.id, 'demo_site', true) +
+        '</div>' +
+        '<div class="d1-hint" id="idHint"' + (ie ? '' : ' style="display:none"') + '>' + esc(ie) + '</div>';
+      h += '<div class="rows">' + field('site', '站点地址 <b class="d1-req">*</b>', W.site, 'https://example.com', true) + '</div>';
+      h += '<div class="rows"><div class="grp">图标</div><div class="d1-emoji">';
+      for (let i = 0; i < EMOJIS.length; i++) {
+        h += '<b data-e="' + EMOJIS[i] + '" class="' + (W.icon === EMOJIS[i] ? 'on' : '') + '">' + EMOJIS[i] + '</b>';
+      }
+      h += '</div></div>';
+      h += '<div class="rows"><div class="grp">分组</div>' + field('group', '分组', W.group, '影视 / 漫画 / 图站', false) + '</div>';
+      h += '<div class="rows"><div class="grp">请求头</div>' +
+        '<div class="d1-field"><div class="lb">User-Agent</div><div class="d1-select" id="uaSel">' + esc(W.uaPreset) + '<span>›</span></div></div>' +
+        (W.uaPreset === '自定义' ? field('uaCustom', 'UA 值', W.uaCustom, 'Mozilla/5.0 …', true) : '') +
+        field('referer', 'Referer', W.referer, '留空 = 同站点', true) +
+        '<div class="d1-field"><div class="lb">编码</div><div class="seg"><b data-enc="utf-8" class="' + (W.enc === 'utf-8' ? 'on' : '') + '">UTF-8</b>' +
+        '<b data-enc="gbk" class="' + (W.enc === 'gbk' ? 'on' : '') + '">GBK</b></div></div>' +
+        '</div>';
+      h += '<div class="d1-note">UA / Referer 会写入站点配置并在请求时带上；编码当前只记录，GBK 解码转换尚未实现。</div>';
+      scroll.innerHTML = h;
+      bindStep2();
+    }
+
+    function bindStep2() {
+      $$('input[data-f]', scroll).forEach(function (el) {
+        const key = el.dataset.f;
+        el.addEventListener('input', function () {
+          W[key] = el.value;
+          if (key === 'name' && !W.idManual) {
+            W.id = makeId(el.value);
+            const idEl = $('input[data-f="id"]', scroll);
+            if (idEl) idEl.value = W.id;
+          }
+          if (key === 'id') W.idManual = true;
+          if (key === 'id' || key === 'name') {
+            const hint = $('#idHint', scroll);
+            const e = idError(W.id);
+            if (hint) {
+              hint.textContent = e;
+              hint.style.display = e ? 'block' : 'none';
+            }
+          }
+        });
+      });
+      $$('[data-e]', scroll).forEach(function (el) {
+        el.onclick = function () {
+          W.icon = el.dataset.e;
+          $$('[data-e]', scroll).forEach(function (x) { x.classList.toggle('on', x === el) });
+        };
+      });
+      const uaSel = $('#uaSel', scroll);
+      if (uaSel) uaSel.onclick = openUASheet;
+      $$('[data-enc]', scroll).forEach(function (el) {
+        el.onclick = function () {
+          W.enc = el.dataset.enc;
+          $$('[data-enc]', scroll).forEach(function (x) { x.classList.toggle('on', x === el) });
+        };
+      });
+    }
+
+    function openUASheet() {
+      let h = '<div class="d1-sheet-h">User-Agent</div><div class="rows">';
+      for (let i = 0; i < UAS.length; i++) {
+        const u = UAS[i];
+        h += '<div class="row tap" data-ua="' + i + '"><div class="t"><div class="nm">' + esc(u.label) + '</div>' +
+          (u.val ? '<div class="ds mono">' + esc(shorten(u.val, 70)) + '</div>' : '<div class="ds">不覆盖全局 UA</div>') +
+          '</div><div class="v">' + (W.uaPreset === u.label ? '✓' : '') + '</div></div>';
+      }
+      h += '<div class="row tap" data-ua="custom"><div class="t"><div class="nm">自定义…</div>' +
+        '<div class="ds">手动输入 UA 字符串</div></div><div class="arw">›</div></div></div>';
+      UI.sheet(h, {
+        onOpen: function (pb) {
+          $$('[data-ua]', pb).forEach(function (el) {
+            el.onclick = function () {
+              const k = el.dataset.ua;
+              UI.closeSheet();
+              W.uaPreset = k === 'custom' ? '自定义' : UAS[parseInt(k, 10)].label;
+              render();
+            };
+          });
+        }
+      });
+    }
+
+    function openCodeDraft() {
+      const id = W.id || makeId(W.name);
+      W.id = id;
+      const draftSite = {
+        id: id, name: W.name, site: normSite(W.site), icon: W.icon || '🌐',
+        group: String(W.group || '').trim(), type: W.type, enabled: false,
+        script: W.code || Engine.template(W.type), encoding: W.enc
+      };
+      W.step = 2;                 // 返回时回到“基本信息”，不是退出
+      App.go('scriptEdit', { id: id, draftSite: draftSite });
+    }
+
+    function nextFromBasic() {
+      const name = String(W.name || '').trim();
+      W.name = name;
+      if (!name) {
+        UI.toast('名称必填');
+        const el = $('input[data-f="name"]', scroll);
+        if (el) el.focus();
+        return;
+      }
+      if (!normSite(W.site)) {
+        UI.toast('站点地址需 http(s)');
+        const el = $('input[data-f="site"]', scroll);
+        if (el) el.focus();
+        return;
+      }
+      if (!W.id) W.id = makeId(name);
+      const e = idError(W.id);
+      if (e) {
+        UI.toast('ID 需修改');
+        const hint = $('#idHint', scroll);
+        if (hint) {
+          hint.textContent = e;
+          hint.style.display = 'block';
+        }
+        return;
+      }
+      if (W.type === 'js' || W.type === 'py') {
+        openCodeDraft();
+        return;
+      }
+      W.step = 3;
+      render();
+    }
+
+    /* ---------- 第 3 步：规则 / 代码 ---------- */
+    const RULE_FIELDS = [
+      ['list.container', '列表容器', '可留空（用「每一项」即可）'],
+      ['list.item', '每一集', 'li'],
+      ['list.title', '标题', 'h3'],
+      ['list.pic', '封面', 'img'],
+      ['list.url', '链接', 'a']
+    ];
+    const RULE_FIELDS2 = [
+      ['detail.title', '详情标题', 'h1'],
+      ['detail.playRe', '播放正则', 'm3u8\\?url=([^&]+)'],
+      ['search.template', '搜索模板', 'https://example.com/search?q=**'],
+      ['page.param', '分页参数', 'page']
+    ];
+
+    function ruleSources() { try { return DB._get('ruleSources', []) || []; } catch (e) { return []; } }
+    function ruleCache() { try { return DB._get('ruleCache', {}) || {}; } catch (e) { return {}; } }
+
+    function openRuleTemplates() {
+      const presets = [
+        { n: '通用列表', d: 'li + h3 + a + img，适合大多数列表页', l: { item: 'li', title: 'h3', url: 'a', pic: 'img' } },
+        { n: 'WordPress 博客', d: 'article + h2 + a + img', l: { item: 'article', title: 'h2', url: 'a', pic: 'img' } },
+        { n: 'Discuz 论坛', d: '主题表格 + a.xst', l: { item: 'tbody[id^="normalthread_"]', title: 'a.xst', url: 'a.xst', pic: 'img' } },
+        { n: '静态博客', d: '.post + h2 + a', l: { item: '.post', title: 'h2', url: 'a', pic: 'img' } },
+        { n: '视频卡片', d: '.item + .title + a + img', l: { item: '.item', title: '.title', url: 'a', pic: 'img' } }
+      ];
+      try {
+        if (window.Packs && Packs.parserTemplates) Packs.parserTemplates().forEach(function (t) {
+          presets.push({ n: t.name, d: t.desc || ('来自扩展包 ' + t.pack), l: (t.rule && t.rule.list) || {}, rule: t.rule });
+        });
+      } catch (e) { }
+      var cache = ruleCache();
+      ruleSources().forEach(function (src) {
+        var c = cache[src.url];
+        if (!c || !c.items) return;
+        c.items.forEach(function (t) {
+          if (t && t.rule && t.rule.list) presets.push({ n: (t.name || '在线模板'), d: (t.desc || '') + ' · ' + src.url, l: t.rule.list, rule: t.rule });
+        });
+      });
+      UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">规则模板</div>' +
+        '<div class="d1-note">先套模板，再按站点实际结构改选择器；保存后是本地 JSON。在线源只缓存模板，不执行远程代码。</div><div class="rows">' +
+        presets.map((p, i) => '<div class="row tap" data-tpl="' + i + '"><div class="t"><div class="nm">' + esc(p.n) +
+          '</div><div class="ds">' + esc(p.d) + '</div></div><div class="arw">＋</div></div>').join('') +
+        '</div><div class="rows"><div class="row tap" data-rulesrc><div class="t"><div class="nm">在线规则源</div>' +
+        '<div class="ds">管理订阅 URL · 已配置 ' + ruleSources().length + ' 个</div></div><div class="arw">›</div></div></div></div>', {
+        onOpen: function (pb) {
+          $$('[data-tpl]', pb).forEach(function (el) {
+            el.onclick = function () {
+              const p = presets[+el.dataset.tpl];
+              W.rule = p.rule ? Object.assign({}, p.rule) : Object.assign({}, W.rule || emptyRule());
+              W.rule.list = Object.assign({}, W.rule.list || {}, p.l);
+              UI.closeSheet();
+              renderStep3();
+              UI.toast('已套用：' + p.n);
+            };
+          });
+          var rs = $('[data-rulesrc]', pb);
+          if (rs) rs.onclick = function () { UI.closeSheet(); openRuleSources(); };
+        }
+      });
+    }
+
+    function openRuleSources() {
+      var list = ruleSources();
+      var cache = ruleCache();
+      var h = '<div class="d1-pad"><div class="d1-sheet-h">在线规则源</div>' +
+        '<div class="d1-note">JSON 格式：[{"name":"…","desc":"…","rule":{"list":{...}}}] 或 {"templates":[...]}。只取数据，不执行远程脚本。</div>';
+      if (list.length) {
+        h += '<div class="rows">' + list.map(function (s, i) {
+          var c = cache[s.url] || {};
+          return '<div class="row"><div class="t"><div class="nm mono lines2">' + esc(s.url) + '</div>' +
+            '<div class="ds">' + (c.items ? ('已缓存 ' + c.items.length + ' 个模板 · ' + (c.at ? new Date(c.at).toLocaleString() : '')) : '未拉取') + '</div></div>' +
+            '<div class="arw" data-src-refresh="' + i + '">⟳</div><div class="arw" data-src-del="' + i + '">🗑</div></div>';
+        }).join('') + '</div>';
+      } else {
+        h += '<div class="d1-note">还没有规则源。</div>';
+      }
+      h += '<div class="d1-pad"><input class="input" data-src-url placeholder="https://example.com/rules.json">' +
+        '<div class="d1-steprow"><button class="btn ghost" data-c>关闭</button><button class="btn pri" data-src-add>添加并拉取</button></div></div></div>';
+      UI.sheet(h, {
+        onOpen: function (pb) {
+          $('[data-c]', pb).onclick = function () { UI.closeSheet() };
+          $('[data-src-add]', pb).onclick = function () {
+            var u = String($('[data-src-url]', pb).value || '').trim();
+            if (!/^https?:\/\//i.test(u)) { UI.toast('请输入 http(s) URL'); return }
+            if (list.some(function (x) { return x.url === u; })) { UI.toast('已存在'); return }
+            list.push({ url: u, at: Date.now() });
+            DB._set('ruleSources', list);
+            fetchSource(u, function () { UI.closeSheet(); openRuleSources(); });
+          };
+          $$('[data-src-refresh]', pb).forEach(function (el) {
+            el.onclick = function () { var s = list[+el.dataset.srcRefresh]; if (s) fetchSource(s.url, function () { UI.closeSheet(); openRuleSources(); }); };
+          });
+          $$('[data-src-del]', pb).forEach(function (el) {
+            el.onclick = function () {
+              list.splice(+el.dataset.srcDel, 1);
+              DB._set('ruleSources', list);
+              UI.closeSheet(); openRuleSources();
+            };
+          });
+        }
+      });
+    }
+
+    var RULE_PUB = 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlBV+B3naHspDIwuG0nd7EkT+l6IAbB7I7Ovee/7fbN8TAb0uxUfZh/Px6ks32WtaEScEOGTMIPy3xKysCW5daCshAPlUM2gNQy+B/Cmcjrfubjm3koFK2erX1ZzaJUAK1G+H8uyCCvV9KSp9z40M6HjLf4y0FjIhxains0DzeZtEpAJZMmncmO1XvyoJsUu3YcNaiohTpl3RiPyWg6ftn2nxCWUiNfmkioSSFxvM84SnhuWK9JTijmJmdTzv0Lt/WNh3K4+CiJ0jKQNsnPXgRouMDJUuWIIPzLi4//+pfGHo8Mxz3aFN+MVNb90PrCOevAaz4+Y/7VgCuHkkSYyU+QIDAQAB';
+  function verifyRulePayload(payload, sig) {
+    try {
+      var bin = atob(RULE_PUB), buf = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      return crypto.subtle.importKey('spki', buf, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']).then(function (key) {
+        var sb = atob(sig), sbuf = new Uint8Array(sb.length);
+        for (var j = 0; j < sb.length; j++) sbuf[j] = sb.charCodeAt(j);
+        return crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, sbuf, new TextEncoder().encode(payload));
+      });
+    } catch (e) { return Promise.resolve(false); }
+  }
+
+  function fetchSource(url, done) {
+      UI.toast('正在拉取…');
+      Promise.resolve(Net.request('GET', url)).then(function (r) {
+        if (!r) { UI.toast('拉取失败：网络错误'); return; }
+        if (r.status && r.status >= 400) { UI.toast('拉取失败：HTTP ' + r.status); return; }
+        var txt = r.txt || r.text || '';
+        var obj;
+        try { obj = JSON.parse(txt); } catch (e) { UI.toast('不是合法 JSON'); return; }
+        function accept(srcObj, verified) {
+          var items = Array.isArray(srcObj) ? srcObj : (srcObj.templates || srcObj.rules || []);
+          if (!Array.isArray(items)) { UI.toast('缺少 templates/rules'); return; }
+          items = items.filter(function (t) { return t && t.rule && t.rule.list; });
+          if (!items.length) { UI.toast('没有可用模板（需要 rule.list）'); return; }
+          var c = ruleCache();
+          c[url] = { at: Date.now(), items: items, verified: !!verified };
+          DB._set('ruleCache', c);
+          UI.toast((verified ? '签名校验通过，' : '未签名源，') + '已缓存 ' + items.length + ' 个模板');
+          if (done) done();
+        }
+        if (obj && obj.sig) {
+          if (!obj.payload) { UI.toast('签名源缺少 payload'); return; }
+          verifyRulePayload(obj.payload, obj.sig).then(function (ok) {
+            if (!ok) { UI.toast('规则源签名无效，已拒绝'); return; }
+            var parsed;
+            try { parsed = JSON.parse(obj.payload); } catch (e) { UI.toast('签名 payload 不是 JSON'); return; }
+            accept(parsed, true);
+          });
+          return;
+        }
+        accept(obj, false);
+      }, function (e) { UI.toast('拉取失败：' + (e.message || e)); });
+    }
+
+    function openRuleImport() {
+      UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">导入规则 JSON</div>' +
+        '<div class="d1-note">粘贴规则 JSON（或海阔格式对象）：至少含 list.item 与 list.url。</div>' +
+        '<textarea class="input" rows="8" data-rule-json placeholder="{&quot;list&quot;:{...}}"></textarea>' +
+        '<div class="d1-steprow"><button class="btn ghost" data-c>取消</button><button class="btn pri" data-ok>导入</button></div></div>', {
+        onOpen: function (pb) {
+          $('[data-c]', pb).onclick = function () { UI.closeSheet() };
+          $('[data-ok]', pb).onclick = function () {
+            let obj;
+            try { obj = JSON.parse($('[data-rule-json]', pb).value || '{}') } catch (e) { UI.toast('JSON 解析失败'); return }
+            if (!obj || typeof obj !== 'object' || !obj.list) { UI.toast('规则缺少 list'); return }
+            W.rule = obj;
+            UI.closeSheet(); renderStep3(); UI.toast('规则已导入');
+          };
+        }
+      });
+    }
+
+    function renderRuleStep() {
+      let h = '<div class="d1-steprow" style="padding:0 var(--pad) var(--s2)">' +
+        '<button class="btn ghost" data-rule-tpl>规则模板</button>' +
+        '<button class="btn ghost" data-rule-import>导入规则 JSON</button></div>';
+      h += '<div class="d1-note">选择器用 CSS 语法；容器 + 每一项 决定列表，子选择器在每一项内部取值。</div>';
+      h += '<div class="rows"><div class="grp">列表规则</div>';
+      for (let i = 0; i < RULE_FIELDS.length; i++) {
+        h += field(RULE_FIELDS[i][0], RULE_FIELDS[i][1], getPath(W.rule, RULE_FIELDS[i][0]), RULE_FIELDS[i][2], true);
+      }
+      h += '</div>';
+      h += '<div class="d1-expr" id="expr">等价表达式：' + esc(exprOf(W.rule) || '（填完选择器后生成）') + '</div>';
+      h += '<div class="rows"><div class="grp">详情与搜索</div>';
+      for (let i = 0; i < RULE_FIELDS2.length; i++) {
+        h += field(RULE_FIELDS2[i][0], RULE_FIELDS2[i][1], getPath(W.rule, RULE_FIELDS2[i][0]), RULE_FIELDS2[i][2], true);
+      }
+      h += '</div>';
+      h += '<div id="testres">' + (W.result ? W.result.html : '') + '</div>';
+      h += '<div class="d1-note">规则执行器已接入（JS 端 DOMParser + CSS 选择器）：本页「自动识别 / 测试抓取」' +
+        '只用浏览器做前端预览，保存下来的是 JSON 规则源码。</div>';
+      scroll.innerHTML = h;
+      const tplBtn = $('[data-rule-tpl]', scroll);
+      if (tplBtn) tplBtn.onclick = openRuleTemplates;
+      const impBtn = $('[data-rule-import]', scroll);
+      if (impBtn) impBtn.onclick = openRuleImport;
+      $$('input[data-f]', scroll).forEach(function (el) {
+        const p = el.dataset.f;
+        el.addEventListener('input', function () {
+          setPath(W.rule, p, el.value);
+          const ex = $('#expr', scroll);
+          if (ex) ex.textContent = '等价表达式：' + (exprOf(W.rule) || '（填完选择器后生成）');
+        });
+      });
+    }
+
+    function renderCodeStep(kind) {
+      if (wizEd) { try { wizEd.destroy() } catch (e) { } wizEd = null; }
+      let h = '';
+      const pyOk = !!(window.Py && Py.available());
+      if (kind === 'js' || (kind === 'py' && pyOk)) {
+        h += '<div class="d1-note">' + (kind === 'py'
+          ? ('Python ' + (Py.versionText() || '已内置') + '：可编辑、语法检查、测试抓取、保存并启用。')
+          : 'JavaScript 脚本：必须提供 parse(url, html)，返回 docs/02 的结构。已预填模板。') + '</div>';
+        h += '<div class="wiz-ce" id="wizEd"></div>';
+        h += '<div id="testres">' + (W.result ? W.result.html : '') + '</div>';
+        h += '<div class="d1-note">保存前会做语法检查；「测试抓取」会真实抓取首页并执行当前脚本。</div>';
+      } else {
+        h += '<div class="d1-warn" style="margin:0 var(--pad) var(--s2)">当前安装包没有内置 Python（需要 with-python 包）：只能保存源码，不能执行或测试。</div>';
+        h += '<pre class="d1-codebox d1-codebox-pre">' + esc(W.code || Engine.template('py')) + '</pre>';
+        h += '<div class="d1-note">保存后作为 .py 源码入库；安装内置 Python 的包后即可执行。</div>';
+      }
+      scroll.innerHTML = h;
+      if (kind === 'js' || (kind === 'py' && pyOk)) {
+        const host = $('#wizEd', scroll);
+        if (!host) return;
+        if (window.EditorShell) {
+          if (wizShell) { try { wizShell.destroy(); } catch (e) { } }
+          wizShell = window.EditorShell(host, {
+            value: W.code,
+            lang: kind === 'py' ? 'py' : 'js',
+            filename: kind === 'py' ? 'main.py' : 'index.js',
+            draftKey: 'wizard-' + W.type,
+            onChange: function (v) { W.code = v; },
+            onAutoSave: function (v) { W.code = v; },
+            onSave: function () { saveNew(); }
+          });
+          wizEd = wizShell.editor;
+        } else if (window.CodeEditor) {
+          try {
+            wizEd = window.CodeEditor(host, {
+              value: W.code, lang: kind === 'py' ? 'py' : 'js',
+              onChange: function (v) { W.code = v }
+            });
+          } catch (e) { Log.err('向导编辑器初始化失败: ' + e.message) }
+        }
+      }
+    }
+
+    function renderStep3() {
+      if (W.type === 'rule') renderRuleStep();
+      else if (W.type === 'js') renderCodeStep('js');
+      else renderCodeStep('py');
+    }
+
+    /* ---------- 底部操作条 ---------- */
+    function renderFoot() {
+      if (W.step === 1) { foot.innerHTML = ''; return }
+      if (W.step === 2) {
+        foot.innerHTML = '<div class="d1-steprow"><button class="btn ghost back" data-prev>上一步</button>' +
+          '<button class="btn pri" data-next>下一步</button></div>';
+        $('[data-prev]', foot).onclick = function () { W.step = 1; render() };
+        $('[data-next]', foot).onclick = nextFromBasic;
+        return;
+      }
+      let h = '';
+      if (W.type !== 'py' || (window.Py && Py.available())) {
+        h += '<div class="d1-steprow">';
+        if (W.type === 'rule') h += '<button class="btn ghost" data-a="guess">✨ 自动识别</button>';
+        h += '<button class="btn ghost" data-a="test">▶ 测试抓取</button></div>';
+      }
+      h += '<div class="d1-steprow"><button class="btn ghost back" data-prev>上一步</button>' +
+        '<button class="btn pri" data-save>保存并启用</button></div>';
+      foot.innerHTML = h;
+      $('[data-prev]', foot).onclick = function () { W.step = 2; render() };
+      $('[data-save]', foot).onclick = saveNew;
+      const guess = $('[data-a="guess"]', foot);
+      if (guess) guess.onclick = autoGuess;
+      const test = $('[data-a="test"]', foot);
+      if (test) test.onclick = testFetch;
+    }
+
+    function render() {
+      const changed = lastStep !== W.step;
+      lastStep = W.step;
+      setTitle();
+      if (W.step === 1) renderStep1();
+      else if (W.step === 2) renderStep2();
+      else renderStep3();
+      renderFoot();
+      if (changed) scroll.scrollTop = 0;
+    }
+
+    /* ---------- 抓取 / 自动识别 / 测试 ---------- */
+    function wizHeaders() {
+      const h = {};
+      const ua = uaOfPreset(W.uaPreset, W.uaCustom);
+      if (ua) h['User-Agent'] = ua;
+      if (String(W.referer || '').trim()) h['Referer'] = String(W.referer).trim();
+      return h;
+    }
+    async function fetchPage(url) {
+      if (!url) throw new Error('站点地址为空');
+      if (navigator.onLine === false) throw new Error('网络不可用，请检查网络后重试');
+      let html;
+      try {
+        html = await Net.get(url, { headers: wizHeaders() });
+      } catch (e) {
+        throw new Error('抓取失败：' + (e && e.message ? e.message : e) +
+          '（无 Java 桥时浏览器受跨域限制；代理 / DoH 未配置也会失败）');
+      }
+      if (!html || !String(html).trim()) throw new Error('抓取失败：返回内容为空');
+      return html;
+    }
+    function setTest(html) {
+      W.result = { html: html };
+      const box = $('#testres', scroll);
+      if (box) box.innerHTML = html;
+    }
+    function testBox(title, inner) {
+      return '<div class="d1-test"><div class="d1-test-h">' + esc(title) + '</div>' +
+        '<div class="d1-test-b">' + inner + '</div></div>';
+    }
+    function hrefShape(href, base) {
+      const h = String(href || '').trim();
+      if (!h || h === '#' || /^(javascript|mailto|tel):/i.test(h)) return '';
+      let u;
+      try { u = new URL(h, base) } catch (e) { return '' }
+      let baseOrigin = '';
+      try { baseOrigin = new URL(base).origin } catch (e) { return '' }
+      if (u.origin !== baseOrigin) return '';
+      const segs = u.pathname.split('/').filter(function (s) { return s !== '' });
+      if (!segs.length) return '';
+      const shape = segs.map(function (s) { return /^[0-9a-zA-Z_-]{6,}$/.test(s) ? '*' : s }).join('/');
+      return '/' + shape;
+    }
+    function selectorOf(el) {
+      if (!el || !el.tagName) return '';
+      const id = el.getAttribute ? el.getAttribute('id') : '';
+      if (id && /^[A-Za-z][\w-]*$/.test(id)) return '#' + id;
+      const cls = (el.getAttribute ? el.getAttribute('class') : '') || '';
+      const parts = String(cls).split(/\s+/);
+      for (let i = 0; i < parts.length; i++) {
+        if (/^[A-Za-z_][\w-]*$/.test(parts[i])) return '.' + parts[i];
+      }
+      return el.tagName.toLowerCase();
+    }
+    /* 取列表里出现频率 ≥90% 的一个安全 class，用于把「每一项」收紧 */
+    function stableClass(list) {
+      if (!list.length) return '';
+      const first = String(list[0].getAttribute('class') || '').split(/\s+/);
+      let best = '';
+      for (let i = 0; i < first.length; i++) {
+        const c = first[i];
+        if (!/^[A-Za-z_][\w-]*$/.test(c)) continue;
+        let n = 0;
+        for (let j = 0; j < list.length; j++) {
+          const cls = String(list[j].getAttribute('class') || '').split(/\s+/);
+          if (cls.indexOf(c) >= 0) n++;
+        }
+        if (n >= list.length * 0.9) { best = c; break }
+      }
+      return best;
+    }
+    /* 启发式：取出现次数最多的 a[href] 路径模式 + 其内部 h3；失败给原因，不假成功
+       实测（fixtures/home.html）卡片本身就是 <a>，所以先判断「每一项」是不是 a 自己。 */
+    function guessRule(html, pageUrl) {
+      let doc;
+      try { doc = new DOMParser().parseFromString(html, 'text/html') } catch (e) { return { ok: false, reason: 'HTML 解析失败：' + e.message } }
+      const anchors = Array.prototype.slice.call(doc.querySelectorAll('a[href]'));
+      if (!anchors.length) return { ok: false, reason: '页面里没有 <a href> 链接，无法猜列表结构' };
+      const groups = {};
+      for (let i = 0; i < anchors.length; i++) {
+        const a = anchors[i];
+        if (a.closest && a.closest('nav,header,footer')) continue;
+        const s = hrefShape(a.getAttribute('href'), pageUrl);
+        if (!s) continue;
+        if (!groups[s]) groups[s] = [];
+        groups[s].push(a);
+      }
+      let best = '', bestN = 0;
+      Object.keys(groups).forEach(function (k) {
+        if (groups[k].length > bestN) { bestN = groups[k].length; best = k }
+      });
+      if (!best || bestN < 3) {
+        return { ok: false, reason: '没有找到重复出现的站内链接结构（最多只有 ' + bestN + ' 个同构链接），无法自动识别' };
+      }
+      const shapeGroup = groups[best];
+      const withHead = shapeGroup.filter(function (a) { return !!a.querySelector('h3') });
+      const useSub = withHead.length >= Math.max(3, Math.floor(shapeGroup.length * 0.4)) ? withHead : shapeGroup;
+
+      /* 每一项：优先认为是 a 自己（卡片是链接），否则取统一父元素 */
+      const headCount = useSub.filter(function (a) { return !!a.querySelector('h3') }).length;
+      let unitIsAnchor = headCount >= useSub.length * 0.6;
+      let units = [];
+      let item = '';
+      let container = '';
+
+      function anchorSelector() {
+        const cls = stableClass(useSub);
+        /* 用形状里的固定前缀收紧为 href 前缀选择器（相对与绝对链接都支持） */
+        const firstHref = String(useSub[0].getAttribute('href') || '');
+        const star = String(best).indexOf('*');
+        const literal = star >= 0 ? String(best).slice(0, star) : '';
+        let prefix = '';
+        if (literal) {
+          if (firstHref.indexOf(literal) === 0) prefix = literal;
+          else {
+            const m = firstHref.match(/^([a-z]+:\/\/[^/]+)/i);
+            if (m && firstHref.slice(m[1].length).indexOf(literal) === 0) prefix = m[1] + literal;
+          }
+          if (prefix) {
+            for (let i = 0; i < useSub.length; i++) {
+              if (String(useSub[i].getAttribute('href') || '').indexOf(prefix) !== 0) { prefix = ''; break }
+            }
+          }
+        }
+        let sel = 'a' + (cls ? '.' + cls : '') + (prefix ? '[href^="' + prefix + '"]' : '');
+        try {
+          if (doc.querySelectorAll(sel).length > useSub.length * 3.5) {
+            sel = 'a' + (prefix ? '[href^="' + prefix + '"]' : '');
+            if (doc.querySelectorAll(sel).length > useSub.length * 3.5) sel = 'a';
+          }
+        } catch (e) { }
+        return sel;
+      }
+
+      if (unitIsAnchor) {
+        units = useSub;
+        item = anchorSelector();
+      } else {
+        const pTag = {};
+        for (let i = 0; i < useSub.length; i++) {
+          const p = useSub[i].parentElement;
+          if (!p) continue;
+          const t = p.tagName.toLowerCase();
+          pTag[t] = (pTag[t] || 0) + 1;
+        }
+        let tag = '', tagN = 0;
+        Object.keys(pTag).forEach(function (t) { if (pTag[t] > tagN) { tagN = pTag[t]; tag = t } });
+        if (!tag || tagN < Math.max(3, Math.floor(useSub.length * 0.6))) {
+          unitIsAnchor = true;
+          units = useSub;
+          item = anchorSelector();
+        } else {
+          units = useSub.map(function (a) { return a.parentElement }).filter(Boolean);
+          item = tag;
+          /* 容器：按「每一项的父元素」分簇，取最大簇；再用选择器在文档里回验是否命中该容器 */
+          const clusters = {};
+          const order = [];
+          for (let i = 0; i < units.length; i++) {
+            const p = units[i].parentElement;
+            if (!p) continue;
+            if (!clusters[p]) { clusters[p] = []; order.push(p) }
+            clusters[p].push(units[i]);
+          }
+          let bestP = null, bestC = null;
+          for (let i = 0; i < order.length; i++) {
+            if (!bestC || clusters[order[i]].length > bestC.length) { bestP = order[i]; bestC = clusters[order[i]] }
+          }
+          if (bestP) {
+            const sel = selectorOf(bestP);
+            let hit = false;
+            try {
+              const cand = doc.querySelectorAll(sel);
+              for (let i = 0; i < cand.length; i++) if (cand[i] === bestP) { hit = true; break }
+            } catch (e) { }
+            if (hit) container = sel;
+            if (bestC && bestC.length < units.length * 0.5) {
+              return { ok: false, reason: '找到 ' + bestN + ' 个同构链接，但它们的父元素不统一（可能不在同一列表里），无法确定「每一项」' };
+            }
+          }
+        }
+      }
+
+      const ratio = function (sel) {
+        let n = 0;
+        for (let i = 0; i < units.length; i++) {
+          try { if (units[i].querySelector(sel)) n++ } catch (e) { }
+        }
+        return n;
+      };
+      let title = '';
+      if (ratio('h3') >= units.length * 0.5) title = 'h3';
+      else if (ratio('h2') >= units.length * 0.5) title = 'h2';
+      else if (ratio('h1') >= units.length * 0.5) title = 'h1';
+      const pic = ratio('img') >= units.length * 0.5 ? 'img' : '';
+      return {
+        ok: true,
+        count: useSub.length,
+        shape: best,
+        list: { container: container, item: item, title: title, pic: pic, url: 'a' }
+      };
+    }
+
+    async function autoGuess() {
+      const siteUrl = normSite(W.site);
+      if (!siteUrl) { UI.toast('站点地址为空'); return }
+      setTest(testBox('自动识别', '<span class="spin"></span> 正在抓取首页并分析结构…'));
+      let html;
+      try { html = await fetchPage(siteUrl) } catch (e) {
+        if (!killed) setTest(testBox('自动识别失败', '<div class="d1-errtext">' + esc(e.message) + '</div>'));
+        return;
+      }
+      if (killed) return;
+      const g = guessRule(html, siteUrl);
+      if (!g.ok) {
+        setTest(testBox('自动识别失败', '<div class="d1-errtext">' + esc(g.reason) +
+          '\n可手动填写选择器，再点「测试抓取」验证。</div>'));
+        return;
+      }
+      W.rule.list.container = g.list.container;
+      W.rule.list.item = g.list.item;
+      W.rule.list.title = g.list.title;
+      W.rule.list.pic = g.list.pic;
+      W.rule.list.url = g.list.url;
+      renderRuleStep();
+      setTest(testBox('自动识别完成',
+        '<div class="d1-okline">✓ 找到 ' + g.count + ' 个同构链接（路径模式 ' + esc(g.shape) + '）</div>' +
+        '<div class="d1-meta">容器 <span class="mono">' + esc(g.list.container || '未猜（不需要）') + '</span> · 每一项 <span class="mono">' +
+        esc(g.list.item || '(无)') + '</span> · 标题 <span class="mono">' + esc(g.list.title || '(无)') +
+        '</span> · 封面 <span class="mono">' + esc(g.list.pic || '(无)') + '</span></div>' +
+        '<div class="d1-note">这只是启发式猜测，不保证正确；请点「测试抓取」核对。详情 / 搜索选择器需要手动补。</div>'));
+    }
+
+    function countCards(data) {
+      if (!data || typeof data !== 'object') return 0;
+      if (data.cards && data.cards.length) return data.cards.length;
+      if (data.sections && data.sections.length) {
+        let n = 0;
+        for (let i = 0; i < data.sections.length; i++) n += (data.sections[i].cards || []).length;
+        return n;
+      }
+      if (data.detail) return 1;
+      if (data.heroes && data.heroes.length) return data.heroes.length;
+      return 0;
+    }
+    function firstCards(data, n) {
+      const out = [];
+      const push = function (c) { if (c && out.length < n) out.push(c) };
+      if (!data || typeof data !== 'object') return out;
+      if (data.cards && data.cards.length) { for (let i = 0; i < data.cards.length; i++) push(data.cards[i]) }
+      else if (data.sections && data.sections.length) {
+        for (let i = 0; i < data.sections.length; i++) {
+          const cs = data.sections[i].cards || [];
+          for (let j = 0; j < cs.length; j++) push(cs[j]);
+        }
+      } else if (data.detail) push(data.detail);
+      else if (data.heroes) { for (let i = 0; i < data.heroes.length; i++) push(data.heroes[i]) }
+      return out;
+    }
+
+    async function testFetch() {
+      const pyOk = !!(window.Py && Py.available());
+      if (W.type === 'py' && !pyOk) { UI.toast('当前包未内置 Python，无法测试'); return }
+      const siteUrl = normSite(W.site);
+      if (!siteUrl) { UI.toast('站点地址为空'); return }
+      setTest(testBox('测试抓取', '<span class="spin"></span> 正在抓取 ' + esc(siteUrl) + ' …'));
+      let html;
+      try { html = await fetchPage(siteUrl) } catch (e) {
+        if (!killed) setTest(testBox('测试失败', '<div class="d1-errtext">' + esc(e.message) + '</div>'));
+        return;
+      }
+      if (killed) return;
+      const t0 = Date.now();
+      let data = null;
+      let err = '';
+      if (W.type === 'rule') {
+        const out = previewRule(W.rule, html, siteUrl);
+        if (out.error) err = out.error;
+        else data = { type: 'list', title: '前端预览', cards: out.cards };
+      } else if (W.type === 'py') {
+        try {
+          const chk = await Py.check(W.code);
+          if (!chk.ok) err = 'Python 语法错误：' + (chk.error || chk.err || '');
+          if (!err) {
+            const put = await Py.put(W.id, W.code);
+            if (!put.ok) err = '写入脚本失败：' + (put.err || '');
+          }
+          if (!err) {
+            const r = await Py.dispatch(W.id, siteUrl, html);
+            if (!r.ok) err = 'parse 执行失败：' + (r.err || '');
+            else data = r.data;
+          }
+        } catch (e) { err = 'Python 执行失败：' + e.message }
+      } else {
+        let mod = null;
+        try { mod = Engine.compile(W.code) } catch (e) { err = '编译失败：' + e.message }
+        if (!err) {
+          try { data = await mod.parse(siteUrl, html) } catch (e) { err = 'parse 执行失败：' + e.message }
+        }
+      }
+      if (killed) return;
+      const ms = Date.now() - t0;
+      if (err) {
+        setTest(testBox('测试失败', '<div class="d1-errtext">' + esc(err) + '</div>'));
+        return;
+      }
+      const cards = countCards(data);
+      const titles = firstCards(data, 3);
+      let inner = '<div class="d1-okline">✓ 抓到 ' + cards + ' 条 · 耗时 ' + ms + 'ms</div>';
+      if (titles.length) {
+        for (let i = 0; i < titles.length; i++) {
+          inner += '<div class="d1-test-row"><span class="d1-dim">' + (i + 1) + '.</span> ' +
+            esc(titles[i].title || '(无标题)') + '</div>';
+        }
+      } else {
+        inner += '<div class="d1-errtext">没有解析出条目：请检查选择器 / 脚本返回结构。</div>';
+      }
+      inner += '<div class="d1-note">' + (W.type === 'rule'
+        ? '前端预览：浏览器 CSS 选择器解析（最多 100 条），与 App 内规则执行器同源，结果仅供参考。'
+        : '真实抓取 + 当前 JS 引擎执行。') + ' 编码按 UTF-8 解码，GBK 站点会乱码。</div>';
+      setTest(testBox('测试结果', inner));
+    }
+
+    /* ---------- 导入 ---------- */
+    function parseListExpr(v) {
+      const out = { container: '', item: '', title: '', pic: '', url: '', desc: '' };
+      const parts = String(v).split(';');
+      const first = String(parts[0] || '').split('&&');
+      out.container = String(first[0] || '').trim();
+      out.item = String(first[1] || '').trim();
+      for (let i = 1; i < parts.length; i++) {
+        const p = String(parts[i] || '').split('&&');
+        const sel = String(p[0] || '').trim();
+        const attr = String(p[1] || '').trim().toLowerCase();
+        if (!sel) continue;
+        if (attr === 'text') {
+          if (!out.title) out.title = sel;
+          else if (!out.desc) out.desc = sel;
+        } else if (attr === 'src') {
+          if (!out.pic) out.pic = sel;
+        } else if (attr === 'href') {
+          if (!out.url) out.url = sel;
+        }
+      }
+      return out;
+    }
+    function listOf(v) {
+      const out = { container: '', item: '', title: '', pic: '', url: '', desc: '' };
+      if (!v) return out;
+      if (typeof v === 'string') return parseListExpr(v);
+      if (typeof v === 'object') {
+        out.container = String(v.container || '');
+        out.item = String(v.item || '');
+        out.title = String(v.title || '');
+        out.pic = String(v.pic || '');
+        out.url = String(v.url || '');
+        out.desc = String(v.desc || '');
+      }
+      return out;
+    }
+    /* 兼容海阔视界规则 JSON：只要有 name/site/list 就映射成 rule */
+    function mapRule(o) {
+      if (!o || typeof o !== 'object' || Object.prototype.toString.call(o) === '[object Array]') return null;
+      if (!o.name || !o.site || !o.list) return null;
+      const base = emptyRule();
+      const r = {
+        name: String(o.name),
+        id: String(o.id || ''),
+        site: String(o.site),
+        icon: String(o.icon || ''),
+        group: String(o.group || ''),
+        encoding: String(o.encoding || o.charset || 'utf-8'),
+        ua: String(o.ua || o.userAgent || ''),
+        referer: String(o.referer || '')
+      };
+      r.list = Object.assign(base.list, listOf(o.list));
+      r.detail = Object.assign({}, base.detail);
+      const d = o.detail;
+      if (d && typeof d === 'object') {
+        r.detail.title = String(d.title || d.titleSel || r.detail.title || '');
+        r.detail.pic = String(d.pic || '');
+        r.detail.playRe = String(d.playRe || d.play || d.playRegex || '');
+        r.detail.playFrom = String(d.playFrom || 'html');
+      }
+      const s = o.search;
+      if (s && typeof s === 'object') r.search = { template: String(s.template || s.url || '') };
+      else if (typeof s === 'string') r.search = { template: s };
+      else r.search = { template: '' };
+      const p = o.page;
+      if (p && typeof p === 'object') {
+        r.page = { param: String(p.param || p.pageParam || 'page'), start: parseInt(p.start, 10) || 1 };
+      } else r.page = { param: 'page', start: 1 };
+      return r;
+    }
+    /* 返回 {ok} / {ok:false, error}；成功后由调用方 finishImport */
+    function applyImport(text) {
+      const raw = String(text == null ? '' : text).trim();
+      if (!raw) return { ok: false, error: '内容为空' };
+      if (raw.charAt(0) === '{' || raw.charAt(0) === '[') {
+        let obj;
+        try { obj = JSON.parse(raw) } catch (e) { return { ok: false, error: 'JSON 解析失败：' + e.message } }
+        const rule = mapRule(obj);
+        if (!rule) return { ok: false, error: 'JSON 里没有 name / site / list 字段，不是可识别的硬解规则' };
+        W.type = 'rule';
+        W.rule = rule;
+        W.name = rule.name;
+        W.site = rule.site;
+        W.icon = rule.icon || '📋';
+        W.group = rule.group || '';
+        W.enc = /gbk|gb2312|gb18030/i.test(String(rule.encoding || '')) ? 'gbk' : 'utf-8';
+        W.uaPreset = rule.ua ? '自定义' : '默认（跟随全局）';
+        W.uaCustom = rule.ua || '';
+        W.referer = rule.referer || '';
+        W.id = makeId(rule.id || rule.name);
+        W.idManual = false;
+        return { ok: true };
+      }
+      if (/def\s+parse\s*\(/.test(raw) || /^\s*NAME\s*=/m.test(raw)) {
+        W.type = 'py';
+        W.code = raw;
+        const nm = raw.match(/^\s*NAME\s*=\s*['"]([^'"]*)['"]/m);
+        const sm = raw.match(/^\s*SITE\s*=\s*['"]([^'"]*)['"]/m);
+        W.name = nm ? nm[1] : '导入的 Python 脚本';
+        W.site = sm ? sm[1] : '';
+        W.icon = '🐍';
+        W.id = makeId(W.name);
+        W.idManual = false;
+        return { ok: true };
+      }
+      if (/export\s+default|function\s+parse\s*\(|parse\s*[:=]\s*(async\s+)?function|parse\s*\(\s*url/.test(raw)) {
+        W.type = 'js';
+        W.code = raw;
+        const nm = raw.match(/name\s*:\s*['"]([^'"]+)['"]/);
+        const sm = raw.match(/(?:site|SITE)\s*[:=]\s*['"]([^'"]+)['"]/);
+        W.name = nm ? nm[1] : '导入的 JS 脚本';
+        W.site = sm ? sm[1] : '';
+        W.icon = '📜';
+        W.id = makeId(W.name);
+        W.idManual = false;
+        return { ok: true };
+      }
+      return { ok: false, error: '无法识别脚本格式：既不是规则 JSON，也不是 js / py 脚本' };
+    }
+    function finishImport() {
+      W.step = 2;
+      W.result = null;
+      UI.closeSheet();
+      render();
+      UI.toast('已导入，请检查');
+    }
+
+    function openImportSheet() {
+      UI.sheet(
+        '<div class="d1-pad"><div class="d1-sheet-h">导入现成脚本</div>' +
+        '<div class="d1-note">支持 URL 原文、剪贴板、文本文件、内置示例；兼容海阔视界规则 JSON（含 name/site/list 时转成硬解规则）。</div>' +
+        '<div class="rows">' +
+        '<div class="row tap" data-src="url"><div class="t"><div class="nm">从 URL 读取</div><div class="ds">脚本原文或规则 JSON 地址</div></div><div class="arw">›</div></div>' +
+        '<div class="row tap" data-src="clip"><div class="t"><div class="nm">从剪贴板粘贴</div><div class="ds">读取失败时可手动粘贴</div></div><div class="arw">›</div></div>' +
+        '<div class="row tap" data-src="file"><div class="t"><div class="nm">从文件选择</div><div class="ds">.json / .js / .py / .txt（UTF-8 / GBK）</div></div><div class="arw">›</div></div>' +
+        '<div class="row tap" data-src="demo"><div class="t"><div class="nm">内置示例</div><div class="ds">demo_site（示例站点 JS 脚本）</div></div><div class="arw">›</div></div>' +
+        '</div></div>',
+        {
+          onOpen: function (pb) {
+            $$('[data-src]', pb).forEach(function (el) {
+              el.onclick = function () {
+                const s = el.dataset.src;
+                if (s === 'url') openImportUrl();
+                else if (s === 'clip') importFromClipboard();
+                else if (s === 'file') openImportFile();
+                else importDemo();
+              };
+            });
+          }
+        });
+    }
+
+    function openImportUrl() {
+      UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">从 URL 导入</div>' +
+        '<input class="input" id="impUrl" placeholder="https://…/rule.json" spellcheck="false" autocapitalize="off" autocomplete="off">' +
+        '<div class="d1-hint" id="impErr" style="display:none"></div>' +
+        '<div class="d1-sheet-acts"><button class="btn ghost" data-c>取消</button><button class="btn pri" data-ok>读取</button></div></div>',
+        {
+          onOpen: function (pb) {
+            const input = $('#impUrl', pb);
+            const err = $('#impErr', pb);
+            const ok = $('[data-ok]', pb);
+            $('[data-c]', pb).onclick = function () { UI.closeSheet() };
+            ok.onclick = async function () {
+              const u = String(input.value || '').trim();
+              if (!u) { err.textContent = '请填写 URL'; err.style.display = 'block'; return }
+              err.style.display = 'none';
+              ok.disabled = true;
+              ok.textContent = '读取中…';
+              let txt;
+              try {
+                txt = await Net.get(u, { headers: wizHeaders() });
+              } catch (e) {
+                ok.disabled = false;
+                ok.textContent = '读取';
+                err.textContent = '抓取失败：' + (e.message || e) + '（无 Java 桥时浏览器受跨域限制）';
+                err.style.display = 'block';
+                return;
+              }
+              ok.disabled = false;
+              ok.textContent = '读取';
+              if (!String(txt || '').trim()) {
+                err.textContent = '返回内容为空';
+                err.style.display = 'block';
+                return;
+              }
+              const r = applyImport(txt);
+              if (!r.ok) {
+                err.textContent = r.error;
+                err.style.display = 'block';
+                return;
+              }
+              finishImport();
+            };
+          }
+        });
+    }
+
+    function importFromClipboard() {
+      let pending = false;
+      const done = function (txt) {
+        const r = applyImport(txt);
+        if (r.ok) { finishImport(); return true }
+        openPasteSheet('剪贴板内容无法识别：' + r.error + '。可修改后再导入。', txt);
+        return false;
+      };
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        pending = true;
+        try {
+          navigator.clipboard.readText().then(function (txt) {
+            pending = false;
+            if (String(txt || '').trim()) { done(txt); return }
+            openPasteSheet('剪贴板为空，请手动粘贴脚本内容。', '');
+          }, function () {
+            pending = false;
+            openPasteSheet('当前 WebView 不允许直接读取剪贴板，请手动粘贴脚本内容。', '');
+          });
+        } catch (e) {
+          pending = false;
+        }
+      }
+      if (!pending) openPasteSheet('当前 WebView 没有剪贴板读取能力，请手动粘贴脚本内容。', '');
+    }
+
+    function openPasteSheet(note, initial) {
+      UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">粘贴脚本内容</div>' +
+        '<div class="d1-note">' + esc(note) + '</div>' +
+        '<textarea class="input d1-copybox" id="impText" placeholder="在这里粘贴规则 JSON / js / py 源码…" spellcheck="false">' + esc(initial || '') + '</textarea>' +
+        '<div class="d1-hint" id="impErr" style="display:none"></div>' +
+        '<div class="d1-sheet-acts"><button class="btn ghost" data-c>取消</button><button class="btn pri" data-ok>导入</button></div></div>',
+        {
+          onOpen: function (pb) {
+            const ta = $('#impText', pb);
+            const err = $('#impErr', pb);
+            $('[data-c]', pb).onclick = function () { UI.closeSheet() };
+            $('[data-ok]', pb).onclick = function () {
+              const r = applyImport(ta.value);
+              if (!r.ok) { err.textContent = r.error; err.style.display = 'block'; return }
+              finishImport();
+            };
+          }
+        });
+    }
+
+    function readFileText(file) {
+      return new Promise(function (resolve, reject) {
+        const fr = new FileReader();
+        fr.onerror = function () { reject(new Error('读取文件失败')) };
+        fr.onload = function () {
+          const buf = fr.result;
+          let text = '';
+          try {
+            text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
+          } catch (e) {
+            try { text = new TextDecoder('gbk').decode(buf) } catch (e2) {
+              reject(new Error('文件编码无法识别（支持 UTF-8 / GBK）'));
+              return;
+            }
+          }
+          resolve(text);
+        };
+        fr.readAsArrayBuffer(file);
+      });
+    }
+
+    function openImportFile() {
+      UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">从文件导入</div>' +
+        '<div class="d1-note">选择 .json / .js / .py / .txt 文件。UTF-8 优先，失败时按 GBK 解码。</div>' +
+        '<input type="file" id="impFile" accept=".json,.js,.py,.txt,application/json,text/plain" class="d1-file">' +
+        '<div class="d1-hint" id="impErr" style="display:none"></div>' +
+        '<div class="d1-sheet-acts"><button class="btn ghost" data-c>取消</button></div></div>',
+        {
+          onOpen: function (pb) {
+            const input = $('#impFile', pb);
+            const err = $('#impErr', pb);
+            $('[data-c]', pb).onclick = function () { UI.closeSheet() };
+            input.onchange = async function () {
+              const f = input.files && input.files[0];
+              if (!f) return;
+              let text;
+              try { text = await readFileText(f) } catch (e) {
+                err.textContent = e.message;
+                err.style.display = 'block';
+                return;
+              }
+              const r = applyImport(text);
+              if (!r.ok) { err.textContent = r.error; err.style.display = 'block'; return }
+              finishImport();
+            };
+          }
+        });
+    }
+
+    function importDemo() {
+      const src = Engine.builtin.demo_site || '';
+      if (!src) { UI.toast('内置示例不可用'); return }
+      W.type = 'js';
+      W.code = src;
+      W.name = '示例站点';
+      W.site = 'https://example.com';
+      W.icon = '🔥';
+      W.group = '影视';
+      W.id = makeId('demo_site');
+      W.idManual = false;
+      W.step = 2;
+      UI.closeSheet();
+      render();
+      UI.toast('已载入示例');
+    }
+
+    /* ---------- 保存并启用 ---------- */
+    function saveNew() {
+      const name = String(W.name || '').trim();
+      const siteUrl = normSite(W.site);
+      if (!name) {
+        W.step = 2; render(); UI.toast('名称必填');
+        return;
+      }
+      if (!siteUrl) {
+        W.step = 2; render(); UI.toast('站点地址需 http(s)');
+        return;
+      }
+      if (!W.id) W.id = makeId(name);
+      const ie = idError(W.id);
+      if (ie) {
+        W.step = 2; render(); UI.toast('ID 需修改');
+        return;
+      }
+      let script = '';
+      if (W.type === 'rule') {
+        const r = JSON.parse(JSON.stringify(W.rule));
+        r.name = name;
+        r.id = W.id;
+        r.site = siteUrl;
+        r.icon = W.icon || '';
+        r.group = String(W.group || '').trim();
+        r.encoding = W.enc;
+        r.page = r.page || {};
+        r.page.start = parseInt(r.page.start, 10) || 1;
+        const ua0 = uaOfPreset(W.uaPreset, W.uaCustom);
+        if (ua0) r.ua = ua0;
+        const ref0 = String(W.referer || '').trim();
+        if (ref0) r.referer = ref0;
+        script = JSON.stringify(r, null, 2);
+      } else if (W.type === 'py') {
+        script = W.code || Engine.template('py');
+      } else {
+        script = W.code || Engine.template('js');
+        try {
+          Engine.compile(script);
+        } catch (e) {
+          W.step = 3;
+          render();
+          setTest(testBox('保存失败', '<div class="d1-errtext">' + esc(e.message) + '</div>'));
+          UI.toast('脚本有语法错误');
+          return;
+        }
+      }
+      const rec = {
+        id: W.id,
+        name: name,
+        site: siteUrl,
+        icon: W.icon || '🌐',
+        group: String(W.group || '').trim(),
+        type: W.type,
+        enabled: true,
+        script: script,
+        encoding: W.enc
+      };
+      const ua = uaOfPreset(W.uaPreset, W.uaCustom);
+      if (ua) rec.ua = ua;
+      const ref = String(W.referer || '').trim();
+      if (ref) rec.referer = ref;
+      try { DB.saveSite(rec) } catch (e) { UI.toast('保存失败'); return }
+      Engine.invalidate(W.id);
+      App.siteId = W.id;
+      DB._set('lastSite', W.id);
+      UI.toast('已添加站点');
+      const from = App.tab;
+      if (from === 'home') {
+        App.home();
+      } else {
+        App.stacks[from] = [];
+        App.setTab('home');
+      }
+    }
+
+    const st = curStack();
+    if (st) st.cleanup = function () { killed = true };
+
+    render();
+    if (params && params.import) setTimeout(function () { if (!killed) openImportSheet() }, 60);
+    return Promise.resolve();
+  }
+  App.pages['newscript'] = function (root, params) {
+    try { return renderNewScript(root, params); }
+    catch (e) { UI.state(root, 'error', { msg: e.message, retry: function () { App.go('newscript', params); } }); }
+  };
+})();

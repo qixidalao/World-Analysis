@@ -21,6 +21,7 @@
     "js/pages/search.js",
     "js/pages/player.js",
     "js/pages/media.js",
+    "js/pages/scripts-utils.js",
     "js/pages/scripts.js",
     "js/pages/modules.js",
     "js/pages/terminal.js",
@@ -801,6 +802,11 @@
     {
       "id": "pages/player",
       "file": "js/pages/player.js",
+      "methods": []
+    },
+    {
+      "id": "pages/scripts-utils",
+      "file": "js/pages/scripts-utils.js",
       "methods": []
     },
     {

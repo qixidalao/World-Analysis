@@ -183,16 +183,6 @@
   }
 
   /* ================= 复制 / 日志合并 ================= */
-  function showCopySheet(text) {
-    UI.sheet('<div class="st-grp">复制失败 · 请长按选择全文</div>' +
-      '<div class="st-field"><textarea class="input st-copyarea" readonly>' + esc(text) + '</textarea></div>', {
-      onOpen: function (pb) {
-        var t = $('textarea', pb);
-        if (t) { try { t.focus(); t.select() } catch (e) { } }
-      }
-    });
-  }
-
   function copyText(txt, okMsg) { UI.copyText(txt, okMsg); }
 
   function logsMerged() {

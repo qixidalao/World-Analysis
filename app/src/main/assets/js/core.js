@@ -798,6 +798,8 @@ const UI = {
 
   openCodeEditor(opt) {
     opt = opt || {};
+    if (UI._codeOverlay) return UI._codeOverlay;
+    try { UI.closeSheet(); } catch (e) { }
     const ov = document.createElement('div');
     ov.className = 'code-overlay';
     document.body.classList.add('code-editor-open');
@@ -815,6 +817,7 @@ const UI = {
       ov.remove();
       document.body.classList.remove('code-editor-open');
       window.__codeOverlayBack = null;
+      UI._codeOverlay = null;
     }
     if (wide) {
       const tb = this.topbar({ title: opt.title || '编辑', right: [{ i: '关闭', act: 'close' }] });
@@ -841,7 +844,8 @@ const UI = {
       }
     });
     window.__codeOverlayBack = function () { close(); return true; };
-    return { close: close, editor: shell && shell.editor };
+    UI._codeOverlay = { close: close, editor: shell && shell.editor };
+    return UI._codeOverlay;
   },
 
   applyUserCss() {
@@ -857,7 +861,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '1.10.48', versionCode: 104, packageName: 'com.rou.parser' };
+App.info = { version: '1.10.49', versionCode: 105, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

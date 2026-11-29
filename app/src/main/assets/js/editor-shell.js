@@ -172,7 +172,7 @@ function toggleComment() {
       if (!back && idx < 0) idx = hay.indexOf(needle);
       findState.total = hay.split(needle).length - 1;
       if (idx < 0) { UI.toast('未找到：' + q); return; }
-      ta.focus(); ta.setSelectionRange(idx, idx + q.length);
+      ta.setSelectionRange(idx, idx + q.length);
       const line = ta.value.slice(0, idx).split('\n').length;
       const lh = Math.max(16, Math.round(ta.scrollHeight / Math.max(1, ta.value.split('\n').length)));
       ta.scrollTop = Math.max(0, (line - 4) * lh);
@@ -202,7 +202,8 @@ function toggleComment() {
       const canGlobal = typeof opt.getFiles === 'function';
       findbar.innerHTML = '<div class="ed-find-row">' +
           '<input class="input" data-fq placeholder="查找内容" value="' + esc(sel) + '">' +
-          '<button class="ed-k" data-find-close title="关闭">✕</button></div>' +
+          '<button class="ed-k" data-find-clear title="清空">清空</button>' +
+          '<button class="ed-k" data-find-close title="关闭">关闭</button></div>' +
         '<div class="ed-find-row">' +
           '<input class="input" data-fr placeholder="替换为（可空）">' +
           '<button class="ed-k" data-find-prev title="上一个">↑</button>' +
@@ -219,11 +220,12 @@ function toggleComment() {
         $('[data-fcount]', findbar).textContent = fq.value ? ('找到 ' + n + ' 处') : '输入内容后逐个或全部替换';
       };
       fq.oninput = refresh; fr.oninput = refresh; refresh();
-      $('[data-find-prev]', findbar).onclick = function () { findNext(true, fq.value); refresh(); };
-      $('[data-find-next]', findbar).onclick = function () { findNext(false, fq.value); refresh(); };
+      $('[data-find-prev]', findbar).onclick = function () { findNext(true, fq.value); refresh(); if (document.activeElement !== fq) fq.focus(); };
+      $('[data-find-next]', findbar).onclick = function () { findNext(false, fq.value); refresh(); if (document.activeElement !== fq) fq.focus(); };
       $('[data-find-replace]', findbar).onclick = function () { findState.q = fq.value; findState.r = fr.value; replaceOne(findbar); refresh(); };
       $('[data-find-all]', findbar).onclick = function () { findState.q = fq.value; findState.r = fr.value; replaceAll(findbar); refresh(); };
       $('[data-find-close]', findbar).onclick = closeFind;
+      $('[data-find-clear]', findbar).onclick = function () { fq.value = ''; fr.value = ''; refresh(); fq.focus(); };
       const g = $('[data-find-global]', findbar);
       if (g) g.onclick = function () { closeFind(); openGlobalSearch(fq.value); };
       fq.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeFind(); });

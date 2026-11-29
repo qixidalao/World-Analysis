@@ -868,7 +868,6 @@ const UI = {
       onChange: opt.onChange,
       onAutoSave: opt.onAutoSave,
       onSave: function (v) {
-        close();
         if (opt.onSave) opt.onSave(v);
       }
     });
@@ -890,7 +889,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '1.10.85', versionCode: 141, packageName: 'com.rou.parser' };
+App.info = { version: '1.10.86', versionCode: 142, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

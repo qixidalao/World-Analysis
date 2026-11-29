@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>源界 · SourceVerse 架构思维导图</title>
+<style>
+  :root{--bg:#0a0e14;--panel:#111823;--line:#243244;--txt:#e8f1ff;--muted:#8ca3bd;--a:#55f7d2;--b:#ff5ad1}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(800px 400px at 80% -10%,rgba(85,247,210,.12),transparent 60%),var(--bg);color:var(--txt);font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+  header{padding:22px 20px 8px;max-width:1180px;margin:auto}
+  h1{margin:0;font-size:22px;letter-spacing:-.3px}
+  .sub{color:var(--muted);font-size:12px;margin-top:6px}
+  nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  nav a{color:var(--txt);text-decoration:none;border:1px solid var(--line);background:var(--panel);padding:6px 10px;border-radius:8px;font-size:12px}
+  nav a:hover{border-color:var(--a)}
+  main{max-width:1180px;margin:auto;padding:10px 20px 50px}
+  .card{border:1px solid var(--line);background:rgba(17,24,35,.8);border-radius:14px;padding:14px;margin-top:14px;overflow:auto}
+  .mermaid{min-width:800px}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}
+  th,td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+  th{color:var(--a);font-weight:600}
+  code{color:var(--b);background:rgba(255,90,209,.07);padding:1px 4px;border-radius:4px}
+  .note{color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>源界 · SourceVerse 架构思维导图</h1>
+  <div class="sub">1.10.42 / 98 · 节点 / 交叉点 / 信息镜像 · 包名保持 com.rou.parser</div>
+  <nav>
+    <a href="./">文档首页</a>
+    <a href="MINDMAP.md">Markdown 版本</a>
+    <a href="AUDIT.md">信息审计</a>
+    <a href="RELEASE.md">发布记录</a>
+  </nav>
+</header>
+<main>
+  <div class="card">
+    <pre class="mermaid">
+flowchart TB
+  L["Launcher<br/>Manifest / strings"] --> A["MainActivity"]
+  A --> W["WebView<br/>index.html"]
+  W --> C["core.js<br/>App / UI / 路由"]
+  C --> R["Tabs<br/>home / browse / fav / mine"]
+  C --> P["Pages<br/>settings / scripts / editor<br/>modules / terminal / packdocs"]
+  C --> DB["DB<br/>localStorage"]
+  C --> H["HLS Cache<br/>IndexedDB"]
+  C --> F["filesDir<br/>py / pkg"]
+  W --> B["Native<br/>JsBridge"]
+  B --> N["NetClient<br/>OkHttp / DoH / 代理"]
+  B --> T["TermBridge<br/>shell / py / js"]
+  B --> PI["PipBridge<br/>wheel / ABI"]
+  B --> PY["Python<br/>engine.py"]
+  B --> HF["HotFix<br/>验签 / 灰度 / 回滚"]
+  B --> UP["Update<br/>cloud / GitHub"]
+  UP --> L
+  N --> DB
+  PI --> F
+  T --> F
+  HF --> W
+    </pre>
+    <div class="note">图是数据流，不是目录树；同一节点可能同时属于 UI、数据和原生桥。</div>
+  </div>
+
+  <div class="card">
+    <h2>前后端交叉点</h2>
+    <table>
+      <tr><th>交叉点</th><th>前端</th><th>原生/后端</th><th>契约</th></tr>
+      <tr><td>网络</td><td><code>Net.request</code></td><td><code>JsBridge.req → NetClient</code></td><td>id/method/url/headers；事件回推</td></tr>
+      <tr><td>解析</td><td><code>Engine.run</code></td><td>JS / Python / 规则</td><td>home / list / detail / player</td></tr>
+      <tr><td>Python</td><td><code>pyr.js</code></td><td><code>engine.py</code></td><td>同步 JSON、CFG 注入</td></tr>
+      <tr><td>终端</td><td><code>terminal.js</code></td><td><code>TermBridge</code></td><td>termRun/read/write</td></tr>
+      <tr><td>模块</td><td><code>modules.js</code></td><td><code>PipBridge</code></td><td>wheel / 依赖 / load</td></tr>
+      <tr><td>热修复</td><td><code>boot.js</code></td><td><code>HotFix</code></td><td>version/css/js/sig/rollout</td></tr>
+      <tr><td>更新</td><td>关于页</td><td><code>updateApk</code></td><td>versionName/Code/url</td></tr>
+      <tr><td>文档</td><td><code>packdocs</code></td><td>raw GitHub / Pages</td><td>Markdown</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>信息镜像</h2>
+    <table>
+      <tr><th>字段</th><th>主源</th><th>必须同步到</th></tr>
+      <tr><td>版本</td><td>AndroidManifest</td><td>build.gradle / core.js / README / docs/index / docs/RELEASE / releases README / cloud version.json / GitHub tag</td></tr>
+      <tr><td>品牌</td><td>strings.xml</td><td>index.html / boot.js / pages / README / docs / Pages</td></tr>
+      <tr><td>APK</td><td>构建产物</td><td>GitHub Release assets / cloud URL / docs</td></tr>
+      <tr><td>SHA-256</td><td>本地 APK</td><td>releases/README / docs/RELEASE</td></tr>
+      <tr><td>QQ / 邮箱</td><td>README / Mine</td><td>FAQ / QUICKSTART / UI / MODULES / Settings</td></tr>
+    </table>
+  </div>
+</main>
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({ startOnLoad: true, theme: 'dark', securityLevel: 'loose' });
+</script>
+</body>
+</html>

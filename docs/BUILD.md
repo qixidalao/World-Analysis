@@ -77,10 +77,11 @@ alias: apkdev
 
 ## 发布
 
-把 APK 放到 `releases/`，更新：
+把 APK 上传到 GitHub Releases（不要放进 Git 工作树），更新：
 
-- `releases/README.md`
+- `releases/README.md`（版本、链接、SHA-256）
 - `docs/RELEASE.md`
 - 云端 `version.json`
+- GitHub Release tag/assets
 
 详见 [发布记录](RELEASE.md)。

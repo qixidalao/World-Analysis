@@ -825,6 +825,11 @@
       render();
       state.applying = false;
       emitChange();
+      try {
+        ta.focus();
+        ta.selectionStart = Math.min(snap.a, snap.v.length);
+        ta.selectionEnd = Math.min(snap.b, snap.v.length);
+      } catch (e) { }
       scrollCaretIntoView();
     }
 

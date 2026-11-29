@@ -16,20 +16,7 @@
   function firstLine(s) { return String(s == null ? '' : s).split('\n')[0].slice(0, 120) }
 
   /* 存储占用估算：所有 rouparser.* 键按 UTF-16 字符数 × 2 估算（WebView 无文件系统 API） */
-  function storeBytes() {
-    let n = 0;
-    try {
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (!k || k.indexOf(DB.NS) !== 0) continue;
-        const v = localStorage.getItem(k) || '';
-        n += (k.length + v.length) * 2;
-      }
-    } catch (e) { Log.err('统计存储失败: ' + e.message) }
-    return n;
-  }
-
-  /* 统计读取失败时降级成 0，并让页面出区块错误条（partial） */
+/* 统计读取失败时降级成 0，并让页面出区块错误条（partial） */
   function statsSafe() {
     try {
       return { s: DB.stats(), err: '' };
@@ -53,18 +40,8 @@
     }
     return p;
   }
-
-  function decoderName(d) {
-    return { auto: '自动', hw: '硬解', sw: '软解' }[d] || '自动';
-  }
-  function themeName(t) { return t === 'light' ? '浅色' : '深色' }
-  function homeSummary(hc) {
-    const keys = ['welcome', 'tiles', 'sites', 'cont', 'notice'];
-    const off = keys.filter(k => !hc[k]).length;
-    return off ? '已关 ' + off + ' 项' : '默认';
-  }
-
-  /* ---------------- 注册 Tab ---------------- */
+function themeName(t) { return t === 'light' ? '浅色' : '深色' }
+/* ---------------- 注册 Tab ---------------- */
   App.tabs['mine'] = function (root) {
     root.innerHTML = '';
     try {

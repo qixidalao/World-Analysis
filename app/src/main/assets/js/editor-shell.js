@@ -80,20 +80,10 @@
       try { ta.setSelectionRange(ls, ls + next.length); } catch (e) { }
       notify();
     }
-    function removeTrailing() { selectionLines(function (x) { return x.split('\n').map(function (l) { return l.replace(/[ \t]+$/, ''); }).join('\n'); }); }
-    function tabsToSpaces() { setAll(getValue().replace(/\t/g, '  ')); UI.toast('Tab 已转两个空格'); }
-    function indentBlock(out) {
+function indentBlock(out) {
       selectionLines(function (x) { return x.split('\n').map(function (l) { return l ? (out ? l.replace(/^ {1,2}/, '') : '  ' + l) : l; }).join('\n'); });
     }
-    function jsonPretty() {
-      try { setAll(JSON.stringify(JSON.parse(getValue()), null, 2)); UI.toast('JSON 已美化'); }
-      catch (e) { UI.toast('JSON 语法错误：' + e.message); }
-    }
-    function formatLite() {
-      setAll(getValue().replace(/[ \t]+$/gm, '').replace(/\t/g, '  '));
-      UI.toast('已整理空白');
-    }
-    function toggleComment() {
+function toggleComment() {
       if (!ta) return;
       selectionLines(function (block) {
         const mark = lang === 'py' ? '# ' : (lang === 'html' ? '<!-- ' : '// ');

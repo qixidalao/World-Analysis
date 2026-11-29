@@ -91,12 +91,7 @@
     }
     fallback();
   }
-
-  function statusState(el, text) {
-    el.innerHTML = '<i class="spin"></i><span>' + esc(text) + '</span>';
-    el.classList.add('on');
-  }
-  function hideState(el) { el.classList.remove('on'); el.innerHTML = '' }
+function hideState(el) { el.classList.remove('on'); el.innerHTML = '' }
 
   /* ============================================================
      P-21 图片查看器

@@ -5,7 +5,8 @@
 > 参数级索引：[API_INDEX.md](API_INDEX.md)  
 > 生成脚本：[scripts/module-inventory.py](../scripts/module-inventory.py)  
 > 静态审计：[scripts/audit-modules.py](../scripts/audit-modules.py)  
-> JS 语法审计：[scripts/audit-js-syntax.py](../scripts/audit-js-syntax.py)
+> JS 语法审计：[scripts/audit-js-syntax.py](../scripts/audit-js-syntax.py)  
+> CSS 孤儿审计：[scripts/audit-css-orphans.py](../scripts/audit-css-orphans.py)
 
 ## 1. 分层
 
@@ -72,6 +73,7 @@ Python
 python scripts/module-inventory.py
 python scripts/audit-modules.py
 python scripts/audit-js-syntax.py
+python scripts/audit-css-orphans.py
 ```
 
 审计检查：

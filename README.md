@@ -97,6 +97,8 @@ APK 不打进 Git 工作树（`.gitignore` 排除 `*.apk`），文件在 **GitHu
 - [UI 组件](docs/UI.md)
 - [架构思维导图](docs/MINDMAP.md)
 - [信息同步审计](docs/AUDIT.md)
+- [代码模块与 API](docs/CODE_MODULES.md)
+- [模块清单 JSON](docs/modules.json)
 - [DSH Project Compass](docs/DSH_COMPASS.md)
 - 信息审计脚本：`scripts/audit-info.ps1`
 

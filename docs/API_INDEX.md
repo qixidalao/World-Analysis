@@ -236,6 +236,11 @@
 - 文件：`js/pages/fav.js`
 - 方法：见页面/工具入口
 
+## `pages/file-explorer`
+
+- 文件：`js/pages/file-explorer.js`
+- 方法：见页面/工具入口
+
 ## `pages/home-bg`
 
 - 文件：`js/pages/home-bg.js`
@@ -423,6 +428,7 @@
 | `editortest` | `root` | `js/pages/editor-test.js` |
 | `fav` | `root` | `manual` |
 | `feedback` | `root` | `js/pages/mine.js` |
+| `files` | `root` | `js/pages/file-explorer.js` |
 | `home` | `root` | `manual` |
 | `images` | `root, params, st` | `js/pages/media.js` |
 | `list` | `root, params, st` | `js/pages/list.js` |
@@ -453,7 +459,7 @@
 
 ### `java/JsBridge.java`
 
-`pipList`, `pipRemove`, `pipIndex`, `pipInstall`, `pipLoad`, `pipUnload`, `termInfo`, `termRun`, `termKill`, `termKillAll`, `termStat`, `termComplete`, `termList`, `termRename`, `termDelete`, `termMkdir`, `termWrite`, `termRead`, `req`, `cfg`, `pyEval`, `pyInfo`, `pyDispatch`, `pyPut`, `pyRead`, `pyCheck`, `pyRun`, `pyReset`, `pyList`, `pyRepl`, `pyExecFile`, `pyExecCode`, `pyVars`, `orient`, `depth`, `ready`, `hotfixStatus`, `hotfixCheck`, `pySetConfig`, `pyConfig`, `pyPutFiles`, `pyConfigSrc`, `imgData`, `imgFetch`, `saveImageData`, `signatureInfo`, `appInfo`, `pySysPath`, `reqProxy`, `updateApk`, `openUrl`
+`pickFolder`, `pickFile`, `treeRootId`, `listDocJson`, `readDocJson`, `writeDocJson`, `createDocInTreeJson`, `createDocJson`, `pipList`, `pipRemove`, `pipIndex`, `pipInstall`, `pipLoad`, `pipUnload`, `termInfo`, `termRun`, `termKill`, `termKillAll`, `termStat`, `termComplete`, `termList`, `termRename`, `termDelete`, `termMkdir`, `termWrite`, `termRead`, `req`, `cfg`, `pyEval`, `pyInfo`, `pyDispatch`, `pyPut`, `pyRead`, `pyCheck`, `pyRun`, `pyReset`, `pyList`, `pyRepl`, `pyExecFile`, `pyExecCode`, `pyVars`, `orient`, `depth`, `ready`, `hotfixStatus`, `hotfixCheck`, `pySetConfig`, `pyConfig`, `pyPutFiles`, `pyConfigSrc`, `imgData`, `imgFetch`, `saveImageData`, `signatureInfo`, `appInfo`, `pySysPath`, `reqProxy`, `updateApk`, `openUrl`
 
 ### `java/TermBridge.java`
 

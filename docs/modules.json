@@ -37,6 +37,7 @@
     "js/pages/settings-packs.js",
     "js/pages/settings-py.js",
     "js/pages/settings-storage.js",
+    "js/pages/packdocs.js",
     "js/boot.js"
   ],
   "dependencies": {
@@ -800,6 +801,11 @@
       "methods": []
     },
     {
+      "id": "pages/packdocs",
+      "file": "js/pages/packdocs.js",
+      "methods": []
+    },
+    {
       "id": "pages/player",
       "file": "js/pages/player.js",
       "methods": []
@@ -964,7 +970,7 @@
     {
       "page": "packdocs",
       "params": "root",
-      "file": "js/pages/settings.js"
+      "file": "js/pages/packdocs.js"
     },
     {
       "page": "player",

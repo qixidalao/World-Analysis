@@ -34,6 +34,7 @@
     "js/pages/settings-site.js",
     "js/pages/settings-logs.js",
     "js/pages/settings-packs.js",
+    "js/pages/settings-py.js",
     "js/boot.js"
   ],
   "dependencies": {
@@ -847,6 +848,11 @@
       "methods": []
     },
     {
+      "id": "pages/settings-py",
+      "file": "js/pages/settings-py.js",
+      "methods": []
+    },
+    {
       "id": "pages/settings-site",
       "file": "js/pages/settings-site.js",
       "methods": []
@@ -1005,8 +1011,8 @@
     },
     {
       "page": "settings.py",
-      "params": "root, params, st",
-      "file": "manual"
+      "params": "root",
+      "file": "js/pages/settings-py.js"
     },
     {
       "page": "settings.site",

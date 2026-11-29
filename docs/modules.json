@@ -35,6 +35,7 @@
     "js/pages/settings-logs.js",
     "js/pages/settings-packs.js",
     "js/pages/settings-py.js",
+    "js/pages/settings-storage.js",
     "js/boot.js"
   ],
   "dependencies": {
@@ -858,6 +859,11 @@
       "methods": []
     },
     {
+      "id": "pages/settings-storage",
+      "file": "js/pages/settings-storage.js",
+      "methods": []
+    },
+    {
       "id": "pages/settings-ui",
       "file": "js/pages/settings-ui.js",
       "methods": []
@@ -1021,8 +1027,8 @@
     },
     {
       "page": "settings.storage",
-      "params": "root, params, st",
-      "file": "manual"
+      "params": "root",
+      "file": "js/pages/settings-storage.js"
     },
     {
       "page": "settings.ui",

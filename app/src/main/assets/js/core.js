@@ -759,6 +759,26 @@ const UI = {
     });
   },
 
+  /* 扩展包运行期间隐藏终端/文件/pip 等敏感桥；这是纵深防御，不是强沙箱。 */
+  withRestrictedNative(fn) {
+    const raw = window.Native;
+    if (!raw || typeof raw !== 'object') return fn();
+    const deny = /^(term|pip|pyPut|pyPutFiles|pyDispatch|updateApk|saveImageData)/;
+    const proxy = {};
+    try {
+      Object.keys(raw).forEach(function (k) {
+        if (deny.test(k)) return;
+        try { proxy[k] = (typeof raw[k] === 'function') ? raw[k].bind(raw) : raw[k]; } catch (e) { }
+      });
+      Object.defineProperty(window, 'Native', { value: proxy, configurable: true, writable: true });
+    } catch (e) { return fn(); }
+    try { return fn(); }
+    finally {
+      try { Object.defineProperty(window, 'Native', { value: raw, configurable: true, writable: true }); }
+      catch (e) { window.Native = raw; }
+    }
+  },
+
   externalLinks(root) {
     if (!root || !root.querySelectorAll) return;
     root.querySelectorAll('a[href]').forEach(function (a) {
@@ -854,7 +874,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '1.10.37', versionCode: 93, packageName: 'com.rou.parser' };
+App.info = { version: '1.10.38', versionCode: 94, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

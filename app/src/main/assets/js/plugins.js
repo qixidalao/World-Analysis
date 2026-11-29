@@ -48,6 +48,17 @@
     return '';
   }
 
+  function guarded(fn) {
+    if (typeof fn !== 'function') return fn;
+    return function () {
+      var self = this, args = arguments;
+      if (window.UI && UI.withRestrictedNative) {
+        return UI.withRestrictedNative(function () { return fn.apply(self, args); });
+      }
+      return fn.apply(self, args);
+    };
+  }
+
   function apiFor(id) {
     return {
       version: CORE,
@@ -60,7 +71,7 @@
         return true;
       },
       addComponent: function (type, fn) {
-        if (window.UI && UI.registerComponent) UI.registerComponent(type, fn);
+        if (window.UI && UI.registerComponent) UI.registerComponent(type, guarded(fn));
         owned.components[type] = id;
       },
       addParserTemplate: function (t) {
@@ -87,7 +98,7 @@
           var body = document.createElement('div');
           body.className = 'page';
           root.appendChild(body);
-          if (def && typeof def.render === 'function') def.render(body, params || {}, st);
+          if (def && typeof def.render === 'function') guarded(def.render)(body, params || {}, st);
           if (window.UI && UI.externalLinks) UI.externalLinks(body);
           return Promise.resolve();
         };
@@ -96,7 +107,7 @@
       addLayout: function (name, def) {
         var n = String(name || '').toLowerCase();
         if (!n || !def || typeof def.render !== 'function') return false;
-        layouts[n] = { pack: id, name: n, render: def.render, title: def.title || name };
+        layouts[n] = { pack: id, name: n, render: guarded(def.render), title: def.title || name };
         owned.layouts[n] = id;
         return true;
       },
@@ -109,11 +120,14 @@
       var v = validate(rec.manifest);
       if (v) throw new Error(v);
       var code = rec.code;
-      if (typeof code === 'function') code(apiFor(id));
-      else if (typeof code === 'string' && code.trim()) {
-        var fn = new Function('api', '"use strict";\n' + code);
-        fn(apiFor(id));
-      }
+      var run = function () {
+        if (typeof code === 'function') code(apiFor(id));
+        else if (typeof code === 'string' && code.trim()) {
+          var fn = new Function('api', '"use strict";\n' + code);
+          fn(apiFor(id));
+        }
+      };
+      if (window.UI && UI.withRestrictedNative) UI.withRestrictedNative(run); else run();
       active[id] = true;
       return true;
     } catch (e) {

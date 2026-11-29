@@ -26,13 +26,13 @@ title: 界析 · JieXi 文档
 
 ## 当前版本
 
-**1.10.39 / versionCode 95**
+**1.10.40 / versionCode 96**
 
 APK 通过 GitHub Releases 发布：
 
-- [下载 arm64](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.39/JieXi-1.10.39-arm64.apk)
-- [下载 x86_64](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.39/JieXi-1.10.39-x86_64.apk)
-- [下载 lean](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.39/JieXi-1.10.39-lean.apk)
+- [下载 arm64](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.40/JieXi-1.10.40-arm64.apk)
+- [下载 x86_64](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.40/JieXi-1.10.40-x86_64.apk)
+- [下载 lean](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.40/JieXi-1.10.40-lean.apk)
 
 ## 安全提示
 

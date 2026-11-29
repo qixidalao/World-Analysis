@@ -198,21 +198,6 @@
       },
       {
         manifest: {
-          id: 'core.layout.notice', name: '首页公告布局', version: '1.0.0',
-          engines: { jiexi: '>=1.8.0' }, permissions: [],
-          contributes: { layouts: ['notice'] }
-        },
-        code: function (api) {
-          api.addLayout('notice', {
-            title: '公告',
-            render: function (el) {
-              el.innerHTML = '<div class="st-note">这是由扩展包提供的首页布局块，可在扩展包面板查看来源。</div>';
-            }
-          });
-        }
-      },
-      {
-        manifest: {
           id: 'core.theme.ocean', name: '海洋主题', version: '1.0.0',
           engines: { jiexi: '>=1.8.0' }, permissions: [],
           contributes: { themes: ['ocean'] }

@@ -96,6 +96,6 @@
     }
   } catch (e) { Log.err('route: ' + e.message) }
 
-  Log.ok('界析 启动 · ' + (window.Native ? 'Java 桥已就绪' : 'WebView 直连模式'));
+  Log.ok('源界 启动 · ' + (window.Native ? 'Java 桥已就绪' : 'WebView 直连模式'));
   if (window.Native && window.Native.ready) { try { window.Native.ready() } catch (e) { } }
 })();

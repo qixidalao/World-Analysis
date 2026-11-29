@@ -25,7 +25,7 @@ aapt2 compile/link
 ### 轻量包
 
 ```powershell
-.\build.ps1 -OutName JieXi.apk
+.\build.ps1 -OutName SourceVerse.apk
 ```
 
 没有 Python，只保留 JS / 规则。
@@ -33,13 +33,13 @@ aapt2 compile/link
 ### arm64 + Python
 
 ```powershell
-.\build.ps1 -WithPython -PyAbi arm64-v8a -PyVersion 3.14 -OutName JieXi-arm64.apk
+.\build.ps1 -WithPython -PyAbi arm64-v8a -PyVersion 3.14 -OutName SourceVerse-arm64.apk
 ```
 
 ### x86_64 + Python
 
 ```powershell
-.\build.ps1 -WithPython -PyAbi x86_64 -PyVersion 3.14 -OutName JieXi-x86_64.apk
+.\build.ps1 -WithPython -PyAbi x86_64 -PyVersion 3.14 -OutName SourceVerse-x86_64.apk
 ```
 
 ## 签名

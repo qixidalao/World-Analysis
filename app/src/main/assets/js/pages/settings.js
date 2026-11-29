@@ -1495,7 +1495,7 @@
     var body = document.createElement('div');
     body.innerHTML = [
       '<div class="st-about-hd"><div class="st-about-ico">🧩</div>' +
-      '<div><div class="st-about-nm">界析 · 世界解析器</div>' +
+      '<div><div class="st-about-nm">源界</div>' +
       '<div class="st-about-ds">' + VERSION + ' · WebView 前端</div></div></div>',
       '<div class="st-grp">构建</div>',
       '<div class="rows">',

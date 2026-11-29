@@ -56,7 +56,7 @@ https://cloud.lenv.top/pub/jiexi/version.json
 {
   "versionName": "1.10.36",
   "versionCode": 92,
-  "url": "https://cloud.lenv.top/pub/jiexi/JieXi-1.10.36-arm64.apk",
+  "url": "https://cloud.lenv.top/pub/jiexi/SourceVerse-1.10.36-arm64.apk",
   "notes": "..."
 }
 ```

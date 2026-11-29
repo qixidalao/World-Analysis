@@ -1,9 +1,9 @@
 ---
 layout: default
-title: 界析 · JieXi 文档
+title: 源界 · SourceVerse 文档
 ---
 
-# 界析 · JieXi
+# 源界 · SourceVerse
 
 一个可编程的 Android 解析客户端。站点规则、JS/Python 脚本、界面组件、扩展包都在本地。
 
@@ -26,13 +26,13 @@ title: 界析 · JieXi 文档
 
 ## 当前版本
 
-**1.10.40 / versionCode 96**
+**1.10.42 / versionCode 98**
 
 APK 通过 GitHub Releases 发布：
 
-- [下载 arm64](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.40/JieXi-1.10.40-arm64.apk)
-- [下载 x86_64](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.40/JieXi-1.10.40-x86_64.apk)
-- [下载 lean](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.40/JieXi-1.10.40-lean.apk)
+- [下载 arm64](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.42/SourceVerse-1.10.42-arm64.apk)
+- [下载 x86_64](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.42/SourceVerse-1.10.42-x86_64.apk)
+- [下载 lean](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.42/SourceVerse-1.10.42-lean.apk)
 
 ## 安全提示
 

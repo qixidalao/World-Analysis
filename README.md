@@ -1,4 +1,4 @@
-# 界析 · JieXi
+# 源界 · SourceVerse
 
 一个可编程的 Android 解析客户端。
 
@@ -10,13 +10,13 @@
 
 ## 当前版本
 
-**1.10.40 / versionCode 96**
+**1.10.42 / versionCode 98**
 
 | 包 | 适用 |
 |---|---|
-| [JieXi-1.10.40-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.40/JieXi-1.10.40-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 · 27.4 MB |
-| [JieXi-1.10.40-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.40/JieXi-1.10.40-x86_64.apk) | x86_64 模拟器/设备，含 Python |
-| [JieXi-1.10.40-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.40/JieXi-1.10.40-lean.apk) | 无 Python 运行时，体积小 |
+| [SourceVerse-1.10.42-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.42/SourceVerse-1.10.42-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 · 27.4 MB |
+| [SourceVerse-1.10.42-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.42/SourceVerse-1.10.42-x86_64.apk) | x86_64 模拟器/设备，含 Python |
+| [SourceVerse-1.10.42-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.42/SourceVerse-1.10.42-lean.apk) | 无 Python 运行时，体积小 |
 
 校验值和安装说明见 [releases/README.md](releases/README.md)。
 
@@ -27,7 +27,7 @@ APK 不打进 Git 工作树（`.gitignore` 排除 `*.apk`），文件在 **GitHu
 - **电脑 / adb**：
 
   ```sh
-  adb install -r ~/Downloads/JieXi-1.10.40-arm64.apk
+  adb install -r ~/Downloads/SourceVerse-1.10.42-arm64.apk
   ```
 
 - minSdk：Python 包 24，lean 23
@@ -130,7 +130,7 @@ export default {
 手工构建，不依赖 Gradle 出包：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File build.ps1 -WithPython -PyAbi arm64-v8a -PyVersion 3.14 -OutName JieXi-arm64.apk
+powershell -ExecutionPolicy Bypass -File build.ps1 -WithPython -PyAbi arm64-v8a -PyVersion 3.14 -OutName SourceVerse-arm64.apk
 ```
 
 细节、签名、三 ABI、Python 资产见 [BUILD.md](docs/BUILD.md)。

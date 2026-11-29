@@ -25,6 +25,7 @@ title: 源界 · SourceVerse 文档
 - [完整目录](index.md)
 - [架构思维导图](MINDMAP.md)
 - [信息同步审计](AUDIT.md)
+- [架构 V2](ARCHITECTURE_V2.md)
 - [代码模块与 API](CODE_MODULES.md)
 - [模块清单 JSON](modules.json)
 - [可视化思维导图](mindmap.html)

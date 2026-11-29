@@ -311,7 +311,6 @@
   .code-actionbar .ed-k{min-width:36px;height:33px;padding:0 7px}
   .code-actionbar .ed-auto{padding:0 3px}
   .code-actionbar .ed-auto span{display:none}
-  .code-actionbar .ed-lang{display:none}
   .ed-symbols{height:34px}
   .ed-status{height:22px}
 }
@@ -346,3 +345,54 @@ body.code-editor-open #sheet{z-index:1400}
 .ed-g-hit:active{background:var(--surface2)}
 .ed-g-hit b{font:11px var(--mono);color:var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ed-g-hit small{font:11px/1.4 var(--mono);color:var(--txt2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Editor UX fixes: file bar, docked find, dropdown menu, scrollable symbols */
+.editor-shell{position:relative}
+.ed-filebar{flex:0 0 auto;display:flex;align-items:center;gap:4px;min-height:28px;padding:0 7px;border-bottom:1px solid color-mix(in srgb,var(--line) 55%,transparent);background:color-mix(in srgb,var(--surface) 96%,transparent);color:var(--txt2);font-size:11px;white-space:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.ed-filebar .star{color:var(--accent);font-size:11px}
+.ed-filebar b{font-weight:600;overflow:hidden;text-overflow:ellipsis;max-width:70vw}
+.ed-filebar small{margin-left:auto;color:var(--txt3);font-size:10px;font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;max-width:40%}
+.ed-findbar{flex:0 0 auto;padding:5px 7px 6px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--surface) 97%,transparent)}
+.ed-findbar[hidden]{display:none}
+.ed-find-row{display:flex;align-items:center;gap:4px;min-width:0}
+.ed-find-row + .ed-find-row{margin-top:4px}
+.ed-find-row .input{height:30px;min-width:0;flex:1 1 0;font-size:12px;padding:0 7px}
+.ed-find-row .ed-k{min-width:30px;height:30px;padding:0 6px;font-size:12px}
+.ed-find-count{flex:1 1 auto;color:var(--txt3);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:2px}
+.ed-menu{position:absolute;top:44px;right:6px;z-index:8;width:min(260px,calc(100vw - 16px));max-height:60vh;overflow:auto;padding:5px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--surface) 98%,transparent);box-shadow:0 14px 34px rgba(0,0,0,.38)}
+.ed-menu-h{font-size:10px;color:var(--txt3);padding:5px 7px 4px;letter-spacing:.04em}
+.ed-menu-row{display:flex;gap:4px;flex-wrap:wrap;padding:2px 4px 5px}
+.ed-menu button{flex:1 1 auto;min-height:32px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--txt);font:12px/1 var(--sans);cursor:pointer}
+.ed-menu button:active{border-color:var(--accent);color:var(--accent)}
+.ed-menu button.on{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface2))}
+.ed-bottom{min-width:0}
+.ed-symbols{min-width:0;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;flex-wrap:nowrap}
+.ed-symbols b{touch-action:manipulation}
+.code-actionbar .ed-auto{border:1px solid var(--line);border-radius:9px;height:32px;background:var(--surface2);color:var(--txt2);font:11px var(--sans);padding:0 8px;cursor:pointer}
+.code-actionbar .ed-auto.on{border-color:var(--accent);color:var(--accent)}
+.code-actionbar .ed-lang{border:1px solid var(--line);border-radius:9px;height:32px;background:var(--surface2);color:var(--txt2);font:11px var(--mono);padding:0 8px;cursor:pointer}
+@media (max-width:719px){
+  .ed-filebar{min-height:24px;padding:0 7px;font-size:10px}
+  .ed-find-row .input{height:29px;font-size:11px}
+  .ed-menu{top:42px}
+}
+
+
+/* Self-drawn picker: avoids native select rendering on old WebView */
+.kit-picker{position:relative;display:block;min-width:0}
+.kit-picker-btn{width:100%;text-align:left;cursor:pointer}
+.kit-picker-menu{position:fixed;z-index:2200;max-height:60vh;overflow:auto;padding:4px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--surface) 98%,transparent);box-shadow:0 16px 40px rgba(0,0,0,.42)}
+.kit-picker-item{display:block;width:100%;min-height:36px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--txt);font:12px var(--sans);text-align:left;cursor:pointer}
+.kit-picker-item:active,.kit-picker-item.on{background:color-mix(in srgb,var(--accent) 14%,var(--surface2));color:var(--accent)}
+
+.ed-filebar::-webkit-scrollbar{display:none}
+.ed-filetab{flex:0 0 auto;height:24px;padding:0 8px;border:1px solid var(--line);border-radius:7px;background:var(--surface2);color:var(--txt2);font:10px var(--mono);cursor:pointer;display:inline-flex;align-items:center;gap:3px;max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ed-filetab.on{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface2))}
+.ed-filetab .dot{width:4px;height:4px;border-radius:50%;background:var(--accent);flex:0 0 auto}
+.ed-fileadd{flex:0 0 auto;width:24px;height:24px;padding:0;border:1px dashed var(--line);border-radius:7px;background:transparent;color:var(--accent);font:16px/1 var(--sans);cursor:pointer}
+.ed-filebar small{margin-left:auto;flex:0 0 auto;color:var(--txt3);font-size:9px;font-family:var(--mono)}
+
+.ed-findbar .ed-k{flex:0 0 auto;min-width:30px;height:30px;padding:0 7px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--txt);font:600 12px/1 var(--mono);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.ed-findbar .ed-k:active{border-color:var(--accent);color:var(--accent)}
+
+.ed-cat.on{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface2))}

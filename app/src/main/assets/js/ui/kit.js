@@ -51,6 +51,46 @@
       return t;
     },
 
+    picker(o) {
+      o = o || {};
+      const wrap = el('div', 'kit-picker');
+      const btn = el('button', 'input st-select kit-picker-btn', { type: 'button' });
+      let cur = o.value;
+      const labelOf = function (v) {
+        const hit = (o.options || []).filter(function (x) { return String(x.v) === String(v); })[0];
+        return hit ? hit.label : (o.placeholder || '请选择');
+      };
+      const paint = function () { btn.textContent = labelOf(cur); };
+      paint();
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        const old = document.querySelector('.kit-picker-menu');
+        if (old) old.remove();
+        const menu = el('div', 'kit-picker-menu');
+        (o.options || []).forEach(function (item) {
+          const b = el('button', 'kit-picker-item' + (String(item.v) === String(cur) ? ' on' : ''), { type: 'button', text: item.label });
+          b.addEventListener('click', function () {
+            cur = item.v; paint(); menu.remove();
+            if (o.onChange) o.onChange(cur);
+          });
+          menu.appendChild(b);
+        });
+        document.body.appendChild(menu);
+        const r = btn.getBoundingClientRect();
+        menu.style.left = Math.max(8, r.left) + 'px';
+        menu.style.width = Math.max(180, Math.min(320, r.width)) + 'px';
+        menu.style.top = Math.min(window.innerHeight - 20, r.bottom + 4) + 'px';
+        setTimeout(function () {
+          document.addEventListener('click', function h() {
+            menu.remove();
+            document.removeEventListener('click', h);
+          }, { once: true });
+        }, 0);
+      });
+      wrap.appendChild(btn);
+      return wrap;
+    },
+
     field(o) {
       o = o || {};
       const box = el('div', 'st-field');

@@ -1,6 +1,6 @@
 # 代码模块与 API
 
-> 版本：源界 / SourceVerse **1.10.69 / 125**  
+> 版本：源界 / SourceVerse **1.10.74 / 130**  
 > 机器可读清单：[modules.json](modules.json)  
 > 生成脚本：[scripts/module-inventory.py](../scripts/module-inventory.py)  
 > 静态审计：[scripts/audit-modules.py](../scripts/audit-modules.py)  

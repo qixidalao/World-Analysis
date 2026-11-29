@@ -1,5 +1,109 @@
 {
   "generatedFrom": "app/src/main",
+  "indexOrder": [
+    "js/core.js",
+    "js/net.js",
+    "js/data.js",
+    "js/pyr.js",
+    "js/engine.js",
+    "js/editor.js",
+    "js/editor-shell.js",
+    "js/plugins.js",
+    "js/home-presets.js",
+    "js/pages/home-bg.js",
+    "js/pages/home.js",
+    "js/pages/home-customize.js",
+    "js/pages/browse.js",
+    "js/pages/fav.js",
+    "js/pages/mine.js",
+    "js/pages/list.js",
+    "js/pages/detail.js",
+    "js/pages/search.js",
+    "js/pages/player.js",
+    "js/pages/media.js",
+    "js/pages/scripts.js",
+    "js/pages/modules.js",
+    "js/pages/terminal.js",
+    "js/pages/settings.js",
+    "js/pages/settings-about.js",
+    "js/pages/settings-editor.js",
+    "js/boot.js"
+  ],
+  "dependencies": {
+    "core": [
+      "data"
+    ],
+    "data": [],
+    "net": [
+      "data"
+    ],
+    "engine": [
+      "data",
+      "pyr"
+    ],
+    "pyr": [
+      "net"
+    ],
+    "editor": [],
+    "editor-shell": [
+      "editor",
+      "core"
+    ],
+    "plugins": [
+      "core",
+      "data"
+    ],
+    "home-presets": [],
+    "pages/home": [
+      "core",
+      "data",
+      "home-presets",
+      "pages/home-bg",
+      "pages/home-customize"
+    ],
+    "pages/home-bg": [
+      "core",
+      "data"
+    ],
+    "pages/home-customize": [
+      "core",
+      "data",
+      "home-presets",
+      "pages/home-bg"
+    ],
+    "pages/settings": [
+      "core",
+      "data",
+      "net"
+    ],
+    "pages/settings-about": [
+      "core",
+      "data"
+    ],
+    "pages/settings-editor": [
+      "core",
+      "data",
+      "plugins"
+    ],
+    "pages/scripts": [
+      "core",
+      "data",
+      "engine",
+      "pyr",
+      "editor-shell"
+    ],
+    "pages/terminal": [
+      "core",
+      "data",
+      "pyr",
+      "net"
+    ],
+    "boot": [
+      "core",
+      "data",
+      "net"
+    ]
+  },
   "modules": [
     {
       "id": "boot",

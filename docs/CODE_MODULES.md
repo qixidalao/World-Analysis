@@ -1,8 +1,9 @@
 # 代码模块与 API
 
-> 版本：源界 / SourceVerse **1.10.51 / 107**  
+> 版本：源界 / SourceVerse **1.10.54 / 110**  
 > 机器可读清单：[modules.json](modules.json)  
-> 生成脚本：[scripts/module-inventory.py](../scripts/module-inventory.py)
+> 生成脚本：[scripts/module-inventory.py](../scripts/module-inventory.py)  
+> 静态审计：[scripts/audit-modules.py](../scripts/audit-modules.py)
 
 ## 1. 分层
 
@@ -39,6 +40,29 @@ Python
 | `plugins` | `js/plugins.js` | 扩展包 manifest、贡献点、卸载清理 | `Packs` |
 | `boot` | `js/boot.js` | 启动、返回键、横屏、生命周期 | `window.__back` |
 | `home-presets` | `js/home-presets.js` | 二次元区块预设数据 | `HOME_PRESETS` |
+
+## 依赖与审计
+
+模块依赖写入 `modules.json` 的 `dependencies` 字段，加载顺序写入 `indexOrder`。
+
+```sh
+python scripts/module-inventory.py
+python scripts/audit-modules.py
+```
+
+审计检查：
+
+- `index.html` 是否加载了所有非可选 JS；
+- 是否有重复 `<script>`；
+- 是否有重复 `App.pages[...]` 路由；
+- `editor-test.js` 作为可选自测页单独标注。
+
+当前结果：
+
+```text
+MODULE AUDIT PASSED: 27 scripts loaded, 27 page routes
+INFO js/pages/editor-test.js is an optional self-test page
+```
 
 ## 3. 核心 API
 

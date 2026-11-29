@@ -23,6 +23,9 @@ title: 源界 · SourceVerse 文档
 - [构建](BUILD.md)
 - [发布记录](RELEASE.md)
 - [完整目录](index.md)
+- [架构思维导图](MINDMAP.md)
+- [信息同步审计](AUDIT.md)
+- [可视化思维导图](mindmap.html)
 
 ## 当前版本
 

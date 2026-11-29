@@ -2,23 +2,13 @@
 
 ## 1. 安装
 
-手机使用：
+从 GitHub Releases 下载对应 ABI：
 
-```text
-releases/SourceVerse-<version>-arm64.apk
-```
+- [SourceVerse-1.10.42-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.42/SourceVerse-1.10.42-arm64.apk)
+- [SourceVerse-1.10.42-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.42/SourceVerse-1.10.42-x86_64.apk)
+- [SourceVerse-1.10.42-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.42/SourceVerse-1.10.42-lean.apk)
 
-模拟器或 x86_64 设备：
-
-```text
-releases/SourceVerse-<version>-x86_64.apk
-```
-
-没有 Python 运行时的轻量包：
-
-```text
-releases/SourceVerse-<version>-lean.apk
-```
+APK 不在 Git 工作树；不要找 `releases/` 目录下的 `.apk`。
 
 安装时允许“安装未知应用”。
 
@@ -123,7 +113,7 @@ Python 模式顶部切换，或 `F6`。
 - 设置 → 关于 → 检查更新；
 - 发现新版本后“下载并安装”；
 - 安装未知应用权限需要允许；
-- 也可以手动安装 `releases/` 里的 APK。
+- 也可以手动安装 GitHub Releases 下载的 APK。
 
 ## 11. 文档
 

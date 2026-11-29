@@ -52,18 +52,21 @@ RSA-SHA256。
 https://cloud.lenv.top/pub/jiexi/version.json
 ```
 
+当前示例（1.10.42）：
+
 ```json
 {
-  "versionName": "1.10.36",
-  "versionCode": 92,
-  "url": "https://cloud.lenv.top/pub/jiexi/SourceVerse-1.10.36-arm64.apk",
+  "versionName": "1.10.42",
+  "versionCode": 98,
+  "url": "https://cloud.lenv.top/pub/jiexi/SourceVerse-1.10.42-arm64.apk",
   "notes": "..."
 }
 ```
 
-App 内：设置 → 关于 → 检查更新 → 下载并安装。
-
+App 内：设置 → 关于 → 检查更新 → 下载并安装。  
 安装需要“安装未知应用”权限。
+
+更新失败时回退 GitHub Releases API，并按当前 ABI/运行时选择资产。
 
 ## 安全边界
 

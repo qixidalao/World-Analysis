@@ -95,6 +95,8 @@ APK 不打进 Git 工作树（`.gitignore` 排除 `*.apk`），文件在 **GitHu
 - [状态](docs/STATE.md)
 - [编辑器 SDK](docs/EDITOR.md)
 - [UI 组件](docs/UI.md)
+- [架构思维导图](docs/MINDMAP.md)
+- [信息同步审计](docs/AUDIT.md)
 
 App 内：**设置 → 关于 → 文档中心**（在线读取；失败提示 QQ 群 452480715）。
 

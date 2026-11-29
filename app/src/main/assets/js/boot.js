@@ -42,6 +42,7 @@
   /* 返回键：浮层 → 页面栈 → 交给系统 */
   window.__back = function () {
     if ($('#dialog').classList.contains('on')) { UI.closeDialog(); return true }
+    if (document.body.classList.contains('code-editor-open') && $('#sheet').classList.contains('on')) { UI.closeSheet(); return true }
     if (typeof window.__codeOverlayBack === 'function') { try { if (window.__codeOverlayBack()) return true } catch (e) { } }
     if ($('#sheet').classList.contains('on')) { UI.closeSheet(); return true }
     /* 播放器横屏时先退出横屏（页面自己注册的钩子） */

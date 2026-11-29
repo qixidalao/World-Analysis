@@ -29,13 +29,13 @@ title: 源界 · SourceVerse 文档
 
 ## 当前版本
 
-**1.10.48 / versionCode 104**
+**1.10.49 / versionCode 105**
 
 APK 通过 GitHub Releases 发布：
 
-- [下载 arm64](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.48/SourceVerse-1.10.48-arm64.apk)
-- [下载 x86_64](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.48/SourceVerse-1.10.48-x86_64.apk)
-- [下载 lean](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.48/SourceVerse-1.10.48-lean.apk)
+- [下载 arm64](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.49/SourceVerse-1.10.49-arm64.apk)
+- [下载 x86_64](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.49/SourceVerse-1.10.49-x86_64.apk)
+- [下载 lean](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.49/SourceVerse-1.10.49-lean.apk)
 
 ## 安全提示
 

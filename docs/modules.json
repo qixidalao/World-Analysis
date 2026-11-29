@@ -29,7 +29,7 @@
     "js/pages/script-edit.js",
     "js/pages/modules.js",
     "js/pages/terminal.js",
-    "js/pages/settings.js",
+    "js/pages/settings-kit.js",
     "js/pages/settings-about.js",
     "js/pages/settings-editor.js",
     "js/pages/settings-play.js",
@@ -857,6 +857,11 @@
     {
       "id": "pages/settings-editor",
       "file": "js/pages/settings-editor.js",
+      "methods": []
+    },
+    {
+      "id": "pages/settings-kit",
+      "file": "js/pages/settings-kit.js",
       "methods": []
     },
     {

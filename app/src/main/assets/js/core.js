@@ -480,6 +480,30 @@ const UI = {
   closeDialog() { $('#dialog').classList.remove('on') },
 
   _tt: null,
+  copyText(text, okMsg) {
+    const txt = String(text == null ? '' : text);
+    const done = () => UI.toast(okMsg || '已复制');
+    const fallback = () => {
+      try {
+        const t = document.createElement('textarea');
+        t.value = txt; t.setAttribute('readonly', 'readonly');
+        t.style.position = 'fixed'; t.style.left = '-9999px'; t.style.top = '0'; t.style.opacity = '0';
+        document.body.appendChild(t); t.select(); t.setSelectionRange(0, txt.length);
+        const ok = document.execCommand('copy');
+        document.body.removeChild(t);
+        if (ok) { done(); return; }
+      } catch (e) { }
+      UI.sheet('<div class="sheet-hd">复制</div><textarea class="input" rows="8" readonly>' + esc(txt) + '</textarea><div class="btn-row"><button class="btn ghost" data-copy-close>关闭</button></div>', {
+        onOpen: function (pb) {
+          const b = $('[data-copy-close]', pb);
+          if (b) b.onclick = function () { UI.closeSheet(); };
+        }
+      });
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(done, fallback);
+    } else fallback();
+  },
   toast(msg, ms = 1600) {
     const t = $('#toast');
     t.textContent = msg; t.classList.add('on');
@@ -864,7 +888,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '1.10.57', versionCode: 113, packageName: 'com.rou.parser' };
+App.info = { version: '1.10.58', versionCode: 114, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

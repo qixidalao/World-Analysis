@@ -193,26 +193,7 @@
     });
   }
 
-  function copyText(txt, okMsg) {
-    var text = String(txt == null ? '' : txt);
-    var ok = function () { UI.toast(okMsg || '已复制') };
-    var fallback = function () {
-      try {
-        var t = document.createElement('textarea');
-        t.value = text; t.setAttribute('readonly', 'readonly');
-        t.style.position = 'fixed'; t.style.left = '-9999px'; t.style.top = '0'; t.style.opacity = '0';
-        document.body.appendChild(t);
-        t.select(); t.setSelectionRange(0, text.length);
-        var r = document.execCommand('copy');
-        document.body.removeChild(t);
-        if (r) { ok(); return }
-      } catch (e) { }
-      showCopySheet(text);
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(ok, fallback);
-    } else fallback();
-  }
+  function copyText(txt, okMsg) { UI.copyText(txt, okMsg); }
 
   function logsMerged() {
     var mem = [];

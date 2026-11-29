@@ -800,65 +800,46 @@ const UI = {
     opt = opt || {};
     const ov = document.createElement('div');
     ov.className = 'code-overlay';
-    const tb = this.topbar({
-      title: opt.title || '编辑',
-      right: [{ i: '保存', act: 'save', on: save }]
-    });
-    const oldBack = tb.querySelector('[data-back]');
-    if (oldBack) oldBack.onclick = function () { close() };
-
-    const filebar = document.createElement('div');
-    filebar.className = 'code-filebar';
-    filebar.innerHTML = '<span class="star">★</span><b>' + esc(opt.filename || 'index.js') + '</b>';
-
-    const tools = document.createElement('div');
-    tools.className = 'd1-edtools';
-    tools.innerHTML = '<b data-e="undo">撤销</b><b data-e="redo">重做</b><i></i>' +
-      [['{ }', '{}'], ['( )', '()'], ['[ ]', '[]'], ['" "', '""'], ["' '", "''"],
-       [':', ':'], [';', ';'], ['=', '='], ['#', '#'], ['$', '$'], ['|', '|'], ['&&', '&&'], ['->', '->'], ['_', '_']]
-        .map(function (x) { return '<b data-e="sym" data-s="' + esc(x[1]) + '">' + esc(x[0]) + '</b>'; }).join('');
-
-    const host = document.createElement('div');
-    host.className = 'code-overlay-host';
-    ov.appendChild(tb);
-    ov.appendChild(filebar);
-    ov.appendChild(tools);
-    ov.appendChild(host);
-    document.body.appendChild(ov);
-
-    let ed = null, ta = null;
+    let wide = false;
     try {
-      ed = window.CodeEditor(host, { value: opt.value || '', lang: opt.lang || 'js', onChange: function () { } });
-    } catch (e) {
-      host.innerHTML = '<textarea class="input" spellcheck="false" wrap="off" style="height:100%;border-radius:0"></textarea>';
-      ta = host.querySelector('textarea');
-      ta.value = opt.value || '';
-      ed = { getValue: function () { return ta.value }, undo: function () { return false }, redo: function () { return false }, wrap: function (a, b) { ta.value += a + b; }, insert: function (t) { ta.value += t; } };
-    }
-    tools.querySelectorAll('[data-e]').forEach(function (b) {
-      b.onclick = function () {
-        var k = b.dataset.e;
-        if (k === 'undo') { if (!ed.undo || !ed.undo()) UI.toast('没有可撤销的编辑'); return; }
-        if (k === 'redo') { if (!ed.redo || !ed.redo()) UI.toast('没有可重做的编辑'); return; }
-        var s = b.dataset.s || '';
-        if (s === '{}' || s === '()' || s === '[]') { ed.wrap(s.charAt(0), s.charAt(1)); return; }
-        if (s === '""') { ed.wrap('"', '"'); return; }
-        if (s === "''") { ed.wrap("'", "'"); return; }
-        if (ed.insert) ed.insert(s);
-      };
-    });
-
+      if (window.Native && Native.termInfo) {
+        const t = JSON.parse(Native.termInfo() || '{}');
+        wide = String(t.abi || '') === 'x86_64' || /sdk|emulator|google_sdk|Android SDK built/i.test(String(t.model || '') + ' ' + String(t.brand || ''));
+      }
+    } catch (e) { }
+    if (window.matchMedia) wide = wide || window.matchMedia('(min-width: 720px)').matches;
+    let shell = null;
     function close() {
+      if (shell) { try { shell.destroy(); } catch (e) { } shell = null; }
       ov.remove();
       window.__codeOverlayBack = null;
     }
-    function save() {
-      const v = ed && ed.getValue ? ed.getValue() : '';
-      close();
-      if (opt.onSave) opt.onSave(v);
+    if (wide) {
+      const tb = this.topbar({ title: opt.title || '编辑', right: [{ i: '关闭', act: 'close' }] });
+      const oldBack = tb.querySelector('[data-back]');
+      if (oldBack) oldBack.onclick = function () { close(); };
+      const closeBtn = tb.querySelector('[data-act=close]');
+      if (closeBtn) closeBtn.onclick = function () { close(); };
+      ov.appendChild(tb);
     }
+    const mount = document.createElement('div');
+    mount.className = 'editor-overlay-mount';
+    ov.appendChild(mount);
+    document.body.appendChild(ov);
+    shell = window.EditorShell(mount, {
+      value: opt.value || '',
+      lang: opt.lang || 'js',
+      filename: opt.filename || 'index.js',
+      draftKey: opt.draftKey,
+      onChange: opt.onChange,
+      onAutoSave: opt.onAutoSave,
+      onSave: function (v) {
+        close();
+        if (opt.onSave) opt.onSave(v);
+      }
+    });
     window.__codeOverlayBack = function () { close(); return true; };
-    return { close: close, editor: ed };
+    return { close: close, editor: shell && shell.editor };
   },
 
   applyUserCss() {
@@ -874,7 +855,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '1.10.42', versionCode: 98, packageName: 'com.rou.parser' };
+App.info = { version: '1.10.45', versionCode: 101, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

@@ -470,6 +470,7 @@
     let autoSave = !!DB.cfg().editorAutoSave;
     let allowBack = false;
     let ceEd = null;
+    let ceShell = null;
 
     const page = document.createElement('div');
     page.className = 'd1-edpage';
@@ -478,13 +479,11 @@
     page.appendChild(bar);
     const actions = document.createElement('div');
     actions.className = 'top-actions';
-    actions.innerHTML = '<button class="btn pri top-save" data-save>保存</button>' +
-      '<div class="ico" data-more>⋮</div>';
+    actions.innerHTML = '<div class="ico" data-more>⋯</div>';
     bar.appendChild(actions);
-    const saveBtn = $('[data-save]', actions);
+    const saveBtn = null;
     const subEl = $('.tt small', bar);
     $('[data-more]', actions).onclick = function () { openMore() };
-    saveBtn.onclick = function () { save() };
 
     const strip = document.createElement('div');
     strip.className = 'file-strip';
@@ -641,50 +640,6 @@
     holder.className = 'd1-holder';
     page.appendChild(holder);
 
-    /* 编辑器快捷条：撤销 / 重做 / 常用符号（手机上省得切键盘） */
-    const edTools = document.createElement('div');
-    edTools.className = 'd1-edtools';
-    edTools.innerHTML = '<b data-e="undo" aria-label="撤销">撤销</b>' +
-      '<b data-e="redo" aria-label="重做">重做</b><i></i>' +
-      [['{ }', '{}'], ['( )', '()'], ['[ ]', '[]'], ['" "', '""'], ["' '", "''"],
-       [':', ':'], [';', ';'], ['=', '='], ['#', '#'], ['$', '$'], ['|', '|'],
-       ['&&', '&&'], ['->', '->'], ['_', '_']]
-        .map(function (x) {
-          return '<b data-e="sym" data-s="' + esc(x[1]) + '">' + esc(x[0]) + '</b>';
-        }).join('');
-    page.insertBefore(edTools, holder);
-
-    (function bindEdTools() {
-      function edPress(el, fn) {
-        var sx = 0, moved = false, down = false;
-        el.addEventListener('pointerdown', function (e) {
-          down = true; moved = false; sx = e.clientX;
-          if (e.preventDefault) e.preventDefault();
-        });
-        el.addEventListener('pointermove', function (e) {
-          if (down && Math.abs(e.clientX - sx) > 10) moved = true;
-        });
-        el.addEventListener('pointercancel', function () { down = false; });
-        el.addEventListener('pointerup', function () {
-          if (!down) return;
-          down = false;
-          if (!moved) fn();
-        });
-      }
-      $$('[data-e]', edTools).forEach(function (b) {
-        edPress(b, function () {
-          if (!ceEd) { UI.toast('编辑器未就绪'); return; }
-          var k = b.dataset.e;
-          if (k === 'undo') { if (!ceEd.undo()) UI.toast('没有可撤销的编辑'); return; }
-          if (k === 'redo') { if (!ceEd.redo()) UI.toast('没有可重做的编辑'); return; }
-          var s = b.dataset.s || '';
-          if (s === '{}' || s === '()' || s === '[]') { ceEd.wrap(s.charAt(0), s.charAt(1)); return; }
-          if (s === '""') { ceEd.wrap('"', '"'); return; }
-          if (s === "''") { ceEd.wrap("'", "'"); return; }
-          ceEd.insert(s);
-        });
-      });
-    })();
     const resBox = document.createElement('div');
     resBox.className = 'd1-reswrap';
     resBox.style.display = 'none';
@@ -827,56 +782,48 @@
 
     /* ---------- 编辑器 ---------- */
     function buildEditor() {
-      /* 优先用语法高亮编辑器（js/editor.js）；不可用时退回纯 textarea + 行号 */
-      if (window.CodeEditor) {
-        if (ceEd) { try { ceEd.destroy() } catch (e) { } ceEd = null; }
-        holder.innerHTML = '';
-        const wrap = document.createElement('div');
-        wrap.className = 'd1-cewrap';
-        holder.appendChild(wrap);
-        const lang = type === 'rule' ? 'json' : fileLang(activeFile);
-        try {
-          ceEd = window.CodeEditor(wrap, {
-            value: src,
-            lang: lang,
-            readOnly: false,
-            onChange: function (v) {
-              src = v; files[activeFile] = v; dirtyFiles[activeFile] = true; setDirty(true);
-            }
-          });
-          return;
-        } catch (e) {
-          Log.err('编辑器初始化失败，退回基础模式: ' + e.message);
-          holder.innerHTML = '';
-        }
+      if (ceShell) { try { ceShell.destroy(); } catch (e) { } ceShell = null; ceEd = null; }
+      holder.innerHTML = '';
+      const lang = type === 'rule' ? 'json' : fileLang(activeFile);
+      if (window.EditorShell) {
+        ceShell = window.EditorShell(holder, {
+          value: src,
+          lang: lang,
+          filename: activeFile,
+          draftKey: 'script-' + id + '-' + activeFile,
+          onChange: function () {
+            src = ceShell.getValue();
+            files[activeFile] = src;
+            dirtyFiles[activeFile] = true;
+            setDirty(true);
+          },
+          onAutoSave: function () {
+            src = ceShell.getValue();
+            files[activeFile] = src;
+            if (!draftSite) save(true);
+          },
+          onSave: function () { save(); }
+        });
+        ceEd = ceShell.editor;
+        return;
       }
-      holder.innerHTML = '<div class="d1-edwrap">' +
-        '<div class="d1-gutter"></div>' +
-        '<textarea class="d1-ed" spellcheck="false" autocapitalize="off" autocorrect="off" wrap="off"></textarea>' +
-        '</div>';
+      holder.innerHTML = '<div class="d1-edwrap"><div class="d1-gutter"></div>' +
+        '<textarea class="d1-ed" spellcheck="false" autocapitalize="off" autocorrect="off" wrap="off"></textarea></div>';
       const ta = $('.d1-ed', holder);
       const gut = $('.d1-gutter', holder);
       ta.value = src;
       const nums = function () {
         const n = ta.value.split('\n').length;
-        let s = '';
-        for (let i = 1; i <= n; i++) s += i + '\n';
-        gut.textContent = s;
+        let x = '';
+        for (let i = 1; i <= n; i++) x += i + '\n';
+        gut.textContent = x;
       };
       nums();
       ta.addEventListener('input', function () {
         src = ta.value; files[activeFile] = ta.value; dirtyFiles[activeFile] = true; nums(); setDirty(true);
       });
-      ta.addEventListener('scroll', function () { gut.scrollTop = ta.scrollTop });
-      ta.addEventListener('keydown', function (e) {
-        if (e.key !== 'Tab') return;
-        e.preventDefault();
-        const a = ta.selectionStart, b = ta.selectionEnd;
-        ta.setRangeText('    ', a, b, 'end');
-        src = ta.value;
-        nums();
-        setDirty(true);
-      });
+      ta.addEventListener('scroll', function () { gut.scrollTop = ta.scrollTop; });
+      ceEd = { getValue: function () { return ta.value }, setValue: function (v) { ta.value = v }, focus: function () { ta.focus(); } };
     }
 
     /* ---------- rule 表单 ---------- */
@@ -2000,6 +1947,7 @@
     let killed = false;
     let lastStep = 0;
     let wizEd = null;
+    let wizShell = null;
 
     const page = document.createElement('div');
     page.className = 'd1-wizpage';
@@ -2437,12 +2385,6 @@
         h += '<div class="d1-note">' + (kind === 'py'
           ? ('Python ' + (Py.versionText() || '已内置') + '：可编辑、语法检查、测试抓取、保存并启用。')
           : 'JavaScript 脚本：必须提供 parse(url, html)，返回 docs/02 的结构。已预填模板。') + '</div>';
-        h += '<div class="d1-edtools" data-wiztools>' +
-          '<b data-e="undo">撤销</b><b data-e="redo">重做</b><i></i>' +
-          [['{ }', '{}'], ['( )', '()'], ['[ ]', '[]'], ['" "', '""'], ["' '", "''"],
-           [':', ':'], [';', ';'], ['=', '='], ['#', '#'], ['$', '$'], ['_', '_']]
-            .map(function (x) { return '<b data-e="sym" data-s="' + esc(x[1]) + '">' + esc(x[0]) + '</b>'; }).join('') +
-          '</div>';
         h += '<div class="wiz-ce" id="wizEd"></div>';
         h += '<div id="testres">' + (W.result ? W.result.html : '') + '</div>';
         h += '<div class="d1-note">保存前会做语法检查；「测试抓取」会真实抓取首页并执行当前脚本。</div>';
@@ -2455,34 +2397,25 @@
       if (kind === 'js' || (kind === 'py' && pyOk)) {
         const host = $('#wizEd', scroll);
         if (!host) return;
-        if (window.CodeEditor) {
+        if (window.EditorShell) {
+          if (wizShell) { try { wizShell.destroy(); } catch (e) { } }
+          wizShell = window.EditorShell(host, {
+            value: W.code,
+            lang: kind === 'py' ? 'py' : 'js',
+            filename: kind === 'py' ? 'main.py' : 'index.js',
+            draftKey: 'wizard-' + W.type,
+            onChange: function (v) { W.code = v; },
+            onAutoSave: function (v) { W.code = v; },
+            onSave: function () { saveNew(); }
+          });
+          wizEd = wizShell.editor;
+        } else if (window.CodeEditor) {
           try {
             wizEd = window.CodeEditor(host, {
               value: W.code, lang: kind === 'py' ? 'py' : 'js',
               onChange: function (v) { W.code = v }
             });
           } catch (e) { Log.err('向导编辑器初始化失败: ' + e.message) }
-        }
-        if (!wizEd) {
-          host.innerHTML = '<textarea class="d1-codebox" id="wizCode" spellcheck="false" wrap="off"></textarea>';
-          const ta = $('#wizCode', host);
-          ta.value = W.code;
-          ta.addEventListener('input', function () { W.code = ta.value });
-        }
-        const tools = $('[data-wiztools]', scroll);
-        if (tools && wizEd) {
-          $$('[data-e]', tools).forEach(function (b) {
-            b.onclick = function () {
-              const k = b.dataset.e;
-              if (k === 'undo') { if (!wizEd.undo()) UI.toast('没有可撤销的编辑'); return }
-              if (k === 'redo') { if (!wizEd.redo()) UI.toast('没有可重做的编辑'); return }
-              const s = b.dataset.s || '';
-              if (s === '{}' || s === '()' || s === '[]') { wizEd.wrap(s.charAt(0), s.charAt(1)); return }
-              if (s === '""') { wizEd.wrap('"', '"'); return }
-              if (s === "''") { wizEd.wrap("'", "'"); return }
-              wizEd.insert(s);
-            };
-          });
         }
       }
     }

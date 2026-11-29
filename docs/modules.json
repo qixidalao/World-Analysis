@@ -25,6 +25,7 @@
     "js/pages/scripts.js",
     "js/pages/script-detail.js",
     "js/pages/newscript.js",
+    "js/pages/script-edit.js",
     "js/pages/modules.js",
     "js/pages/terminal.js",
     "js/pages/settings.js",
@@ -823,6 +824,11 @@
       "methods": []
     },
     {
+      "id": "pages/script-edit",
+      "file": "js/pages/script-edit.js",
+      "methods": []
+    },
+    {
       "id": "pages/scripts-utils",
       "file": "js/pages/scripts-utils.js",
       "methods": []
@@ -997,7 +1003,7 @@
     {
       "page": "scriptEdit",
       "params": "root, params",
-      "file": "js/pages/scripts.js"
+      "file": "js/pages/script-edit.js"
     },
     {
       "page": "scripts",

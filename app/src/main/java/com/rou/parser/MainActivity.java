@@ -159,6 +159,50 @@ public class MainActivity extends Activity {
         web.loadUrl("file:///android_asset/index.html");
     }
 
+    /* ---------------- 系统文件选择（SAF） ---------------- */
+
+    static final int REQ_DOC_TREE = 1001;
+    static final int REQ_DOC_FILE = 1002;
+
+    void pickDocumentTree() {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                try {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                    startActivityForResult(i, REQ_DOC_TREE);
+                } catch (Throwable e) { Log.w(TAG, "打开文件夹失败: " + e); }
+            }
+        });
+    }
+
+    void pickDocumentFile() {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                try {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("*/*");
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                    startActivityForResult(i, REQ_DOC_FILE);
+                } catch (Throwable e) { Log.w(TAG, "打开文件失败: " + e); }
+            }
+        });
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_DOC_TREE && requestCode != REQ_DOC_FILE) return;
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        try {
+            getContentResolver().takePersistableUriPermission(uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        } catch (Throwable ignore) { }
+        if (bridge != null) bridge.onDocumentPicked(requestCode, uri.toString());
+    }
+
     /* ---------------- 屏幕方向（播放器横屏） ---------------- */
 
     /**

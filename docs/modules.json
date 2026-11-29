@@ -47,6 +47,7 @@
     "js/pages/settings-packs.js",
     "js/pages/settings-py.js",
     "js/pages/settings-storage.js",
+    "js/pages/file-explorer.js",
     "js/pages/packdocs.js",
     "js/boot.js"
   ],
@@ -781,6 +782,11 @@
       "methods": []
     },
     {
+      "id": "pages/file-explorer",
+      "file": "js/pages/file-explorer.js",
+      "methods": []
+    },
+    {
       "id": "pages/home-bg",
       "file": "js/pages/home-bg.js",
       "methods": []
@@ -988,6 +994,11 @@
       "file": "js/pages/mine.js"
     },
     {
+      "page": "files",
+      "params": "root",
+      "file": "js/pages/file-explorer.js"
+    },
+    {
       "page": "home",
       "params": "root",
       "file": "manual"
@@ -1117,6 +1128,38 @@
     {
       "file": "java/JsBridge.java",
       "methods": [
+        {
+          "name": "pickFolder",
+          "params": ""
+        },
+        {
+          "name": "pickFile",
+          "params": ""
+        },
+        {
+          "name": "treeRootId",
+          "params": "String treeUri"
+        },
+        {
+          "name": "listDocJson",
+          "params": "String treeUri, String docId"
+        },
+        {
+          "name": "readDocJson",
+          "params": "String uri"
+        },
+        {
+          "name": "writeDocJson",
+          "params": "String uri, String text"
+        },
+        {
+          "name": "createDocInTreeJson",
+          "params": "String treeUri, String parentId, String name"
+        },
+        {
+          "name": "createDocJson",
+          "params": "String parentUri, String name"
+        },
         {
           "name": "pipList",
           "params": ""

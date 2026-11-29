@@ -228,6 +228,7 @@
       { k: 'terminal', i: '🐍', n: '终端' },
       { k: 'module', i: '📦', n: '模块', c: String(moduleN) },
       { k: 'script', i: '📜', n: '脚本', c: String(scriptN) },
+      { k: 'files', i: '📝', n: '编辑器' },
       { k: 'settings', i: '⚙️', n: '设置' },
       { k: 'cache', i: '🧹', n: '缓存', c: cacheN },
       { k: 'log', i: '📋', n: '日志' }
@@ -249,6 +250,7 @@
         if (k === 'terminal') return App.go('terminal');
         if (k === 'module') return App.go('module');
         if (k === 'script') return App.go('scripts');
+        if (k === 'files') return App.go('files');
         if (k === 'settings') return App.go('settings');
         if (k === 'log') return App.go('logs');
         if (k === 'cache') return clearCache(node);

@@ -17,6 +17,16 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 
 import org.json.JSONObject;
+import org.json.JSONArray;
+import android.provider.DocumentsContract;
+import android.database.Cursor;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -59,6 +69,138 @@ public class JsBridge {
         } catch (Throwable e) {
             Log.w(TAG, "pip detach 失败: " + e);
         }
+    }
+
+    /* ---------------- 系统文件（SAF） ---------------- */
+
+    @JavascriptInterface
+    public void pickFolder() { act.pickDocumentTree(); }
+
+    @JavascriptInterface
+    public void pickFile() { act.pickDocumentFile(); }
+
+    void onDocumentPicked(int req, String uri) {
+        WebView w = web;
+        if (w == null) return;
+        try {
+            String js = "window.__docPicked&&window.__docPicked(" + JSONObject.quote(uri) + "," + req + ")";
+            w.evaluateJavascript(js, null);
+        } catch (Throwable e) { Log.w(TAG, "doc callback 失败: " + e); }
+    }
+
+    @JavascriptInterface
+    public String treeRootId(String treeUri) {
+        try { return DocumentsContract.getTreeDocumentId(Uri.parse(treeUri)); }
+        catch (Throwable e) { return ""; }
+    }
+
+    @JavascriptInterface
+    public String listDocJson(String treeUri, String docId) {
+        JSONObject out = new JSONObject();
+        try {
+            Uri tree = Uri.parse(treeUri);
+            String root = DocumentsContract.getTreeDocumentId(tree);
+            String id = docId == null || docId.isEmpty() ? root : docId;
+            Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id);
+            Cursor c = act.getContentResolver().query(children, new String[]{
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE,
+                    DocumentsContract.Document.COLUMN_SIZE
+            }, null, null, null);
+            JSONArray items = new JSONArray();
+            if (c != null) {
+                while (c.moveToNext()) {
+                    String name = c.getString(0);
+                    String cid = c.getString(1);
+                    String mime = c.getString(2);
+                    long size = c.getLong(3);
+                    JSONObject o = new JSONObject();
+                    o.put("name", name == null ? "" : name);
+                    o.put("id", cid == null ? "" : cid);
+                    o.put("uri", DocumentsContract.buildDocumentUriUsingTree(tree, cid).toString());
+                    o.put("dir", DocumentsContract.Document.MIME_TYPE_DIR.equals(mime));
+                    o.put("size", size);
+                    items.put(o);
+                }
+                c.close();
+            }
+            out.put("ok", true);
+            out.put("rootId", root);
+            out.put("items", items);
+        } catch (Throwable e) {
+            try { out.put("ok", false); out.put("err", String.valueOf(e.getMessage())); } catch (Throwable ignore) { }
+        }
+        return out.toString();
+    }
+
+    @JavascriptInterface
+    public String readDocJson(String uri) {
+        JSONObject out = new JSONObject();
+        try {
+            InputStream in = act.getContentResolver().openInputStream(Uri.parse(uri));
+            if (in == null) throw new Exception("无法打开文件");
+            StringBuilder sb = new StringBuilder();
+            BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+            char[] buf = new char[4096];
+            int n, total = 0;
+            while ((n = r.read(buf)) > 0) {
+                sb.append(buf, 0, n);
+                total += n;
+                if (total > 2 * 1024 * 1024) break;
+            }
+            r.close();
+            out.put("ok", true);
+            out.put("text", sb.toString());
+        } catch (Throwable e) {
+            try { out.put("ok", false); out.put("err", String.valueOf(e.getMessage())); } catch (Throwable ignore) { }
+        }
+        return out.toString();
+    }
+
+    @JavascriptInterface
+    public String writeDocJson(String uri, String text) {
+        JSONObject out = new JSONObject();
+        try {
+            OutputStream os = act.getContentResolver().openOutputStream(Uri.parse(uri), "wt");
+            if (os == null) throw new Exception("无法写入文件");
+            Writer w = new OutputStreamWriter(os, StandardCharsets.UTF_8);
+            w.write(text == null ? "" : text);
+            w.flush(); w.close();
+            out.put("ok", true);
+        } catch (Throwable e) {
+            try { out.put("ok", false); out.put("err", String.valueOf(e.getMessage())); } catch (Throwable ignore) { }
+        }
+        return out.toString();
+    }
+
+    @JavascriptInterface
+    public String createDocInTreeJson(String treeUri, String parentId, String name) {
+        JSONObject out = new JSONObject();
+        try {
+            Uri tree = Uri.parse(treeUri);
+            Uri parent = DocumentsContract.buildDocumentUriUsingTree(tree, parentId);
+            Uri uri = DocumentsContract.createDocument(act.getContentResolver(), parent, "text/plain", name);
+            if (uri == null) throw new Exception("创建失败");
+            out.put("ok", true); out.put("uri", uri.toString());
+        } catch (Throwable e) {
+            try { out.put("ok", false); out.put("err", String.valueOf(e.getMessage())); } catch (Throwable ignore) { }
+        }
+        return out.toString();
+    }
+
+    @JavascriptInterface
+    public String createDocJson(String parentUri, String name) {
+        JSONObject out = new JSONObject();
+        try {
+            Uri uri = DocumentsContract.createDocument(act.getContentResolver(), Uri.parse(parentUri), "text/plain", name);
+            if (uri == null) throw new Exception("创建失败");
+            out.put("ok", true);
+            out.put("uri", uri.toString());
+        } catch (Throwable e) {
+            try { out.put("ok", false); out.put("err", String.valueOf(e.getMessage())); } catch (Throwable ignore) { }
+        }
+        return out.toString();
     }
 
     /* ---------------- pip（运行时纯 Python 包安装） ---------------- */

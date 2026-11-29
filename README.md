@@ -10,13 +10,13 @@
 
 ## 当前版本
 
-**1.10.36 / versionCode 92**
+**1.10.37 / versionCode 93**
 
 | 包 | 适用 |
 |---|---|
-| [JieXi-1.10.36-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.36/JieXi-1.10.36-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 · 27.4 MB |
-| [JieXi-1.10.36-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.36/JieXi-1.10.36-x86_64.apk) | x86_64 模拟器/设备，含 Python |
-| [JieXi-1.10.36-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.36/JieXi-1.10.36-lean.apk) | 无 Python 运行时，体积小 |
+| [JieXi-1.10.37-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.37/JieXi-1.10.37-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 · 27.4 MB |
+| [JieXi-1.10.37-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.37/JieXi-1.10.37-x86_64.apk) | x86_64 模拟器/设备，含 Python |
+| [JieXi-1.10.37-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.37/JieXi-1.10.37-lean.apk) | 无 Python 运行时，体积小 |
 
 校验值和安装说明见 [releases/README.md](releases/README.md)。
 
@@ -27,7 +27,7 @@ APK 不打进 Git 工作树（`.gitignore` 排除 `*.apk`），文件在 **GitHu
 - **电脑 / adb**：
 
   ```sh
-  adb install -r ~/Downloads/JieXi-1.10.36-arm64.apk
+  adb install -r ~/Downloads/JieXi-1.10.37-arm64.apk
   ```
 
 - minSdk：Python 包 24，lean 23

@@ -1,5 +1,5 @@
 # 更新记录
-## 1.10.37（未发布 · 文档与通道兜底）
+## 1.10.37（已发布 · 文档与通道兜底）
 - README：APK 链接改为 GitHub Releases 绝对地址，安装说明改为「先下载再装」（原相对路径指向工作树中不存在的文件）；
 - QQ 群号 123456789 → **452480715**（README / settings.js 三处 / docs 六篇）；
 - 检查更新：发布通道 `cloud.lenv.top` 不可用时自动回退 **GitHub Releases API**；

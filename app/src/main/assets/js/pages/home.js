@@ -90,6 +90,9 @@
     const sid = App.siteId || null;
     const site = sid ? DB.site(sid) : null;
     const offline = navigator.onLine === false;
+    const preset = hc.stylePreset || 'aurora';
+    root.classList.remove('home-preset-default', 'home-preset-aurora', 'home-preset-glass', 'home-preset-minimal');
+    root.classList.add('home-preset-' + preset);
 
     /* ---------- 顶栏：左「解析器 v1.0」，右「站点名 ▾」+ 🎨 ---------- */
     const siteLabel = (site ? site.name : '选择站点') + ' ▾';
@@ -204,7 +207,10 @@
       .replace(/^可编程解析客户端\s*·\s*/, '');   // 默认文案自带标题，去掉避免重复
     const box = el('div', 'home-wel');
     var title = String((DB.cfg().home || {}).welcomeTitle || '可编程解析客户端').trim() || '可编程解析客户端';
-    box.innerHTML = '<h1>' + esc(title) + '</h1>' + (txt ? '<p>' + esc(txt) + '</p>' : '');
+    box.innerHTML = '<div class="hw-kicker"><i></i><span>PROGRAMMABLE PARSER</span><b>v' + VER + '</b></div>' +
+      '<h1>' + esc(title) + '</h1>' +
+      (txt ? '<p>' + esc(txt) + '</p>' : '') +
+      '<div class="hw-chips"><span>规则</span><span>JS</span><span>Python</span><span>本地优先</span></div>';
     body.appendChild(box);
   }
 
@@ -825,6 +831,8 @@
       '<div class="rows"><div class="grp">显示模块</div>' +
       sw('欢迎语', 'welcome') + sw('功能卡', 'tiles') + sw('我的站点', 'sites') +
       sw('继续观看', 'cont') + sw('公告', 'notice') + '</div>' +
+      '<div class="sh-grp">主页风格</div>' +
+      seg('stylePreset', [{ v: 'default', n: '默认', d: 'default' }, { v: 'aurora', n: 'Aurora', d: 'aurora' }, { v: 'glass', n: '玻璃', d: 'glass' }, { v: 'minimal', n: '极简', d: 'minimal' }]) +
       '<div class="sh-grp">布局变量</div>' +
       '<div class="d1-pad"><input class="input" id="homeHeroH" type="number" placeholder="轮播高度 dp" value="' + esc(DB.cfg().heroH || 200) + '">' +
       '<input class="input" id="homeGridCols" type="number" placeholder="卡片列数 2/3" value="' + esc(DB.cfg().gridCols || 2) + '"></div>' +

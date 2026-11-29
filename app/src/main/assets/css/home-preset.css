@@ -1,0 +1,156 @@
+/* Home presets: aurora / glass / minimal. Keeps user content untouched. */
+
+.home-body { position: relative; }
+
+/* ---------- Aurora (default public preset) ---------- */
+.home-preset-aurora .home-body {
+  background:
+    radial-gradient(900px 420px at 85% -8%, rgba(59, 167, 255, .16), transparent 62%),
+    radial-gradient(700px 360px at -10% 8%, rgba(255, 90, 60, .12), transparent 58%);
+  padding-top: 6px;
+}
+.home-preset-aurora .home-wel {
+  position: relative;
+  margin: 10px var(--pad) 6px;
+  padding: 22px 20px 18px;
+  border-radius: 24px;
+  background:
+    linear-gradient(135deg, rgba(59, 167, 255, .20), rgba(12, 22, 38, .92) 46%, rgba(255, 90, 60, .10));
+  border: 1px solid rgba(125, 211, 252, .22);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .34), inset 0 1px 0 rgba(255, 255, 255, .07);
+  overflow: hidden;
+}
+.home-preset-aurora .home-wel::after {
+  content: "";
+  position: absolute;
+  width: 220px; height: 220px; right: -90px; top: -120px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(59, 167, 255, .30), transparent 66%);
+  pointer-events: none;
+}
+.home-preset-aurora .home-wel h1 {
+  position: relative;
+  font-size: clamp(26px, 7.2vw, 34px);
+  line-height: 1.18;
+  letter-spacing: -.4px;
+  margin-top: 10px;
+}
+.home-preset-aurora .home-wel p {
+  position: relative;
+  max-width: 30ch;
+  color: rgba(234, 244, 255, .76);
+  font-size: 13.5px;
+}
+.home-preset-aurora .hw-kicker {
+  display: flex; align-items: center; gap: 7px;
+  color: rgba(234, 244, 255, .64);
+  font-size: 10px; letter-spacing: 1.4px; text-transform: uppercase;
+}
+.home-preset-aurora .hw-kicker i {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px rgba(255, 90, 60, .14);
+}
+.home-preset-aurora .hw-kicker b {
+  margin-left: auto; font-weight: 600; letter-spacing: 0;
+  color: rgba(234, 244, 255, .5);
+}
+.home-preset-aurora .hw-chips {
+  position: relative;
+  display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px;
+}
+.home-preset-aurora .hw-chips span {
+  padding: 4px 10px; border-radius: 999px;
+  border: 1px solid rgba(125, 211, 252, .18);
+  background: rgba(125, 211, 252, .07);
+  color: rgba(234, 244, 255, .68);
+  font-size: 11px;
+}
+.home-preset-aurora .sec-h h3::before {
+  content: ""; display: inline-block; width: 3px; height: 14px;
+  margin-right: 8px; border-radius: 3px;
+  background: linear-gradient(var(--accent), #3BA7FF);
+  vertical-align: -2px;
+}
+.home-preset-aurora .tiles .tile {
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, .015));
+  border: 1px solid rgba(255, 255, 255, .065);
+  border-radius: 18px;
+  transition: transform .16s ease, border-color .16s ease, background .16s ease;
+}
+.home-preset-aurora .tiles .tile:active {
+  transform: scale(.965);
+  border-color: rgba(255, 90, 60, .35);
+}
+.home-preset-aurora .site {
+  border: 1px solid rgba(255, 255, 255, .055);
+  border-radius: 18px;
+  background: linear-gradient(150deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, .012));
+}
+.home-preset-aurora .home-foot {
+  color: rgba(156, 180, 208, .58);
+}
+
+/* ---------- Glass ---------- */
+.home-preset-glass .home-body {
+  background:
+    radial-gradient(720px 360px at 100% 0%, rgba(125, 211, 252, .12), transparent 60%),
+    radial-gradient(600px 320px at 0% 30%, rgba(196, 181, 253, .10), transparent 60%);
+}
+.home-preset-glass .home-wel {
+  margin: 10px var(--pad) 6px;
+  padding: 20px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, .055);
+  border: 1px solid rgba(255, 255, 255, .14);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, .28);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.home-preset-glass .home-wel h1 { font-size: clamp(24px, 6.6vw, 30px); }
+.home-preset-glass .hw-chips { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 12px; }
+.home-preset-glass .hw-chips span {
+  padding: 4px 10px; border-radius: 10px;
+  background: rgba(125, 211, 252, .10);
+  border: 1px solid rgba(125, 211, 252, .18);
+  font-size: 11px; color: var(--txt2);
+}
+.home-preset-glass .tiles .tile,
+.home-preset-glass .site {
+  background: rgba(255, 255, 255, .05);
+  border: 1px solid rgba(255, 255, 255, .11);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+/* ---------- Minimal ---------- */
+.home-preset-minimal .home-body { background: transparent; }
+.home-preset-minimal .home-wel {
+  margin: 8px var(--pad) 2px;
+  padding: 4px 0 10px;
+}
+.home-preset-minimal .home-wel h1 { font-size: 24px; letter-spacing: -.3px; }
+.home-preset-minimal .hw-kicker,
+.home-preset-minimal .hw-chips { display: none; }
+.home-preset-minimal .tiles .tile {
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.home-preset-minimal .site { border-radius: 12px; }
+
+/* ---------- Shared polish ---------- */
+.home-preset-aurora .tiles .tile .i,
+.home-preset-glass .tiles .tile .i {
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .35));
+}
+.home-preset-aurora .site .ic,
+.home-preset-glass .site .ic {
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-preset-aurora .tiles .tile { transition: none; }
+}
+.home-preset-aurora .site{background:linear-gradient(155deg,rgba(255,255,255,.052),rgba(255,255,255,.012));box-shadow:0 10px 26px rgba(0,0,0,.18)}.home-preset-aurora .site .st.on{background:rgba(60,220,130,.10);border-color:rgba(60,220,130,.38);box-shadow:0 0 0 3px rgba(60,220,130,.05)}.home-preset-aurora .site .ic{border-radius:15px}.home-preset-aurora .tiles{gap:9px}.home-preset-aurora .sec{margin-top:14px}.home-preset-aurora .channels b{border-radius:999px}

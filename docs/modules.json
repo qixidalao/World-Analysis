@@ -23,7 +23,7 @@
     "js/pages/player.js",
     "js/pages/media.js",
     "js/pages/scripts-utils.js",
-    "js/pages/scripts.js",
+    "js/pages/scripts-list.js",
     "js/pages/script-detail.js",
     "js/pages/newscript.js",
     "js/pages/script-edit.js",
@@ -835,13 +835,13 @@
       "methods": []
     },
     {
-      "id": "pages/scripts-utils",
-      "file": "js/pages/scripts-utils.js",
+      "id": "pages/scripts-list",
+      "file": "js/pages/scripts-list.js",
       "methods": []
     },
     {
-      "id": "pages/scripts",
-      "file": "js/pages/scripts.js",
+      "id": "pages/scripts-utils",
+      "file": "js/pages/scripts-utils.js",
       "methods": []
     },
     {
@@ -907,11 +907,6 @@
     {
       "id": "pages/settings-ui",
       "file": "js/pages/settings-ui.js",
-      "methods": []
-    },
-    {
-      "id": "pages/settings",
-      "file": "js/pages/settings.js",
       "methods": []
     },
     {
@@ -1019,7 +1014,7 @@
     {
       "page": "scripts",
       "params": "root",
-      "file": "js/pages/scripts.js"
+      "file": "js/pages/scripts-list.js"
     },
     {
       "page": "search",

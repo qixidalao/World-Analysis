@@ -1,31 +1,7 @@
-/* scripts.js — P-04 脚本列表 / P-05 脚本编辑 / P-06 脚本详情 / P-19 新建脚本向导
-   数据：DB.sites()（localStorage，key 见 docs/06 §6.2）；执行：Engine（本期只接 JS 执行器）
-   样式：css/extra-d1.css（agent-d1 负责；若 index.html 尚未补 <link>，ensureStyles 会兜底加载一次）
-   约定：ES2019（不用 ?. / ?? / at()），注释中文，颜色间距字号一律取 var(--*)。
-   诚实边界：
-     - rule 类型保存 JSON 规则源码，由 engine.js 的 ruleParse（DOMParser + CSS 选择器）执行；
-       P-05/P-19 的「测试」只做浏览器 CSS 选择器前端预览，界面上如实标注。
-     - py 类型使用内置 CPython 3.14（with-python 包），支持语法检查、测试抓取与执行。 */
-
 (function () {
-  'use strict';
-
-  /* ================= 共用小工具 ================= */
-
   const TYPE_NAME = { rule: 'RULE', js: 'JS', py: 'PY' };
-  const TYPE_FULL = { rule: '硬解规则', js: 'JavaScript', py: 'Python' };
   const TYPE_ICON = { rule: '📋', js: '📜', py: '🐍' };
-  const EMOJIS = ['🔥', '📚', '🖼', '🎬', '📺', '🐍', '🎧', '📖', '🌐', '🎵', '⭐', '🧩'];
-
-  /* UA 预设：空值 = 不覆盖全局（Net.headersFor 会回退到设置里的 UA） */
-  const UAS = [
-    { label: '默认（跟随全局）', val: '' },
-    { label: 'Android Chrome', val: 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36' },
-    { label: 'iPhone Safari', val: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1' },
-    { label: '桌面 Chrome', val: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36' }
-  ];
-
-  App.pages['scripts'] = function (root) {
+  function renderScripts(root) {
     ensureStyles();
     root.innerHTML = '';
     root.appendChild(UI.topbar({ title: '脚本管理' }));
@@ -167,35 +143,9 @@
 
     render();
     return Promise.resolve();
+  }
+  App.pages['scripts'] = function (root) {
+    try { return renderScripts(root); }
+    catch (e) { UI.state(root, 'error', { msg: e.message, retry: function () { App.go('scripts'); } }); }
   };
-
-  /* ================= P-05 脚本编辑（代码 / rule 表单） ================= */
-  const RULE_FORM = [
-    {
-      g: '列表规则（CSS 选择器，&& 取子元素）',
-      f: [
-        ['list.container', '列表容器', '.post-list'],
-        ['list.item', '每一项', 'li'],
-        ['list.title', '标题', 'h3'],
-        ['list.pic', '封面', 'img'],
-        ['list.url', '链接', 'a'],
-        ['list.desc', '时长/描述（可选）', '.meta']
-      ]
-    },
-    {
-      g: '详情与搜索',
-      f: [
-        ['detail.title', '详情标题', 'h1'],
-        ['detail.playRe', '播放地址正则', 'm3u8\\?url=([^&]+)'],
-        ['search.template', '搜索模板', 'https://example.com/search?q=**'],
-        ['page.param', '分页参数', 'page'],
-        ['page.start', '起始页', '1']
-      ]
-    }
-  ];
-
-;
-
-  /* ================= P-06 脚本详情 ================= */
-;
 })();

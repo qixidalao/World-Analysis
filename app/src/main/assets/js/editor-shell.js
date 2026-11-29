@@ -59,6 +59,8 @@
     function setAll(v) { setValue(v); }
 
     function save() {
+      const cfg = fmtCfg();
+      if (cfg.formatOnSave) { try { formatCurrent(true); } catch (e) { } }
       const v = getValue();
       try { localStorage.removeItem(draftKey); } catch (e) { }
       if (opt.onSave) { try { opt.onSave(v); } catch (e) { UI.toast('保存失败：' + e.message); } }
@@ -276,25 +278,37 @@
       }
       return out;
     }
-    function openFormat() {
-      UI.sheet('<div class="sheet-hd">整理与格式化</div>' +
-        '<div class="st-note">只做安全的文本整理；不会猜测业务语法。</div>' +
-        '<div class="btn-row"><button class="btn" data-fmt="json">JSON 美化</button>' +
-        '<button class="btn ghost" data-fmt="trim">去除行尾空格</button></div>' +
-        '<div class="btn-row"><button class="btn ghost" data-fmt="tabs">Tab 转 2 空格</button>' +
-        '<button class="btn ghost" data-fmt="out">减少缩进</button></div>', {
-          onOpen: function (pb) {
-            $$('[data-fmt]', pb).forEach(function (b) {
-              b.onclick = function () {
-                UI.closeSheet();
-                if (b.dataset.fmt === 'json') jsonPretty();
-                else if (b.dataset.fmt === 'trim') removeTrailing();
-                else if (b.dataset.fmt === 'tabs') tabsToSpaces();
-                else if (b.dataset.fmt === 'out') indentBlock(true);
-              };
-            });
-          }
-        });
+    function fmtCfg() {
+      try { return DB.cfg().editor || {}; } catch (e) { return {}; }
+    }
+    function reindentText(text, lang, unit) {
+      let src = String(text || '').replace(/\r/g, '');
+      if (lang === 'json') {
+        try { return JSON.stringify(JSON.parse(src), null, unit.length); } catch (e) { return src; }
+      }
+      if (lang === 'css') src = src.replace(/\s*\{\s*/g, ' {\n').replace(/;\s*/g, ';\n').replace(/\s*\}\s*/g, '\n}\n');
+      if (lang === 'html') src = src.replace(/>\s*</g, '>\n<');
+      if (lang === 'py' || lang === 'md') src = src.replace(/\t/g, unit);
+      const lines = src.split('\n'); let depth = 0; const out = [];
+      for (let i = 0; i < lines.length; i++) {
+        let t = lines[i].trim();
+        if (!t) { out.push(''); continue; }
+        if (/^[}\])]/.test(t)) depth = Math.max(0, depth - 1);
+        out.push(unit.repeat(depth) + t);
+        const opens = (t.match(/[{[(]/g) || []).length;
+        const closes = (t.match(/[}\])]/g) || []).length;
+        depth = Math.max(0, depth + opens - closes);
+      }
+      return out.join('\n');
+    }
+    function formatCurrent(silent) {
+      const cfg = fmtCfg();
+      const unit = cfg.useTabs ? '\t' : ' '.repeat(Math.max(1, Math.min(8, cfg.indent || 2)));
+      let v = getValue();
+      if (cfg.trim !== false) v = v.replace(/[ \t]+$/gm, '');
+      v = reindentText(v, lang, unit);
+      if (v !== getValue()) setAll(v);
+      if (!silent) UI.toast('已按 ' + String(lang).toUpperCase() + ' 格式化');
     }
     function openMore() {
       UI.sheet('<div class="sheet-hd">编辑操作</div>' +
@@ -352,7 +366,7 @@
       if (d.act === 'redo') { if (!ed.redo || !ed.redo()) UI.toast('没有可重做的编辑'); return; }
       if (d.act === 'save') { save(); return; }
       if (d.act === 'find') { openFind(); return; }
-      if (d.act === 'format') { openFormat(); return; }
+      if (d.act === 'format') { formatCurrent(); return; }
       if (d.act === 'comment') { toggleComment(); return; }
       if (d.act === 'dup') { duplicateLine(); return; }
       if (d.act === 'indent') { indentBlock(false); return; }
@@ -426,7 +440,7 @@
         if (k === 'redo') { if (!ed.redo || !ed.redo()) UI.toast('没有可重做的编辑'); return; }
         if (k === 'save') { save(); return; }
         if (k === 'find') { openFind(); return; }
-        if (k === 'format') { openFormat(); return; }
+        if (k === 'format') { formatCurrent(); return; }
         if (k === 'more') { openMore(); return; }
       };
     });

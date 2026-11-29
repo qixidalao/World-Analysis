@@ -381,7 +381,7 @@ function toggleComment() {
       let html = '<div class="ed-menu-h">编辑操作</div><div class="ed-menu-row">' +
           '<button data-mo="dup">复制当前行</button><button data-mo="comment">切换注释</button></div>' +
         '<div class="ed-menu-row"><button data-mo="in">增加缩进</button><button data-mo="out">减少缩进</button></div>' +
-        '<div class="ed-menu-row"><button data-mo="all">全选</button></div>';
+        '<div class="ed-menu-row"><button data-mo="all">全选</button><button data-ed-diag2>屏幕诊断</button></div>';
       if (opt.extraActions && opt.extraActions.length) {
         html += '<div class="ed-menu-h">脚本</div><div class="ed-menu-row">' +
           opt.extraActions.map(function (a, i) { return '<button data-extra="' + i + '">' + esc(a.label) + '</button>'; }).join('') +
@@ -398,6 +398,7 @@ function toggleComment() {
               else if (b.dataset.mo === 'all') { if (ta) { ta.focus(); ta.select(); } }
             };
           });
+          const dg2 = $('[data-ed-diag2]', menu); if (dg2) dg2.onclick = function () { closeMenu(); openDiag(); };
           $$('[data-extra]', menu).forEach(function (b) {
             b.onclick = function () {
               closeMenu();
@@ -446,6 +447,30 @@ function toggleComment() {
       if (d.open) { ed.wrap(d.open, d.close); return; }
       if (d.ins && ed.insert) { ed.insert(d.ins); notify(); }
     }
+    function openDiag() {
+      const a = $('.code-actionbar', root), s = $('.ed-symbols', bottom);
+      const rect = function (el) { try { const r = el.getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); } catch (e) { return '-'; } };
+      const lines = [
+        '版本: ' + ((App.info && App.info.version) || '?') + ' / ' + ((App.info && App.info.versionCode) || '?'),
+        'innerWidth x innerHeight: ' + innerWidth + ' x ' + innerHeight,
+        'devicePixelRatio: ' + devicePixelRatio,
+        'visualViewport: ' + (window.visualViewport ? (Math.round(visualViewport.width) + 'x' + Math.round(visualViewport.height)) : '-'),
+        'screen: ' + screen.width + 'x' + screen.height,
+        '顶栏: client=' + (a ? a.clientWidth : '-') + ' scroll=' + (a ? a.scrollWidth : '-') + ' rect=' + (a ? rect(a) : '-'),
+        '底部: client=' + (s ? s.clientWidth : '-') + ' scroll=' + (s ? s.scrollWidth : '-') + ' left=' + (s ? s.scrollLeft : '-'),
+        '箭头: ' + $$('.ed-scroll', bottom).length,
+        'UA: ' + (navigator.userAgent || '')
+      ];
+      UI.sheet('<div class="sheet-hd">屏幕诊断</div>' +
+        '<pre class="doc-code" data-diag-text>' + esc(lines.join('\n')) + '</pre>' +
+        '<div class="btn-row"><button class="btn" data-diag-copy>复制诊断</button><button class="btn ghost" data-diag-close>关闭</button></div>', {
+        onOpen: function (pb) {
+          $('[data-diag-copy]', pb).onclick = function () { UI.copyText(lines.join('\n'), '诊断已复制'); };
+          $('[data-diag-close]', pb).onclick = function () { UI.closeSheet(); };
+        }
+      });
+    }
+
     function renderBottom() {
       const picked = bottomIds.map(bottomDef).filter(Boolean);
       bottom.innerHTML = '<div class="ed-symwrap">' +
@@ -454,7 +479,7 @@ function toggleComment() {
         picked.map(function (d) { return '<b data-b="' + d.id + '">' + esc(d.label) + '</b>'; }).join('') +
         '<b class="ed-custom" data-e="customize" title="自定义底部栏">⚙</b></div>' +
         '<button type="button" class="ed-scroll" data-scroll="right" title="向右滚动">›</button></div>' +
-        '<div class="ed-status"><span data-ed-pos>行 1 · 列 1</span><i></i><span>' + esc(lang.toUpperCase()) + '</span><i></i><span data-ed-state>' + (autoOn ? '自动保存 开' : '手动保存') + '</span></div>';
+        '<div class="ed-status"><span data-ed-pos>行 1 · 列 1</span><i></i><span>' + esc(lang.toUpperCase()) + '</span><i></i><span data-ed-state>' + (autoOn ? '自动保存 开' : '手动保存') + '</span><button type="button" class="ed-diag" data-ed-diag title="屏幕诊断">ⓘ</button></div>';
       $$('[data-b]', bottom).forEach(function (b) { b.onclick = function () { doBottom(bottomDef(b.dataset.b)); }; });
       const symbols = $('.ed-symbols', bottom);
       if (symbols) symbols.addEventListener('wheel', function (e) {
@@ -512,6 +537,7 @@ function toggleComment() {
         symbols.addEventListener('touchend', function () { tStart = null; });
       }
       const c = $('[data-e=customize]', bottom); if (c) c.onclick = openBottomCustomize;
+      const dg = $('[data-ed-diag]', bottom); if (dg) dg.onclick = openDiag;
       caret();
     }
     function openBottomCustomize() {

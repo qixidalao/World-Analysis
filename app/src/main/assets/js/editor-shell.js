@@ -473,12 +473,9 @@ function toggleComment() {
 
     function renderBottom() {
       const picked = bottomIds.map(bottomDef).filter(Boolean);
-      bottom.innerHTML = '<div class="ed-symwrap">' +
-        '<button type="button" class="ed-scroll" data-scroll="left" title="向左滚动">‹</button>' +
-        '<div class="ed-symbols">' +
+      bottom.innerHTML = '<div class="ed-symbols">' +
         picked.map(function (d) { return '<b data-b="' + d.id + '">' + esc(d.label) + '</b>'; }).join('') +
         '<b class="ed-custom" data-e="customize" title="自定义底部栏">⚙</b></div>' +
-        '<button type="button" class="ed-scroll" data-scroll="right" title="向右滚动">›</button></div>' +
         '<div class="ed-status"><span data-ed-pos>行 1 · 列 1</span><i></i><span>' + esc(lang.toUpperCase()) + '</span><i></i><span data-ed-state>' + (autoOn ? '自动保存 开' : '手动保存') + '</span><button type="button" class="ed-diag" data-ed-diag title="屏幕诊断">ⓘ</button></div>';
       $$('[data-b]', bottom).forEach(function (b) { b.onclick = function () { doBottom(bottomDef(b.dataset.b)); }; });
       const symbols = $('.ed-symbols', bottom);
@@ -510,17 +507,6 @@ function toggleComment() {
         symbols.addEventListener('click', function (e) {
           if (dragged) { e.preventDefault(); e.stopPropagation(); }
         }, true);
-        const scrollBy = function (dx) { symbols.scrollLeft += dx; };
-        $$('[data-scroll]', bottom).forEach(function (b) {
-          b.onclick = function () { scrollBy(b.dataset.scroll === 'left' ? -160 : 160); };
-        });
-        const updateArrows = function () {
-          const l = $('[data-scroll="left"]', bottom), r = $('[data-scroll="right"]', bottom);
-          if (l) l.disabled = symbols.scrollLeft <= 2;
-          if (r) r.disabled = symbols.scrollLeft >= symbols.scrollWidth - symbols.clientWidth - 2;
-        };
-        symbols.addEventListener('scroll', updateArrows);
-        updateArrows();
         let tStart = null;
         symbols.addEventListener('touchstart', function (e) {
           if (!e.touches || !e.touches.length) return;

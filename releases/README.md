@@ -1,19 +1,19 @@
 # 发布包
 
-## 1.10.54 / 110
+## 1.10.55 / 111
 
 | 文件 | 用途 | SHA-256 |
 |---|---|---|
-| [SourceVerse-1.10.54-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.54/SourceVerse-1.10.54-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `ED087457FE74FA07677BABFFEF6CDA9DE6BD75EACAFD9C337DE5072C5E33062F` |
-| [SourceVerse-1.10.54-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.54/SourceVerse-1.10.54-x86_64.apk) | x86_64 模拟器/设备，含 Python | `E437794B69AAFE4F99A8035A7F113D27DE31FE05E661364C1035E43116F32B48` |
-| [SourceVerse-1.10.54-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.54/SourceVerse-1.10.54-lean.apk) | 无 Python 运行时，体积小 | `A7498CE69152571558FE5CF35866094BE2732AFCF759EB3EABEA4B906FFFCEB0` |
+| [SourceVerse-1.10.55-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.55/SourceVerse-1.10.55-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `BF8665A0D95086D216257CA913B430AF614FC6543D3AFB425602E74628DA7713` |
+| [SourceVerse-1.10.55-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.55/SourceVerse-1.10.55-x86_64.apk) | x86_64 模拟器/设备，含 Python | `66C36E877DBE931AC8D0F905D653B8983B438CAC5CCF136B52142C7C28550A0E` |
+| [SourceVerse-1.10.55-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.55/SourceVerse-1.10.55-lean.apk) | 无 Python 运行时，体积小 | `F611F52B94A7A5B5B79A81FD3D58807708E8A305995A7E7F1626EB54C2E1B255` |
 
 APK 通过 GitHub Releases 分发，不放进 Git 工作树。
 
 ## 安装
 
 ```sh
-adb install -r SourceVerse-1.10.54-arm64.apk
+adb install -r SourceVerse-1.10.55-arm64.apk
 ```
 
 手机直接点 APK；需要允许“安装未知应用”。

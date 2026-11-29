@@ -811,13 +811,16 @@ const UI = {
       }
     } catch (e) { }
     if (window.matchMedia) wide = wide || window.matchMedia('(min-width: 720px)').matches;
-    let shell = null;
+    let shell = null, closed = false;
     function close() {
+      if (closed) return;
+      closed = true;
       if (shell) { try { shell.destroy(); } catch (e) { } shell = null; }
       ov.remove();
       document.body.classList.remove('code-editor-open');
       window.__codeOverlayBack = null;
       UI._codeOverlay = null;
+      if (opt.onClosed) setTimeout(function () { try { opt.onClosed(); } catch (e) { } }, 0);
     }
     if (wide) {
       const tb = this.topbar({ title: opt.title || '编辑', right: [{ i: '关闭', act: 'close' }] });
@@ -861,7 +864,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '1.10.49', versionCode: 105, packageName: 'com.rou.parser' };
+App.info = { version: '1.10.50', versionCode: 106, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

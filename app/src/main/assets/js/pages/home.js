@@ -924,6 +924,7 @@
               title: '编辑自定义区块', value: cur, lang: lang,
               filename: lang === 'py' ? 'main.py' : (lang === 'html' ? 'index.html' : 'index.js'),
               draftKey: 'home-custom-code',
+              onClosed: function () { openCustomize(); },
               onAutoSave: function (v) {
                 DB.setCfg({ home: { customCode: v, customHtml: '' } });
               },
@@ -943,6 +944,7 @@
               value: String((DB.cfg().home || {}).customCss || ''),
               lang: 'css', filename: 'style.css',
               draftKey: 'home-custom-css',
+              onClosed: function () { openCustomize(); },
               onAutoSave: function (v) {
                 DB.setCfg({ home: { customCss: v } });
               },

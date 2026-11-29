@@ -92,8 +92,25 @@ def main():
         p = os.path.join(PY, name)
         if os.path.exists(p):
             engine.append({'file': 'python/' + name, 'methods': py_methods(p)})
+    index = os.path.join(ROOT, 'app', 'src', 'main', 'assets', 'index.html')
+    order = []
+    if os.path.exists(index):
+        html = open(index, encoding='utf-8').read()
+        order = [m.group(1) for m in re.finditer(r'<script src="(js/[^"]+\.js)"', html)]
+    deps = {
+        'core': ['data'], 'data': [], 'net': ['data'], 'engine': ['data', 'pyr'],
+        'pyr': ['net'], 'editor': [], 'editor-shell': ['editor', 'core'],
+        'plugins': ['core', 'data'], 'home-presets': [],
+        'pages/home': ['core', 'data', 'home-presets', 'pages/home-bg', 'pages/home-customize'],
+        'pages/home-bg': ['core', 'data'], 'pages/home-customize': ['core', 'data', 'home-presets', 'pages/home-bg'],
+        'pages/settings': ['core', 'data', 'net'], 'pages/settings-about': ['core', 'data'],
+        'pages/settings-editor': ['core', 'data', 'plugins'], 'pages/scripts': ['core', 'data', 'engine', 'pyr', 'editor-shell'],
+        'pages/terminal': ['core', 'data', 'pyr', 'net'], 'boot': ['core', 'data', 'net'],
+    }
     data = {
         'generatedFrom': 'app/src/main',
+        'indexOrder': order,
+        'dependencies': deps,
         'modules': modules,
         'pages': pages(),
         'bridges': bridges,

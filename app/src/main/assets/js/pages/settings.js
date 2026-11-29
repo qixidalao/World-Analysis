@@ -1538,6 +1538,33 @@
     ].join('');
     root.appendChild(body);
 
+    function cmpVersion(a, b) {
+      var pa = String(a || '').split('.'), pb = String(b || '').split('.');
+      for (var i = 0; i < Math.max(pa.length, pb.length); i++) {
+        var va = parseInt(pa[i], 10) || 0, vb = parseInt(pb[i], 10) || 0;
+        if (va !== vb) return va - vb;
+      }
+      return 0;
+    }
+    function deviceAbiName() {
+      try {
+        if (window.Native && Native.termInfo) {
+          var t = JSON.parse(Native.termInfo() || '{}');
+          if (t && t.abi) return String(t.abi).replace(/-/g, '_');
+        }
+      } catch (e) { }
+      return 'arm64_v8a';
+    }
+    function pickReleaseAsset(assets) {
+      assets = assets || [];
+      var lean = !(window.Py && Py.available && Py.available());
+      var abi = deviceAbiName();
+      var want = abi.indexOf('x86') >= 0 ? 'x86_64' : 'arm64';
+      var apks = assets.filter(function (a) { return /\.apk$/i.test(a.name || ''); });
+      if (lean) return apks.filter(function (a) { return /lean/i.test(a.name); })[0] || null;
+      return apks.filter(function (a) { return a.name.indexOf(want) >= 0 && !/lean/i.test(a.name); })[0] || null;
+    }
+
     var updHtml = UI.row({ title: '检查更新', desc: '从发布通道读取版本与下载地址', right: '检查', arrow: true, act: 'upd' });
     var foot = body.querySelector('.st-about-foot');
     if (foot) foot.insertAdjacentHTML('beforebegin', updHtml); else body.insertAdjacentHTML('beforeend', updHtml);
@@ -1570,24 +1597,24 @@
           var t2 = (r2 && (r2.txt || r2.text)) || '';
           var o2 = JSON.parse(t2);
           var tag = String(o2.tag_name || '').replace(/^v/, '');
-          var curName = String((App.info && (App.info.versionName || App.info.version)) || VERSION || '');
-          if (tag && curName && tag === curName) { UI.toast('已是最新 ' + curName + '（GitHub）'); return; }
-          var assets = o2.assets || [], a = null;
-          for (var i = 0; i < assets.length; i++) { if (/arm64\.apk$/i.test(assets[i].name)) { a = assets[i]; break; } }
-          if (!a && assets.length) a = assets[0];
+          var curName = String((App.info && (App.info.versionName || App.info.version)) || VERSION || '').replace(/^v/, '');
+          if (!tag) { UI.toast('GitHub 发布信息为空'); return; }
+          if (curName && cmpVersion(tag, curName) <= 0) { UI.toast('已是最新 ' + curName + '（GitHub）'); return; }
+          var a = pickReleaseAsset(o2.assets || []);
           var dl = a ? (a.browser_download_url || '') : '';
+          if (!a) { UI.toast('GitHub 发布没有适配当前 ABI/运行时的 APK'); return; }
           UI.sheet('<div class="sheet-hd">发现新版本（GitHub）</div><div class="st-note">' +
             esc(tag || '') + (dl ? '<br>' + esc(a.name) : '') + '</div>' +
             '<div class="btn-row">' + (dl ? '<button class="btn" data-upd-install>下载并安装</button>' : '') +
             '<button class="btn ghost" data-copy-gh>复制下载地址</button></div>', {});
           var sheet = document.querySelector('.sheet') || document;
-          var ins2 = document.querySelector('[data-upd-install]');
+          var ins2 = $('[data-upd-install]', sheet);
           if (ins2) ins2.onclick = function () {
             if (!dl || !window.Native || !Native.updateApk) { UI.toast('当前安装包不支持应用内安装'); return; }
             UI.toast('开始下载更新包…');
             try { Native.updateApk(dl); } catch (e2) { UI.toast('下载失败：' + (e2.message || e2)); }
           };
-          var cp2 = document.querySelector('[data-copy-gh]');
+          var cp2 = $('[data-copy-gh]', sheet);
           if (cp2) cp2.onclick = function () {
             copyText(dl || 'https://github.com/qixidalao/World-Analysis/releases/latest', '已复制下载地址');
           };

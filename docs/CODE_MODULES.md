@@ -3,7 +3,8 @@
 > 版本：源界 / SourceVerse **1.10.69 / 125**  
 > 机器可读清单：[modules.json](modules.json)  
 > 生成脚本：[scripts/module-inventory.py](../scripts/module-inventory.py)  
-> 静态审计：[scripts/audit-modules.py](../scripts/audit-modules.py)
+> 静态审计：[scripts/audit-modules.py](../scripts/audit-modules.py)  
+> JS 语法审计：[scripts/audit-js-syntax.py](../scripts/audit-js-syntax.py)
 
 ## 1. 分层
 
@@ -48,6 +49,7 @@ Python
 ```sh
 python scripts/module-inventory.py
 python scripts/audit-modules.py
+python scripts/audit-js-syntax.py
 ```
 
 审计检查：
@@ -60,7 +62,8 @@ python scripts/audit-modules.py
 当前结果：
 
 ```text
-MODULE AUDIT PASSED: 27 scripts loaded, 27 page routes
+MODULE AUDIT PASSED: 39 scripts loaded, 27 page routes
+JS SYNTAX AUDIT PASSED: 41 files
 INFO js/pages/editor-test.js is an optional self-test page
 ```
 

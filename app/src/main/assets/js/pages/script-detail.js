@@ -1,13 +1,10 @@
 (function () {
-  const TYPE_NAME = { rule: 'RULE', js: 'JS', py: 'PY' };
-  const TYPE_FULL = { rule: '硬解规则', js: 'JavaScript', py: 'Python' };
-  const TYPE_ICON = { rule: '📋', js: '📜', py: '🐍' };
   function renderScriptDetail(root, params) {
     ensureStyles();
     const id = params ? params.id : '';
     const site = DB.site(id);
     root.innerHTML = '';
-    root.appendChild(UI.topbar({ title: '脚本详情', sub: site ? site.name : '' }));
+    root.appendChild(Kit.topbar({ title: '脚本详情', sub: site ? site.name : '' }));
     const body = document.createElement('div');
     root.appendChild(body);
     if (!site) {
@@ -20,27 +17,7 @@
     Object.keys(hsrc).forEach(function (k) { headers.push([k, hsrc[k]]) });
     let saveTimer = null;
 
-    function rowLine(t, v, mono) {
-      return '<div class="row"><div class="t"><div class="nm">' + esc(t) + '</div></div>' +
-        '<div class="v' + (mono ? ' mono' : '') + '">' + esc(v == null || v === '' ? '—' : v) + '</div></div>';
-    }
-    function askValue(opt) {
-      UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">' + esc(opt.title) + '</div>' +
-        '<input class="input" id="d1val" value="' + esc(opt.value || '') + '" placeholder="' + esc(opt.placeholder || '') + '" spellcheck="false" autocapitalize="off">' +
-        (opt.hint ? '<div class="d1-note">' + esc(opt.hint) + '</div>' : '') +
-        '<div class="d1-sheet-acts"><button class="btn ghost" data-c>取消</button><button class="btn pri" data-ok>确定</button></div></div>',
-        {
-          onOpen: function (pb) {
-            const input = $('#d1val', pb);
-            $('[data-c]', pb).onclick = function () { UI.closeSheet() };
-            $('[data-ok]', pb).onclick = function () {
-              const v = input.value;
-              UI.closeSheet();
-              opt.onOk(v);
-            };
-          }
-        });
-    }
+    const askValue = function (opt) { return Kit.ask(opt); };
 
     /* ---------- 请求头：增删 + 防抖自动保存 ---------- */
     function doSaveHeaders() {
@@ -65,30 +42,37 @@
       saveTimer = setTimeout(doSaveHeaders, 380);
     }
     function renderHeaders(box) {
-      let h = '';
+      box.innerHTML = '';
       for (let i = 0; i < headers.length; i++) {
-        h += '<div class="d1-kv">' +
-          '<input class="d1-in k mono" data-i="' + i + '" data-f="k" placeholder="键" value="' + esc(headers[i][0]) + '" spellcheck="false" autocapitalize="off">' +
-          '<input class="d1-in v mono" data-i="' + i + '" data-f="v" placeholder="值" value="' + esc(headers[i][1]) + '" spellcheck="false" autocapitalize="off">' +
-          '<div class="d1-x" data-i="' + i + '">✕</div></div>';
-      }
-      if (!headers.length) h = '<div class="d1-note">未设置站点级请求头，将使用全局默认。</div>';
-      box.innerHTML = h;
-      $$('input[data-i]', box).forEach(function (el) {
-        el.oninput = function () {
-          const i = parseInt(el.dataset.i, 10);
+        const wrap = Kit.el('div', 'd1-kv');
+        const k = Kit.input({ value: headers[i][0] || '', placeholder: '键' });
+        const v = Kit.input({ value: headers[i][1] || '', placeholder: '值' });
+        k.classList.add('d1-in', 'k', 'mono');
+        v.classList.add('d1-in', 'v', 'mono');
+        k.addEventListener('input', function () {
           if (!headers[i]) return;
-          headers[i][el.dataset.f === 'k' ? 0 : 1] = el.value;
+          headers[i][0] = k.value;
           queueSaveHeaders();
-        };
-      });
-      $$('.d1-x', box).forEach(function (el) {
-        el.onclick = function () {
-          headers.splice(parseInt(el.dataset.i, 10), 1);
+        });
+        v.addEventListener('input', function () {
+          if (!headers[i]) return;
+          headers[i][1] = v.value;
+          queueSaveHeaders();
+        });
+        wrap.appendChild(k);
+        wrap.appendChild(v);
+        const x = Kit.el('div', 'd1-x', { text: '✕' });
+        x.addEventListener('click', function () {
+          headers.splice(i, 1);
           renderHeaders($('#hdrBox', body));
           queueSaveHeaders();
-        };
-      });
+        });
+        wrap.appendChild(x);
+        box.appendChild(wrap);
+      }
+      if (!headers.length) {
+        box.appendChild(Kit.el('div', 'd1-note', { text: '未设置站点级请求头，将使用全局默认。' }));
+      }
     }
 
     /* ---------- UA ---------- */
@@ -248,82 +232,98 @@
         body.appendChild(w);
       }
 
-      const acts = document.createElement('div');
-      acts.className = 'd1-actrow';
-      acts.innerHTML = '<button class="btn pri" data-a="edit">编辑脚本</button>' +
-        '<button class="btn ghost" data-a="export">导出源码</button>';
+      const acts = Kit.el('div', 'd1-actrow');
+      acts.appendChild(Kit.button({ label: '编辑脚本', variant: 'pri', onClick: function () { App.go('scriptEdit', { id: id }); } }));
+      acts.appendChild(Kit.button({ label: '导出源码', variant: 'ghost', onClick: function () { copyText(sourceOf(site), '已复制'); } }));
       body.appendChild(acts);
-      $('[data-a="edit"]', acts).onclick = function () { App.go('scriptEdit', { id: id }) };
-      $('[data-a="export"]', acts).onclick = function () { copyText(sourceOf(site), '已复制') };
 
-      body.insertAdjacentHTML('beforeend',
-        '<div class="rows"><div class="grp">基本信息</div>' +
-        rowLine('名称', site.name || '') +
-        rowLine('ID（只读）', id, true) +
-        rowLine('类型', TYPE_FULL[type]) +
-        rowLine('域名', site.site || '', true) +
-        rowLine('脚本行数', lines + ' 行') +
-        rowLine('创建时间', site.createdAt ? ago(site.createdAt) : '未知') +
-        '</div>');
+      body.appendChild(Kit.section('基本信息'));
+      var basicRows = Kit.el('div', 'rows');
+      basicRows.appendChild(Kit.row({ title: '名称', right: site.name || '' }));
+      basicRows.appendChild(Kit.row({ title: 'ID（只读）', right: id }));
+      basicRows.appendChild(Kit.row({ title: '类型', right: TYPE_FULL[type] }));
+      basicRows.appendChild(Kit.row({ title: '域名', right: site.site || '' }));
+      basicRows.appendChild(Kit.row({ title: '脚本行数', right: lines + ' 行' }));
+      basicRows.appendChild(Kit.row({ title: '创建时间', right: site.createdAt ? ago(site.createdAt) : '未知' }));
+      body.appendChild(basicRows);
 
-      const hs = document.createElement('div');
-      hs.className = 'rows';
-      hs.innerHTML = '<div class="grp">请求头（站点级覆盖全局）</div>' +
-        '<div id="hdrBox"></div>' +
-        '<div class="row tap" id="hdrAdd"><div class="t"><div class="nm" style="color:var(--accent)">＋ 添加请求头</div></div></div>' +
-        '<div class="d1-note" id="hdrSaved">修改后自动保存。</div>';
+      const hs = Kit.el('div', 'rows');
+      hs.appendChild(Kit.el('div', 'grp', { text: '请求头（站点级覆盖全局）' }));
+      const hdrBox = Kit.el('div');
+      hdrBox.id = 'hdrBox';
+      hs.appendChild(hdrBox);
+      hs.appendChild(Kit.row({
+        title: '＋ 添加请求头', onClick: function () {
+          headers.push(['', '']);
+          renderHeaders(hdrBox);
+        }
+      }));
+      const hdrSaved = Kit.el('div', 'd1-note', { text: '修改后自动保存。' });
+      hdrSaved.id = 'hdrSaved';
+      hs.appendChild(hdrSaved);
       body.appendChild(hs);
-      renderHeaders($('#hdrBox', hs));
-      $('#hdrAdd', hs).onclick = function () {
-        headers.push(['', '']);
-        renderHeaders($('#hdrBox', body));
-      };
+      renderHeaders(hdrBox);
 
-      body.insertAdjacentHTML('beforeend',
-        '<div class="rows"><div class="grp">身份 / UA</div>' +
-        '<div class="row tap" id="uaRow"><div class="t"><div class="nm">User-Agent</div>' +
-        '<div class="ds">' + esc(uaPreset) + ' · 实际发送：' + esc(shorten(site.ua || '跟随全局设置', 56)) + '</div></div><div class="arw">›</div></div>' +
-        '</div>');
-      $('#uaRow', body).onclick = openUASheet;
+      const uaRows = Kit.el('div', 'rows');
+      uaRows.appendChild(Kit.el('div', 'grp', { text: '身份 / UA' }));
+      uaRows.appendChild(Kit.row({
+        title: 'User-Agent',
+        desc: uaPreset + ' · 实际发送：' + shorten(site.ua || '跟随全局设置', 56),
+        arrow: true, onClick: openUASheet
+      }));
+      body.appendChild(uaRows);
 
-      body.insertAdjacentHTML('beforeend',
-        '<div class="rows"><div class="grp">网络覆盖（站点级）</div>' +
-        '<div class="row tap" id="netRow"><div class="t"><div class="nm">网络模式</div><div class="ds">' +
-        esc(netName) +
-        (nmode === 'proxy' && net.proxy ? ' · ' + esc(net.proxy) : '') +
-        (nmode === 'doh' && net.doh ? ' · ' + esc(net.doh) : '') +
-        '</div></div><div class="arw">›</div></div></div>' +
-        '<div class="d1-note">站点级覆盖目前只写入配置，网络层（net.js）暂未读取；接入后才会生效。</div>');
-      $('#netRow', body).onclick = openNetSheet;
+      const netRows = Kit.el('div', 'rows');
+      netRows.appendChild(Kit.el('div', 'grp', { text: '网络覆盖（站点级）' }));
+      netRows.appendChild(Kit.row({
+        title: '网络模式',
+        desc: netName + (nmode === 'proxy' && net.proxy ? ' · ' + net.proxy : '') +
+          (nmode === 'doh' && net.doh ? ' · ' + net.doh : ''),
+        arrow: true, onClick: openNetSheet
+      }));
+      body.appendChild(netRows);
+      body.appendChild(Kit.el('div', 'd1-note', {
+        text: '站点级覆盖目前只写入配置，网络层（net.js）暂未读取；接入后才会生效。'
+      }));
 
-      body.insertAdjacentHTML('beforeend',
-        '<div class="rows"><div class="grp">缓存</div>' +
-        '<div class="row"><div class="t"><div class="nm">站点页面缓存</div>' +
-        '<div class="ds">' + c.n + ' 项 · 约 ' + fmtSize(c.bytes) + '（按 localStorage 字符数估算）</div></div>' +
-        '<button class="btn ghost" id="cacheClear" ' + (c.n ? '' : 'disabled') + '>清理</button></div></div>' +
-        '<div class="d1-note">封面图与视频分片缓存尚未落盘（WebView 端未实现），这里只能统计页面 JSON 缓存。</div>');
-      const cc = $('#cacheClear', body);
-      if (cc) cc.onclick = clearCache;
+      const cacheRows = Kit.el('div', 'rows');
+      cacheRows.appendChild(Kit.el('div', 'grp', { text: '缓存' }));
+      const cacheRow = Kit.el('div', 'row');
+      const cacheT = Kit.el('div', 't');
+      cacheT.appendChild(Kit.el('div', 'nm', { text: '站点页面缓存' }));
+      cacheT.appendChild(Kit.el('div', 'ds', {
+        text: c.n + ' 项 · 约 ' + fmtSize(c.bytes) + '（按 localStorage 字符数估算）'
+      }));
+      cacheRow.appendChild(cacheT);
+      const cc = Kit.button({ label: '清理', variant: 'ghost', disabled: !c.n, onClick: clearCache });
+      cacheRow.appendChild(cc);
+      cacheRows.appendChild(cacheRow);
+      body.appendChild(cacheRows);
+      body.appendChild(Kit.el('div', 'd1-note', {
+        text: '封面图与视频分片缓存尚未落盘（WebView 端未实现），这里只能统计页面 JSON 缓存。'
+      }));
 
-      const danger = document.createElement('div');
-      danger.className = 'd1-actrow d1-dangerrow';
-      danger.innerHTML = '<button class="btn danger" data-a="del">删除脚本</button>';
+      const danger = Kit.el('div', 'd1-actrow d1-dangerrow');
+      danger.appendChild(Kit.button({
+        label: '删除脚本', variant: 'danger',
+        onClick: function () {
+          UI.dialog({
+            title: '删除脚本',
+            msg: '「' + (site.name || id) + '」和它的站点缓存会被删除，不可恢复。',
+            danger: true,
+            okText: '删除',
+            onOk: function () {
+              clearTimeout(saveTimer);
+              saveTimer = null;
+              App.siteRemove(id);
+              UI.toast('已删除');
+              App.back();
+            }
+          });
+        }
+      }));
       body.appendChild(danger);
-      $('[data-a="del"]', danger).onclick = function () {
-        UI.dialog({
-          title: '删除脚本',
-          msg: '「' + (site.name || id) + '」和它的站点缓存会被删除，不可恢复。',
-          danger: true,
-          okText: '删除',
-          onOk: function () {
-            clearTimeout(saveTimer);
-            saveTimer = null;
-            App.siteRemove(id);
-            UI.toast('已删除');
-            App.back();
-          }
-        });
-      };
+
     }
 
     const st = curStack();
@@ -340,8 +340,10 @@
 
   /* ================= P-19 新建脚本向导 ================= */
 
-  App.pages['scriptDetail'] = function (root, params) {
+  var page = function (root, params) {
     try { return renderScriptDetail(root, params); }
     catch (e) { UI.state(root, 'error', { msg: e.message, retry: function () { App.go('scriptDetail', params); } }); }
   };
+  App.pages['scriptDetail'] = page;
+  if (window.Kernel) Kernel.registerPage('scriptDetail', page);
 })();

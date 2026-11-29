@@ -42,6 +42,8 @@ ui/tokens.css   颜色、间距、圆角、字体、动效
 - 动态 class 统一进白名单；
 - 组件 API 用对象参数，便于扩展。
 
+> 组件 API 与迁移状态：[KIT_COMPONENTS.md](KIT_COMPONENTS.md)
+
 ## 3. 新内核
 
 `kernel/kernel.js` 提供：

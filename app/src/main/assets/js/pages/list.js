@@ -103,7 +103,7 @@
     let title = params.title || '列表';
 
     root.innerHTML = '';
-    const bar = UI.topbar({ title: esc(params.title || '列表') });
+    const bar = Kit.topbar({ title: esc(params.title || '列表') });
     root.appendChild(bar);
     const tt = $('.tt', bar);
     const body = document.createElement('div');

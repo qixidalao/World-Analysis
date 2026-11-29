@@ -117,6 +117,7 @@ const App = {
     const st = this.stacks[this.tab];
     if (!st.length) return false;
     const top = st[st.length - 1];
+    try { if (window.Kernel) Kernel.runCleanup(top); } catch (e) { }
     try { top.cleanup && top.cleanup() } catch (e) { }
     if (st.length) st[st.length - 1].cleanup = null;
     st.pop();
@@ -129,7 +130,8 @@ const App = {
     const st = this.stacks[this.tab];
     if (st.length) {
       const top = st[st.length - 1];
-      try { top.cleanup && top.cleanup() } catch (e) { }
+      try { if (window.Kernel) Kernel.runCleanup(top); } catch (e) { }
+    try { top.cleanup && top.cleanup() } catch (e) { }
       st.pop();
     }
     this._seq++;
@@ -285,7 +287,7 @@ const App = {
   home() {
     this._homeDirty = true;
     const st = this.stacks[this.tab];
-    for (let i = 0; i < st.length; i++) { try { st[i].cleanup && st[i].cleanup() } catch (e) { } }
+    for (let i = 0; i < st.length; i++) { try { if (window.Kernel) Kernel.runCleanup(st[i]); } catch (e) { } try { st[i].cleanup && st[i].cleanup() } catch (e) { } }
     this.stacks[this.tab] = [];
     this._covered = null;
     this.renderPage();
@@ -357,9 +359,9 @@ const App = {
     box.innerHTML = '<div class="page fade-in"></div>';
     const root = box.firstElementChild;
     top.node = root;
-    const def = this.pages[top.name];
+    const def = (window.Kernel && Kernel.page(top.name)) || this.pages[top.name];
     if (!def) { box.innerHTML = UI.stateHTML('error', { msg: '页面不存在: ' + top.name }); return }
-    const r = def(root, top.params, top);
+    const r = window.Kernel ? Kernel.mount(def, root, top.params, top) : def(root, top.params, top);
     const done = () => { if (box.firstElementChild === root) box.scrollTop = prevScroll; };
     if (r && r.catch) {
       r.catch(e => {
@@ -888,7 +890,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '1.10.77', versionCode: 133, packageName: 'com.rou.parser' };
+App.info = { version: '1.10.78', versionCode: 134, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

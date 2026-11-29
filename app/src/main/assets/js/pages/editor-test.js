@@ -79,7 +79,7 @@
     var page = document.createElement('div');
     page.className = 'd1-edpage';
     root.appendChild(page);
-    page.appendChild(UI.topbar({ title: '代码编辑器自测', sub: 'CodeEditor · 高亮 / 行号 / 滚动' }));
+    page.appendChild(Kit.topbar({ title: '代码编辑器自测', sub: 'CodeEditor · 高亮 / 行号 / 滚动' }));
 
     var body = document.createElement('div');
     body.className = 'd1-form';

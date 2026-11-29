@@ -61,7 +61,7 @@ function themeName(t) { return t === 'light' ? '浅色' : '深色' }
     const favN = DB.fav().length;
     const histN = s.hist;
 
-    root.appendChild(UI.topbar({ back: false, title: '个人中心' }));
+    root.appendChild(Kit.topbar({ back: false, title: '个人中心' }));
     const body = document.createElement('div');
     root.appendChild(body);
 
@@ -266,7 +266,7 @@ function themeName(t) { return t === 'light' ? '浅色' : '深色' }
   /* ---------------- 反馈与建议 ---------------- */
   App.pages['feedback'] = function (root) {
     root.innerHTML = '';
-    root.appendChild(UI.topbar({ title: '反馈与建议' }));
+    root.appendChild(Kit.topbar({ title: '反馈与建议' }));
     var body = document.createElement('div');
     body.innerHTML =
       '<div class="st-note">说明需要什么模块、遇到什么问题；反馈写入云端，用于排期和修复。</div>' +

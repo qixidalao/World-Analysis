@@ -7,7 +7,7 @@ App.tabs['browse'] = function (root) {
   const cacheKey = 'cache.' + siteId + '.home';
 
   root.innerHTML = '';
-  const bar = UI.topbar({
+  const bar = Kit.topbar({
     back: false, html: true,
     title: '<span data-site>' + esc(site ? site.name : '未选择站点') + ' ▾</span>',
     right: [

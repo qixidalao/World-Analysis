@@ -1,11 +1,4 @@
 (function () {
-const EMOJIS = ['🔥', '📚', '🖼', '🎬', '📺', '🐍', '🎧', '📖', '🌐', '🎵', '⭐', '🧩'];
-const UAS = [
-    { label: '默认（跟随全局）', val: '' },
-    { label: 'Android Chrome', val: 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36' },
-    { label: 'iPhone Safari', val: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1' },
-    { label: '桌面 Chrome', val: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36' }
-  ];
   function renderNewScript(root, params) {
     ensureStyles();
     root.innerHTML = '';
@@ -35,7 +28,7 @@ const UAS = [
     const page = document.createElement('div');
     page.className = 'd1-wizpage';
     root.appendChild(page);
-    const bar = UI.topbar({ title: '新建脚本' });
+    const bar = Kit.topbar({ title: '新建脚本' });
     page.appendChild(bar);
     const scroll = document.createElement('div');
     scroll.className = 'd1-wizbody';
@@ -96,58 +89,103 @@ const UAS = [
         ['py', '🐍', 'Python', (window.Py && Py.available()) ? ('内置 CPython ' + (Py.versionText() || '') + '，可执行') : '当前包未内置 Python'],
         ['import', '⤓', '导入现成脚本', 'URL / 剪贴板 / 文件，兼容海阔规则 JSON']
       ];
-      let h = '<div class="d1-note">三步新建：① 类型 → ② 基本信息 → ③ 规则/代码 → 保存并启用。</div>';
-      h += '<div class="d1-types">';
-      for (let i = 0; i < types.length; i++) {
-        const t = types[i];
-        h += '<div class="d1-type' + (t[0] !== 'import' && W.type === t[0] ? ' on' : '') + '" data-type="' + t[0] + '">' +
-          '<div class="d1-type-i">' + t[1] + '</div>' +
-          '<div class="d1-type-body"><div class="d1-type-n">' + t[2] + '</div>' +
-          '<div class="d1-type-d">' + t[3] + '</div></div></div>';
-      }
-      h += '</div>';
-      h += '<div class="d1-note">硬解规则 90% 的站点够用；JS 适合需要逻辑判断的站点；' +
-        'Python 使用内置 CPython（支持 pip 装包）。导入兼容海阔视界 JSON（含 name/site/list）。</div>';
-      scroll.innerHTML = h;
-      $$('[data-type]', scroll).forEach(function (el) {
-        el.onclick = function () {
-          const t = el.dataset.type;
-          if (t === 'import') { openImportSheet(); return }
-          const changed = W.type !== t;
-          W.type = t;
-          if (changed && t === 'js') W.code = Engine.template('js');
-          if (changed && t === 'py') W.code = Engine.template('py');
+      scroll.innerHTML = '';
+      scroll.appendChild(Kit.el('div', 'd1-note', { text: '三步新建：① 类型 → ② 基本信息 → ③ 规则/代码 → 保存并启用。' }));
+      const box = Kit.el('div', 'd1-types');
+      types.forEach(function (t) {
+        const card = Kit.el('div', 'd1-type' + (t[0] !== 'import' && W.type === t[0] ? ' on' : ''));
+        card.dataset.type = t[0];
+        card.appendChild(Kit.el('div', 'd1-type-i', { text: t[1] }));
+        const b = Kit.el('div', 'd1-type-body');
+        b.appendChild(Kit.el('div', 'd1-type-n', { text: t[2] }));
+        b.appendChild(Kit.el('div', 'd1-type-d', { text: t[3] }));
+        card.appendChild(b);
+        card.addEventListener('click', function () {
+          if (t[0] === 'import') { openImportSheet(); return; }
+          const changed = W.type !== t[0];
+          W.type = t[0];
+          if (changed && t[0] === 'js') W.code = Engine.template('js');
+          if (changed && t[0] === 'py') W.code = Engine.template('py');
           W.step = 2;
           render();
-        };
+        });
+        box.appendChild(card);
       });
+      scroll.appendChild(box);
+      scroll.appendChild(Kit.el('div', 'd1-note', {
+        text: '硬解规则 90% 的站点够用；JS 适合需要逻辑判断的站点；Python 使用内置 CPython（支持 pip 装包）。导入兼容海阔视界 JSON（含 name/site/list）。'
+      }));
     }
 
     /* ---------- 第 2 步：基本信息 ---------- */
     function renderStep2() {
       const ie = idError(W.id);
-      let h = '<div class="d1-note">ID 建后不可改；只能小写字母、数字、下划线，3–32 位，首位必须是字母。</div>';
-      h += '<div class="rows">' +
-        field('name', '名称 <b class="d1-req">*</b>', W.name, '必填，如 示例站点', false) +
-        field('id', 'ID', W.id, 'demo_site', true) +
-        '</div>' +
-        '<div class="d1-hint" id="idHint"' + (ie ? '' : ' style="display:none"') + '>' + esc(ie) + '</div>';
-      h += '<div class="rows">' + field('site', '站点地址 <b class="d1-req">*</b>', W.site, 'https://example.com', true) + '</div>';
-      h += '<div class="rows"><div class="grp">图标</div><div class="d1-emoji">';
-      for (let i = 0; i < EMOJIS.length; i++) {
-        h += '<b data-e="' + EMOJIS[i] + '" class="' + (W.icon === EMOJIS[i] ? 'on' : '') + '">' + EMOJIS[i] + '</b>';
+      scroll.innerHTML = '';
+      scroll.appendChild(Kit.el('div', 'd1-note', { text: 'ID 建后不可改；只能小写字母、数字、下划线，3–32 位，首位必须是字母。' }));
+
+      function inputField(key, label, value, ph, mono) {
+        const f = Kit.el('div', 'd1-field');
+        f.appendChild(Kit.el('div', 'lb', { html: label }));
+        const input = Kit.input({ value: value, placeholder: ph });
+        input.dataset.f = key;
+        if (mono) input.classList.add('mono');
+        f.appendChild(input);
+        return f;
       }
-      h += '</div></div>';
-      h += '<div class="rows"><div class="grp">分组</div>' + field('group', '分组', W.group, '影视 / 漫画 / 图站', false) + '</div>';
-      h += '<div class="rows"><div class="grp">请求头</div>' +
-        '<div class="d1-field"><div class="lb">User-Agent</div><div class="d1-select" id="uaSel">' + esc(W.uaPreset) + '<span>›</span></div></div>' +
-        (W.uaPreset === '自定义' ? field('uaCustom', 'UA 值', W.uaCustom, 'Mozilla/5.0 …', true) : '') +
-        field('referer', 'Referer', W.referer, '留空 = 同站点', true) +
-        '<div class="d1-field"><div class="lb">编码</div><div class="seg"><b data-enc="utf-8" class="' + (W.enc === 'utf-8' ? 'on' : '') + '">UTF-8</b>' +
-        '<b data-enc="gbk" class="' + (W.enc === 'gbk' ? 'on' : '') + '">GBK</b></div></div>' +
-        '</div>';
-      h += '<div class="d1-note">UA / Referer 会写入站点配置并在请求时带上；编码当前只记录，GBK 解码转换尚未实现。</div>';
-      scroll.innerHTML = h;
+
+      const nameRows = Kit.el('div', 'rows');
+      nameRows.appendChild(inputField('name', '名称 <b class="d1-req">*</b>', W.name, '必填，如 示例站点', false));
+      nameRows.appendChild(inputField('id', 'ID', W.id, 'demo_site', true));
+      scroll.appendChild(nameRows);
+      const hint = Kit.el('div', 'd1-hint', { text: ie });
+      hint.id = 'idHint';
+      if (!ie) hint.style.display = 'none';
+      scroll.appendChild(hint);
+
+      const siteRows = Kit.el('div', 'rows');
+      siteRows.appendChild(inputField('site', '站点地址 <b class="d1-req">*</b>', W.site, 'https://example.com', true));
+      scroll.appendChild(siteRows);
+
+      const iconRows = Kit.el('div', 'rows');
+      iconRows.appendChild(Kit.el('div', 'grp', { text: '图标' }));
+      const emojiWrap = Kit.el('div', 'd1-emoji');
+      EMOJIS.forEach(function (e) {
+        const b = Kit.el('b', W.icon === e ? 'on' : '', { text: e });
+        b.dataset.e = e;
+        emojiWrap.appendChild(b);
+      });
+      iconRows.appendChild(emojiWrap);
+      scroll.appendChild(iconRows);
+
+      const groupRows = Kit.el('div', 'rows');
+      groupRows.appendChild(Kit.el('div', 'grp', { text: '分组' }));
+      groupRows.appendChild(inputField('group', '分组', W.group, '影视 / 漫画 / 图站', false));
+      scroll.appendChild(groupRows);
+
+      const uaRows = Kit.el('div', 'rows');
+      uaRows.appendChild(Kit.el('div', 'grp', { text: '请求头' }));
+      const uaField = Kit.el('div', 'd1-field');
+      uaField.appendChild(Kit.el('div', 'lb', { text: 'User-Agent' }));
+      const uaSel = Kit.el('div', 'd1-select', { html: esc(W.uaPreset) + '<span>›</span>' });
+      uaSel.id = 'uaSel';
+      uaField.appendChild(uaSel);
+      uaRows.appendChild(uaField);
+      if (W.uaPreset === '自定义') uaRows.appendChild(inputField('uaCustom', 'UA 值', W.uaCustom, 'Mozilla/5.0 …', true));
+      uaRows.appendChild(inputField('referer', 'Referer', W.referer, '留空 = 同站点', true));
+      const encField = Kit.el('div', 'd1-field');
+      encField.appendChild(Kit.el('div', 'lb', { text: '编码' }));
+      const encSeg = Kit.el('div', 'seg');
+      [['utf-8', 'UTF-8'], ['gbk', 'GBK']].forEach(function (e) {
+        const b = Kit.el('b', W.enc === e[0] ? 'on' : '', { text: e[1] });
+        b.dataset.enc = e[0];
+        encSeg.appendChild(b);
+      });
+      encField.appendChild(encSeg);
+      uaRows.appendChild(encField);
+      scroll.appendChild(uaRows);
+      scroll.appendChild(Kit.el('div', 'd1-note', {
+        text: 'UA / Referer 会写入站点配置并在请求时带上；编码当前只记录，GBK 解码转换尚未实现。'
+      }));
       bindStep2();
     }
 
@@ -427,56 +465,83 @@ const UAS = [
     }
 
     function renderRuleStep() {
-      let h = '<div class="d1-steprow" style="padding:0 var(--pad) var(--s2)">' +
-        '<button class="btn ghost" data-rule-tpl>规则模板</button>' +
-        '<button class="btn ghost" data-rule-import>导入规则 JSON</button></div>';
-      h += '<div class="d1-note">选择器用 CSS 语法；容器 + 每一项 决定列表，子选择器在每一项内部取值。</div>';
-      h += '<div class="rows"><div class="grp">列表规则</div>';
-      for (let i = 0; i < RULE_FIELDS.length; i++) {
-        h += field(RULE_FIELDS[i][0], RULE_FIELDS[i][1], getPath(W.rule, RULE_FIELDS[i][0]), RULE_FIELDS[i][2], true);
-      }
-      h += '</div>';
-      h += '<div class="d1-expr" id="expr">等价表达式：' + esc(exprOf(W.rule) || '（填完选择器后生成）') + '</div>';
-      h += '<div class="rows"><div class="grp">详情与搜索</div>';
-      for (let i = 0; i < RULE_FIELDS2.length; i++) {
-        h += field(RULE_FIELDS2[i][0], RULE_FIELDS2[i][1], getPath(W.rule, RULE_FIELDS2[i][0]), RULE_FIELDS2[i][2], true);
-      }
-      h += '</div>';
-      h += '<div id="testres">' + (W.result ? W.result.html : '') + '</div>';
-      h += '<div class="d1-note">规则执行器已接入（JS 端 DOMParser + CSS 选择器）：本页「自动识别 / 测试抓取」' +
-        '只用浏览器做前端预览，保存下来的是 JSON 规则源码。</div>';
-      scroll.innerHTML = h;
-      const tplBtn = $('[data-rule-tpl]', scroll);
-      if (tplBtn) tplBtn.onclick = openRuleTemplates;
-      const impBtn = $('[data-rule-import]', scroll);
-      if (impBtn) impBtn.onclick = openRuleImport;
-      $$('input[data-f]', scroll).forEach(function (el) {
-        const p = el.dataset.f;
-        el.addEventListener('input', function () {
-          setPath(W.rule, p, el.value);
+      scroll.innerHTML = '';
+      const top = Kit.el('div', 'd1-steprow');
+      top.style.padding = '0 var(--pad) var(--s2)';
+      top.appendChild(Kit.button({ label: '规则模板', variant: 'ghost', onClick: openRuleTemplates }));
+      top.appendChild(Kit.button({ label: '导入规则 JSON', variant: 'ghost', onClick: openRuleImport }));
+      scroll.appendChild(top);
+      scroll.appendChild(Kit.el('div', 'd1-note', {
+        text: '选择器用 CSS 语法；容器 + 每一项 决定列表，子选择器在每一项内部取值。'
+      }));
+
+      function fieldNode(spec, sectionRows) {
+        const f = Kit.el('div', 'd1-field');
+        f.appendChild(Kit.el('div', 'lb', { html: spec[1] }));
+        const input = Kit.input({ value: getPath(W.rule, spec[0]), placeholder: spec[2] || '' });
+        input.dataset.f = spec[0];
+        input.classList.add('mono');
+        input.addEventListener('input', function () {
+          setPath(W.rule, spec[0], input.value);
           const ex = $('#expr', scroll);
           if (ex) ex.textContent = '等价表达式：' + (exprOf(W.rule) || '（填完选择器后生成）');
         });
-      });
+        f.appendChild(input);
+        sectionRows.appendChild(f);
+      }
+
+      const listRows = Kit.el('div', 'rows');
+      listRows.appendChild(Kit.el('div', 'grp', { text: '列表规则' }));
+      RULE_FIELDS.forEach(function (spec) { fieldNode(spec, listRows); });
+      scroll.appendChild(listRows);
+
+      const expr = Kit.el('div', 'd1-expr', { text: '等价表达式：' + (exprOf(W.rule) || '（填完选择器后生成）') });
+      expr.id = 'expr';
+      scroll.appendChild(expr);
+
+      const detailRows = Kit.el('div', 'rows');
+      detailRows.appendChild(Kit.el('div', 'grp', { text: '详情与搜索' }));
+      RULE_FIELDS2.forEach(function (spec) { fieldNode(spec, detailRows); });
+      scroll.appendChild(detailRows);
+
+      const test = Kit.el('div');
+      test.id = 'testres';
+      if (W.result) test.innerHTML = W.result.html;
+      scroll.appendChild(test);
+      scroll.appendChild(Kit.el('div', 'd1-note', {
+        text: '规则执行器已接入（JS 端 DOMParser + CSS 选择器）：本页「自动识别 / 测试抓取」只用浏览器做前端预览，保存下来的是 JSON 规则源码。'
+      }));
     }
 
     function renderCodeStep(kind) {
-      if (wizEd) { try { wizEd.destroy() } catch (e) { } wizEd = null; }
-      let h = '';
+      if (wizEd) { try { wizEd.destroy(); } catch (e) { } wizEd = null; }
       const pyOk = !!(window.Py && Py.available());
+      scroll.innerHTML = '';
       if (kind === 'js' || (kind === 'py' && pyOk)) {
-        h += '<div class="d1-note">' + (kind === 'py'
-          ? ('Python ' + (Py.versionText() || '已内置') + '：可编辑、语法检查、测试抓取、保存并启用。')
-          : 'JavaScript 脚本：必须提供 parse(url, html)，返回 docs/02 的结构。已预填模板。') + '</div>';
-        h += '<div class="wiz-ce" id="wizEd"></div>';
-        h += '<div id="testres">' + (W.result ? W.result.html : '') + '</div>';
-        h += '<div class="d1-note">保存前会做语法检查；「测试抓取」会真实抓取首页并执行当前脚本。</div>';
+        scroll.appendChild(Kit.el('div', 'd1-note', {
+          text: kind === 'py'
+            ? ('Python ' + (Py.versionText() || '已内置') + '：可编辑、语法检查、测试抓取、保存并启用。')
+            : 'JavaScript 脚本：必须提供 parse(url, html)，返回 docs/02 的结构。已预填模板。'
+        }));
+        const host = Kit.el('div', 'wiz-ce');
+        host.id = 'wizEd';
+        scroll.appendChild(host);
+        const test = Kit.el('div');
+        test.id = 'testres';
+        if (W.result) test.innerHTML = W.result.html;
+        scroll.appendChild(test);
+        scroll.appendChild(Kit.el('div', 'd1-note', {
+          text: '保存前会做语法检查；“测试抓取”会真实抓取首页并执行当前脚本。'
+        }));
       } else {
-        h += '<div class="d1-warn" style="margin:0 var(--pad) var(--s2)">当前安装包没有内置 Python（需要 with-python 包）：只能保存源码，不能执行或测试。</div>';
-        h += '<pre class="d1-codebox d1-codebox-pre">' + esc(W.code || Engine.template('py')) + '</pre>';
-        h += '<div class="d1-note">保存后作为 .py 源码入库；安装内置 Python 的包后即可执行。</div>';
+        scroll.appendChild(Kit.el('div', 'd1-warn', {
+          text: '当前安装包没有内置 Python（需要 with-python 包）：只能保存源码，不能执行或测试。'
+        }));
+        scroll.appendChild(Kit.el('pre', 'd1-codebox d1-codebox-pre', { text: W.code || Engine.template('py') }));
+        scroll.appendChild(Kit.el('div', 'd1-note', {
+          text: '保存后作为 .py 源码入库；安装内置 Python 的包后即可执行。'
+        }));
       }
-      scroll.innerHTML = h;
       if (kind === 'js' || (kind === 'py' && pyOk)) {
         const host = $('#wizEd', scroll);
         if (!host) return;
@@ -511,29 +576,25 @@ const UAS = [
 
     /* ---------- 底部操作条 ---------- */
     function renderFoot() {
-      if (W.step === 1) { foot.innerHTML = ''; return }
+      if (W.step === 1) { foot.innerHTML = ''; return; }
+      foot.innerHTML = '';
       if (W.step === 2) {
-        foot.innerHTML = '<div class="d1-steprow"><button class="btn ghost back" data-prev>上一步</button>' +
-          '<button class="btn pri" data-next>下一步</button></div>';
-        $('[data-prev]', foot).onclick = function () { W.step = 1; render() };
-        $('[data-next]', foot).onclick = nextFromBasic;
+        const row = Kit.el('div', 'd1-steprow');
+        row.appendChild(Kit.button({ label: '上一步', variant: 'ghost back', onClick: function () { W.step = 1; render(); } }));
+        row.appendChild(Kit.button({ label: '下一步', variant: 'pri', onClick: nextFromBasic }));
+        foot.appendChild(row);
         return;
       }
-      let h = '';
       if (W.type !== 'py' || (window.Py && Py.available())) {
-        h += '<div class="d1-steprow">';
-        if (W.type === 'rule') h += '<button class="btn ghost" data-a="guess">✨ 自动识别</button>';
-        h += '<button class="btn ghost" data-a="test">▶ 测试抓取</button></div>';
+        const row = Kit.el('div', 'd1-steprow');
+        if (W.type === 'rule') row.appendChild(Kit.button({ label: '✓ 自动识别', variant: 'ghost', onClick: autoGuess }));
+        row.appendChild(Kit.button({ label: '▶ 测试抓取', variant: 'ghost', onClick: testFetch }));
+        foot.appendChild(row);
       }
-      h += '<div class="d1-steprow"><button class="btn ghost back" data-prev>上一步</button>' +
-        '<button class="btn pri" data-save>保存并启用</button></div>';
-      foot.innerHTML = h;
-      $('[data-prev]', foot).onclick = function () { W.step = 2; render() };
-      $('[data-save]', foot).onclick = saveNew;
-      const guess = $('[data-a="guess"]', foot);
-      if (guess) guess.onclick = autoGuess;
-      const test = $('[data-a="test"]', foot);
-      if (test) test.onclick = testFetch;
+      const row2 = Kit.el('div', 'd1-steprow');
+      row2.appendChild(Kit.button({ label: '上一步', variant: 'ghost back', onClick: function () { W.step = 2; render(); } }));
+      row2.appendChild(Kit.button({ label: '保存并启用', variant: 'pri', onClick: saveNew }));
+      foot.appendChild(row2);
     }
 
     function render() {

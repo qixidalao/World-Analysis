@@ -70,7 +70,7 @@ App.pages['terminal'] = function (root, params, st) {
   root.innerHTML = '';
   root.classList.add('tm-page');
 
-  var tb = UI.topbar({
+  var tb = Kit.topbar({
     title: '终端',
     right: [
       { i: '📁', cls: 'tm-ico', act: 'files' },

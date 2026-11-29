@@ -29,6 +29,7 @@
     "js/pages/settings-editor.js",
     "js/pages/settings-play.js",
     "js/pages/settings-network.js",
+    "js/pages/settings-ui.js",
     "js/boot.js"
   ],
   "dependencies": {
@@ -823,6 +824,11 @@
       "methods": []
     },
     {
+      "id": "pages/settings-ui",
+      "file": "js/pages/settings-ui.js",
+      "methods": []
+    },
+    {
       "id": "pages/settings",
       "file": "js/pages/settings.js",
       "methods": []
@@ -986,8 +992,8 @@
     },
     {
       "page": "settings.ui",
-      "params": "root, params, st",
-      "file": "manual"
+      "params": "root",
+      "file": "js/pages/settings-ui.js"
     },
     {
       "page": "terminal",

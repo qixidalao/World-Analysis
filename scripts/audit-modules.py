@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Static module audit: loaded files, duplicate page routes, and obvious orphans."""
+import json
 import os
 import re
 import sys
@@ -40,6 +41,25 @@ def main():
         if len(owners) > 1:
             errors.append('duplicate page route %s: %s' % (page, ', '.join(owners)))
 
+    # Dependency cycles: fail if module A eventually depends on itself.
+    manifest = os.path.join(ROOT, 'docs', 'modules.json')
+    if os.path.exists(manifest):
+        data = json.load(open(manifest, encoding='utf-8'))
+        deps = data.get('dependencies', {})
+        visiting, done = set(), set()
+        def visit(node, stack):
+            if node in done:
+                return
+            if node in visiting:
+                errors.append('dependency cycle: ' + ' -> '.join(stack + [node]))
+                return
+            visiting.add(node)
+            for dep in deps.get(node, []):
+                visit(dep, stack + [node])
+            visiting.discard(node)
+            done.add(node)
+        for node in deps:
+            visit(node, [])
     if errors:
         print('MODULE AUDIT FAILED')
         for e in errors:

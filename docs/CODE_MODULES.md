@@ -81,6 +81,7 @@ python scripts/audit-css-orphans.py
 - `index.html` 是否加载了所有非可选 JS；
 - 是否有重复 `<script>`；
 - 是否有重复 `App.pages[...]` 路由；
+- `modules.json` 依赖是否存在环；
 - `editor-test.js` 作为可选自测页单独标注。
 
 当前结果：

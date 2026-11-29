@@ -652,6 +652,11 @@
       "methods": []
     },
     {
+      "id": "pages/home-customize",
+      "file": "js/pages/home-customize.js",
+      "methods": []
+    },
+    {
       "id": "pages/home",
       "file": "js/pages/home.js",
       "methods": []

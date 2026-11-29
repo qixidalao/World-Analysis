@@ -51,6 +51,10 @@ strictFirstCheck: false
 
 `strictFirstCheck: true` 时，第一次变更工具调用前必须先调用 `project_compass`。默认只提示、不阻塞。
 
+## 详细思维导图
+
+项目 profile 支持 `mindmap` 字段。配置后 `project_compass` 的结果会返回可点击的思维导图链接；当前项目在 `.dsh/project-compass.json` 中配置。
+
 ## 边界
 
 - 插件本身不含任何项目名、路径或品牌；

@@ -30,6 +30,7 @@ async function loadProfile(config, root) {
       rules: Array.isArray(data.rules) ? data.rules : [],
       legacy: Array.isArray(data.legacy) ? data.legacy : [],
       auditScript: data.auditScript || null,
+      mindmap: data.mindmap || null,
       auditShell: data.auditShell || null,
       extra: data.extra || [],
     }
@@ -81,6 +82,7 @@ function guide(profile, paths, after) {
     'Project: ' + profile.name,
     (after ? 'walk back' : 'before edit') + ' — touched nodes: ' + (nodes.length ? nodes.join(', ') : 'not classified; pass paths'),
   ]
+  if (profile.mindmap) lines.push('mindmap: ' + profile.mindmap)
   if (!after) {
     lines.push('check: which node owns this file, which consumers/crosspoints depend on it, which mirrors must change?')
     if (profile.legacy && profile.legacy.length) lines.push('preserve legacy identifiers: ' + profile.legacy.join(', '))

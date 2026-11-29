@@ -923,6 +923,10 @@
             UI.openCodeEditor({
               title: '编辑自定义区块', value: cur, lang: lang,
               filename: lang === 'py' ? 'main.py' : (lang === 'html' ? 'index.html' : 'index.js'),
+              draftKey: 'home-custom-code',
+              onAutoSave: function (v) {
+                DB.setCfg({ home: { customCode: v, customHtml: '' } });
+              },
               onSave: function (v) {
                 DB.setCfg({ home: { customCode: v, customHtml: '' } });
                 var box = $('#homeCustomCode', pb); if (box) box.value = v;
@@ -938,6 +942,10 @@
               title: '编辑此区块 CSS',
               value: String((DB.cfg().home || {}).customCss || ''),
               lang: 'css', filename: 'style.css',
+              draftKey: 'home-custom-css',
+              onAutoSave: function (v) {
+                DB.setCfg({ home: { customCss: v } });
+              },
               onSave: function (v) {
                 DB.setCfg({ home: { customCss: v } });
                 App.invalidateHome();

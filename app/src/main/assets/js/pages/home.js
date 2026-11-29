@@ -99,7 +99,7 @@
     const offDot = site && site.enabled === false ? ' <i class="dot off"></i>' : '';
     const bar = UI.topbar({
       back: false,
-      title: '界析 v' + VER,
+      title: '源界 v' + VER,
       right: [
         { i: esc(siteLabel) + offDot, act: 'site', cls: 'sitepick' },
         { i: '🎨', act: 'custom' }
@@ -195,7 +195,7 @@
     };
     order.forEach(k => { if (blocks[k]) blocks[k]() });
 
-    body.appendChild(el('div', 'home-foot', '界析 v' + VER + ' · 解析规则与扩展包由用户自行配置'));
+    body.appendChild(el('div', 'home-foot', '源界 v' + VER + ' · 解析规则与扩展包由用户自行配置'));
     body.appendChild(el('div', 'tab-end'));
   }
 
@@ -848,7 +848,13 @@
       '<label><input type="radio" name="homeSaveReturn" value="home"' + ((hc.saveReturn || 'current') === 'home' ? ' checked' : '') + '>主页</label>' +
       '<label><input type="radio" name="homeSaveReturn" value="settings"' + (hc.saveReturn === 'settings' ? ' checked' : '') + '>设置页</label>' +
       '<label><input type="radio" name="homeSaveReturn" value="current"' + ((hc.saveReturn || 'current') === 'current' ? ' checked' : '') + '>当前页</label></div>' +
-      '<button class="btn ghost block" id="homeSaveText">保存区块脚本</button></div>' +
+      '<button class="btn ghost block" id="homeSaveText">保存区块脚本</button>' +
+      '<div class="sh-grp">二次元预设</div>' +
+      '<div class="an-preset-row">' +
+      (window.HOME_PRESETS || []).map(function (p) {
+        return '<button class="an-preset" data-anime="' + esc(p.id) + '"><b>' + esc(p.name) + '</b><span>' + esc(p.desc) + '</span></button>';
+      }).join('') +
+      '</div></div>' +
       '<div class="sh-grp">模块顺序</div><div class="rows">' + orderRows + '</div>' +
       '<div class="sh-grp">功能卡布局</div>' +
       seg('tilesLayout', [{ v: '3x2', n: '3×2', d: '3x2' }, { v: 'cols4', n: '一行四个' }, { v: 'cols2', n: '两行两列' }]) +
@@ -900,6 +906,16 @@
             UI.toast('主页已保存');
             afterEditorSave();
           };
+          $$('[data-anime]', pb).forEach(function (b) {
+            b.onclick = function () {
+              var pr = (window.HOME_PRESETS || []).filter(function (x) { return x.id === b.dataset.anime; })[0];
+              if (!pr) return;
+              DB.setCfg({ home: { customCode: pr.code, customCss: pr.css, customHtml: '' } });
+              UI.toast('已套用「' + pr.name + '」');
+              try { UI.closeSheet(); } catch (e) { }
+              try { App.home(); } catch (e) { App.invalidateHome(); App.renderTab(); }
+            };
+          });
           var codeEdit = $('#homeCodeEdit', pb);
           if (codeEdit) codeEdit.onclick = function () {
             var cur = String($('#homeCustomCode', pb).value || '');

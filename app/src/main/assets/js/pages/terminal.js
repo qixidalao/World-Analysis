@@ -685,7 +685,7 @@ App.pages['terminal'] = function (root, params, st) {
   }
 
   function helpCmd() {
-    add('hint', '界析终端 · Android shell（mksh）+ Python + JS');
+    add('hint', '源界终端 · Android shell（mksh）+ Python + JS');
     add('o', '  工作目录 ' + S.cwd);
     add('o', '  HOME     ' + S.home + '（cd ~ 回家）');
     add('dimx', '— shell（默认模式，其余命令都交给 /system/bin/sh）—');
@@ -1117,7 +1117,7 @@ App.pages['terminal'] = function (root, params, st) {
     }
     if (sub === 'ver') {
       var ni = window.__nativeInfo || {};
-      add('o', '界析 ' + (ni.v || '?') + ' · ' + (ni.brand || '') + ' ' + (ni.model || '') +
+      add('o', '源界 ' + (ni.v || '?') + ' · ' + (ni.brand || '') + ' ' + (ni.model || '') +
         ' · Android ' + (ni.sdk || '?') + ' · ' + (S.termInfo && S.termInfo.abi || '?'));
       return;
     }
@@ -1973,7 +1973,7 @@ App.pages['terminal'] = function (root, params, st) {
   function updateCmd() {
     add('hint', '刷新运行时状态（版本随 APK）');
     var ni = window.__nativeInfo || {};
-    add('o', '  界析      ' + (ni.v || '?') + (ni.pkg ? ' · ' + ni.pkg : ''));
+    add('o', '  源界      ' + (ni.v || '?') + (ni.pkg ? ' · ' + ni.pkg : ''));
     add('o', '  shell     ' + ((S.termInfo && S.termInfo.sh) || '/system/bin/sh') + ' · toybox');
     add('o', '  JS        ' + chromeVer());
     if (hasPy) {
@@ -2198,7 +2198,7 @@ App.pages['terminal'] = function (root, params, st) {
       add('dimx', '— 回到终端 · 输出与会话（cwd / 环境变量 / 解释器）都还在 —');
       return;
     }
-    add('hint', '界析终端' + (ni.v ? ' ' + ni.v : '') + ' · ' +
+    add('hint', '源界终端' + (ni.v ? ' ' + ni.v : '') + ' · ' +
       (hasTerm ? 'Android shell（mksh）' : 'JS 控制台（无 Java 桥）'));
     add('o', '  工作目录  ' + S.cwd);
     if (hasTerm) {

@@ -114,7 +114,7 @@
     body.insertAdjacentHTML('beforeend', rows.map(g =>
       '<div class="rows"><div class="grp">' + g.grp + '</div>' + g.items.map(UI.row).join('') + '</div>').join(''));
     body.insertAdjacentHTML('beforeend',
-      '<div class="home-foot">界析 v' + VER + '</div><div class="tab-end"></div>');
+      '<div class="home-foot">源界 v' + VER + '</div><div class="tab-end"></div>');
 
     $$('.rows .row[data-act]', body).forEach(node => {
       node.onclick = () => onAct(node.dataset.act);
@@ -297,22 +297,50 @@
       '<input class="input" id="fbModel" placeholder="模块名 / 问题标题">' +
       '<input class="input" id="fbContact" placeholder="联系方式（可选）">' +
       '<textarea class="input" id="fbReason" rows="5" placeholder="用途 / 复现步骤 / 设备与版本"></textarea>' +
-      '<button class="btn pri block" id="fbSend">提交反馈</button></div>' +
-      '<div class="st-note">提交失败时会把内容复制到剪贴板，可手动发送。</div>';
+      '<label class="fb-mail-row"><input type="checkbox" id="fbMail" checked> 同时发送一份到 2797876825@qq.com</label>' +
+      '<button class="btn pri block" id="fbSend">提交反馈</button>' +
+      '<button class="btn ghost block" id="fbMailOnly">只发邮件</button></div>' +
+      '<div class="st-note">反馈写入云端；勾选后会打开系统邮件，点发送即可。</div>';
     root.appendChild(body);
-    $('#fbSend', body).onclick = function () {
+    function feedbackText(model, reason, contact) {
+      var abi = '';
+      try { var t = JSON.parse(Native.termInfo() || '{}'); abi = t.abi || ''; } catch (e) { }
+      return '模块/标题：' + model + '\n\n说明：' + reason + '\n\n联系方式：' + contact +
+        '\n\n版本：' + ((App.info && App.info.versionName) || '') + ' / ' + ((App.info && App.info.versionCode) || '') +
+        '\nABI：' + abi;
+    }
+    function mailFeedback(model, reason, contact) {
+      var u = 'mailto:2797876825@qq.com?subject=' + encodeURIComponent('[源界反馈] ' + model) +
+        '&body=' + encodeURIComponent(feedbackText(model, reason, contact));
+      if (window.Native && Native.openUrl) {
+        try { Native.openUrl(u); UI.toast('已打开邮箱，请点发送'); return; } catch (e) { }
+      }
+      try { navigator.clipboard.writeText(u); } catch (e) { }
+      UI.toast('没有可用邮箱，已复制邮件内容');
+    }
+    $('#fbMailOnly', body).onclick = function () {
       var model = String($('#fbModel', body).value || '').trim();
       var reason = String($('#fbReason', body).value || '').trim();
       var contact = String($('#fbContact', body).value || '').trim();
       if (!model || !reason) { UI.toast('标题和说明必填'); return }
+      mailFeedback(model, reason, contact);
+    };
+    $('#fbSend', body).onclick = function () {
+      var model = String($('#fbModel', body).value || '').trim();
+      var reason = String($('#fbReason', body).value || '').trim();
+      var contact = String($('#fbContact', body).value || '').trim();
+      var wantMail = !!($('#fbMail', body) && $('#fbMail', body).checked);
+      if (!model || !reason) { UI.toast('标题和说明必填'); return }
       var url = 'https://cloud.lenv.top/api/feedback?module=' + encodeURIComponent(model) +
         '&reason=' + encodeURIComponent(reason) + '&contact=' + encodeURIComponent(contact);
       Net.get(url).then(function () {
-        UI.toast('反馈已提交');
+        UI.toast(wantMail ? '已提交，正在打开邮箱…' : '反馈已提交');
         $('#fbModel', body).value = ''; $('#fbReason', body).value = ''; $('#fbContact', body).value = '';
+        if (wantMail) setTimeout(function () { mailFeedback(model, reason, contact); }, 350);
       }, function (e) {
         try { navigator.clipboard.writeText(model + '\n' + reason + '\n' + contact); } catch (x) { }
-        UI.toast('云端反馈不可用，内容已复制');
+        UI.toast(wantMail ? '云端不可用，正在打开邮箱…' : '云端反馈不可用，内容已复制');
+        if (wantMail) setTimeout(function () { mailFeedback(model, reason, contact); }, 300);
         UI.sheet('<div class="sheet-hd">反馈通道不可用</div>' +
           '<div class="st-note">云端反馈接口暂时离线。内容已复制到剪贴板，' +
           '也可以到 GitHub Issues 提交。</div>' +

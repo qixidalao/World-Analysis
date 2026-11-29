@@ -5,19 +5,19 @@
 手机使用：
 
 ```text
-releases/JieXi-<version>-arm64.apk
+releases/SourceVerse-<version>-arm64.apk
 ```
 
 模拟器或 x86_64 设备：
 
 ```text
-releases/JieXi-<version>-x86_64.apk
+releases/SourceVerse-<version>-x86_64.apk
 ```
 
 没有 Python 运行时的轻量包：
 
 ```text
-releases/JieXi-<version>-lean.apk
+releases/SourceVerse-<version>-lean.apk
 ```
 
 安装时允许“安装未知应用”。

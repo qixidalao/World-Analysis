@@ -655,6 +655,17 @@ const UI = {
       }
       case 'badge':
         return this._cbWrap('badge', b, `<span class="cb-badge">${txt}</span>`);
+      case 'banner': {
+        const bg = esc(b.url || b.image || b.src || '');
+        const style = '--cb-banner:' + (b.color ? this._color(b.color) : 'var(--accent)') + ';' +
+          (bg ? 'background-image:url("' + bg + '");' : '');
+        return this._cbWrap('banner', b, `<div class="cb-banner" style="${style}"${linkAttr(b.link || b.url)}>` +
+          `<div class="cb-banner-shade"></div><div class="cb-banner-c">` +
+          (b.kicker ? `<span class="cb-banner-k">${esc(b.kicker)}</span>` : '') +
+          (b.title ? `<b>${esc(b.title)}</b>` : '') +
+          (b.desc ? `<small>${esc(b.desc)}</small>` : '') +
+          `</div></div>`);
+      }
       case 'chips':
         return this._cbWrap('chips', b, `<div class="cb-chips">${(b.items || []).map(x => `<span>${esc(typeof x === 'string' ? x : (x.text || x.title || ''))}</span>`).join('')}</div>`);
       case 'divider': {

@@ -527,6 +527,11 @@ public class JsBridge {
     }
 
     @JavascriptInterface
+    public void haptic(int kind) {
+        try { act.haptic(kind); } catch (Throwable e) { }
+    }
+
+    @JavascriptInterface
     public String storageState() {
         return act.storageStateJson();
     }

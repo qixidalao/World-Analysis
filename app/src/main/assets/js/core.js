@@ -909,6 +909,16 @@ const UI = {
     return UI._codeOverlay;
   },
 
+  /* 触感反馈：touch 设备优先走原生 HapticFeedback，桌面静默。 */
+  haptic(kind) {
+    try {
+      const map = { light: 0, select: 1, success: 2, error: 3, long: 4 };
+      const n = typeof kind === 'number' ? kind : (map[kind] != null ? map[kind] : 0);
+      if (window.Native && Native.haptic) { Native.haptic(n); return; }
+      if (navigator.vibrate) navigator.vibrate(n === 4 ? 18 : 8);
+    } catch (e) { }
+  },
+
   applyUserCss() {
     try {
       const css = String(((DB.cfg().ui || {}).css) || '');

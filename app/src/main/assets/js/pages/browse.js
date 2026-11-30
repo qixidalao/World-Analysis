@@ -107,7 +107,50 @@ App.tabs['browse'] = function (root) {
   /* ---------------- 渲染 ---------------- */
   let heroTimer = null;
 
+  /* 文档/教程布局：分区 + 行式目录，没有视频封面、没有轮播。 */
+  function renderDocs(d) {
+    /* 页面主标题。 */
+    const title = (d && d.sections && d.sections.length) ? '菜鸟教程' : '教程';
+    /* 顶部说明。 */
+    let h = '<div class="docs-head"><b>' + esc(title) + '</b><span>公开教程 · 点击条目进入阅读</span></div>';
+    /* 遍历教程分区。 */
+    (d && d.sections || []).forEach(function (sec) {
+      /* 跳过空分区。 */
+      if (!sec || !sec.cards || !sec.cards.length) return;
+      /* 分区标题与条目数。 */
+      h += '<div class="docs-sec"><div class="sec-h"><h3>' + esc(sec.title || '教程') + '</h3><span class="docs-count">' + sec.cards.length + ' 篇</span></div><div class="doc-list">';
+      /* 遍历本分区条目。 */
+      sec.cards.forEach(function (c) {
+        /* 地址为空时跳过。 */
+        if (!c || !c.url) return;
+        /* 每条显示图标、标题、简介和箭头。 */
+        h += '<div class="doc-row" data-u="' + esc(c.url) + '">' +
+          '<div class="doc-ico">📘</div>' +
+          '<div class="doc-t"><b>' + esc(c.title || '未命名教程') + '</b>' +
+          (c.desc ? '<span>' + esc(c.desc) + '</span>' : '') + '</div>' +
+          '<div class="doc-arrow">›</div></div>';
+      });
+      /* 结束分区。 */
+      h += '</div></div>';
+    });
+    /* 没有条目时显示空态。 */
+    if (!d || !d.sections || !d.sections.length) h = UI.stateHTML('empty', { msg: '这个教程站今天没有内容', retry: function () { load(true); } });
+    /* 写入页面。 */
+    body.innerHTML = h;
+    /* 点击条目进入详情，显式带站点 id。 */
+    $$('.doc-row', body).forEach(function (row) {
+      row.onclick = function () {
+        const u = row.dataset.u;
+        if (u) App.go('detail', { url: u, site: siteId });
+      };
+    });
+    /* 写入一条日志，方便判断解析结果。 */
+    try { Log.info('教程首页 ' + ((d && d.sections) || []).length + ' 个分区'); } catch (e) { }
+  }
+
   function renderHome(d) {
+    /* 文档/教程站点不套视频轮播与竖版卡片，直接使用目录列表。 */
+    if (d && (d.layout === 'docs' || (site && site.ui === 'docs'))) return renderDocs(d);
     let h = '';
     if (d.heroes && d.heroes.length) {
       h += `<div class="hero" id="hero">` + d.heroes.map((x, i) =>

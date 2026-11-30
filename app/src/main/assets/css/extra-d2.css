@@ -221,8 +221,10 @@
 .st-lg .v{font:var(--cap);color:var(--txt3)}
 
 /* ---------- P-18 日志 ---------- */
-.st-toolbar{display:flex;align-items:center;gap:var(--s2);padding:var(--s2) var(--pad)}
-.st-toolbar .seg{flex:1}
+.st-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px var(--pad);position:sticky;top:0;z-index:30;background:var(--bg);border-bottom:1px solid var(--line);box-shadow:0 6px 16px color-mix(in srgb,var(--bg) 80%,transparent)}
+.st-toolbar .seg{flex:0 0 auto;padding:2px;align-self:center}
+.st-toolbar .seg b{padding:4px 9px;min-height:28px;font-size:12px}
+.st-toolbar .btn{min-height:32px;height:32px;padding:0 10px;font-size:12px;flex:0 1 auto}
 .st-toolbar .st-clear{flex:0 0 auto}
 .st-log{padding-bottom:var(--s3)}
 .st-log-row{display:flex;gap:var(--s2);padding:var(--s1) var(--pad);font:var(--mono);line-height:1.55}
@@ -338,6 +340,11 @@
 
 /* sheets opened from the full-screen editor must sit above the editor overlay */
 body.code-editor-open #sheet{z-index:1400}
+/* 全屏编辑器（.code-overlay z-index:1300）里的确认框和保存失败提示：
+   默认 #dialog 90 / #toast 95 会被编辑器盖住 → 未保存确认框看不见也点不到。
+   dialog 1400 与 sheet 同级，toast 1500 保证盖在对话框上也可见。 */
+body.code-editor-open #dialog{z-index:1400}
+body.code-editor-open #toast{z-index:1500}
 
 /* Global site search results */
 .ed-search-results{max-height:36vh;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface);margin:4px 0}
@@ -425,3 +432,97 @@ body.code-editor-open #sheet{z-index:1400}
 .ed-filetab:active{transform:scale(.96);border-color:var(--accent)}
 .ed-menu button:active{transform:scale(.97);background:color-mix(in srgb,var(--accent) 18%,var(--surface2));border-color:var(--accent)}
 .ed-auto:active,.ed-lang:active{transform:scale(.94);border-color:var(--accent)}
+
+@media (max-height:420px){
+  .ed-findbar{padding:4px 5px 3px;gap:3px}
+  .ed-findbar .ed-find-row{gap:3px}
+  .ed-findbar .input{height:28px;font-size:12px;padding:0 7px}
+  .ed-findbar .ed-k{min-width:26px;height:28px;font-size:11px;padding:0 5px}
+  .ed-findbar .ed-find-note{display:none}
+  .ed-findbar .ed-find-hint{height:28px}
+  .ed-filebar{min-height:32px}
+  .ed-filebar .ed-filetab{height:26px}
+}
+
+/* 错误态说明文字：超时/HTTP 失败的原因里带完整 URL，长串没有空格，
+   .empty .e-ds 只有 max-width:260px 且不会断词 → 320px 下会撑出横向滚动 / 被裁掉。
+   只加断词，不改字号、边距和布局。 */
+.empty .e-ds{overflow-wrap:break-word;word-break:break-word}
+
+/* 草稿恢复提示条：明确「已恢复草稿」+ 丢弃入口；单行省略，320px 下按钮仍可点 */
+.ed-draftbar{flex:0 0 auto;display:flex;align-items:center;gap:6px;min-height:30px;padding:4px 8px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--accent) 10%,var(--surface));color:var(--txt);font:11px/1.35 var(--sans)}
+.ed-draftbar[hidden]{display:none}
+.ed-draftbar .ed-draft-tx{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ed-draftbar .ed-draft-drop{flex:0 0 auto;min-height:24px;padding:0 8px;border:1px solid var(--accent);border-radius:7px;background:var(--surface2);color:var(--accent);font:600 11px/1 var(--sans);cursor:pointer;touch-action:manipulation}
+.ed-draftbar .ed-draft-drop:active{transform:scale(.95);background:color-mix(in srgb,var(--accent) 18%,var(--surface2))}
+
+
+/* ---------- 收藏/历史：左滑删除 + 多选 ---------- */
+.swipe-item{position:relative;overflow:hidden;border-radius:var(--r);min-width:0}
+.swipe-del{position:absolute;right:0;top:0;bottom:0;width:76px;border:0;border-radius:0;background:var(--err);color:#fff;font:600 13px var(--sans);z-index:0}
+.swipe-del:active{filter:brightness(.9)}
+.swipe-body{position:relative;z-index:1;width:100%;background:var(--bg);transition:transform .16s ease;will-change:transform}
+.swipe-body .card{width:100%;box-sizing:border-box}
+.hist-swipe .swipe-body{background:var(--surface);border-radius:var(--r);overflow:hidden}
+.swipe-item.open .swipe-body{box-shadow:-6px 0 14px #0004}
+.swipe-item.selecting .swipe-body{pointer-events:none}
+.sel-check{position:absolute;right:8px;top:8px;z-index:4;width:22px;height:22px;border:1px solid var(--line);border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--surface);color:#fff;font-size:13px}
+.swipe-item.sel .sel-check{background:var(--accent);border-color:var(--accent)}
+.swipe-item.sel .swipe-body{outline:2px solid var(--accent);outline-offset:-2px}
+.swipe-batch{position:sticky;bottom:0;z-index:25;display:flex;align-items:center;gap:8px;padding:10px var(--pad);background:color-mix(in srgb,var(--bg) 94%,transparent);border-top:1px solid var(--line);backdrop-filter:blur(10px)}
+.swipe-batch>span{flex:1;min-width:0;font-size:12px;color:var(--txt2)}
+.swipe-batch .btn{min-height:34px;height:34px;padding:0 12px;font-size:12px}
+
+
+/* ---------- 欢迎语全自定义 ---------- */
+.home-wel.home-wel-custom{padding:0;overflow:hidden;border-radius:18px;background-size:cover;background-position:center;border:1px solid var(--line)}
+.home-wel-custom .wel-custom{position:relative;padding:22px 18px;min-height:120px;display:flex;flex-direction:column;justify-content:center;gap:6px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 18%,transparent),transparent 65%)}
+.home-wel-custom .wel-k{font:600 9px/1 var(--mono);letter-spacing:2px;color:var(--accent);text-transform:uppercase}
+.home-wel-custom h1{margin:0;font-size:clamp(24px,7vw,34px);line-height:1.15;color:var(--txt)}
+.home-wel-custom p{margin:0;font-size:13px;line-height:1.6;color:var(--txt2)}
+.home-wel-custom .st-note{margin:8px 0 0}
+
+.swipe-mark{position:absolute;right:0;top:0;bottom:0;width:76px;background:var(--err);color:#fff;display:flex;align-items:center;justify-content:center;font:600 12px var(--sans);z-index:0}
+.mark-badge{display:none;position:absolute;right:8px;top:8px;z-index:5;border:1px solid var(--err);background:color-mix(in srgb,var(--err) 18%,var(--surface));color:var(--err);border-radius:999px;font:600 10px var(--sans);padding:3px 8px}
+.swipe-item.marked{outline:2px solid var(--err);outline-offset:-2px;border-radius:var(--r)}
+.swipe-item.marked .mark-badge{display:block}
+.swipe-item.marked .swipe-body{background:color-mix(in srgb,var(--err) 7%,var(--bg))}
+.swipe-item.marked .swipe-mark{opacity:.35}
+
+
+/* ---------- 文件系统 ---------- */
+.fs-tabs{display:flex;gap:8px;padding:8px var(--pad) 4px}
+.fs-tabs button{flex:1;height:34px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--txt2);font:600 12px var(--sans)}
+.fs-tabs button.on{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
+.fs-path{display:flex;align-items:center;gap:8px;padding:6px var(--pad);font:11px var(--mono);color:var(--txt3)}
+.fs-path button{width:28px;height:26px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--txt2)}
+.fs-path span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fs-list{padding-bottom:12px}
+.fs-row{display:flex;align-items:center;gap:10px;padding:8px var(--pad);border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent);min-height:64px}
+.fs-row:active{background:var(--surface)}
+.fs-thumb{position:relative;width:48px;height:48px;flex:0 0 auto;border-radius:10px;overflow:hidden;background:var(--surface2);display:flex;align-items:center;justify-content:center}
+.fs-thumbimg{width:100%;height:100%;object-fit:cover}
+.fs-ico{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font:700 13px var(--mono);color:#fff}
+.fs-ico.dir{font-size:26px;background:color-mix(in srgb,var(--accent) 18%,var(--surface));color:var(--accent)}
+.fs-ico.ext{background:color-mix(in srgb,var(--c) 22%,var(--surface));color:var(--c);border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
+.fs-badge{position:absolute;right:3px;bottom:3px;min-width:17px;height:17px;border-radius:50%;background:#000b;color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center}
+.fs-main{flex:1;min-width:0}
+.fs-name{font:600 13px var(--sans);color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fs-meta{font:11px var(--mono);color:var(--txt3);margin-top:3px}
+.fs-arrow{color:var(--txt3);font-size:18px}
+.fs-empty{padding:40px var(--pad);text-align:center;color:var(--txt3);font:12px var(--sans)}
+.fs-view{position:fixed;inset:0;z-index:9999;background:#000e;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px}
+.fs-view-bar{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:14px var(--pad);background:linear-gradient(#000c,transparent);color:#fff}
+.fs-view-bar b{flex:1;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fs-view-bar button{border:1px solid #fff4;border-radius:9px;background:#0008;color:#fff;padding:6px 10px}
+.fs-view-img{max-width:100%;max-height:88%;object-fit:contain;border-radius:8px}
+.fs-view-media{width:100%;max-height:82%;background:#000;border-radius:8px}
+.fs-view-audio{width:min(520px,100%);}
+
+.fs-perm{display:flex;align-items:center;gap:10px;margin:8px var(--pad) 2px;padding:10px;border:1px solid color-mix(in srgb,var(--warn, #ffb74d) 45%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--warn, #ffb74d) 10%,var(--surface))}
+.fs-perm .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.fs-perm b{font-size:12px;color:var(--txt)}
+.fs-perm span{font-size:11px;color:var(--txt2);line-height:1.5}
+.fs-perm button{border:0;border-radius:9px;background:var(--accent);color:#fff;font:600 12px var(--sans);padding:7px 12px;flex:0 0 auto}
+
+.fs-detail{font:12px/1.8 var(--mono);color:var(--txt2);word-break:break-all;max-height:52vh;overflow:auto}

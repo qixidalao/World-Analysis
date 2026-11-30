@@ -2,6 +2,8 @@ package com.rou.parser;
 
 import android.content.Context;
 import android.app.DownloadManager;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Environment;
@@ -21,7 +23,13 @@ import org.json.JSONArray;
 import android.provider.DocumentsContract;
 import android.database.Cursor;
 import java.io.InputStream;
+import java.io.PushbackInputStream;
 import java.io.OutputStream;
+import java.util.concurrent.CountDownLatch;
+import android.view.View;
+import android.graphics.Rect;
+import android.view.inputmethod.InputMethodManager;
+import android.view.WindowInsets;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
@@ -34,6 +42,9 @@ import java.security.MessageDigest;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.io.ByteArrayInputStream;
+import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * JS → Java 桥，暴露为 window.Native。
@@ -73,36 +84,116 @@ public class JsBridge {
 
     /* ---------------- 系统文件（SAF） ---------------- */
 
-    @JavascriptInterface
-    public void pickFolder() { act.pickDocumentTree(); }
-
-    @JavascriptInterface
-    public void pickFile() { act.pickDocumentFile(); }
-
-    void onDocumentPicked(int req, String uri) {
-        WebView w = web;
-        if (w == null) return;
+    /** 统一失败 JSON：{ok:false,code,error,err}（err 兼容旧前端，error/code 给新契约用）。 */
+    static String jsonFail(String code, String msg) {
         try {
-            String js = "window.__docPicked&&window.__docPicked(" + JSONObject.quote(uri) + "," + req + ")";
-            w.evaluateJavascript(js, null);
-        } catch (Throwable e) { Log.w(TAG, "doc callback 失败: " + e); }
+            String c = code == null || code.isEmpty() ? "unknown" : code;
+            String m = msg == null ? "" : msg;
+            JSONObject o = new JSONObject();
+            o.put("ok", false);
+            o.put("code", c);
+            o.put("error", m);
+            o.put("err", m);
+            return o.toString();
+        } catch (Throwable ignore) {
+            return "{\"ok\":false,\"code\":\"unknown\",\"error\":\"\",\"err\":\"\"}";
+        }
+    }
+
+    static String jsonOk() {
+        return "{\"ok\":true}";
+    }
+
+    /** SAF 的 Uri 必须非空且是 content:// 树/文档；否则直接给稳定错误码，不往系统抛。 */
+    private static boolean badDocUri(String uri) {
+        if (uri == null || uri.trim().isEmpty()) return true;
+        try {
+            Uri u = Uri.parse(uri.trim());
+            String scheme = u.getScheme();
+            return scheme == null || !("content".equalsIgnoreCase(scheme) || "file".equalsIgnoreCase(scheme));
+        } catch (Throwable e) {
+            return true;
+        }
+    }
+
+    @JavascriptInterface
+    public void pickFolder() {
+        try {
+            act.pickDocumentTree();
+        } catch (Throwable e) {
+            Log.w(TAG, "pickFolder 失败: " + e);
+            onPickFailed(MainActivity.REQ_DOC_TREE, "unavailable", "无法打开系统文件选择器: " + e);
+        }
+    }
+
+    @JavascriptInterface
+    public void pickFile() {
+        try {
+            act.pickDocumentFile();
+        } catch (Throwable e) {
+            Log.w(TAG, "pickFile 失败: " + e);
+            onPickFailed(MainActivity.REQ_DOC_FILE, "unavailable", "无法打开系统文件选择器: " + e);
+        }
+    }
+
+    void onDocumentPicked(final int req, final String uri, final boolean persist) {
+        final WebView w = web;
+        if (w == null) return;
+        final String js = "window.__docPicked&&window.__docPicked(" + JSONObject.quote(uri) + "," + req
+                + ",{\"ok\":true,\"persist\":" + persist + "})";
+        postJs(w, js, "doc callback");
+    }
+
+    /**
+     * 用户取消 / 选择器不可用 / 结果为空：明确回调 JS，避免「点了一下没反应」的假死。
+     * 兼容旧前端：__docPicked(null, req) 是 no-op（file-explorer.js 里 `if (!uri) return`），
+     * 新前端可以监听 __docPickFailed(req, {ok:false,code,error})。
+     */
+    void onPickFailed(final int req, final String code, final String msg) {
+        final WebView w = web;
+        if (w == null) return;
+        final String payload = jsonFail(code == null ? "cancel" : code, msg);
+        final String js = "window.__docPicked&&window.__docPicked(null," + req + "," + payload + ");"
+                + "window.__docPickFailed&&window.__docPickFailed(" + req + "," + payload + ")";
+        postJs(w, js, "doc fail callback");
+    }
+
+    /** WebView 只能在 UI 线程求值：统一 post，异常只记日志。 */
+    private static void postJs(WebView w, final String js, final String what) {
+        if (w == null || js == null) return;
+        try {
+            w.post(new Runnable() {
+                @Override public void run() {
+                    try {
+                        w.evaluateJavascript(js, null);
+                    } catch (Throwable e) {
+                        Log.w(TAG, what + " 失败: " + e);
+                    }
+                }
+            });
+        } catch (Throwable e) {
+            Log.w(TAG, what + " post 失败: " + e);
+        }
     }
 
     @JavascriptInterface
     public String treeRootId(String treeUri) {
-        try { return DocumentsContract.getTreeDocumentId(Uri.parse(treeUri)); }
+        if (badDocUri(treeUri)) return "";
+        try { return DocumentsContract.getTreeDocumentId(Uri.parse(treeUri.trim())); }
         catch (Throwable e) { return ""; }
     }
 
     @JavascriptInterface
     public String listDocJson(String treeUri, String docId) {
+        if (badDocUri(treeUri)) return jsonFail("bad-uri", "文件夹授权无效，请重新选择文件夹");
         JSONObject out = new JSONObject();
+        Cursor c = null;
         try {
-            Uri tree = Uri.parse(treeUri);
+            Uri tree = Uri.parse(treeUri.trim());
             String root = DocumentsContract.getTreeDocumentId(tree);
             String id = docId == null || docId.isEmpty() ? root : docId;
             Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id);
-            Cursor c = act.getContentResolver().query(children, new String[]{
+            c = act.getContentResolver().query(children, new String[]{
                     DocumentsContract.Document.COLUMN_DISPLAY_NAME,
                     DocumentsContract.Document.COLUMN_DOCUMENT_ID,
                     DocumentsContract.Document.COLUMN_MIME_TYPE,
@@ -114,91 +205,223 @@ public class JsBridge {
                     String name = c.getString(0);
                     String cid = c.getString(1);
                     String mime = c.getString(2);
-                    long size = c.getLong(3);
+                    long size = c.isNull(3) ? 0L : c.getLong(3);
+                    if (cid == null || cid.isEmpty()) continue;
                     JSONObject o = new JSONObject();
                     o.put("name", name == null ? "" : name);
-                    o.put("id", cid == null ? "" : cid);
+                    o.put("id", cid);
                     o.put("uri", DocumentsContract.buildDocumentUriUsingTree(tree, cid).toString());
                     o.put("dir", DocumentsContract.Document.MIME_TYPE_DIR.equals(mime));
                     o.put("size", size);
                     items.put(o);
                 }
-                c.close();
             }
             out.put("ok", true);
             out.put("rootId", root);
             out.put("items", items);
         } catch (Throwable e) {
-            try { out.put("ok", false); out.put("err", String.valueOf(e.getMessage())); } catch (Throwable ignore) { }
+            try { out.put("ok", false); out.put("code", "saf"); out.put("err", String.valueOf(e.getMessage())); } catch (Throwable ignore) { }
+        } finally {
+            if (c != null) try { c.close(); } catch (Throwable ignore) { }
         }
         return out.toString();
     }
 
+    private static boolean looksBinary(byte[] b, int n) {
+        if (b == null || n <= 0) return false;
+        int ctrl = 0;
+        for (int i = 0; i < n; i++) {
+            int x = b[i] & 0xFF;
+            if (x == 0) return true;
+            if (x < 8 || (x > 13 && x < 32)) ctrl++;
+        }
+        return ctrl > Math.max(8, n / 20);
+    }
+
     @JavascriptInterface
     public String readDocJson(String uri) {
+        if (badDocUri(uri)) return jsonFail("bad-uri", "文件地址无效，请重新选择文件");
         JSONObject out = new JSONObject();
+        InputStream in = null;
+        BufferedReader r = null;
         try {
-            InputStream in = act.getContentResolver().openInputStream(Uri.parse(uri));
-            if (in == null) throw new Exception("无法打开文件");
+            in = act.getContentResolver().openInputStream(Uri.parse(uri.trim()));
+            if (in == null) return jsonFail("no-file", "无法打开文件（可能已被删除或没有授权）");
+            PushbackInputStream pin = new PushbackInputStream(in, 8192);
+            byte[] head = new byte[8192];
+            int hn = pin.read(head);
+            if (hn > 0 && looksBinary(head, hn)) return jsonFail("binary", "不支持打开二进制文件");
+            if (hn > 0) pin.unread(head, 0, hn);
             StringBuilder sb = new StringBuilder();
-            BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+            r = new BufferedReader(new InputStreamReader(pin, StandardCharsets.UTF_8));
             char[] buf = new char[4096];
             int n, total = 0;
+            boolean truncated = false;
             while ((n = r.read(buf)) > 0) {
                 sb.append(buf, 0, n);
                 total += n;
-                if (total > 2 * 1024 * 1024) break;
+                if (total > 2 * 1024 * 1024) { truncated = true; break; }
             }
-            r.close();
             out.put("ok", true);
             out.put("text", sb.toString());
+            if (truncated) {
+                out.put("truncated", true);
+                out.put("note", "文件超过 2MB，只读取了前 2MB");
+            }
         } catch (Throwable e) {
-            try { out.put("ok", false); out.put("err", String.valueOf(e.getMessage())); } catch (Throwable ignore) { }
+            try { out.put("ok", false); out.put("err", String.valueOf(e.getMessage())); out.put("code", "saf"); } catch (Throwable ignore) { }
+        } finally {
+            if (r != null) try { r.close(); } catch (Throwable ignore) { }
+            if (in != null) try { in.close(); } catch (Throwable ignore) { }
         }
         return out.toString();
     }
 
     @JavascriptInterface
     public String writeDocJson(String uri, String text) {
+        if (badDocUri(uri)) return jsonFail("bad-uri", "文件地址无效，请重新选择文件");
         JSONObject out = new JSONObject();
+        OutputStream os = null;
+        Writer w = null;
         try {
-            OutputStream os = act.getContentResolver().openOutputStream(Uri.parse(uri), "wt");
-            if (os == null) throw new Exception("无法写入文件");
-            Writer w = new OutputStreamWriter(os, StandardCharsets.UTF_8);
+            os = act.getContentResolver().openOutputStream(Uri.parse(uri.trim()), "wt");
+            if (os == null) return jsonFail("no-file", "无法写入文件（没有授权或文件不存在）");
+            w = new OutputStreamWriter(os, StandardCharsets.UTF_8);
             w.write(text == null ? "" : text);
-            w.flush(); w.close();
+            w.flush();
             out.put("ok", true);
         } catch (Throwable e) {
-            try { out.put("ok", false); out.put("err", String.valueOf(e.getMessage())); } catch (Throwable ignore) { }
+            try { out.put("ok", false); out.put("err", String.valueOf(e.getMessage())); out.put("code", "saf"); } catch (Throwable ignore) { }
+        } finally {
+            if (w != null) try { w.close(); } catch (Throwable ignore) { }
+            if (os != null) try { os.close(); } catch (Throwable ignore) { }
+        }
+        return out.toString();
+    }
+
+    @JavascriptInterface
+    public String imeVisible() {
+        JSONObject out = new JSONObject();
+        try {
+            final boolean[] visible = { false };
+            final int[] diff = { 0 };
+            final CountDownLatch latch = new CountDownLatch(1);
+            act.runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        View decor = act.getWindow().getDecorView();
+                        Rect r = new Rect();
+                        decor.getWindowVisibleDisplayFrame(r);
+                        int h = decor.getRootView().getHeight();
+                        diff[0] = Math.max(0, h - r.bottom);
+                        visible[0] = h > 0 && diff[0] > h * 0.15;
+                        if (Build.VERSION.SDK_INT >= 30) {
+                            WindowInsets wi = decor.getRootWindowInsets();
+                            if (wi != null) {
+                                visible[0] = wi.isVisible(WindowInsets.Type.ime());
+                                if (visible[0] && diff[0] <= 0) diff[0] = wi.getInsets(WindowInsets.Type.ime()).bottom;
+                            }
+                        }
+                    } catch (Throwable ignore) { }
+                    latch.countDown();
+                }
+            });
+            try { latch.await(400, java.util.concurrent.TimeUnit.MILLISECONDS); } catch (Throwable ignore) { }
+            out.put("ok", true);
+            out.put("visible", visible[0]);
+            out.put("height", diff[0]);
+        } catch (Throwable e) {
+            try { out.put("ok", false); out.put("visible", false); out.put("error", String.valueOf(e.getMessage())); } catch (Throwable ignore) { }
+        }
+        return out.toString();
+    }
+
+    @JavascriptInterface
+    public String treeExistsJson(String treeUri) {
+        if (badDocUri(treeUri)) return jsonFail("bad-uri", "文件夹授权无效");
+        JSONObject out = new JSONObject();
+        Cursor c = null;
+        try {
+            Uri tree = Uri.parse(treeUri.trim());
+            String docId = DocumentsContract.getTreeDocumentId(tree);
+            Uri doc = DocumentsContract.buildDocumentUriUsingTree(tree, docId);
+            c = act.getContentResolver().query(doc, new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID}, null, null, null);
+            out.put("ok", true);
+            out.put("exists", c != null && c.moveToFirst());
+        } catch (Throwable e) {
+            try { out.put("ok", false); out.put("exists", false); out.put("err", String.valueOf(e.getMessage())); out.put("code", "saf"); } catch (Throwable ignore) { }
+        } finally {
+            if (c != null) try { c.close(); } catch (Throwable ignore) { }
+        }
+        return out.toString();
+    }
+
+    @JavascriptInterface
+    public String renameDocJson(String uri, String name) {
+        if (badDocUri(uri)) return jsonFail("bad-uri", "文件地址无效");
+        String n2 = name == null ? "" : name.trim();
+        if (n2.isEmpty()) return jsonFail("bad-name", "文件名不能为空");
+        if (n2.indexOf('/') >= 0 || n2.indexOf('\\') >= 0 || ".".equals(n2) || "..".equals(n2)) {
+            return jsonFail("bad-name", "文件名不能包含 / \\ 或为 . / ..");
+        }
+        JSONObject out = new JSONObject();
+        try {
+            Uri n = DocumentsContract.renameDocument(act.getContentResolver(), Uri.parse(uri.trim()), n2);
+            if (n == null) return jsonFail("rename-failed", "重命名失败（目标可能已存在或没有写权限）");
+            out.put("ok", true);
+            out.put("uri", n.toString());
+        } catch (Throwable e) {
+            try { out.put("ok", false); out.put("err", String.valueOf(e.getMessage())); out.put("code", "saf"); } catch (Throwable ignore) { }
+        }
+        return out.toString();
+    }
+
+    @JavascriptInterface
+    public String deleteDocJson(String uri) {
+        if (badDocUri(uri)) return jsonFail("bad-uri", "文件地址无效");
+        JSONObject out = new JSONObject();
+        try {
+            boolean ok = DocumentsContract.deleteDocument(act.getContentResolver(), Uri.parse(uri.trim()));
+            if (!ok) return jsonFail("delete-failed", "删除失败（没有权限或文件已被移动）");
+            out.put("ok", true);
+        } catch (Throwable e) {
+            try { out.put("ok", false); out.put("err", String.valueOf(e.getMessage())); out.put("code", "saf"); } catch (Throwable ignore) { }
         }
         return out.toString();
     }
 
     @JavascriptInterface
     public String createDocInTreeJson(String treeUri, String parentId, String name) {
+        if (badDocUri(treeUri)) return jsonFail("bad-uri", "文件夹授权无效，请重新选择文件夹");
+        String nm = (name == null || name.trim().isEmpty()) ? "未命名.txt" : name.trim();
         JSONObject out = new JSONObject();
         try {
-            Uri tree = Uri.parse(treeUri);
-            Uri parent = DocumentsContract.buildDocumentUriUsingTree(tree, parentId);
-            Uri uri = DocumentsContract.createDocument(act.getContentResolver(), parent, "text/plain", name);
-            if (uri == null) throw new Exception("创建失败");
-            out.put("ok", true); out.put("uri", uri.toString());
+            Uri tree = Uri.parse(treeUri.trim());
+            String pid = (parentId == null || parentId.isEmpty())
+                    ? DocumentsContract.getTreeDocumentId(tree) : parentId;
+            Uri parent = DocumentsContract.buildDocumentUriUsingTree(tree, pid);
+            Uri uri = DocumentsContract.createDocument(act.getContentResolver(), parent, "text/plain", nm);
+            if (uri == null) return jsonFail("create-failed", "创建失败（目标目录不可写或同名文件已存在）");
+            out.put("ok", true);
+            out.put("uri", uri.toString());
         } catch (Throwable e) {
-            try { out.put("ok", false); out.put("err", String.valueOf(e.getMessage())); } catch (Throwable ignore) { }
+            try { out.put("ok", false); out.put("err", String.valueOf(e.getMessage())); out.put("code", "saf"); } catch (Throwable ignore) { }
         }
         return out.toString();
     }
 
     @JavascriptInterface
     public String createDocJson(String parentUri, String name) {
+        if (badDocUri(parentUri)) return jsonFail("bad-uri", "目录地址无效");
+        String nm = (name == null || name.trim().isEmpty()) ? "未命名.txt" : name.trim();
         JSONObject out = new JSONObject();
         try {
-            Uri uri = DocumentsContract.createDocument(act.getContentResolver(), Uri.parse(parentUri), "text/plain", name);
-            if (uri == null) throw new Exception("创建失败");
+            Uri uri = DocumentsContract.createDocument(act.getContentResolver(), Uri.parse(parentUri.trim()), "text/plain", nm);
+            if (uri == null) return jsonFail("create-failed", "创建失败（目标目录不可写或同名文件已存在）");
             out.put("ok", true);
             out.put("uri", uri.toString());
         } catch (Throwable e) {
-            try { out.put("ok", false); out.put("err", String.valueOf(e.getMessage())); } catch (Throwable ignore) { }
+            try { out.put("ok", false); out.put("err", String.valueOf(e.getMessage())); out.put("code", "saf"); } catch (Throwable ignore) { }
         }
         return out.toString();
     }
@@ -303,6 +526,56 @@ public class JsBridge {
         return term.writeFileJson(path, text, cwd);
     }
 
+    @JavascriptInterface
+    public String storageState() {
+        return act.storageStateJson();
+    }
+
+    @JavascriptInterface
+    public void requestStorage() {
+        act.requestStoragePermission();
+    }
+
+    @JavascriptInterface
+    public String termCopy(String src, String dest, String cwd) { return term.copyJson(src, dest, cwd); }
+
+    @JavascriptInterface
+    public String termMove(String src, String dest, String cwd) { return term.moveJson(src, dest, cwd); }
+
+    @JavascriptInterface
+    public String termZip(String path, String cwd) { return term.zipJson(path, cwd); }
+
+    @JavascriptInterface
+    public String shareFile(String path) { return act.shareFile(path); }
+
+    /** 安装 APK / 外部解压器打开压缩包 / 内置 zip 解压。 */
+    @JavascriptInterface
+    public String installApk(String path) {
+        return act.installApk(path);
+    }
+
+    @JavascriptInterface
+    public String openArchive(String path, String pkg) {
+        return act.openArchive(path, pkg);
+    }
+
+    @JavascriptInterface
+    public String extractArchive(String path, String cwd) {
+        return term.extractArchiveJson(path, cwd);
+    }
+
+    /** 图片/视频/音乐缩略图。 */
+    @JavascriptInterface
+    public String termThumb(String path, String cwd, int max) {
+        return term.thumbJson(path, cwd, max);
+    }
+
+    /** 编码转换后写文本。 */
+    @JavascriptInterface
+    public String termWriteCharset(String path, String text, String charset, String cwd) {
+        return term.writeFileCharsetJson(path, text, charset, cwd);
+    }
+
     /** 读文本文件。 */
     @JavascriptInterface
     public String termRead(String path, String cwd, int maxBytes) {
@@ -332,6 +605,16 @@ public class JsBridge {
             NetClient.get().apply(json);
         } catch (Throwable e) {
             Log.e(TAG, "cfg 异常: " + e);
+        }
+    }
+
+    /** 取消一个在途请求（Net.cancel → 这里；断掉 socket，不用等到超时）。 */
+    @JavascriptInterface
+    public void reqCancel(String id) {
+        try {
+            NetClient.get().cancel(id);
+        } catch (Throwable e) {
+            Log.w(TAG, "reqCancel 异常: " + e);
         }
     }
 
@@ -501,6 +784,26 @@ public class JsBridge {
 
     /** 屏幕方向：0=竖屏锁定，1=横屏，2=跟随系统（播放器全屏用）。 */
     @JavascriptInterface
+    public void immersive(boolean on) {
+        try { act.applyImmersive(on); } catch (Throwable e) { Log.w(TAG, "immersive: " + e); }
+    }
+
+    @JavascriptInterface
+    public void immersiveExit() {
+        try { act.exitImmersive(); } catch (Throwable e) { Log.w(TAG, "immersiveExit: " + e); }
+    }
+
+    @JavascriptInterface
+    public boolean pipAvailable() {
+        try { return act.pipAvailable(); } catch (Throwable e) { return false; }
+    }
+
+    @JavascriptInterface
+    public String pipEnter(int w, int h) {
+        try { return act.enterPip(w, h); } catch (Throwable e) { return "{\"ok\":false,\"err\":\"" + String.valueOf(e.getMessage()).replace("\"", "'") + "\"}"; }
+    }
+
+    @JavascriptInterface
     public void orient(int mode) {
         try {
             act.applyOrientation(mode);
@@ -590,7 +893,13 @@ public class JsBridge {
 
     @JavascriptInterface
     public String imgData(String url) {
-        return NetClient.get().imageData(url);
+        try {
+            String r = NetClient.get().imageData(url);
+            return r == null ? jsonFail("empty", "图片为空") : r;
+        } catch (Throwable e) {
+            Log.w(TAG, "imgData 异常: " + e);
+            return jsonFail("unknown", String.valueOf(e.getMessage()));
+        }
     }
 
     /** 异步下载主页背景图到 filesDir/home/bg，完成后回调 window.__imgFetch(cb,json)。 */
@@ -608,7 +917,7 @@ public class JsBridge {
                     File out = new File(dir, key + ".img");
                     res = NetClient.get().imageToFile(url, out);
                 } catch (Throwable e) {
-                    res = "{\"ok\":false,\"err\":\"" + e.getClass().getSimpleName() + "\"}";
+                    res = jsonFail("unknown", e.getClass().getSimpleName());
                 }
                 final String json = res;
                 w.post(new Runnable() {
@@ -630,16 +939,21 @@ public class JsBridge {
     public String saveImageData(String name, String dataUrl) {
         try {
             int idx = dataUrl == null ? -1 : dataUrl.indexOf("base64,");
-            if (idx < 0) return "{\"ok\":false,\"err\":\"bad-data\"}";
+            if (idx < 0) return jsonFail("bad-data", "图片数据无效");
             byte[] bytes = Base64.decode(dataUrl.substring(idx + 7), Base64.DEFAULT);
+            if (bytes == null || bytes.length == 0) return jsonFail("bad-data", "图片数据为空");
             File dir = new File(act.getFilesDir(), "home/bg");
-            if (!dir.exists()) dir.mkdirs();
+            if (!dir.exists() && !dir.mkdirs() && !dir.isDirectory()) return jsonFail("no-dir", "无法创建图片目录");
             File out = new File(dir, safeName(name) + ".img");
             FileOutputStream fos = new FileOutputStream(out);
             try { fos.write(bytes); } finally { fos.close(); }
-            return "{\"ok\":true,\"path\":\"" + out.getAbsolutePath().replace("\\", "/") + "\",\"bytes\":" + bytes.length + "}";
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("path", out.getAbsolutePath().replace("\\", "/"));
+            o.put("bytes", bytes.length);
+            return o.toString();
         } catch (Throwable e) {
-            return "{\"ok\":false,\"err\":\"" + e.getClass().getSimpleName() + "\"}";
+            return jsonFail("unknown", String.valueOf(e.getMessage()));
         }
     }
 
@@ -675,7 +989,7 @@ public class JsBridge {
             o.put("scheme", "APK");
             return o.toString();
         } catch (Throwable e) {
-            return "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}";
+            return jsonFail("unknown", String.valueOf(e.getMessage()));
         }
     }
 
@@ -707,11 +1021,140 @@ public class JsBridge {
         } catch (Throwable e) { Log.e(TAG, "reqProxy 异常: " + e); }
     }
 
+    /* ---------------- 外部链接 / 剪贴板 ---------------- */
+
+    /** 可以交给系统 ACTION_VIEW 的 scheme 白名单（挡掉 javascript:/file:/intent: 注入）。 */
+    private static final String[] URL_SCHEMES = {
+            "http", "https", "mailto", "tel", "sms", "market", "tg", "weixin"
+    };
+
+    private static boolean schemeAllowed(String scheme) {
+        if (scheme == null) return false;
+        String s = scheme.toLowerCase(Locale.US);
+        for (String x : URL_SCHEMES) if (x.equals(s)) return true;
+        return false;
+    }
+
+    /**
+     * 用系统浏览器/应用打开链接。以前是 void 且静默吞异常，
+     * 现在返回 {ok:true} / {ok:false,code,error,err}；不改变老调用方（它们忽略返回值）。
+     */
+    @JavascriptInterface
+    public String openUrl(String url) {
+        try {
+            String u = url == null ? "" : url.trim();
+            if (u.isEmpty()) return jsonFail("bad-url", "链接为空");
+            String scheme = null;
+            try { scheme = Uri.parse(u).getScheme(); } catch (Throwable ignore) { }
+            if (!schemeAllowed(scheme)) {
+                Log.w(TAG, "openUrl 拒绝非白名单 scheme=" + scheme);
+                return jsonFail("unsupported", "不支持的链接类型：" + (scheme == null ? "未知" : scheme));
+            }
+            Intent it = new Intent(Intent.ACTION_VIEW, Uri.parse(u));
+            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            act.startActivity(it);
+            return jsonOk();
+        } catch (android.content.ActivityNotFoundException e) {
+            return jsonFail("no-app", "没有可以打开该链接的应用");
+        } catch (Throwable e) {
+            Log.e(TAG, "openUrl: " + e);
+            return jsonFail("unknown", String.valueOf(e.getMessage()));
+        }
+    }
+
+    private static final int CLIP_WAIT_MS = 1500;
+
+    /** 剪贴板取用时必须在主线程且不能永久阻塞：拿到结果/超时都返回。 */
+    private static String clipCall(final Context ctx, final boolean read, final String text) {
+        final String[] res = new String[1];
+        Runnable task = new Runnable() {
+            @Override public void run() {
+                try {
+                    ClipboardManager cm = (ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm == null) { res[0] = jsonFail("unavailable", "系统剪贴板不可用"); return; }
+                    if (read) {
+                        ClipData clip = cm.getPrimaryClip();
+                        if (clip == null || clip.getItemCount() == 0) { res[0] = jsonFail("empty", "剪贴板为空"); return; }
+                        ClipData.Item item = clip.getItemAt(0);
+                        CharSequence cs = item == null ? null : item.coerceToText(ctx);
+                        String t = cs == null ? "" : String.valueOf(cs);
+                        if (t.length() > 200000) t = t.substring(0, 200000);
+                        JSONObject o = new JSONObject();
+                        o.put("ok", true);
+                        o.put("text", t);
+                        res[0] = o.toString();
+                    } else {
+                        cm.setPrimaryClip(ClipData.newPlainText("源界", text == null ? "" : text));
+                        res[0] = jsonOk();
+                    }
+                } catch (Throwable e) {
+                    String msg = String.valueOf(e.getMessage());
+                    res[0] = (msg.toLowerCase(Locale.US).indexOf("denied") >= 0)
+                            ? jsonFail("denied", "系统拒绝了剪贴板访问（应用不在前台）")
+                            : jsonFail("unknown", msg);
+                }
+            }
+        };
+        try {
+            if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+                task.run();
+                return res[0] != null ? res[0] : jsonFail("unknown", "剪贴板操作失败");
+            }
+            final CountDownLatch done = new CountDownLatch(1);
+            Runnable wrapped = new Runnable() {
+                @Override public void run() {
+                    try { task.run(); } catch (Throwable ignore) { } finally { done.countDown(); }
+                }
+            };
+            boolean posted;
+            try {
+                posted = new android.os.Handler(android.os.Looper.getMainLooper()).post(wrapped);
+            } catch (Throwable e) {
+                posted = false;
+            }
+            if (!posted) return jsonFail("unavailable", "主线程不可用");
+            if (!done.await(CLIP_WAIT_MS, TimeUnit.MILLISECONDS)) {
+                return jsonFail("timeout", "剪贴板操作超时");
+            }
+            return res[0] != null ? res[0] : jsonFail("unknown", "剪贴板操作失败");
+        } catch (InterruptedException e) {
+            try { Thread.currentThread().interrupt(); } catch (Throwable ignore) { }
+            return jsonFail("timeout", "剪贴板操作被中断");
+        } catch (Throwable e) {
+            return jsonFail("unknown", String.valueOf(e.getMessage()));
+        }
+    }
+
+    /** 写剪贴板（file:// WebView 下 navigator.clipboard 不稳，这里给原生兜底）。 */
+    @JavascriptInterface
+    public String clipWrite(String text) {
+        try {
+            if (text != null && text.length() > 1024 * 1024) return jsonFail("too-large", "剪贴板文本超过 1MB");
+            return clipCall(act.getApplicationContext(), false, text);
+        } catch (Throwable e) {
+            return jsonFail("unknown", String.valueOf(e.getMessage()));
+        }
+    }
+
+    /** 读剪贴板（Android 10+ 非前台时系统会返回空/拒绝，这里返回 code 而不是抛异常）。 */
+    @JavascriptInterface
+    public String clipRead() {
+        try {
+            return clipCall(act.getApplicationContext(), true, null);
+        } catch (Throwable e) {
+            return jsonFail("unknown", String.valueOf(e.getMessage()));
+        }
+    }
+
     @JavascriptInterface
     public void updateApk(final String url) {
         try {
             if (url == null || !(url.startsWith("https://") || url.startsWith("http://"))) return;
             final DownloadManager dm = (DownloadManager) act.getSystemService(Context.DOWNLOAD_SERVICE);
+            if (dm == null) {
+                Log.w(TAG, "updateApk: DownloadManager 不可用");
+                return;
+            }
             DownloadManager.Request rq = new DownloadManager.Request(Uri.parse(url));
             rq.setTitle("JieXi 更新");
             rq.setMimeType("application/vnd.android.package-archive");
@@ -748,16 +1191,6 @@ public class JsBridge {
                 }
             }, "apk-update").start();
         } catch (Throwable e) { Log.e(TAG, "updateApk: " + e); }
-    }
-
-    @JavascriptInterface
-    public void openUrl(String url) {
-        try {
-            if (url == null || url.isEmpty()) return;
-            Intent it = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            act.startActivity(it);
-        } catch (Throwable e) { Log.e(TAG, "openUrl: " + e); }
     }
 
 }

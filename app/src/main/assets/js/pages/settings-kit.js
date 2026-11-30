@@ -317,10 +317,10 @@
 
   async function testProxy(btn, res) {
     if (btn) { btn.disabled = true; btn.textContent = '测试中…' }
-    setRes(res, '', '请求 https://example.com/home …');
+    setRes(res, '', '请求 https://example.com/ …');
     var t0 = Date.now();
     try {
-      var r = await Net.request('GET', 'https://example.com/home', { timeout: DB.cfg().net.timeout || 20 });
+      var r = await Net.request('GET', 'https://example.com/', { timeout: Math.min(Number(DB.cfg().net.timeout || 20), 12) });
       var ms = r.ms != null ? r.ms : (Date.now() - t0);
       var size = r.bytes ? fmtSize(r.bytes.length) : (r.txt ? String(r.txt).length + ' 字符' : '');
       setRes(res, 'ok', '连通 · HTTP ' + r.status + ' · ' + ms + 'ms' + (size ? ' · ' + size : ''));
@@ -404,6 +404,7 @@
     VERSION: VERSION, storageTotals: storageTotals, fmtSize: fmtSize,
     ACCENTS: ACCENTS, saveUi: saveUi,
     NET_MODES: NET_MODES, NET_MODE_NAME: NET_MODE_NAME, DOH_PRESETS: DOH_PRESETS, saveNet: saveNet,
+    testDoh: testDoh, testProxy: testProxy,
     DECODERS: DECODERS, RATIOS: RATIOS,
     fieldHTML: fieldHTML, segHTML: segHTML, sliderHTML: sliderHTML,
     bindSegs: bindSegs, bindRanges: bindRanges, bindSwitch: bindSwitch,

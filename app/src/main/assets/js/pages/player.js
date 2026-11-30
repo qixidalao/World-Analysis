@@ -126,67 +126,6 @@
        · 分片/密钥/初始化段 → 假地址查表 → Net.bytes → PNG 解开 → TS/原始字节
      loader 自己不做重试策略配置，只在网络/解包失败时指数退避重试 2 次。 */
   function makeLoader(ctl) {
-    var SegCache = (function () {
-    var NAME = 'rou_hls_v1', STORE = 'seg', dbp = null;
-    function limit() {
-      var mb = Number((DB.cfg().play || {}).cache);
-      if (!isFinite(mb) || mb <= 0) return 0;
-      return mb * 1024 * 1024;
-    }
-    function open() {
-      if (dbp) return dbp;
-      dbp = new Promise(function (resolve, reject) {
-        var rq = indexedDB.open(NAME, 1);
-        rq.onupgradeneeded = function () {
-          var db = rq.result;
-          if (!db.objectStoreNames.contains(STORE)) {
-            var st = db.createObjectStore(STORE, { keyPath: 'k' });
-            st.createIndex('at', 'at');
-          }
-        };
-        rq.onsuccess = function () { resolve(rq.result) };
-        rq.onerror = function () { reject(rq.error) };
-      });
-      return dbp;
-    }
-    function get(key) {
-      return open().then(function (db) {
-        return new Promise(function (resolve) {
-          var rq = db.transaction(STORE, 'readonly').objectStore(STORE).get(key);
-          rq.onsuccess = function () { resolve(rq.result ? rq.result.data : null) };
-          rq.onerror = function () { resolve(null) };
-        });
-      }).catch(function () { return null });
-    }
-    function trim() {
-      var max = limit();
-      if (!max) return;
-      open().then(function (db) {
-        var tx = db.transaction(STORE, 'readwrite'), st = tx.objectStore(STORE);
-        var rows = [];
-        st.openCursor().onsuccess = function (e) {
-          var cur = e.target.result;
-          if (cur) { rows.push({ k: cur.value.k, at: cur.value.at || 0, size: cur.value.size || 0 }); cur.continue(); return; }
-          var total = rows.reduce(function (a, x) { return a + x.size }, 0);
-          rows.sort(function (a, b) { return a.at - b.at });
-          for (var i = 0; i < rows.length && total > max; i++) {
-            total -= rows[i].size; st.delete(rows[i].k);
-          }
-        };
-      }).catch(function () { });
-    }
-    function put(key, ab) {
-      var max = limit();
-      if (!max || !ab || !ab.byteLength) return;
-      open().then(function (db) {
-        var tx = db.transaction(STORE, 'readwrite');
-        tx.objectStore(STORE).put({ k: key, at: Date.now(), size: ab.byteLength, data: ab });
-        tx.oncomplete = trim;
-      }).catch(function () { });
-    }
-    return { get: get, put: put };
-  })();
-
   function RouLoader(config) {
       this.config = config || {};
       this.stats = newStats();
@@ -285,6 +224,67 @@
     return { text: t, base: b };
   }
 
+    var SegCache = (function () {
+    var NAME = 'rou_hls_v1', STORE = 'seg', dbp = null;
+    function limit() {
+      var mb = Number((DB.cfg().play || {}).cache);
+      if (!isFinite(mb) || mb <= 0) return 0;
+      return mb * 1024 * 1024;
+    }
+    function open() {
+      if (dbp) return dbp;
+      dbp = new Promise(function (resolve, reject) {
+        var rq = indexedDB.open(NAME, 1);
+        rq.onupgradeneeded = function () {
+          var db = rq.result;
+          if (!db.objectStoreNames.contains(STORE)) {
+            var st = db.createObjectStore(STORE, { keyPath: 'k' });
+            st.createIndex('at', 'at');
+          }
+        };
+        rq.onsuccess = function () { resolve(rq.result) };
+        rq.onerror = function () { reject(rq.error) };
+      });
+      return dbp;
+    }
+    function get(key) {
+      return open().then(function (db) {
+        return new Promise(function (resolve) {
+          var rq = db.transaction(STORE, 'readonly').objectStore(STORE).get(key);
+          rq.onsuccess = function () { resolve(rq.result ? rq.result.data : null) };
+          rq.onerror = function () { resolve(null) };
+        });
+      }).catch(function () { return null });
+    }
+    function trim() {
+      var max = limit();
+      if (!max) return;
+      open().then(function (db) {
+        var tx = db.transaction(STORE, 'readwrite'), st = tx.objectStore(STORE);
+        var rows = [];
+        st.openCursor().onsuccess = function (e) {
+          var cur = e.target.result;
+          if (cur) { rows.push({ k: cur.value.k, at: cur.value.at || 0, size: cur.value.size || 0 }); cur.continue(); return; }
+          var total = rows.reduce(function (a, x) { return a + x.size }, 0);
+          rows.sort(function (a, b) { return a.at - b.at });
+          for (var i = 0; i < rows.length && total > max; i++) {
+            total -= rows[i].size; st.delete(rows[i].k);
+          }
+        };
+      }).catch(function () { });
+    }
+    function put(key, ab) {
+      var max = limit();
+      if (!max || !ab || !ab.byteLength) return;
+      open().then(function (db) {
+        var tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).put({ k: key, at: Date.now(), size: ab.byteLength, data: ab });
+        tx.oncomplete = trim;
+      }).catch(function () { });
+    }
+    return { get: get, put: put };
+  })();
+
   /* 一个播放会话的 URL 路由器：播放列表文本 + 假地址→真实地址映射 */
   function makeCtl(site, firstText, firstMap) {
     const playlists = {};
@@ -346,10 +346,75 @@
     return { playlistText: playlistText, bytesFor: bytesFor };
   }
 
+  /* ---------------- 播放器专属入口页 ----------------
+     只属于播放器模块：主页快捷方式、手动链接都落到这里，不分散到设置/首页逻辑。 */
+  function renderPlayerHome(root, params) {
+    const KEY = 'rouparser.player.recent';
+    function readRecent() {
+      try { const a = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a.slice(0, 8) : [] } catch (e) { return [] }
+    }
+    function saveRecent(u) {
+      const a = readRecent().filter(function (x) { return x && x.u !== u });
+      a.unshift({ u: u, at: Date.now() });
+      try { localStorage.setItem(KEY, JSON.stringify(a.slice(0, 8))) } catch (e) { }
+    }
+    function direct(u) {
+      return /\.(m3u8|mp4|webm|ogg|mp3|m4a|flv)([?#]|$)/i.test(u) || /\/api\/hls\//i.test(u);
+    }
+    function play(u) {
+      u = String(u || '').trim();
+      if (!u) { UI.toast('先粘贴播放链接'); return; }
+      if (!/^https?:\/\//i.test(u)) { UI.toast('只支持 http/https 链接'); return; }
+      const siteId = params.site || App.siteId || (DB.sites()[0] && DB.sites()[0].id) || '';
+      const d = direct(u);
+      saveRecent(u);
+      App.go('player', { url: u, play: d ? u : '', title: d ? '指定链接播放' : '', site: siteId });
+    }
+    root.innerHTML = '';
+    const box = document.createElement('div');
+    box.className = 'pl-home';
+    const list = readRecent();
+    box.innerHTML =
+      '<div class="pl-home-top"><button class="pl-home-back" data-back aria-label="返回">‹</button><b>播放器</b><span>独立播放器</span></div>' +
+      '<div class="pl-home-hero"><div class="pl-home-mark">▶</div><h2>粘贴链接直接播放</h2>' +
+      '<p>支持 m3u8 / mp4 / webm 直链，也支持站点详情页链接。播放器只负责播放，不把逻辑散到其他页面。</p></div>' +
+      '<div class="pl-home-box"><label for="plurl">播放链接</label>' +
+      '<input class="input pl-home-input" id="plurl" type="url" inputmode="url" autocomplete="off" placeholder="https://…/index.m3u8 或详情页链接">' +
+      '<div class="pl-home-actions"><button class="btn pri" id="plgo">播放</button><button class="btn ghost" id="plpaste">从剪贴板读取</button></div>' +
+      '<div class="pl-home-hint">直链会直接交给播放器；详情页链接会用当前站点脚本解析。</div></div>' +
+      (list.length ? '<div class="pl-home-recent"><div class="pl-home-h">最近</div>' + list.map(function (x, i) {
+        return '<button class="pl-home-item" data-recent="' + i + '"><span>' + esc(x.u) + '</span><em>›</em></button>';
+      }).join('') + '</div>' : '');
+    root.appendChild(box);
+    const input = $('[id="plurl"]', box);
+    $('[data-back]', box).onclick = function () { App.back(); };
+    $('[id="plgo"]', box).onclick = function () { play(input.value); };
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); play(input.value); } });
+    const paste = $('[id="plpaste"]', box);
+    paste.onclick = async function () {
+      try {
+        let t = '';
+        if (window.Native && Native.clipRead) {
+          const r = JSON.parse(await Native.clipRead() || '{}');
+          t = r && r.ok ? (r.text || '') : '';
+        }
+        if (!t && navigator.clipboard && navigator.clipboard.readText) t = await navigator.clipboard.readText();
+        if (!t) { UI.toast('剪贴板没有可读取的链接'); return; }
+        input.value = String(t).trim(); input.focus();
+      } catch (e) { UI.toast('读取剪贴板失败'); }
+    };
+    $$('[data-recent]', box).forEach(function (b) {
+      b.onclick = function () { play(readRecent()[+b.dataset.recent] && readRecent()[+b.dataset.recent].u); };
+    });
+    setTimeout(function () { try { input.focus() } catch (e) { } }, 60);
+  }
+
   /* ---------------- 页面 ---------------- */
   App.pages['player'] = function (root, params, st) {
     params = params || {};
     const site = params.site || App.siteId || '';
+    /* 没有播放目标时进入播放器专属入口页，而不是直接报“缺少播放地址” */
+    if (!params.play && !params.url) { renderPlayerHome(root, params); return; }
 
     /* 上一次实例若没被路由清理（如 refresh 重渲染），先停掉，避免串音 */
     if (typeof window.__rouPlayerCleanup === 'function') {
@@ -425,12 +490,22 @@
             </div>
             <div class="pl-btns">
               <button class="pl-btn" id="pbfull">⛶ 全屏</button>
+              <button class="pl-btn" id="pbfullwide">↔ 横屏</button>
+              <button class="pl-btn" id="pbpip">小窗</button>
               <button class="pl-btn" id="pbrate">倍速 1×</button>
               <button class="pl-btn" id="pbsub">字幕</button>
               <button class="pl-btn" id="pbline">选源</button>
               <button class="pl-btn" id="pbin">设片头</button>
               <button class="pl-btn" id="pbout">设片尾</button>
             </div>
+          </div>
+          <div class="pl-pipbar" id="ppipbar">
+            <button type="button" class="pli" id="ppipplay" aria-label="播放/暂停">⏸</button>
+            <button type="button" class="pli" id="ppipback" aria-label="后退10秒">−10</button>
+            <input type="range" id="ppipseek" min="0" max="100" step="1" value="0" aria-label="播放进度">
+            <button type="button" class="pli" id="ppipfwd" aria-label="前进10秒">+10</button>
+            <button type="button" class="pli" id="ppiprate" aria-label="播放速度">1×</button>
+            <input type="range" id="ppipvol" min="0" max="1" step="0.01" value="1" aria-label="音量">
           </div>
           <div class="pl-resume" id="presume"><span id="presumetxt"></span><button class="btn pri" data-resume>继续播放</button><button class="btn ghost" data-restart>从头</button></div>
           <div class="pl-next" id="pnext"><span>片尾 · 下一集 <b id="pnextn">8</b></span><button class="btn pri" data-nextgo>播放</button><button class="btn ghost" data-nextcancel>取消</button></div>
@@ -483,6 +558,13 @@
     const nextN = document.getElementById('pnextn');
     /* 竖屏内容页 / 横屏控制层用到的节点 */
     const fullBtn = document.getElementById('pbfull');
+    const wideBtn = document.getElementById('pbfullwide');
+    const pipBtn = document.getElementById('pbpip');
+    const pipBar = document.getElementById('ppipbar');
+    const pipPlay = document.getElementById('ppipplay');
+    const pipSeek = document.getElementById('ppipseek');
+    const pipRate = document.getElementById('ppiprate');
+    const pipVol = document.getElementById('ppipvol');
     const fullFlBtn = document.getElementById('pbfullfl');
     const infoTitle = document.getElementById('pinfotitle');
     const infoMeta = document.getElementById('pinfometa');
@@ -515,13 +597,40 @@
       Log.err('播放失败: ' + msg);
     }
     function hideError() { errEl.classList.remove('on') }
+    function nativeImmersive(on) {
+      try { if (window.Native && Native.immersive) Native.immersive(!!on); } catch (e) { }
+    }
+    function nativeImmersiveExit() {
+      try { if (window.Native && Native.immersiveExit) Native.immersiveExit(); } catch (e) { }
+    }
+    function updatePipUI() {
+      if (!pipBar) return;
+      const dur = isFinite(video.duration) ? video.duration : 0;
+      if (pipPlay) pipPlay.textContent = video.paused ? '▶' : '⏸';
+      if (pipSeek) { pipSeek.max = Math.max(0, dur); pipSeek.value = Math.min(dur, video.currentTime || 0); }
+      if (pipRate) pipRate.textContent = (video.playbackRate || 1) + '×';
+      if (pipVol) pipVol.value = video.volume;
+    }
+    function hideBars() {
+      clearTimeout(barsTimer);
+      if (land || portraitFull) nativeImmersive(true);
+    }
+    function showBars() {
+      if (!(land || portraitFull)) return;
+      nativeImmersive(false);
+      clearTimeout(barsTimer);
+      barsTimer = setTimeout(function () {
+        if (land || portraitFull) nativeImmersive(true);
+      }, 2600);
+    }
     function showCtl() {
+      showBars();
       wrap.classList.add('ctl');
       clearTimeout(ctlTimer);
       /* 竖屏/横屏同一套：播放中 3s 后自动隐藏，点视频再显示 */
       if (!video.paused) ctlTimer = setTimeout(function () { wrap.classList.remove('ctl') }, 3000);
     }
-    function hideCtl() { wrap.classList.remove('ctl'); clearTimeout(ctlTimer) }
+    function hideCtl() { wrap.classList.remove('ctl'); clearTimeout(ctlTimer); hideBars(); }
     function osd(text) {
       osdEl.textContent = text;
       osdEl.classList.add('on');
@@ -535,6 +644,9 @@
        进入：Native.orient(1) + body.pl-land；退出：Native.orient(0) + 移除 class。
        没有 Java 桥（桌面浏览器）时静默降级，只切 class。 */
     let land = false;
+    let portraitFull = false;
+    let pipActive = false;
+    let barsTimer = 0;
     function nativeOrient(mode) {
       try {
         /* boot.js 提供了 App.orient（内部就是 Native.orient）；没有时直接调桥，再没有就静默降级 */
@@ -543,16 +655,46 @@
       } catch (e) { }
     }
     function applyOrient() {
-      if (land) document.body.classList.add('pl-land');
-      else document.body.classList.remove('pl-land');
-      if (fullBtn) fullBtn.textContent = land ? '⛶ 退出全屏' : '⛶ 全屏';
+      const full = land || portraitFull;
+      document.body.classList.toggle('pl-land', land);
+      document.body.classList.toggle('pl-portrait-full', portraitFull && !land);
+      if (fullBtn) fullBtn.textContent = full ? '⛶ 退出全屏' : '⛶ 全屏';
+      if (wideBtn) {
+        wideBtn.style.display = full ? '' : 'none';
+        wideBtn.textContent = land ? '↕ 竖屏' : '↔ 横屏';
+      }
       nativeOrient(land ? 1 : 0);
       showCtl();
+      if (full) hideBars(); else { clearTimeout(barsTimer); nativeImmersiveExit(); }
       onResize();
     }
-    function enterFull() { if (land) return; land = true; applyOrient() }
-    function exitFull() { if (!land) return; land = false; applyOrient() }
-    function toggleFull() { if (land) exitFull(); else enterFull() }
+    /* 默认全屏 = 横屏；竖屏是显式可选项；自适应按视频分辨率选择。 */
+    function enterLandscape() { portraitFull = false; land = true; applyOrient() }
+    function enterPortrait() { land = false; portraitFull = true; applyOrient() }
+    function exitFull() { if (!land && !portraitFull) return; land = false; portraitFull = false; applyOrient() }
+    /* 默认全屏 = 自适应：竖视频进竖屏，横视频进横屏；只有一个方向切换按钮。 */
+    function enterPip() {
+      if (!(window.Native && Native.pipAvailable && Native.pipAvailable() && Native.pipEnter)) {
+        UI.toast('系统不支持悬浮小窗'); return;
+      }
+      /* 先置位，避免 Activity 进入 PiP 时 visibilitychange 先到，把视频暂停。 */
+      pipActive = true; window.__pipActive = true;
+      try {
+        const r = JSON.parse(Native.pipEnter(video.videoWidth || 0, video.videoHeight || 0) || '{}');
+        if (!r.ok) { pipActive = false; window.__pipActive = false; UI.toast('进入小窗失败：' + (r.err || '')); }
+      } catch (e) { pipActive = false; window.__pipActive = false; UI.toast('进入小窗失败'); }
+    }
+
+    function enterAuto() {
+      const v = video;
+      const portraitVideo = !!(v && v.videoHeight > v.videoWidth * 1.05);
+      if (portraitVideo) enterPortrait(); else enterLandscape();
+    }
+    function toggleFull() { if (land || portraitFull) exitFull(); else enterAuto() }
+    function toggleTurn() {
+      if (!land && !portraitFull) { enterAuto(); return }
+      if (land) enterPortrait(); else enterLandscape();
+    }
 
     function rateText(r) {
       return (Math.round(r * 100) / 100) + '×';
@@ -1289,12 +1431,21 @@
     /* ---------- 按钮 ---------- */
     /* 横屏时返回键/返回按钮先退出横屏，不直接退出播放器（硬件返回由 window.__playerBack 接管） */
     $('[data-back]', wrap).onclick = function () {
-      if (land) { exitFull(); return }
+      if (land || portraitFull) { exitFull(); return }
       App.back();
     };
     $('[data-more]', wrap).onclick = function (e) { e.stopPropagation(); showCtl(); openMore() };
     rateBtn.onclick = cycleRate;
     if (fullBtn) fullBtn.onclick = toggleFull;
+    if (wideBtn) wideBtn.onclick = toggleTurn;
+    if (pipBtn) pipBtn.onclick = enterPip;
+    if (pipPlay) pipPlay.onclick = function () { togglePlay(); updatePipUI(); };
+    const pipBack = document.getElementById('ppipback'), pipFwd = document.getElementById('ppipfwd');
+    if (pipBack) pipBack.onclick = function () { try { video.currentTime = Math.max(0, video.currentTime - 10) } catch (e) { } updatePipUI(); };
+    if (pipFwd) pipFwd.onclick = function () { try { video.currentTime = Math.min(video.duration || 1e9, video.currentTime + 10) } catch (e) { } updatePipUI(); };
+    if (pipSeek) pipSeek.oninput = function () { try { video.currentTime = +pipSeek.value || 0 } catch (e) { } };
+    if (pipVol) pipVol.oninput = function () { try { video.volume = Math.max(0, Math.min(1, +pipVol.value)) } catch (e) { } };
+    if (pipRate) pipRate.onclick = function () { cycleRate(); updatePipUI(); };
     if (fullFlBtn) fullFlBtn.onclick = function (e) { if (e && e.stopPropagation) e.stopPropagation(); toggleFull() };
     if (actRate) actRate.onclick = cycleRate;
     if (actEps) actEps.onclick = openEps;
@@ -1335,14 +1486,16 @@
       updateTime();
       updateBuffer();
       checkOutro();
+      updatePipUI();
     });
     video.addEventListener('progress', updateBuffer);
     video.addEventListener('waiting', function () { if (!errEl.classList.contains('on')) setLoading('缓冲中…') });
-    video.addEventListener('playing', function () { hideLoading(); hideBigPlay(); showCtl(); hideError() });
+    video.addEventListener('playing', function () { hideLoading(); hideBigPlay(); showCtl(); hideError(); updatePipUI() });
     video.addEventListener('pause', function () {
       saveProgress();
       showBigPlay();
       showCtl();
+      updatePipUI();
     });
     video.addEventListener('play', function () { hideBigPlay(); showCtl() });
     video.addEventListener('ended', function () { saveProgress(); showBigPlay() });
@@ -1356,7 +1509,7 @@
     function onVis() {
       if (document.hidden) {
         saveProgress();
-        if (DB.cfg().play.bgPlay !== true) { try { video.pause() } catch (e) { } }
+        if (DB.cfg().play.bgPlay !== true && !pipActive) { try { video.pause() } catch (e) { } }
       }
     }
     document.addEventListener('visibilitychange', onVis);
@@ -1369,10 +1522,18 @@
     }
     /* 全局返回钩子：横屏时 Android 返回键先退出横屏（core/boot 的 __back 会优先调用它） */
     const backHook = function () {
-      if (land) { exitFull(); return true }
+      if (land || portraitFull) { exitFull(); return true }
       return false;
     };
     window.__playerBack = backHook;
+    window.__pipChanged = function (inPip) {
+      pipActive = !!inPip; window.__pipActive = pipActive;
+      document.body.classList.toggle('pl-pip', pipActive);
+      if (inPip) {
+        hideCtl(); updatePipUI();
+        try { const p = video.play(); if (p && p.catch) p.catch(function () { }); } catch (e) { }
+      } else { document.body.classList.remove('pl-pip'); showCtl(); }
+    };
     window.__playerExitFullscreen = exitFull;
 
     function cleanup() {
@@ -1386,6 +1547,8 @@
       clearTimeout(osdTimer);
       clearTimeout(longTimer);
       clearTimeout(tapTimer);
+      clearTimeout(barsTimer);
+      nativeImmersiveExit();
       destroyHls();
       try { video.pause() } catch (e) { }
       try { video.removeAttribute('src'); video.load() } catch (e) { }
@@ -1394,13 +1557,17 @@
         blobUrl = '';
       }
       /* 横屏收尾：解除全屏 class 并恢复竖屏锁定，避免退出页面后还停在横屏 */
-      if (land) { land = false; nativeOrient(0) }
+      if (land || portraitFull) { land = false; portraitFull = false; nativeOrient(0) }
       document.body.classList.remove('pl-land');
+      document.body.classList.remove('pl-portrait-full');
       window.removeEventListener('resize', onViewport);
       window.removeEventListener('orientationchange', onViewport);
       document.removeEventListener('visibilitychange', onVis);
       if (window.__playerBack === backHook) window.__playerBack = null;
       if (window.__playerExitFullscreen === exitFull) window.__playerExitFullscreen = null;
+      if (window.__pipChanged) window.__pipChanged = null;
+      window.__pipActive = false;
+      document.body.classList.remove('pl-pip');
       if (window.__rouPlayerCleanup === cleanup) window.__rouPlayerCleanup = null;
     }
     if (stTop) stTop.cleanup = cleanup;

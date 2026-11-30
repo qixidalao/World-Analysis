@@ -191,10 +191,51 @@
 
   /* ---------------- 欢迎语 ---------- */
   function renderWelcome(body) {
-    const txt = String((DB.cfg().home || {}).welcomeText || '').trim()
-      .replace(/^可编程解析客户端\s*·\s*/, '');   // 默认文案自带标题，去掉避免重复
+    const hc = DB.cfg().home || {};
+    const code = String(hc.welcomeCode || '').trim();
+    if (code) {
+      const box = el('div', 'home-wel home-wel-custom');
+      box.id = 'home-welcome-custom';
+      if (hc.welcomeBg) {
+        try { box.style.backgroundImage = 'url("' + String(hc.welcomeBg).replace(/"/g, '%22') + '")'; box.style.backgroundSize = 'cover'; box.style.backgroundPosition = 'center'; } catch (e) { }
+      }
+      body.appendChild(box);
+      if (hc.welcomeCss) {
+        const st = document.createElement('style');
+        st.textContent = scopeCustomCss(hc.welcomeCss, '#home-welcome-custom');
+        box.appendChild(st);
+      }
+      let mode = ''; let codeBody = code;
+      const mm = code.match(/^\s*(js|javascript|py|python|html)\s*:\s*/i);
+      if (mm) { mode = mm[1].toLowerCase(); codeBody = code.slice(mm[0].length); }
+      else if (/^\s*return\b/i.test(code)) mode = 'js';
+      if (mode === 'py' || mode === 'python') {
+        if (!window.Py || !Py.available || !Py.available()) { box.innerHTML += '<div class="st-note">py 欢迎语需要内置 Python。</div>'; return; }
+        Py.eval(codeBody).then(function (r) {
+          if (!r || !r.ok) { box.innerHTML += '<div class="st-note">py 欢迎语失败：' + esc((r && r.err) || 'unknown') + '</div>'; return; }
+          var v = String(r.repr || '');
+          if ((v[0] === '"' && v[v.length - 1] === '"') || (v[0] === "'" && v[v.length - 1] === "'")) v = v.slice(1, -1);
+          box.innerHTML += v;
+          if (UI.externalLinks) UI.externalLinks(box);
+        });
+      } else if (mode === 'js' || mode === 'javascript') {
+        try {
+          var fn = new Function('ctx', codeBody + '\n');
+          var out = fn({ cfg: DB.cfg(), home: hc });
+          box.innerHTML += (out == null ? '' : String(out));
+          if (UI.externalLinks) UI.externalLinks(box);
+        } catch (e) { box.innerHTML += '<div class="st-note">js 欢迎语失败：' + esc(e.message || e) + '</div>'; }
+      } else {
+        box.innerHTML += codeBody;
+        if (UI.externalLinks) UI.externalLinks(box);
+      }
+      return;
+    }
+    /* 兼容旧数据：没有自定义代码时使用旧标题/文本 */
+    const txt = String(hc.welcomeText || '').trim()
+      .replace(/^可编程解析客户端\s*·\s*/, '');
     const box = el('div', 'home-wel');
-    var title = String((DB.cfg().home || {}).welcomeTitle || '可编程解析客户端').trim() || '可编程解析客户端';
+    var title = String(hc.welcomeTitle || '可编程解析客户端').trim() || '可编程解析客户端';
     const kicker = el('div', 'hw-kicker');
     kicker.appendChild(el('i'));
     kicker.appendChild(el('span', '', { text: 'PROGRAMMABLE PARSER' }));
@@ -225,10 +266,11 @@
     const cacheN = fmtSize(cacheBytes());
 
     const tiles = [
+      { k: 'player', i: '▶️', n: '播放器' },
       { k: 'terminal', i: '🐍', n: '终端' },
       { k: 'module', i: '📦', n: '模块', c: String(moduleN) },
       { k: 'script', i: '📜', n: '脚本', c: String(scriptN) },
-      { k: 'files', i: '📝', n: '编辑器' },
+      { k: 'files', i: '📁', n: '文件系统' },
       { k: 'settings', i: '⚙️', n: '设置' },
       { k: 'cache', i: '🧹', n: '缓存', c: cacheN },
       { k: 'log', i: '📋', n: '日志' }
@@ -247,6 +289,7 @@
     $$('[data-tile]', box).forEach(node => {
       node.onclick = () => {
         const k = node.dataset.tile;
+        if (k === 'player') return App.go('player');
         if (k === 'terminal') return App.go('terminal');
         if (k === 'module') return App.go('module');
         if (k === 'script') return App.go('scripts');
@@ -744,12 +787,13 @@
     body.appendChild(box);
   }
 
-  function scopeCustomCss(css) {
+  function scopeCustomCss(css, scopeSel) {
+    var base = scopeSel || '#home-custom-block';
     return String(css || '').replace(/(^|\})\s*([^{}@]+?)\s*\{/g, function (all, pre, sel) {
       if (/^\s*@/.test(sel) || /:root|^html|^body/.test(sel)) return all;
       var parts = sel.split(',').map(function (x) {
         x = x.trim().replace(/^\.home-custom\b/, '');
-        return x ? '#home-custom-block ' + x : '#home-custom-block';
+        return x ? base + ' ' + x : base;
       });
       return pre + ' ' + parts.join(', ') + ' {';
     });

@@ -5,7 +5,7 @@
      title     可选显示名；没有时用返回数据里的 title
      emptyText 空态文案（搜索页传「没有找到相关内容」，默认「这个分类暂无内容」）
    数据：Engine.run(site, url) → {type:'list', title, cards:[{title,pic,desc,url}]}
-   7 态：loading 骨架 / ready / empty / error（首行 + 重试 + 堆栈）/ offline（navigator.onLine === false）
+   7 态：loading 骨架 / ready / empty / error（简短原因 + 重试，trace 只进日志）/ offline（navigator.onLine === false）
          / invalid（脚本不存在、缺少 parse 等）/ partial（后续页失败：保留已有卡片 + 底部重试条）
    分页：pageNo 从 1 开始；滚动到距底 200px 自动加载下一页；rule 站点用 rule.page.param，否则 page；
          下一页 URL = url + (&|?)param=n；合并时按卡片 url 去重；无新增 → 「— 到底了 —」并停止。 */
@@ -20,6 +20,50 @@
     const s = String(msg == null ? '' : msg).trim();
     const i = s.indexOf('\n');
     return (i >= 0 ? s.slice(0, i) : s).trim();
+  }
+  /* B 的统一错误对象是 {ok:false, error, code, trace?}；这里只取「给用户看的一句话」：
+     首行 + 限长，永远不带 trace（堆栈只写日志，见 logErr）。 */
+  const ERR_CODE = {
+    timeout: '网络请求超时，请稍后重试',
+    offline: '网络不可用',
+    connect: '无法连接服务器',
+    cancel: '请求已取消',
+    dns: '域名解析失败，请检查网络或 DNS 设置',
+    tls: '证书校验失败，无法安全连接该站点',
+    http: '服务器返回错误',
+    parse: '页面解析失败，站点结构可能已变动',
+    script: '脚本执行失败',
+    py: 'Python 执行失败',
+    invalid: '站点脚本已失效',
+    storage: '本地存储不可用'
+  };
+  function clipMsg(msg, n) {
+    const s = String(msg == null ? '' : msg).trim();
+    const max = n || 120;
+    return s.length > max ? s.slice(0, max) + '…' : s;
+  }
+  function errReason(res) {
+    const r = res || {};
+    let msg = r.error != null ? r.error : r.err;
+    if (msg && typeof msg === 'object') msg = msg.message || '';
+    msg = firstLine(msg).replace(/^Error:\s*/i, '');
+    const code = String(r.code || '').toLowerCase();
+    let mapped = '';
+    if (code) {
+      if (ERR_CODE[code]) mapped = ERR_CODE[code];
+      else for (const k in ERR_CODE) if (code.indexOf(k) === 0) { mapped = ERR_CODE[k]; break }
+    }
+    /* 没有文案 → 用 code 的中文短句；纯英文/技术文案 → 也用中文短句（code 口径由 B 给） */
+    if (!msg) msg = mapped || '未知错误';
+    else if (mapped && !/[\u4e00-\u9fa5]/.test(msg)) msg = mapped;
+    return clipMsg(msg) || '未知错误';
+  }
+  /* trace / 堆栈只进日志页，不进页面 */
+  function logErr(where, res) {
+    try {
+      const tr = res && res.trace ? String(res.trace).replace(/\s+/g, ' ').slice(0, 400) : '';
+      Log.err(where + '：' + errReason(res) + (tr ? ' | ' + tr : ''));
+    } catch (e) { }
   }
   /* 这些错误说明脚本本身坏了 → invalid，而不是网络/解析错误 */
   function isInvalidMsg(msg) {
@@ -138,13 +182,15 @@
       UI.state(body, 'empty', { msg: emptyText, retry: function () { loadFirst(); } });
     }
     function renderFail(res) {
-      const msg = (res && res.error) || '未知错误';
-      if (isInvalidMsg(msg)) return renderInvalid(msg);
+      const raw = firstLine(res && (res.error != null ? res.error : res.err));
+      const code = String((res && res.code) || '').toLowerCase();
+      if (isInvalidMsg(raw) || code === 'invalid') return renderInvalid(clipMsg(raw) || '该站点脚本已失效');
       if (navigator.onLine === false) return renderOffline();
+      logErr('列表失败 ' + listUrl, res);
       body.innerHTML = '';
+      /* 只给简短原因 + 重试；trace 不再上屏（之前会把整段 JS 堆栈铺给用户） */
       UI.state(body, 'error', {
-        msg: firstLine(msg) || '解析失败',
-        trace: (res && res.trace) || '',
+        msg: errReason(res),
         retry: function () { loadFirst(); }
       });
     }
@@ -221,7 +267,7 @@
       if (!Array.isArray(d.cards)) {
         body.innerHTML = '';
         UI.state(body, 'error', {
-          msg: '返回的不是列表（type=' + esc(d.type || '未知') + '）',
+          msg: '返回的不是列表（type=' + clipMsg(d.type || '未知', 20) + '）',
           retry: function () { loadFirst(); }
         });
         return;
@@ -255,7 +301,8 @@
       if (!res || !res.ok) {
         loading = false;
         failedPage = n;
-        lastErr = (res && res.error) || '未知错误';
+        lastErr = errReason(res);
+        logErr('列表第 ' + n + ' 页失败 ' + listUrl, res);
         renderFoot('fail', lastErr);
         return;
       }
@@ -313,6 +360,8 @@
   App.pages['list']._util = {
     nextPageUrl: nextPageUrl,
     mergeCards: mergeCards,
-    pageParamOf: pageParamOf
+    pageParamOf: pageParamOf,
+    errReason: errReason,
+    logErr: logErr
   };
 })();

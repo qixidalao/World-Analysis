@@ -2,6 +2,12 @@ package com.rou.parser;
 
 import android.content.Context;
 import android.os.Build;
+import java.nio.charset.Charset;
+import java.io.ByteArrayOutputStream;
+import android.util.Base64;
+import android.media.MediaMetadataRetriever;
+import android.graphics.BitmapFactory;
+import android.graphics.Bitmap;
 import android.os.Handler;
 import android.os.Looper;
 import android.system.Os;
@@ -25,6 +31,8 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.zip.ZipFile;
+import java.util.zip.ZipEntry;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -720,6 +728,199 @@ public class TermBridge {
     }
 
     /** 读文本文件（js <file> / 文件面板预览）。 */
+    /** 复制文件/目录。 */
+    public String copyJson(String srcPath, String destPath, String cwd) {
+        JSONObject out = new JSONObject();
+        try {
+            File src = resolve(srcPath, cwd), dst = resolve(destPath, cwd);
+            if (!src.exists()) { out.put("ok", false); out.put("err", "源不存在"); return out.toString(); }
+            if (dst.exists()) { out.put("ok", false); out.put("err", "目标已存在: " + dst.getName()); return out.toString(); }
+            copyRec(src, dst);
+            out.put("ok", true); out.put("path", dst.getAbsolutePath());
+        } catch (Throwable t) { return err("copy", t); }
+        return out.toString();
+    }
+
+    /** 移动文件/目录。 */
+    public String moveJson(String srcPath, String destPath, String cwd) {
+        JSONObject out = new JSONObject();
+        try {
+            File src = resolve(srcPath, cwd), dst = resolve(destPath, cwd);
+            if (!src.exists()) { out.put("ok", false); out.put("err", "源不存在"); return out.toString(); }
+            if (dst.exists()) { out.put("ok", false); out.put("err", "目标已存在: " + dst.getName()); return out.toString(); }
+            if (src.renameTo(dst)) { out.put("ok", true); out.put("path", dst.getAbsolutePath()); return out.toString(); }
+            copyRec(src, dst); deleteRec(src);
+            out.put("ok", true); out.put("path", dst.getAbsolutePath());
+        } catch (Throwable t) { return err("move", t); }
+        return out.toString();
+    }
+
+    /** 压缩文件/目录为同目录 zip。 */
+    public String zipJson(String path, String cwd) {
+        JSONObject out = new JSONObject();
+        java.util.zip.ZipOutputStream zo = null;
+        try {
+            File src = resolve(path, cwd);
+            if (!src.exists()) { out.put("ok", false); out.put("err", "文件不存在"); return out.toString(); }
+            File parent = src.getParentFile();
+            String base = src.getName().replaceAll("\\.[^.]+$", "");
+            File dst = new File(parent, base + ".zip");
+            int k = 2; while (dst.exists()) dst = new File(parent, base + "_" + k++ + ".zip");
+            zo = new java.util.zip.ZipOutputStream(new java.io.BufferedOutputStream(new FileOutputStream(dst)));
+            final String rootName = src.getName();
+            addZip(src, rootName, zo);
+            zo.close(); zo = null;
+            out.put("ok", true); out.put("path", dst.getAbsolutePath()); out.put("name", dst.getName());
+        } catch (Throwable t) { return err("zip", t); }
+        finally { if (zo != null) try { zo.close(); } catch (Throwable ignore) { } }
+        return out.toString();
+    }
+
+    private static void copyRec(File src, File dst) throws Exception {
+        if (src.isDirectory()) {
+            if (!dst.mkdirs() && !dst.isDirectory()) throw new Exception("无法创建目录: " + dst);
+            File[] fs = src.listFiles();
+            if (fs != null) for (File f : fs) copyRec(f, new File(dst, f.getName()));
+        } else {
+            File p = dst.getParentFile(); if (p != null) p.mkdirs();
+            FileInputStream in = new FileInputStream(src); FileOutputStream out = new FileOutputStream(dst);
+            try { byte[] b = new byte[32768]; int n; while ((n = in.read(b)) > 0) out.write(b, 0, n); out.flush(); }
+            finally { try { in.close(); } catch (Throwable ignore) { } try { out.close(); } catch (Throwable ignore) { } }
+        }
+    }
+
+    private static void addZip(File f, String name, java.util.zip.ZipOutputStream zo) throws Exception {
+        if (f.isDirectory()) {
+            File[] fs = f.listFiles();
+            if (fs != null) for (File c : fs) addZip(c, name + "/" + c.getName(), zo);
+            if (fs == null || fs.length == 0) { zo.putNextEntry(new java.util.zip.ZipEntry(name + "/")); zo.closeEntry(); }
+        } else {
+            zo.putNextEntry(new java.util.zip.ZipEntry(name));
+            FileInputStream in = new FileInputStream(f);
+            try { byte[] b = new byte[32768]; int n; while ((n = in.read(b)) > 0) zo.write(b, 0, n); }
+            finally { try { in.close(); } catch (Throwable ignore) { } }
+            zo.closeEntry();
+        }
+    }
+
+    /** 图片/视频/音乐缩略图，返回 data:image/jpeg;base64。 */
+    public String thumbJson(String path, String cwd, int max) {
+        JSONObject out = new JSONObject();
+        try {
+            File f = resolve(path, cwd);
+            if (!f.isFile()) { out.put("ok", false); return out.toString(); }
+            int cap = max <= 0 ? 96 : Math.min(max, 1600);
+            Bitmap bm = null;
+            String low = f.getName().toLowerCase(java.util.Locale.US);
+            if (low.matches(".*\\.(png|jpe?g|gif|webp|bmp|heic|heif|avif)$")) {
+                BitmapFactory.Options o = new BitmapFactory.Options();
+                o.inJustDecodeBounds = true;
+                BitmapFactory.decodeFile(f.getAbsolutePath(), o);
+                int sample = 1;
+                while ((o.outWidth / sample) > cap * 2 || (o.outHeight / sample) > cap * 2) sample *= 2;
+                BitmapFactory.Options o2 = new BitmapFactory.Options();
+                o2.inSampleSize = sample;
+                bm = BitmapFactory.decodeFile(f.getAbsolutePath(), o2);
+            } else if (low.matches(".*\\.(mp4|mkv|webm|mov|avi|flv|m4v|3gp|ts|m3u8)$") || low.matches(".*\\.(mp3|m4a|aac|wav|flac|ogg|opus)$")) {
+                MediaMetadataRetriever r = new MediaMetadataRetriever();
+                try {
+                    r.setDataSource(f.getAbsolutePath());
+                    if (low.matches(".*\\.(mp3|m4a|aac|wav|flac|ogg|opus)$")) {
+                        byte[] art = r.getEmbeddedPicture();
+                        if (art != null && art.length > 0) bm = BitmapFactory.decodeByteArray(art, 0, art.length);
+                    } else {
+                        bm = r.getFrameAtTime(-1, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                    }
+                } finally {
+                    try { r.release(); } catch (Throwable ignore) { }
+                }
+            }
+            if (bm == null) { out.put("ok", false); return out.toString(); }
+            int w = bm.getWidth(), h = bm.getHeight();
+            if (w > cap || h > cap) {
+                float sc = Math.min((float) cap / w, (float) cap / h);
+                Bitmap nb = Bitmap.createScaledBitmap(bm, Math.max(1, Math.round(w * sc)), Math.max(1, Math.round(h * sc)), true);
+                if (nb != bm) { bm.recycle(); bm = nb; }
+            }
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            int ow = bm.getWidth(), oh = bm.getHeight();
+            bm.compress(Bitmap.CompressFormat.JPEG, 68, bos);
+            if (!bm.isRecycled()) bm.recycle();
+            out.put("ok", true);
+            out.put("data", "data:image/jpeg;base64," + Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP));
+            out.put("w", ow); out.put("h", oh);
+        } catch (Throwable t) {
+            return err("thumb", t);
+        }
+        return out.toString();
+    }
+
+    /** 内置快速解压 zip/apk/jar；7z/rar/tar.gz 交给外部解压器。 */
+    public String extractArchiveJson(String path, String cwd) {
+        JSONObject out = new JSONObject();
+        ZipFile z = null;
+        try {
+            File src = resolve(path, cwd);
+            if (!src.isFile()) { out.put("ok", false); out.put("err", "压缩包不存在"); return out.toString(); }
+            String low = src.getName().toLowerCase(java.util.Locale.US);
+            if (!(low.endsWith(".zip") || low.endsWith(".apk") || low.endsWith(".jar"))) {
+                out.put("ok", false); out.put("err", "内置解压只支持 zip/apk/jar，请用外部解压器"); return out.toString();
+            }
+            File parent = src.getParentFile();
+            String base = src.getName().replaceAll("(?i)\\.(zip|apk|jar)$", "") + "_extracted";
+            File dest = new File(parent, base);
+            int k = 2; while (dest.exists()) dest = new File(parent, base + "_" + k++);
+            if (!dest.mkdirs() && !dest.isDirectory()) throw new Exception("无法创建解压目录");
+            String root = dest.getCanonicalPath();
+            z = new ZipFile(src);
+            java.util.Enumeration<? extends ZipEntry> en = z.entries();
+            int count = 0;
+            while (en.hasMoreElements()) {
+                ZipEntry e = en.nextElement();
+                if (e == null) continue;
+                String name = e.getName() == null ? "" : e.getName();
+                if (name.isEmpty() || name.contains("..")) continue;
+                File target = new File(dest, name);
+                String can = target.getCanonicalPath();
+                if (!can.equals(root) && !can.startsWith(root + File.separator)) continue;
+                if (e.isDirectory()) { target.mkdirs(); continue; }
+                File pdir = target.getParentFile(); if (pdir != null) pdir.mkdirs();
+                InputStream in = null; FileOutputStream os = null;
+                try {
+                    in = z.getInputStream(e); os = new FileOutputStream(target);
+                    byte[] buf = new byte[32768]; int n;
+                    while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+                    os.flush(); count++;
+                } finally {
+                    if (in != null) try { in.close(); } catch (Throwable ignore) { }
+                    if (os != null) try { os.close(); } catch (Throwable ignore) { }
+                }
+            }
+            out.put("ok", true); out.put("dir", dest.getAbsolutePath()); out.put("count", count);
+        } catch (Throwable t) {
+            return err("extract", t);
+        } finally {
+            if (z != null) try { z.close(); } catch (Throwable ignore) { }
+        }
+        return out.toString();
+    }
+
+    /** 以指定字符集写文本（编码转换后保存）。 */
+    public String writeFileCharsetJson(String path, String text, String charset, String cwd) {
+        JSONObject out = new JSONObject();
+        try {
+            File f = resolve(path, cwd);
+            Charset cs = Charset.forName(charset == null || charset.trim().isEmpty() ? "UTF-8" : charset.trim());
+            byte[] bytes = String.valueOf(text == null ? "" : text).getBytes(cs);
+            FileOutputStream fos = new FileOutputStream(f);
+            try { fos.write(bytes); fos.flush(); } finally { try { fos.close(); } catch (Throwable ignore) { } }
+            out.put("ok", true); out.put("charset", cs.name()); out.put("bytes", bytes.length);
+        } catch (Throwable t) {
+            return err("write-charset", t);
+        }
+        return out.toString();
+    }
+
     public String readFileJson(String path, String cwd, int maxBytes) {
         JSONObject out = new JSONObject();
         try {

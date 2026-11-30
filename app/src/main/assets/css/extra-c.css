@@ -283,3 +283,53 @@ body.pl-land .pl-top .pl-ico:active { background: #ffffff22; }
 .rd-bgs b.rd-bg-white.on, .rd-bgs b.rd-bg-beige.on { border-color: var(--accent); }
 .row.on { background: var(--surface2); }
 .row.on .nm { color: var(--accent); font-weight: 700; }
+
+
+/* ---------- 播放器独立入口页（player 模块内） ---------- */
+.pl-home{position:fixed;inset:0;z-index:60;overflow:auto;background:var(--bg);color:var(--txt);padding:calc(env(safe-area-inset-top) + 8px) 16px calc(env(safe-area-inset-bottom) + 24px)}
+.pl-home-top{display:flex;align-items:center;gap:10px;min-height:42px}
+.pl-home-back{width:38px;height:38px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--txt);font-size:24px;line-height:1}
+.pl-home-top b{font-size:17px}
+.pl-home-top span{margin-left:auto;color:var(--txt3);font-size:12px}
+.pl-home-hero{padding:28px 4px 20px}
+.pl-home-mark{width:54px;height:54px;border-radius:16px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--accent) 18%,var(--surface2));color:var(--accent);font-size:24px;margin-bottom:12px}
+.pl-home-hero h2{margin:0 0 6px;font-size:22px}
+.pl-home-hero p{margin:0;color:var(--txt3);font-size:13px;line-height:1.6;max-width:520px}
+.pl-home-box{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:14px;max-width:620px}
+.pl-home-box>label{display:block;font-size:12px;color:var(--txt2);margin-bottom:7px}
+.pl-home-input{width:100%;height:44px;box-sizing:border-box;font-size:13px}
+.pl-home-actions{display:flex;gap:8px;margin-top:10px}
+.pl-home-actions .btn{flex:1;min-height:40px}
+.pl-home-hint{margin-top:9px;color:var(--txt3);font-size:11px;line-height:1.5}
+.pl-home-recent{max-width:620px;margin-top:18px}
+.pl-home-h{font-size:12px;color:var(--txt2);margin:0 4px 6px}
+.pl-home-item{display:flex;align-items:center;gap:8px;width:100%;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--txt2);padding:10px 4px;text-align:left;font-size:12px}
+.pl-home-item span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-home-item em{font-style:normal;color:var(--txt3)}
+.pl-home-item:active{color:var(--accent)}
+.pl-home .input{background:var(--surface2);border:1px solid var(--line);color:var(--txt);border-radius:9px;padding:0 10px}
+
+/* ---------- 竖屏全屏（不旋转，视频铺满竖屏） ---------- */
+body.pl-portrait-full .pl-wrap{background:#000;color:#fff}
+body.pl-portrait-full .pl-main{position:absolute;inset:0;overflow:hidden;background:#000}
+body.pl-portrait-full .pl-stage{position:absolute;inset:0;width:auto;height:auto;aspect-ratio:auto}
+body.pl-portrait-full .pl-info,body.pl-portrait-full .pl-acts,body.pl-portrait-full .pl-sec,body.pl-portrait-full .pl-safe{display:none}
+body.pl-portrait-full .pl-top{display:none}
+body.pl-portrait-full .pl-video{width:100%;height:100%;object-fit:contain;background:#000}
+body.pl-portrait-full .pl-full-fl{display:flex;bottom:calc(env(safe-area-inset-bottom) + 12px);right:12px}
+body.pl-portrait-full .pl-bottom{position:absolute;left:0;right:0;bottom:0;padding-bottom:calc(env(safe-area-inset-bottom) + 8px)}
+body.pl-portrait-full .pl-wrap.ctl .pl-bottom{opacity:1;pointer-events:auto}
+
+
+/* ---------- 悬浮小窗内控制条 ---------- */
+.pl-pipbar{display:none}
+body.pl-pip .pl-pipbar{display:flex;position:absolute;left:0;right:0;bottom:0;z-index:60;align-items:center;gap:4px;padding:5px 6px 6px;background:linear-gradient(0deg,#000e,#0008 70%,transparent);backdrop-filter:blur(6px)}
+body.pl-pip .pl-top,body.pl-pip .pl-info,body.pl-pip .pl-acts,body.pl-pip .pl-next,body.pl-pip .pl-resume,body.pl-pip .pl-full-fl,body.pl-pip .pl-bottom,body.pl-pip .pl-bigplay,body.pl-pip .pl-osd{display:none!important}
+body.pl-pip .pl-main{height:100%}
+body.pl-pip .pl-stage{height:100%}
+body.pl-pip .pl-video{width:100%;height:100%;object-fit:contain}
+.pl-pipbar .pli{flex:0 0 auto;min-width:26px;height:28px;border:0;border-radius:7px;background:#ffffff1c;color:#fff;font:600 11px var(--mono);padding:0 5px}
+.pl-pipbar .pli:active{background:var(--accent)}
+.pl-pipbar input[type=range]{min-width:0;height:22px;accent-color:var(--accent)}
+.pl-pipbar #ppipseek{flex:1 1 40px}
+.pl-pipbar #ppipvol{flex:0 1 42px}

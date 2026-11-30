@@ -16,7 +16,11 @@
     host.className = 'editor-shell-host';
     const bottom = document.createElement('div');
     bottom.className = 'ed-bottom';
+    const draftbar = document.createElement('div');
+    draftbar.className = 'ed-draftbar';
+    draftbar.hidden = true;
     root.appendChild(bar); root.appendChild(filebar); root.appendChild(findbar);
+    root.appendChild(draftbar);
     root.appendChild(host); root.appendChild(bottom);
     mount.innerHTML = ''; mount.appendChild(root);
 
@@ -53,7 +57,7 @@
         filebar.innerHTML = '<span class="star">★</span><b>' + esc(filename) + '</b><small data-ed-file-state>就绪</small>';
       }
     }
-    let ed = null, ta = null, autoTimer = 0;
+    let ed = null, ta = null, autoTimer = 0, dirty = false;
     let autoOn = true;
     try { autoOn = localStorage.getItem('rouparser.editor.auto') !== '0'; } catch (e) { }
     renderFileBar();
@@ -77,6 +81,7 @@
       if (el) el.textContent = '行 ' + p.line + ' · 列 ' + p.col;
     }
     function notify() {
+      dirty = true;
       caret();
       if (opt.onChange) { try { opt.onChange(getValue()); } catch (e) { } }
       if (autoTimer) clearTimeout(autoTimer);
@@ -102,9 +107,74 @@
       const cfg = fmtCfg();
       if (cfg.formatOnSave) { try { formatCurrent(true); } catch (e) { } }
       const v = getValue();
+      /* 先写盘再动草稿：保存失败时草稿和 dirty 都要留着，否则用户的内容就真丢了。
+         宿主 onSave 返回 false 或抛错 = 失败；返回 undefined/null/true = 成功。 */
+      if (opt.onSave) {
+        let r;
+        try {
+          r = opt.onSave(v);
+        } catch (e) {
+          UI.toast('保存失败：' + ((e && e.message) || '写入失败'));
+          status('保存失败');
+          return false;
+        }
+        if (r === false) {
+          UI.toast('保存失败：内容仍在编辑器里，可重试');
+          status('保存失败');
+          return false;
+        }
+      } else UI.toast('已读取当前内容');
       try { localStorage.removeItem(draftKey); } catch (e) { }
-      if (opt.onSave) { try { opt.onSave(v); } catch (e) { UI.toast('保存失败：' + e.message); } }
-      else UI.toast('已读取当前内容');
+      dirty = false;
+      hideDraftNotice();
+      status('已保存');
+      return true;
+    }
+
+    /* ---------------- 本地草稿恢复 ----------------
+       只有草稿和已保存内容不同才恢复；恢复过程不触发 onChange / 自动保存，
+       并在编辑器顶部明确提示「已恢复草稿」，给一个「丢弃草稿」的显式入口，
+       避免草稿被悄悄回写到站点脚本。 */
+    function draftBaseValue() {
+      return String(opt.value == null ? '' : opt.value).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    }
+    /* 只改编辑器内容，不触发 onChange / 自动保存 */
+    function putValueNoNotify(v) {
+      if (ed && ed.el && ed.setValue) { try { ed.setValue(v); return true; } catch (e) { } }
+      if (ta) { ta.value = v; return true; }
+      return false;
+    }
+    function hideDraftNotice() {
+      draftbar.hidden = true;
+      draftbar.innerHTML = '';
+    }
+    function discardDraft() {
+      putValueNoNotify(draftBaseValue());
+      hideDraftNotice();
+      dirty = false;
+      try { localStorage.removeItem(draftKey); } catch (e) { }
+      status('已丢弃草稿');
+      caret();
+      UI.toast('已丢弃草稿，回到已保存内容');
+    }
+    function restoreDraft() {
+      let saved = null;
+      try { saved = localStorage.getItem(draftKey); } catch (e) { return; }
+      if (saved == null) return;
+      const base = draftBaseValue();
+      if (saved === base) {                       // 内容一致：草稿没有信息量，直接清掉
+        try { localStorage.removeItem(draftKey); } catch (e) { }
+        return;
+      }
+      if (!putValueNoNotify(saved)) return;
+      draftbar.hidden = false;
+      draftbar.innerHTML = '<span class="ed-draft-tx">已恢复草稿：和已保存内容不同，尚未保存</span>' +
+        '<button type="button" class="ed-draft-drop" data-draft-drop>丢弃草稿</button>';
+      const drop = $('[data-draft-drop]', draftbar);
+      if (drop) drop.onclick = discardDraft;
+      dirty = true;
+      caret();
+      status('已恢复草稿');
     }
 
     function selectionLines(fn) {
@@ -114,6 +184,11 @@
       let le = v.indexOf('\n', b); if (le < 0) le = v.length;
       const next = fn(v.slice(ls, le));
       if (next == null) return;
+      /* 走 replaceRange：保留撤销历史与滚动位置（setValue 会清空撤销并跳回文首） */
+      if (ed && ed.replaceRange) {
+        ed.replaceRange(ls, le, next, ls, ls + next.length);
+        return;
+      }
       const nv = v.slice(0, ls) + next + v.slice(le);
       if (ed && ed.setValue) ed.setValue(nv); else ta.value = nv;
       ta.focus();
@@ -143,6 +218,10 @@ function toggleComment() {
       const ls = v.lastIndexOf('\n', a - 1) + 1;
       let le = v.indexOf('\n', b); if (le < 0) le = v.length;
       const line = v.slice(ls, le);
+      if (ed && ed.replaceRange) {
+        ed.replaceRange(le, le, '\n' + line, le + 1, le + 1 + line.length);
+        return;
+      }
       setAll(v.slice(0, le) + '\n' + line + v.slice(le));
       try { ta.setSelectionRange(le + 1, le + 1 + line.length); } catch (e) { }
     }
@@ -170,6 +249,7 @@ function toggleComment() {
         ? ta.value.slice(0, Math.max(0, ta.selectionStart - 1)).toLowerCase().lastIndexOf(needle)
         : hay.indexOf(needle, ta.selectionEnd);
       if (!back && idx < 0) idx = hay.indexOf(needle);
+      if (back && idx < 0) idx = hay.lastIndexOf(needle);
       findState.total = hay.split(needle).length - 1;
       if (idx < 0) { UI.toast('未找到：' + q); return; }
       ta.setSelectionRange(idx, idx + q.length);
@@ -180,8 +260,14 @@ function toggleComment() {
     }
     function replaceOne(pb) {
       if (!ta || !findState.q) return;
-      const a = ta.selectionStart, b = ta.selectionEnd;
-      if (ta.value.slice(a, b).toLowerCase() !== findState.q.toLowerCase()) { findNext(false); return; }
+      let a = ta.selectionStart, b = ta.selectionEnd;
+      /* 没有选中当前匹配时，先定位到下一个匹配再替换；
+         不要出现“点了替换却只跳转、必须再点一次”的交互。 */
+      if (ta.value.slice(a, b).toLowerCase() !== findState.q.toLowerCase()) {
+        findNext(false);
+        a = ta.selectionStart; b = ta.selectionEnd;
+        if (ta.value.slice(a, b).toLowerCase() !== findState.q.toLowerCase()) return;
+      }
       ta.setRangeText(findState.r, a, b, 'end'); notify(); findNext(false);
       const c = $('[data-fcount]', pb); if (c) c.textContent = '已替换 1 处';
     }
@@ -190,14 +276,24 @@ function toggleComment() {
       const re = new RegExp(findState.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
       const n = (ta.value.match(re) || []).length;
       if (!n) { UI.toast('没有匹配'); return; }
-      setAll(ta.value.replace(re, findState.r));
+      const v = ta.value;
+      const nv = v.replace(re, findState.r);
+      /* 全部替换也要能撤销，且不要把视图跳回文件开头 */
+      if (ed && ed.replaceRange) {
+        const a = ta.selectionStart;
+        ed.replaceRange(0, v.length, nv, a, a);
+      } else setAll(nv);
       const c = $('[data-fcount]', pb); if (c) c.textContent = '已替换 ' + n + ' 处';
     }
-    function closeFind() {
+    function closeFind(restoreFocus) {
+      const wasOpen = !findbar.hidden;
       findbar.hidden = true;
       findbar.innerHTML = '';
+      /* 从查找栏退出时把焦点还给代码区，否则后续键入/返回都落在空处 */
+      if (wasOpen && restoreFocus && ta) { try { ta.focus(); } catch (e) { } }
     }
     function openFind() {
+      closeMenu();                       // 操作菜单是绝对定位的，会和查找栏叠在一起
       const sel = ta ? ta.value.slice(ta.selectionStart, ta.selectionEnd) : '';
       const canGlobal = typeof opt.getFiles === 'function';
       findbar.innerHTML = '<div class="ed-find-row">' +
@@ -220,16 +316,56 @@ function toggleComment() {
         $('[data-fcount]', findbar).textContent = fq.value ? ('找到 ' + n + ' 处') : '输入内容后逐个或全部替换';
       };
       fq.oninput = refresh; fr.oninput = refresh; refresh();
-      $('[data-find-prev]', findbar).onclick = function () { findNext(true, fq.value); refresh(); if (document.activeElement !== fq) fq.focus(); };
-      $('[data-find-next]', findbar).onclick = function () { findNext(false, fq.value); refresh(); if (document.activeElement !== fq) fq.focus(); };
-      $('[data-find-replace]', findbar).onclick = function () { findState.q = fq.value; findState.r = fr.value; replaceOne(findbar); refresh(); };
-      $('[data-find-all]', findbar).onclick = function () { findState.q = fq.value; findState.r = fr.value; replaceAll(findbar); refresh(); };
-      $('[data-find-close]', findbar).onclick = closeFind;
+      /* 跳转时按“软键盘当前是否可见”决定焦点：
+         可见→恢复到原来的输入框，键盘不闪退；
+         不可见→绝不再 focus 输入框，避免跳转后自动弹出键盘。 */
+      function imeIsVisible() {
+        try {
+          if (window.Native && Native.imeVisible) {
+            const r = JSON.parse(Native.imeVisible() || '{}');
+            if (r && r.ok) return !!r.visible;
+          }
+        } catch (e) { }
+        return !!(window.visualViewport && window.visualViewport.height < innerHeight - 80);
+      }
+      let navReturn = null, navIme = false;
+      findbar.addEventListener('pointerdown', function (e) {
+        const t = e.target && e.target.closest ? e.target.closest('[data-find-prev],[data-find-next],[data-find-replace],[data-find-all]') : null;
+        navReturn = (t && (document.activeElement === fq || document.activeElement === fr)) ? document.activeElement : null;
+        navIme = imeIsVisible();
+      }, true);
+      const afterNav = function () {
+        if (navReturn && navIme) { try { navReturn.focus({ preventScroll: true }); } catch (e) { try { navReturn.focus(); } catch (x) { } } }
+        else if (!navIme && document.activeElement === ta) { try { ta.blur(); } catch (e) { } }
+        navReturn = null; navIme = false;
+      };
+      $('[data-find-prev]', findbar).onclick = function () { findNext(true, fq.value); refresh(); afterNav(); };
+      $('[data-find-next]', findbar).onclick = function () { findNext(false, fq.value); refresh(); afterNav(); };
+      $('[data-find-replace]', findbar).onclick = function () { findState.q = fq.value; findState.r = fr.value; replaceOne(findbar); refresh(); afterNav(); };
+      $('[data-find-all]', findbar).onclick = function () { findState.q = fq.value; findState.r = fr.value; replaceAll(findbar); refresh(); afterNav(); };
+      $('[data-find-close]', findbar).onclick = function () { closeFind(true); };
       $('[data-find-clear]', findbar).onclick = function () { fq.value = ''; fr.value = ''; refresh(); fq.focus(); };
       const g = $('[data-find-global]', findbar);
       if (g) g.onclick = function () { closeFind(); openGlobalSearch(fq.value); };
-      fq.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeFind(); });
-      fr.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeFind(); });
+      /* 键盘：Enter = 下一个（Shift+Enter 上一个），替换框里 Enter = 替换并跳到下一个，
+         Esc = 关闭并把焦点还给代码区（软键盘不要被莫名收起后无法继续输入） */
+      fq.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          findNext(!!e.shiftKey, fq.value); refresh(); fq.focus();
+          return;
+        }
+        if (e.key === 'Escape') { e.preventDefault(); closeFind(true); }
+      });
+      fr.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          findState.q = fq.value; findState.r = fr.value;
+          replaceOne(findbar); refresh(); fr.focus();
+          return;
+        }
+        if (e.key === 'Escape') { e.preventDefault(); closeFind(true); }
+      });
       fq.focus();
     }
     function openGlobalSearch(initial) {
@@ -347,10 +483,17 @@ function toggleComment() {
     function formatCurrent(silent) {
       const cfg = fmtCfg();
       const unit = cfg.useTabs ? '\t' : ' '.repeat(Math.max(1, Math.min(8, cfg.indent || 2)));
-      let v = getValue();
+      const old = getValue();
+      let v = old;
       if (cfg.trim !== false) v = v.replace(/[ \t]+$/gm, '');
       v = reindentText(v, lang, unit);
-      if (v !== getValue()) setAll(v);
+      if (v !== old) {
+        /* 格式化同样要保留撤销历史与当前光标附近位置 */
+        if (ed && ed.replaceRange && ta) {
+          const a = Math.min(ta.selectionStart, v.length);
+          ed.replaceRange(0, old.length, v, a, a);
+        } else setAll(v);
+      }
       if (!silent) UI.toast('已按 ' + String(lang).toUpperCase() + ' 格式化');
     }
     function closeMenu() {
@@ -600,6 +743,7 @@ function toggleComment() {
     };
 
     renderBottom();
+    restoreDraft();          // 有和已保存内容不同的草稿时：明确提示 + 丢弃入口
     return {
       root: root,
       editor: ed,
@@ -609,6 +753,11 @@ function toggleComment() {
       select: function (start, len) { if (!ta) return; ta.focus(); const a = Math.max(0, Math.min(ta.value.length, start || 0)); ta.setSelectionRange(a, Math.min(ta.value.length, a + (len || 0))); const line = ta.value.slice(0, a).split('\n').length; const lh = Math.max(16, Math.round(ta.scrollHeight / Math.max(1, ta.value.split('\n').length))); ta.scrollTop = Math.max(0, (line - 4) * lh); caret(); },
       setLang: setLang,
       refreshTabs: renderFileBar,
+      isDirty: function () { return dirty; },
+      /* 返回键 / 关闭按钮先用它：查找栏开着时先关查找栏，而不是直接关掉整个编辑器。
+         宿主（core.js 的 __codeOverlayBack）可：if (shell.isFinding && shell.isFinding()) { shell.closeFind(); return true } */
+      isFinding: function () { return !findbar.hidden; },
+      closeFind: function () { closeFind(true); return !findbar.hidden; },
       destroy: function () { if (autoTimer) clearTimeout(autoTimer); try { if (ed && ed.destroy) ed.destroy(); } catch (e) { } root.remove(); },
       shell: true
     };

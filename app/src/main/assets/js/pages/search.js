@@ -17,6 +17,36 @@
   function isInvalidMsg(msg) {
     return /脚本不存在|脚本为空|缺少\s*parse|语法错误/.test(String(msg || ''));
   }
+  /* B 的错误对象 {ok:false,error,code,trace?}：只取一句给用户看的话，不上屏堆栈 */
+  const ERR_CODE = {
+    timeout: '网络请求超时，请稍后重试',
+    offline: '网络不可用',
+    connect: '无法连接服务器',
+    cancel: '请求已取消',
+    dns: '域名解析失败，请检查网络或 DNS 设置',
+    tls: '证书校验失败，无法安全连接该站点',
+    http: '服务器返回错误',
+    parse: '页面解析失败，站点结构可能已变动',
+    script: '脚本执行失败',
+    py: 'Python 执行失败',
+    invalid: '站点脚本已失效',
+    storage: '本地存储不可用'
+  };
+  function errReason(res) {
+    const r = res || {};
+    let msg = r.error != null ? r.error : r.err;
+    if (msg && typeof msg === 'object') msg = msg.message || '';
+    msg = firstLine(msg).replace(/^Error:\s*/i, '');
+    const code = String(r.code || '').toLowerCase();
+    let mapped = '';
+    if (code) {
+      if (ERR_CODE[code]) mapped = ERR_CODE[code];
+      else for (const k in ERR_CODE) if (code.indexOf(k) === 0) { mapped = ERR_CODE[k]; break }
+    }
+    if (!msg) msg = mapped || '未知错误';
+    else if (mapped && !/[\u4e00-\u9fa5]/.test(msg)) msg = mapped;
+    return msg.length > 120 ? msg.slice(0, 120) + '…' : msg;
+  }
   /* DB 没有「删单条历史」接口：用公开 API 重建（保持原有顺序：最旧先 pushSearch） */
   function removeHist(kw) {
     const keep = DB.searchHist().filter(function (x) { return x !== kw; });
@@ -214,10 +244,13 @@
         renderHot();
         updateEmpty();
       } catch (e) {
+        /* 只展示简短原因；堆栈只进日志（之前会把整段 JS 堆栈铺在页面上） */
+        try {
+          Log.err('搜索页渲染失败：' + ((e && e.message) || e) + (e && e.stack ? ' | ' + String(e.stack).replace(/\s+/g, ' ').slice(0, 300) : ''));
+        } catch (x) { }
         body.innerHTML = '';
         UI.state(body, 'error', {
-          msg: firstLine(e && e.message) || '搜索页渲染失败',
-          trace: (e && e.stack) || '',
+          msg: '搜索页渲染失败：' + String(firstLine(e && e.message) || '未知错误').slice(0, 80),
           retry: function () { App.refresh(); }
         });
       }
@@ -249,8 +282,9 @@
         hotState = cats.length ? 'ready' : 'hidden';
       } else {
         const msg = (res && res.error) || '';
+        const code = String((res && res.code) || '').toLowerCase();
         if (res && res.ok) hotState = 'hidden';          // 结构不对：静默隐藏（partial）
-        else if (isInvalidMsg(msg)) { hotErr = firstLine(msg); hotState = 'invalid'; }
+        else if (isInvalidMsg(msg) || code === 'invalid') { hotErr = errReason(res); hotState = 'invalid'; }
         else hotState = 'hidden';                        // 网络/解析失败：隐藏热门块，不整页报错
       }
       renderAll();
@@ -262,6 +296,7 @@
 
   App.pages['search']._util = {
     removeHist: removeHist,
-    isInvalidMsg: isInvalidMsg
+    isInvalidMsg: isInvalidMsg,
+    errReason: errReason
   };
 })();

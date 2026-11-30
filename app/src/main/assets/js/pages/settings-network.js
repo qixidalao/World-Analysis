@@ -7,6 +7,9 @@
     var n = c.net;
     var native = !!(window.Native && typeof window.Native.req === 'function');
     var curDoh = n.doh || K.DOH_PRESETS[0][2];
+    var mode = n.mode || 'direct';
+    var showDoh = mode === 'doh' || mode === 'both';
+    var showProxy = mode === 'proxy' || mode === 'both';
     var preset = 'custom';
     K.DOH_PRESETS.forEach(function (p) { if (p[2] && p[2] === curDoh) preset = p[0]; });
 
@@ -30,10 +33,12 @@
         onChange: function (v) {
           K.saveNet({ mode: v });
           UI.toast('已切换网络');
+          if (App.refresh) App.refresh();
         }
       })
     }));
 
+    if (showDoh) {
     body.appendChild(Kit.section('DoH 端点'));
     var dohInput;
     var presetSel = Kit.picker({
@@ -71,8 +76,10 @@
     dohWrap.appendChild(dohBtn);
     body.appendChild(dohWrap);
     body.appendChild(dohRes);
-    dohBtn.addEventListener('click', function () { testDoh(dohBtn, dohRes); });
+    dohBtn.addEventListener('click', function () { if (K.testDoh) K.testDoh(dohBtn, dohRes); else UI.toast('测试模块未加载'); });
+    }
 
+    if (showProxy) {
     body.appendChild(Kit.section('代理'));
     body.appendChild(Kit.field({
       title: '协议', value: n.proxyProtocol === 'socks5' ? 'SOCKS5' : 'HTTP',
@@ -108,7 +115,8 @@
     proxyWrap.appendChild(proxyBtn);
     body.appendChild(proxyWrap);
     body.appendChild(proxyRes);
-    proxyBtn.addEventListener('click', function () { testProxy(proxyBtn, proxyRes); });
+    proxyBtn.addEventListener('click', function () { if (K.testProxy) K.testProxy(proxyBtn, proxyRes); else UI.toast('测试模块未加载'); });
+    }
 
     body.appendChild(Kit.section('请求参数'));
     body.appendChild(Kit.slider({

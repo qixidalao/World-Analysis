@@ -8,15 +8,25 @@
     root.appendChild(body);
     var onlyErr = false;
     var selecting = false;
-    var selected = {};
+    var selected = {};          /* 稳定行 key（t|lv|msg）；下标会随过滤/新增日志漂移，导致复制错行 */
 
     K.longPress(body, '.st-log-row', function (el) {
       if (selecting) return;
       K.copyText(el.textContent, '已复制该行');
     });
 
+    function rowKey(r) { return r.t + '|' + r.lv + '|' + r.msg; }
+
+    function selCount(rows) {
+      var n = 0;
+      for (var i = 0; i < rows.length; i++) if (selected[rowKey(rows[i])]) n++;
+      return n;
+    }
+
     function draw() {
-      var all = K.logsMerged();
+      var persist = DB.cfg().logPersist === true;
+      /* 默认只看本次启动的内存日志；永久保留才合并磁盘历史。 */
+      var all = persist ? K.logsMerged() : (Log.all() || []);
       var rows = onlyErr ? all.filter(function (r) { return r.lv === 'err'; }) : all;
       var shown = rows.slice(-300);
       var memN = 0, diskN = 0;
@@ -28,7 +38,22 @@
       toolbar.appendChild(Kit.segmented({
         value: onlyErr ? 'err' : 'all',
         items: [{ v: 'all', label: '全部' }, { v: 'err', label: '只看错误' }],
-        onChange: function (v) { onlyErr = v === 'err'; draw(); }
+        onChange: function (v) { onlyErr = v === 'err'; selected = {}; draw(); }
+      }));
+      toolbar.appendChild(Kit.button({
+        label: persist ? '永久保留：开' : '永久保留：关', variant: persist ? '' : 'ghost',
+        onClick: function () {
+          var on = !(DB.cfg().logPersist === true);
+          DB.setCfg({ logPersist: on });
+          if (on) {
+            try { (Log.all() || []).forEach(function (r) { DB.pushLog(r); }); } catch (e) { }
+            UI.toast('已开启永久保留，本次日志已落盘');
+          } else {
+            DB.clearLogs();
+            UI.toast('已关闭永久保留，已清历史日志');
+          }
+          draw();
+        }
       }));
       toolbar.appendChild(Kit.button({
         label: '复制全部', variant: 'ghost',
@@ -44,12 +69,12 @@
       if (selecting) {
         toolbar.appendChild(Kit.button({
           label: '全选', variant: 'ghost',
-          onClick: function () { shown.forEach(function (r, i) { selected[i] = true; }); draw(); }
+          onClick: function () { shown.forEach(function (r) { selected[rowKey(r)] = true; }); draw(); }
         }));
         toolbar.appendChild(Kit.button({
-          label: '复制选中(' + Object.keys(selected).length + ')',
+          label: '复制选中(' + selCount(shown) + ')',
           onClick: function () {
-            var arr = shown.filter(function (r, i) { return selected[i]; });
+            var arr = shown.filter(function (r) { return selected[rowKey(r)]; });
             if (!arr.length) { UI.toast('先勾选日志'); return; }
             K.copyText(arr.map(function (r) { return K.hhmmss(r.t) + ' ' + r.msg; }).join('\n'), '已复制 ' + arr.length + ' 条');
           }
@@ -65,6 +90,8 @@
             onOk: function () {
               Log.clear();
               DB.clearLogs();
+              selected = {};
+              selecting = false;
               UI.toast('已清日志');
               draw();
             }
@@ -75,15 +102,23 @@
 
       if (shown.length) {
         var log = Kit.el('div', 'st-log');
-        shown.forEach(function (r, i) {
+        shown.forEach(function (r) {
           var lv = (r.lv === 'ok' || r.lv === 'info' || r.lv === 'err') ? r.lv : 'def';
           var row = Kit.el('div', 'st-log-row lv-' + lv);
+          var key = rowKey(r);
           if (selecting) {
             var box = Kit.el('input', '', { type: 'checkbox' });
-            box.checked = !!selected[i];
-            box.addEventListener('click', function (e) { e.stopPropagation(); selected[i] = box.checked; draw(); });
+            box.checked = !!selected[key];
+            box.addEventListener('click', function (e) {
+              e.stopPropagation();
+              if (box.checked) selected[key] = true; else delete selected[key];
+              draw();
+            });
             row.appendChild(box);
-            row.addEventListener('click', function () { selected[i] = !selected[i]; draw(); });
+            row.addEventListener('click', function () {
+              if (selected[key]) delete selected[key]; else selected[key] = true;
+              draw();
+            });
           }
           row.appendChild(Kit.el('span', 'tm', { text: K.hhmmss(r.t) }));
           row.appendChild(Kit.el('span', 'ms', { text: r.msg }));
@@ -97,7 +132,7 @@
       }
 
       body.appendChild(Kit.el('div', 'st-note', {
-        text: '数据来源：内存 ' + memN + ' 条（环形 500）· 落盘 ' + diskN + ' 条（滚动 400），已合并去重。' +
+        text: (persist ? '永久保留开启 · ' : '仅本次启动 · ') + '内存 ' + memN + ' 条（环形 500）· 落盘 ' + diskN + ' 条（滚动 400，单条截断 2000 字）' + (persist ? '，已合并去重。' : '；退出应用后自动清理。') +
           (rows.length > shown.length ? ' 当前共 ' + rows.length + ' 条，只展示最近 ' + shown.length + ' 条。' : '') +
           ' 长按某行可复制。'
       }));

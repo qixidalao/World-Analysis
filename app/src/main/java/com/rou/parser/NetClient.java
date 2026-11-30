@@ -89,6 +89,8 @@ public final class NetClient {
     private volatile OkHttpClient client;            // 实际使用（按配置派生）
     private final ExecutorService pool;              // 固定 4 线程
     private final Set<Call> active = new CopyOnWriteArraySet<Call>();
+    /** JS 请求 id → Call，供 Native.reqCancel / Net.cancel 真取消（否则只能等超时）。 */
+    private final Map<String, Call> byId = new ConcurrentHashMap<String, Call>();
     private DohDns dohDns;                            // 复用 DoH 缓存
     private String dohDnsEndpoint;
 
@@ -276,7 +278,7 @@ public final class NetClient {
                 int status = 0;
                 long bytesLen = 0;
                 try {
-                    JSONObject out = doRequest(method, url, headersJson, t0, proxy);
+                    JSONObject out = doRequest(id, method, url, headersJson, t0, proxy);
                     status = out.optInt("status", 0);
                     bytesLen = out.has("b64") ? out.optString("b64", "").length() : out.optString("txt", "").length();
                     json = out.toString();
@@ -293,10 +295,10 @@ public final class NetClient {
     }
 
     private JSONObject doRequest(String method, String url, String headersJson, long t0) throws Exception {
-        return doRequest(method, url, headersJson, t0, null);
+        return doRequest(null, method, url, headersJson, t0, null);
     }
 
-    private JSONObject doRequest(String method, String url, String headersJson, long t0, String proxy) throws Exception {
+    private JSONObject doRequest(String id, String method, String url, String headersJson, long t0, String proxy) throws Exception {
         Request.Builder rb = new Request.Builder();
         try {
             rb.url(url);
@@ -313,6 +315,8 @@ public final class NetClient {
         else rb.get();
 
         Call call = clientForProxy(proxy).newCall(rb.build());
+        boolean track = id != null && !id.isEmpty();
+        if (track) byId.put(id, call);
         active.add(call);
         try {
             Response resp = call.execute();
@@ -340,6 +344,7 @@ public final class NetClient {
             }
         } finally {
             active.remove(call);
+            if (track) byId.remove(id);
         }
     }
 
@@ -389,9 +394,35 @@ public final class NetClient {
         }
     }
 
+    /**
+     * 稳定错误码（与 assets/js/net.js 的 Net.classify 同一套）：
+     * timeout / dns / tls / connect / cancel / unknown（http 由 status 在 JS 侧判定）。
+     */
+    private static String errCode(Throwable e) {
+        if (e == null) return "unknown";
+        String msg = String.valueOf(e.getMessage()).toLowerCase(Locale.US);
+        if (msg.contains("cancel")) return "cancel";
+        for (Throwable t = e; t != null; t = (t.getCause() == t ? null : t.getCause())) {
+            if (t instanceof UnknownHostException) return "dns";
+            if (t instanceof javax.net.ssl.SSLException) return "tls";
+            if (t instanceof java.net.SocketTimeoutException) return "timeout";
+            if (t instanceof java.io.InterruptedIOException) return "timeout";
+            if (t instanceof java.net.ConnectException) return "connect";
+            if (t instanceof java.net.NoRouteToHostException) return "connect";
+            if (t instanceof java.net.SocketException) return "connect";
+        }
+        if (msg.contains("timeout") || msg.contains("timed out")) return "timeout";
+        if (msg.contains("unable to resolve host") || msg.contains("nodename")) return "dns";
+        if (msg.contains("ssl") || msg.contains("certificate")) return "tls";
+        if (e instanceof IOException) return "connect";
+        return "unknown";
+    }
+
     private static String errJson(Throwable e, long t0) {
+        String code = errCode(e);
         String msg;
-        if (e instanceof UnknownHostException) msg = "域名解析失败: " + e.getMessage();
+        if ("cancel".equals(code)) msg = "请求已取消";
+        else if (e instanceof UnknownHostException) msg = "域名解析失败: " + e.getMessage();
         else if (e instanceof java.net.SocketTimeoutException) msg = "超时: " + e.getMessage();
         else if (e instanceof java.net.ConnectException) msg = "连接失败: " + e.getMessage();
         else if (e instanceof javax.net.ssl.SSLException) msg = "TLS 失败: " + e.getMessage();
@@ -400,10 +431,11 @@ public final class NetClient {
         try {
             JSONObject o = new JSONObject();
             o.put("err", msg == null ? "未知错误" : msg);
+            o.put("code", code);
             o.put("ms", System.currentTimeMillis() - t0);
             return o.toString();
         } catch (Throwable ignore) {
-            return "{\"err\":\"未知错误\"}";
+            return "{\"err\":\"未知错误\",\"code\":\"unknown\"}";
         }
     }
 
@@ -646,11 +678,20 @@ public final class NetClient {
 
     /* ---------------- 生命周期 ---------------- */
 
+    /** 取消单个请求（JS Net.cancel / Native.reqCancel）。 */
+    public void cancel(String id) {
+        if (id == null || id.isEmpty()) return;
+        Call c = byId.remove(id);
+        if (c == null) return;
+        try { c.cancel(); } catch (Throwable ignore) { }
+    }
+
     public void cancelAll() {
         for (Call c : active) {
             try { c.cancel(); } catch (Throwable ignore) { }
         }
         active.clear();
+        byId.clear();
     }
 
     public void shutdown() {
@@ -766,11 +807,11 @@ public final class NetClient {
             Request req = new Request.Builder().url(url).get().build();
             Response resp = client.newCall(req).execute();
             try {
-                if (!resp.isSuccessful()) return "{\"ok\":false,\"err\":\"HTTP " + resp.code() + "\"}";
+                if (!resp.isSuccessful()) return "{\"ok\":false,\"code\":\"http\",\"err\":\"HTTP " + resp.code() + "\"}";
                 ResponseBody body = resp.body();
                 byte[] bytes = body == null ? new byte[0] : body.bytes();
                 if (bytes.length == 0 || bytes.length > 4 * 1024 * 1024) {
-                    return "{\"ok\":false,\"err\":\"empty-or-too-large\"}";
+                    return "{\"ok\":false,\"code\":\"empty\",\"err\":\"empty-or-too-large\"}";
                 }
                 String ct = resp.header("Content-Type");
                 if (ct == null || !ct.startsWith("image/")) ct = "image/jpeg";
@@ -778,7 +819,7 @@ public final class NetClient {
                         Base64.encodeToString(bytes, Base64.NO_WRAP) + "\"}";
             } finally { resp.close(); }
         } catch (Throwable e) {
-            return "{\"ok\":false,\"err\":\"" + e.getClass().getSimpleName() + "\"}";
+            return "{\"ok\":false,\"code\":\"" + errCode(e) + "\",\"err\":\"" + e.getClass().getSimpleName() + "\"}";
         }
     }
 
@@ -788,11 +829,11 @@ public final class NetClient {
             Request req = new Request.Builder().url(url).get().build();
             Response resp = client.newCall(req).execute();
             try {
-                if (!resp.isSuccessful()) return "{\"ok\":false,\"err\":\"HTTP " + resp.code() + "\"}";
+                if (!resp.isSuccessful()) return "{\"ok\":false,\"code\":\"http\",\"err\":\"HTTP " + resp.code() + "\"}";
                 ResponseBody body = resp.body();
                 byte[] bytes = body == null ? new byte[0] : body.bytes();
                 if (bytes.length == 0 || bytes.length > 12 * 1024 * 1024) {
-                    return "{\"ok\":false,\"err\":\"empty-or-too-large\"}";
+                    return "{\"ok\":false,\"code\":\"empty\",\"err\":\"empty-or-too-large\"}";
                 }
                 File parent = out.getParentFile();
                 if (parent != null && !parent.exists()) parent.mkdirs();
@@ -804,7 +845,7 @@ public final class NetClient {
                         "\",\"type\":\"" + ct + "\",\"bytes\":" + bytes.length + "}";
             } finally { resp.close(); }
         } catch (Throwable e) {
-            return "{\"ok\":false,\"err\":\"" + e.getClass().getSimpleName() + "\"}";
+            return "{\"ok\":false,\"code\":\"" + errCode(e) + "\",\"err\":\"" + e.getClass().getSimpleName() + "\"}";
         }
     }
 

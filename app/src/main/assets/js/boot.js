@@ -1,6 +1,8 @@
 /* boot.js — 启动：种子站点 / 主题 / Tab 接线 / 返回键 / 深度同步 */
 (function () {
   Engine.init();
+  /* 默认只保留本次启动日志；永久保留开关关闭时清掉上次落盘日志。 */
+  try { if (DB.cfg().logPersist !== true) DB.clearLogs(); } catch (e) { }
 
   if (window.Kernel) {
     Kernel.registerService('app', App);
@@ -113,3 +115,6 @@
   Log.ok('源界 启动 · ' + (window.Native ? 'Java 桥已就绪' : 'WebView 直连模式'));
   if (window.Native && window.Native.ready) { try { window.Native.ready() } catch (e) { } }
 })();
+
+/* 默认退出应用清日志；永久保留时不动。 */
+try { window.addEventListener('pagehide', function () { try { if (DB.cfg().logPersist !== true) DB.clearLogs() } catch (e) { } }); } catch (e) { }

@@ -3,7 +3,17 @@ package com.rou.parser;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
+import android.provider.Settings;
+import android.os.Environment;
+import android.content.pm.PackageManager;
+import android.Manifest;
 import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
+import android.app.PictureInPictureParams;
+import android.util.Rational;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -64,6 +74,8 @@ public class MainActivity extends Activity {
     private HotFix hotfix;
     private JsBridge bridge;
     private volatile int lastDepth = 0;
+    private volatile boolean pipRequested = false;
+    private volatile boolean immersiveEdge = false;
     private long lastBackAt = 0;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
@@ -98,6 +110,8 @@ public class MainActivity extends Activity {
 
         web = new WebView(this);
         web.setBackgroundColor(BG);
+        /* 全屏播放的窗口不参与系统栏避让：视口始终是整块屏幕，系统栏只覆盖画面。 */
+        web.setFitsSystemWindows(false);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -165,18 +179,23 @@ public class MainActivity extends Activity {
     static final int REQ_DOC_FILE = 1002;
 
     void pickDocumentTree() {
+        final JsBridge br = bridge;
         runOnUiThread(new Runnable() {
             @Override public void run() {
                 try {
                     Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
                     i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
                     startActivityForResult(i, REQ_DOC_TREE);
-                } catch (Throwable e) { Log.w(TAG, "打开文件夹失败: " + e); }
+                } catch (Throwable e) {
+                    Log.w(TAG, "打开文件夹失败: " + e);
+                    if (br != null) br.onPickFailed(REQ_DOC_TREE, "unavailable", "无法打开系统文件夹选择器: " + e);
+                }
             }
         });
     }
 
     void pickDocumentFile() {
+        final JsBridge br = bridge;
         runOnUiThread(new Runnable() {
             @Override public void run() {
                 try {
@@ -185,22 +204,47 @@ public class MainActivity extends Activity {
                     i.setType("*/*");
                     i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
                     startActivityForResult(i, REQ_DOC_FILE);
-                } catch (Throwable e) { Log.w(TAG, "打开文件失败: " + e); }
+                } catch (Throwable e) {
+                    Log.w(TAG, "打开文件失败: " + e);
+                    if (br != null) br.onPickFailed(REQ_DOC_FILE, "unavailable", "无法打开系统文件选择器: " + e);
+                }
             }
         });
     }
 
+    /**
+     * 选择结果一定有回音：取消/空结果/无持久授权都会通知 JS，
+     * 否则前端点了「打开文件夹」后没有任何反馈（看起来像卡死）。
+     */
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != REQ_DOC_TREE && requestCode != REQ_DOC_FILE) return;
-        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
-        Uri uri = data.getData();
+        final JsBridge br = bridge;
+        if (resultCode != RESULT_OK) {
+            if (br != null) br.onPickFailed(requestCode, "cancel", "已取消选择");
+            return;
+        }
+        Uri uri = data == null ? null : data.getData();
+        if (uri == null) {
+            if (br != null) br.onPickFailed(requestCode, "bad-result", "系统没有返回文件地址");
+            return;
+        }
+        boolean persist = false;
         try {
             getContentResolver().takePersistableUriPermission(uri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-        } catch (Throwable ignore) { }
-        if (bridge != null) bridge.onDocumentPicked(requestCode, uri.toString());
+            persist = true;
+        } catch (Throwable e) {
+            Log.w(TAG, "takePersistableUriPermission（读写）失败: " + e);
+            try {
+                getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                persist = true;
+            } catch (Throwable e2) {
+                Log.w(TAG, "takePersistableUriPermission（只读）也失败，重启后需重新选择: " + e2);
+            }
+        }
+        if (br != null) br.onDocumentPicked(requestCode, uri.toString(), persist);
     }
 
     /* ---------------- 屏幕方向（播放器横屏） ---------------- */
@@ -288,13 +332,24 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        if (web != null) web.onPause();      // 注意：不调 pauseTimers()，否则 hls 冻结
+        if (web != null && !pipRequested) web.onPause();      // PiP 小窗不暂停 WebView
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         if (web != null) web.onResume();
+        notifyStorageChanged();
+    }
+
+    private void notifyStorageChanged() {
+        try { if (web != null) web.evaluateJavascript("window.__storageChanged&&window.__storageChanged()", null); } catch (Throwable ignore) { }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 0x5701) notifyStorageChanged();
     }
 
     @Override
@@ -314,6 +369,223 @@ public class MainActivity extends Activity {
             web = null;
         }
         super.onDestroy();
+    }
+
+    /**
+     * 全屏播放窗口必须真正铺满整块屏幕（含刘海/挖孔区）。
+     *
+     * 只调 setDecorFitsSystemWindows(false) 不够：当 layoutInDisplayCutoutMode 还是默认值时，
+     * 窗口会被显示切割区（cutout）letterbox —— 竖屏隐藏系统栏时窗口高度少一截，显示状态栏后
+     * 又恢复到整屏，于是点一下屏幕视频就被挤一次。这里把 cutout 模式改成：
+     *   - API 30+：ALWAYS，横竖屏都画到刘海区里；
+     *   - API 28/29：SHORT_EDGES，至少短边（竖屏顶部）不再避让；
+     *   - API < 28：系统没有该能力，保持默认（旧机限制，见 QA 记录）。
+     * 属性没变化时不重复 setAttributes，避免每次 show/hide 触发窗口重排。
+     */
+    private void applyEdgeToEdgeWindow() {
+        try {
+            int want = -1;
+            if (Build.VERSION.SDK_INT >= 30) {
+                want = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+            } else if (Build.VERSION.SDK_INT >= 28) {
+                want = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            }
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            if (want != -1 && lp.layoutInDisplayCutoutMode != want) {
+                lp.layoutInDisplayCutoutMode = want;
+                getWindow().setAttributes(lp);
+            }
+            if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
+        } catch (Throwable e) { Log.w(TAG, "edge-to-edge: " + e); }
+    }
+
+    /** 退出全屏：恢复系统栏占位与默认 cutout 模式，普通页面不被刘海遮挡。 */
+    private void restoreWindowFitting() {
+        try {
+            if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(true);
+            if (Build.VERSION.SDK_INT >= 28) {
+                WindowManager.LayoutParams lp = getWindow().getAttributes();
+                if (lp.layoutInDisplayCutoutMode != WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT) {
+                    lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
+                    getWindow().setAttributes(lp);
+                }
+            }
+        } catch (Throwable e) { Log.w(TAG, "restore fitting: " + e); }
+    }
+
+    /** 全屏播放：隐藏/显示系统栏；显示时保持 edge-to-edge，避免画面被挤压。 */
+    void applyImmersive(final boolean hide) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                try {
+                    /* hide / show 都必须先确保窗口铺满刘海区；显示系统栏时不能退回 decor fit。 */
+                    immersiveEdge = true;
+                    applyEdgeToEdgeWindow();
+                    if (hide) {
+                        getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+                    }
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        WindowInsetsController c = getWindow().getInsetsController();
+                        if (c != null) {
+                            if (hide) {
+                                c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                            } else {
+                                c.show(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                            }
+                        }
+                    } else {
+                        View d = getWindow().getDecorView();
+                        int f = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+                        if (hide) f |= View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+                        d.setSystemUiVisibility(f);
+                    }
+                } catch (Throwable e) { Log.w(TAG, "immersive: " + e); }
+            }
+        });
+    }
+
+    /** 退出全屏时真正恢复系统栏布局，而不是只显示后仍 edge-to-edge。 */
+    void exitImmersive() {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                try {
+                    immersiveEdge = false;
+                    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+                    restoreWindowFitting();
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        WindowInsetsController c = getWindow().getInsetsController();
+                        if (c != null) c.show(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                    } else {
+                        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+                    }
+                } catch (Throwable e) { Log.w(TAG, "exitImmersive: " + e); }
+            }
+        });
+    }
+
+    boolean pipAvailable() { return Build.VERSION.SDK_INT >= 26; }
+
+    String enterPip(int w, int h) {
+        JSONObject o = new JSONObject();
+        try {
+            if (Build.VERSION.SDK_INT < 26) throw new Exception("系统不支持小窗");
+            PictureInPictureParams.Builder b = new PictureInPictureParams.Builder();
+            if (w > 0 && h > 0) b.setAspectRatio(new Rational(Math.max(1, w), Math.max(1, h)));
+            pipRequested = true;
+            boolean ok = enterPictureInPictureMode(b.build());
+            o.put("ok", ok);
+            if (!ok) { pipRequested = false; o.put("err", "系统拒绝进入小窗"); }
+        } catch (Throwable e) {
+            try { o.put("ok", false); o.put("err", String.valueOf(e.getMessage())); } catch (Throwable ignore) { }
+        }
+        return o.toString();
+    }
+
+    void notifyPip(final boolean in) {
+        try { if (web != null) web.evaluateJavascript("window.__pipChanged&&window.__pipChanged(" + in + ")", null); } catch (Throwable e) { }
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean in, Configuration cfg) {
+        super.onPictureInPictureModeChanged(in, cfg);
+        pipRequested = in;
+        notifyPip(in);
+    }
+
+    /** 文件系统存储权限状态。 */
+    String storageStateJson() {
+        JSONObject o = new JSONObject();
+        try {
+            boolean all = Build.VERSION.SDK_INT >= 30
+                    ? Environment.isExternalStorageManager()
+                    : checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+            o.put("ok", true);
+            o.put("all", all);
+            o.put("read", checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED);
+            o.put("write", checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED);
+            o.put("sdk", Build.VERSION.SDK_INT);
+        } catch (Throwable e) {
+            try { o.put("ok", false); o.put("err", String.valueOf(e.getMessage())); } catch (Throwable ignore) { }
+        }
+        return o.toString();
+    }
+
+    /** 申请“所有文件访问”或旧系统读写权限。 */
+    void requestStoragePermission() {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                try {
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        Intent i = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                Uri.parse("package:" + getPackageName()));
+                        try { startActivity(i); }
+                        catch (Throwable e) { startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)); }
+                    } else {
+                        requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE}, 0x5701);
+                    }
+                } catch (Throwable e) { Log.w(TAG, "requestStoragePermission: " + e); }
+            }
+        });
+    }
+
+    /** 分享文件给其他应用。 */
+    String shareFile(String path) {
+        JSONObject o = new JSONObject();
+        try {
+            java.io.File f = new java.io.File(path == null ? "" : path);
+            if (!f.isFile()) throw new Exception("文件不存在");
+            android.net.Uri cu = ApkFileProvider.uriFor(this, f);
+            Intent it = new Intent(Intent.ACTION_SEND);
+            it.setType(getContentResolver().getType(cu));
+            it.putExtra(Intent.EXTRA_STREAM, cu);
+            it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(Intent.createChooser(it, "分享文件").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            o.put("ok", true);
+        } catch (Throwable e) {
+            try { o.put("ok", false); o.put("err", String.valueOf(e.getMessage())); } catch (Throwable ignore) { }
+        }
+        return o.toString();
+    }
+
+    /** 交给系统安装器安装 APK。 */
+    String installApk(String path) {
+        JSONObject o = new JSONObject();
+        try {
+            java.io.File f = new java.io.File(path == null ? "" : path);
+            if (!f.isFile() || !f.getName().toLowerCase(Locale.US).endsWith(".apk")) throw new Exception("不是 APK 文件");
+            Intent it = new Intent(Intent.ACTION_VIEW);
+            it.setDataAndType(ApkFileProvider.uriFor(this, f), "application/vnd.android.package-archive");
+            it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(it);
+            o.put("ok", true);
+        } catch (Throwable e) {
+            try { o.put("ok", false); o.put("err", String.valueOf(e.getMessage())); } catch (Throwable ignore) { }
+        }
+        return o.toString();
+    }
+
+    /** 用外部解压器打开压缩包；pkg 优先（如 MT 管理器），否则系统选择器。 */
+    String openArchive(String path, String pkg) {
+        JSONObject o = new JSONObject();
+        try {
+            java.io.File f = new java.io.File(path == null ? "" : path);
+            if (!f.isFile()) throw new Exception("文件不存在");
+            Intent it = new Intent(Intent.ACTION_VIEW);
+            android.net.Uri cu = ApkFileProvider.uriFor(this, f);
+            it.setDataAndType(cu, getContentResolver().getType(cu));
+            it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (pkg != null && !pkg.trim().isEmpty()) {
+                it.setPackage(pkg.trim());
+                try { startActivity(it); o.put("ok", true); return o.toString(); }
+                catch (Throwable ignore) { it.setPackage(null); }
+            }
+            startActivity(Intent.createChooser(it, "选择解压器").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            o.put("ok", true);
+        } catch (Throwable e) {
+            try { o.put("ok", false); o.put("err", String.valueOf(e.getMessage())); } catch (Throwable ignore) { }
+        }
+        return o.toString();
     }
 
     /* ---------------- 供 JsBridge 用 ---------------- */

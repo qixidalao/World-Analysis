@@ -132,28 +132,63 @@
 try { window.addEventListener('pagehide', function () { try { if (DB.cfg().logPersist !== true) DB.clearLogs() } catch (e) { } }); } catch (e) { }
 
 
-/* 全局触摸反馈：所有可点击控件都有轻反馈；长按有长反馈。 */
+/* 全局触摸反馈：视觉涟漪 + 按压高亮 + 长按反馈。 */
 try {
-  var __hapticSel = 'button,.btn,.row,.tile,.card,.tb,.seg b,.channels b,.doc-row,.cb-li,.hrow,.swipe-item,.pl-btn,.pli,a[href],[role="button"]';
-  document.addEventListener('click', function (e) {
-    var t = e.target;
-    if (!t || !t.closest) return;
-    if (t.closest('input,textarea,select')) return;
+  var __hapticSel = 'button,.btn,.row,.tile,.card,.tb,.seg b,.channels b,.doc-row,.cb-li,.hrow,.swipe-item,.pl-btn,.pli,a[href],[role="button"],.doc-run,.doc-cp';
+  var __pressedEl = null;
+  var __longTimer = 0;
+  function __haptic(kind) { try { if (UI.haptic) UI.haptic(kind || 'light'); } catch (e) { } }
+  function __ripple(x, y, target) {
+    var r = document.createElement('span');
+    r.className = 'ui-touch-ripple';
+    r.style.left = x + 'px';
+    r.style.top = y + 'px';
+    if (target && target.classList && target.classList.contains('btn')) r.classList.add('on-accent');
+    document.body.appendChild(r);
+    setTimeout(function () { try { r.remove(); } catch (e) { } }, 900);
+  }
+  function __hit(t) {
+    if (!t || !t.closest) return null;
+    if (t.closest('input,textarea,select')) return null;
     var hit = t.closest(__hapticSel);
-    if (!hit || hit.disabled) return;
-    var k = hit.getAttribute('data-haptic') || 'light';
-    if (UI.haptic) UI.haptic(k);
-  }, true);
-  var __ht = 0;
+    if (!hit || hit.disabled) return null;
+    return hit;
+  }
+  function __press(hit) {
+    if (!hit) return;
+    if (__pressedEl && __pressedEl !== hit) __pressedEl.classList.remove('ui-pressed');
+    __pressedEl = hit;
+    hit.classList.add('ui-pressed');
+  }
+  function __release() {
+    clearTimeout(__longTimer);
+    if (__pressedEl) {
+      var el = __pressedEl; __pressedEl = null;
+      setTimeout(function () { try { el.classList.remove('ui-pressed'); } catch (e) { } }, 100);
+    }
+  }
   document.addEventListener('pointerdown', function (e) {
-    var t = e.target;
-    if (!t || !t.closest) return;
-    var hit = t.closest(__hapticSel);
-    if (!hit || hit.disabled) return;
-    clearTimeout(__ht);
-    __ht = setTimeout(function () { if (UI.haptic) UI.haptic('long'); }, 520);
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    var hit = __hit(e.target);
+    __ripple(e.clientX, e.clientY, hit);
+    if (hit) {
+      __press(hit);
+      clearTimeout(__longTimer);
+      __longTimer = setTimeout(function () { __haptic('long'); if (hit.classList) hit.classList.add('ui-long'); }, 520);
+    }
   }, { passive: true, capture: true });
-  ['pointerup', 'pointercancel', 'pointermove'].forEach(function (ev) {
-    document.addEventListener(ev, function () { clearTimeout(__ht); }, { passive: true, capture: true });
+  ['pointerup', 'pointercancel'].forEach(function (ev) {
+    document.addEventListener(ev, function () { __release(); }, { passive: true, capture: true });
   });
+  document.addEventListener('click', function (e) {
+    var hit = __hit(e.target);
+    if (!hit) return;
+    __haptic(hit.getAttribute('data-haptic') || 'light');
+    /* 键盘/读屏触发的 click 没有 pointer 坐标，给中心的涟漪。 */
+    if (e.detail === 0) {
+      var r = hit.getBoundingClientRect();
+      __ripple(r.left + r.width / 2, r.top + r.height / 2, hit);
+    }
+  }, true);
 } catch (e) { }
+

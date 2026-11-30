@@ -22,7 +22,7 @@ $netArgs = if ($Site -eq 'local') { @('-e', 'net', 'direct') } else { @('-e', 'n
 if ($Site -eq 'local') { & $adb -s $Device reverse tcp:8000 tcp:8000 | Out-Null }
 if (-not $NoInstall) { & $adb -s $Device install -r (Join-Path $root 'RouParser.apk') 2>&1 | Select-String 'Success|Failure' }
 
-$video = "$base/v/cmwv0k49x0003s6yugo1w55w0"
+$video = "$base/v/VIDEO_ID"
 $routes = [ordered]@{
     'home'          = 'home'
     'browse'        = 'browse'

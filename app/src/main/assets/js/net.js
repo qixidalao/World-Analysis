@@ -20,6 +20,75 @@ const Net = {
   },
   cfg() { return Object.assign({}, this._cfg) },
 
+  /* ---------------- 统一错误（B 契约，A 前端只消费这个形状） ----------------
+     稳定错误码：timeout 超时 | dns 域名解析 | tls 握手/证书 | http 状态码>=400 |
+                 connect 连接失败/无网络 | cancel 主动取消 | script 脚本 | parse 解析结果 |
+                 py Python 运行时 | unknown 其它
+     Net.request 仍然 reject 一个 Error（.message 保持原样，老调用方不受影响），
+     只是额外带 .code/.status/.url；需要 JSON 形状时用 Net.errObj(e)。 */
+  CODES: ['timeout', 'dns', 'tls', 'http', 'connect', 'cancel', 'script', 'parse', 'py', 'unknown'],
+
+  err(code, message, extra) {
+    const e = new Error(message == null ? '网络错误' : String(message));
+    e.code = code || 'unknown';
+    if (extra) {
+      for (const k in extra) {
+        if (extra[k] === undefined) continue;
+        try { e[k] = extra[k] } catch (x) { }
+      }
+    }
+    return e;
+  },
+
+  /* 把 Java 桥/旧代码给的 code 归一到稳定集合；不认识就返回 ''。 */
+  normCode(c) {
+    const v = String(c == null ? '' : c).toLowerCase();
+    if (!v) return '';
+    if (v === 'dns' || v === 'host' || v === 'unknownhost') return 'dns';
+    if (v === 'tls' || v === 'ssl' || v === 'cert') return 'tls';
+    if (v === 'timeout' || v === 'timedout') return 'timeout';
+    if (v === 'cancel' || v === 'canceled' || v === 'cancelled' || v === 'abort') return 'cancel';
+    if (v === 'connect' || v === 'offline' || v === 'network') return 'connect';
+    if (v === 'compile') return 'script';
+    if (v === 'rule') return 'parse';
+    if (v === 'python') return 'py';
+    return this.CODES.indexOf(v) >= 0 ? v : '';
+  },
+
+  /* 异常 → 稳定错误码：优先用 .code，其次按 message 兜底（老版本桥只回 err 字符串）。 */
+  classify(e) {
+    if (!e) return 'unknown';
+    const known = this.normCode(e.code || e.errCode);
+    if (known) return known;
+    if (e.status != null && Number(e.status) >= 400) return 'http';
+    const msg = String(e.message != null ? e.message : (e.err != null ? e.err : e));
+    if (/^HTTP\s+\d{3}/i.test(msg)) return 'http';
+    if (/域名解析|DNS|UnknownHost|ENOTFOUND|EAI_AGAIN|unable to resolve/i.test(msg)) return 'dns';
+    if (/TLS|SSL|证书|握手|certificate/i.test(msg)) return 'tls';
+    if (/超时|timeout|timed out|ETIMEDOUT/i.test(msg)) return 'timeout';
+    if (/取消|cancel|abort/i.test(msg)) return 'cancel';
+    if (/连接失败|ConnectException|ECONNREFUSED|ECONNRESET|ENETUNREACH|网络不可|no network/i.test(msg)) return 'connect';
+    return 'unknown';
+  },
+
+  /* 任意异常 → {ok:false, error, code, trace?, status?, url?, ms?} */
+  errObj(e, extra) {
+    const out = { ok: false };
+    out.error = (e && (e.message || e.err)) ? String(e.message || e.err) : String(e == null ? '未知错误' : e);
+    out.code = this.classify(e);
+    if (e && e.status != null) out.status = e.status;
+    if (e && e.url) out.url = e.url;
+    if (e && e.ms != null) out.ms = e.ms;
+    if (e && e.stack) out.trace = String(e.stack);
+    if (extra) {
+      for (const k in extra) {
+        if (extra[k] === undefined || k === 'ok') continue;
+        out[k] = extra[k];
+      }
+    }
+    return out;
+  },
+
   /* 从站点配置合并 headers（站点 > 全局 > 默认） */
   headersFor(site) {
     const h = {};
@@ -35,47 +104,143 @@ const Net = {
     return h;
   },
 
-  /* 底层请求：返回 {status,url,txt,bytes,ms} */
+  /* 看门狗时长：opt.timeout(秒) / 全局 timeout(秒) + 2 秒余量，兜住“桥永不回调”。 */
+  _timeoutMs(opt) {
+    const t = Number((opt && opt.timeout) || this._cfg.timeout || 20);
+    if (!(t > 0)) return 22000;
+    return Math.max(1000, Math.round(t * 1000) + 2000);
+  },
+
+  /* 底层请求：返回 {status,url,txt,bytes,ms,headers}
+     Promise 额外带 .id / .cancel()；保证：超时、取消、桥异常都不会永久挂起。
+     失败一律 reject Error（带 .code，见 Net.CODES），消息文本保持向后兼容。 */
   request(method, url, opt = {}) {
     const headers = Object.assign({}, opt.headers || {});
     const n = this.native();
     const t0 = Date.now();
+    const timeoutMs = this._timeoutMs(opt);
+    const self = this;
+    const target = String(url == null ? '' : url);
+    if (!target) {
+      return Promise.reject(this.err('unknown', 'URL 为空', { url: target }));
+    }
     if (n) {
-      return new Promise((resolve, reject) => {
-        const id = 'r' + (++this.seq);
-        this.pending.set(id, { resolve, reject, t0, url });
+      let id = '';
+      const p = new Promise((resolve, reject) => {
+        id = 'r' + (++self.seq);
+        const rec = { resolve, reject, t0, url: target, timer: 0 };
+        self.pending.set(id, rec);
+        rec.timer = setTimeout(function () {
+          if (!self.pending.has(id)) return;
+          self.pending.delete(id);
+          reject(self.err('timeout', '请求超时 ' + target, { url: target, ms: Date.now() - t0 }));
+        }, timeoutMs);
         try {
           var _s = opt.site ? DB.site(opt.site) : null;
           var _p = (_s && _s.net && _s.net.mode === 'proxy') ? String(_s.net.proxy || '') : '';
-          if (_p && n.reqProxy) n.reqProxy(id, method, url, JSON.stringify(headers), _p);
-          else n.req(id, method, url, JSON.stringify(headers));
+          const hj = JSON.stringify(headers);
+          if (_p && n.reqProxy) n.reqProxy(id, method, target, hj, _p);
+          else n.req(id, method, target, hj);
+        } catch (e) {
+          self._drop(id);
+          reject(self.err(self.classify(e), '请求发起失败 ' + target + '：' + ((e && e.message) || e), { url: target }));
         }
-        catch (e) { this.pending.delete(id); reject(e) }
-        setTimeout(() => {
-          if (this.pending.has(id)) { this.pending.delete(id); reject(new Error('请求超时 ' + url)) }
-        }, (opt.timeout || this._cfg.timeout || 20) * 1000 + 2000);
+        if (opt.signal) {
+          try {
+            if (opt.signal.aborted) self.cancel(id, '请求已取消');
+            else opt.signal.addEventListener('abort', function () { self.cancel(id, '请求已取消'); });
+          } catch (e) { }
+        }
       });
+      p.id = id;
+      p.cancel = function () { self.cancel(id); };
+      return p;
     }
-    /* 退化：浏览器 fetch（桌面预览/无桥环境；无 DoH/代理能力） */
-    return fetch(url, { method, headers, cache: 'no-store' }).then(async r => {
-      const buf = await r.arrayBuffer();
-      const out = {
-        status: r.status, url: r.url || url, ms: Date.now() - t0,
-        bytes: new Uint8Array(buf), txt: '', headers: {}
-      };
-      try { out.txt = new TextDecoder('utf-8').decode(buf) } catch (e) { }
-      return out;
+    /* 退化：浏览器 fetch（桌面预览/无桥环境；无 DoH/代理能力）。
+       fetch 本身没有超时，这里用 AbortController + 看门狗，别让它永久挂着。 */
+    const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const init = { method: method, headers: headers, cache: 'no-store' };
+    if (ctrl) init.signal = ctrl.signal;
+    let finished = false, timer = 0, rejectOuter = null, resolveOuter = null;
+    const finish = function (ok, v) {
+      if (finished) return;
+      finished = true;
+      if (timer) { try { clearTimeout(timer) } catch (e) { } }
+      if (ok) { if (resolveOuter) resolveOuter(v); }
+      else if (rejectOuter) rejectOuter(v);
+    };
+    const p = new Promise(function (resolve, reject) {
+      resolveOuter = resolve; rejectOuter = reject;
+      if (timeoutMs) {
+        timer = setTimeout(function () {
+          try { if (ctrl) ctrl.abort() } catch (e) { }
+          finish(false, self.err('timeout', '请求超时 ' + target, { url: target, ms: Date.now() - t0 }));
+        }, timeoutMs);
+      }
+      Promise.resolve().then(function () { return fetch(target, init) }).then(async function (r) {
+        const buf = await r.arrayBuffer();
+        const out = {
+          status: r.status, url: r.url || target, ms: Date.now() - t0,
+          bytes: new Uint8Array(buf), txt: '', headers: {}
+        };
+        try { out.txt = new TextDecoder('utf-8').decode(buf) } catch (e) { }
+        finish(true, out);
+      }).catch(function (e) {
+        const cause = (e && e.cause) ? String(e.cause.code || e.cause.message || '') : '';
+        const code = (ctrl && ctrl.signal && ctrl.signal.aborted)
+          ? 'cancel'
+          : self.classify({ message: String((e && e.message) || '') + ' ' + cause, code: e && e.code });
+        finish(false, self.err(code, '网络请求失败 ' + target + '：' + ((e && e.message) || e) + (cause ? '（' + cause + '）' : ''), { url: target }));
+      });
     });
+    p.cancel = function () {
+      try { if (ctrl) ctrl.abort() } catch (e) { }
+      finish(false, self.err('cancel', '请求已取消', { url: target, ms: Date.now() - t0 }));
+    };
+    return p;
   },
+
+  /* 取出并清理一条 pending（计时器一并清掉，避免泄漏和迟到的 reject）。 */
+  _drop(id) {
+    const rec = this.pending.get(id);
+    if (!rec) return null;
+    this.pending.delete(id);
+    if (rec.timer) { try { clearTimeout(rec.timer) } catch (e) { } }
+    return rec;
+  },
+
+  /* 取消单个请求：JS 侧立刻 reject(code='cancel')，同时通知 Java 断开 socket。 */
+  cancel(id, msg) {
+    const rec = this._drop(id);
+    if (!rec) return false;
+    const n = this.native();
+    if (n && n.reqCancel) { try { n.reqCancel(id) } catch (e) { } }
+    try { rec.reject(this.err('cancel', msg || '请求已取消', { url: rec.url, ms: Date.now() - rec.t0 })) } catch (e) { }
+    return true;
+  },
+
+  /* 取消全部（页面切走/退出时用），返回取消条数。 */
+  cancelAll(msg) {
+    const ids = Array.from(this.pending.keys());
+    for (const id of ids) this.cancel(id, msg || '请求已取消');
+    return ids.length;
+  },
+  pendingCount() { return this.pending.size },
 
   /* Java 回调入口 */
   _cb(id, json) {
-    const p = this.pending.get(id);
+    const p = this._drop(id);
     if (!p) return;
-    this.pending.delete(id);
     let d;
-    try { d = typeof json === 'string' ? JSON.parse(json) : json } catch (e) { return p.reject(new Error('桥返回解析失败')) }
-    if (d.err) return p.reject(new Error(d.err));
+    try { d = typeof json === 'string' ? JSON.parse(json) : json } catch (e) {
+      return p.reject(this.err('unknown', '桥返回解析失败', { url: p.url }));
+    }
+    if (!d || typeof d !== 'object') return p.reject(this.err('unknown', '桥返回为空', { url: p.url }));
+    if (d.err) {
+      /* Java 侧现在会带 code；老版本只有 err 文本，按文本兜底分类 */
+      const code = this.normCode(d.code) || this.classify({ message: String(d.err), status: d.status });
+      return p.reject(this.err(code, String(d.err), { url: p.url, ms: d.ms }));
+    }
     const out = { status: d.status || 0, url: d.url || p.url, ms: d.ms != null ? d.ms : (Date.now() - p.t0), headers: d.headers || {} };
     if (d.b64) {
       out.bytes = this.b64bytes(d.b64);
@@ -85,8 +250,7 @@ const Net = {
       out.bytes = null;
     }
     if (d.status && d.status >= 400) {
-      const e = new Error('HTTP ' + d.status + ' ' + (out.url || ''));
-      e.status = d.status; e.body = out.txt; return p.reject(e);
+      return p.reject(this.err('http', 'HTTP ' + d.status + ' ' + (out.url || ''), { status: d.status, url: out.url, body: out.txt }));
     }
     p.resolve(out);
   },

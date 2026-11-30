@@ -11,6 +11,12 @@
         '<button class="btn mini" data-mv="' + k + '" data-dir="1"' + (i === orderNow.length - 1 ? ' disabled' : '') + '>↓</button></div>';
     }).join('');
     const sw = (title, key) => UI.switchRow({ title: title, on: !!hc[key], act: 'h_' + key });
+    /* 所有主页配置修改统一走这里：先标脏，再只在 home Tab 立即重渲染。
+       设置页打开时只标脏，返回主页后必然重渲染，避免 a1/a2 两套状态不一致。 */
+    const refreshHome = function () {
+      App.invalidateHome();
+      if (App.tab === 'home') App.renderTab();
+    };
     const seg = (key, items) => '<div class="seg lg" data-segkey="' + key + '">' +
       items.map(x => '<b data-v="' + x.v + '" class="' + ((hc[key] || x.d) === x.v ? 'on' : '') + '">' +
         x.n + '</b>').join('') + '</div>';
@@ -26,8 +32,11 @@
       '<div class="d1-pad"><input class="input" id="homeHeroH" type="number" placeholder="轮播高度 dp" value="' + esc(DB.cfg().heroH || 200) + '">' +
       '<input class="input" id="homeGridCols" type="number" placeholder="卡片列数 2/3" value="' + esc(DB.cfg().gridCols || 2) + '"></div>' +
       '<div class="sh-grp">欢迎语</div>' +
-      '<div class="d1-pad"><input class="input" id="homeWelcomeTitle" placeholder="标题" value="' + esc(hc.welcomeTitle || '可编程解析客户端') + '">' +
-      '<textarea class="input" id="homeWelcomeText" rows="3" placeholder="欢迎语内容，可留空">' + esc(hc.welcomeText || '') + '</textarea></div>' +
+      '<div class="d1-pad"><div class="home-code-tools">' +
+      '<button class="btn ghost mini" id="homeWelcomeEdit">编辑欢迎语</button>' +
+      '<button class="btn ghost mini" id="homeWelcomeCss">CSS</button></div>' +
+      '<input class="input" id="homeWelcomeBg" placeholder="背景图 URL（可选）" value="' + esc(hc.welcomeBg || '') + '">' +
+      '<div class="st-note">欢迎语支持 HTML / JS / Python 自定义，背景和布局可写在编辑器中。</div></div>' +
       '<div class="sh-grp">自定义区块</div>' +
       '<div class="d1-pad"><div class="home-code-wrap">' +
       '<div class="home-code-tools"><button class="btn ghost mini home-code-edit" id="homeCodeEdit">编辑器</button>' +
@@ -68,7 +77,7 @@
               const swEl = $('.switch', row);
               if (swEl) swEl.classList.toggle('on', on);
               if (key === 'notice' && on) LS.del(NOTICE_KEY);   // 重新打开公告时清掉「已关闭」
-              App.renderTab();
+              refreshHome();
             };
           });
           function afterEditorSave() {
@@ -85,8 +94,7 @@
           var saveText = $('#homeSaveText', pb);
           if (saveText) saveText.onclick = function () {
             DB.setCfg({ heroH: Math.max(120, Math.min(320, +($('#homeHeroH', pb).value || 200))), gridCols: (+($('#homeGridCols', pb).value || 2) === 3 ? 3 : 2), home: {
-              welcomeTitle: String($('#homeWelcomeTitle', pb).value || '').trim(),
-              welcomeText: String($('#homeWelcomeText', pb).value || '').trim(),
+              welcomeBg: String($('#homeWelcomeBg', pb).value || '').trim(),
               customCode: String($('#homeCustomCode', pb).value || ''),
               customHtml: ''
             } });
@@ -105,6 +113,43 @@
               try { App.home(); } catch (e) { App.invalidateHome(); App.renderTab(); }
             };
           });
+          var welcomeBg = $('#homeWelcomeBg', pb);
+          if (welcomeBg) welcomeBg.addEventListener('change', function () {
+            DB.setCfg({ home: { welcomeBg: String(welcomeBg.value || '').trim() } });
+            refreshHome();
+          });
+          function welcomeDefault() {
+            var t = String((DB.cfg().home || {}).welcomeTitle || '可编程解析客户端');
+            var p = String((DB.cfg().home || {}).welcomeText || '');
+            return '<div class="wel-custom"><div class="wel-k">PROGRAMMABLE PARSER</div><h1>' + esc(t) + '</h1><p>' + esc(p) + '</p></div>';
+          }
+          var welEdit = $('#homeWelcomeEdit', pb);
+          if (welEdit) welEdit.onclick = function () {
+            var cur = String((DB.cfg().home || {}).welcomeCode || '') || welcomeDefault();
+            var lang = /^py:/i.test(cur) ? 'py' : (/^js:/i.test(cur) ? 'js' : 'html');
+            UI.openCodeEditor({
+              title: '编辑欢迎语', value: cur, lang: lang,
+              filename: lang === 'py' ? 'welcome.py' : (lang === 'js' ? 'welcome.js' : 'welcome.html'),
+              draftKey: 'home-welcome-code',
+              onClosed: function () { openCustomize(); },
+              onAutoSave: function (v) { DB.setCfg({ home: { welcomeCode: v } }); },
+              onSave: function (v) {
+                DB.setCfg({ home: { welcomeCode: v } });
+                refreshHome();
+                UI.toast('欢迎语已保存');
+              }
+            });
+          };
+          var welCss = $('#homeWelcomeCss', pb);
+          if (welCss) welCss.onclick = function () {
+            UI.openCodeEditor({
+              title: '编辑欢迎语 CSS', value: String((DB.cfg().home || {}).welcomeCss || ''), lang: 'css', filename: 'welcome.css',
+              draftKey: 'home-welcome-css',
+              onClosed: function () { openCustomize(); },
+              onAutoSave: function (v) { DB.setCfg({ home: { welcomeCss: v } }); },
+              onSave: function (v) { DB.setCfg({ home: { welcomeCss: v } }); refreshHome(); UI.toast('欢迎语 CSS 已保存'); }
+            });
+          };
           var codeEdit = $('#homeCodeEdit', pb);
           if (codeEdit) codeEdit.onclick = function () {
             var cur = String($('#homeCustomCode', pb).value || '');
@@ -156,7 +201,7 @@
               if (i < 0 || j < 0 || j >= arr.length) return;
               const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
               DB.setCfg({ home: { order: arr } });
-              App.renderTab();
+              refreshHome();
               UI.closeSheet();
               setTimeout(openCustomize, 80);
             };
@@ -172,12 +217,12 @@
                 patch[key] = b.dataset.v;
                 const p2 = { home: patch };
                 DB.setCfg(p2);
-                App.renderTab();
+                refreshHome();
               };
             });
           });
           const done = $('[data-done]', pb);
-          if (done) done.onclick = () => { UI.closeSheet(); App.renderTab(); };
+          if (done) done.onclick = () => { UI.closeSheet(); refreshHome(); };
           const bgRow = $('[data-bg]', pb);
           if (bgRow) bgRow.onclick = function () { UI.closeSheet(); HomeBg.open(); };
         }

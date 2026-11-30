@@ -810,6 +810,7 @@
         cur.b = snap.b;
         return;
       }
+      if (cur) { cur.a = snap.a; cur.b = snap.b; }
       state.hist = state.hist.slice(0, state.hpos + 1);
       state.hist.push(snap);
       if (state.hist.length > HIST_MAX) state.hist.shift();
@@ -1098,6 +1099,35 @@
         notifyEdit();
         scrollCaretIntoView();
         try { ta.focus() } catch (e) { }
+        return api;
+      },
+      /* 按区间替换文本（不走 setValue）：
+         - 记一次撤销，setValue 会把撤销历史清空，注释/缩进/复制行/全部替换后无法 Ctrl+Z；
+         - 不重置滚动位置，setValue 会跳回文首；
+         - 语义同 setRangeText，替换后由调用方决定新选区。 */
+      replaceRange: function (start, end, text, selStart, selEnd) {
+        var L = ta.value.length;
+        var s = Number(start);
+        var e = Number(end);
+        if (isNaN(s)) s = 0;
+        if (isNaN(e)) e = s;
+        s = Math.max(0, Math.min(s, L));
+        e = Math.max(s, Math.min(e, L));
+        var t = String(text == null ? '' : text);
+        var pos = s + t.length;
+        ta.setRangeText(t, s, e, 'end');
+        var total = ta.value.length;
+        var a = selStart == null ? pos : Number(selStart);
+        if (isNaN(a)) a = pos;
+        a = Math.max(0, Math.min(a, total));
+        var b = selEnd == null ? a : Number(selEnd);
+        if (isNaN(b)) b = a;
+        b = Math.max(a, Math.min(b, total));
+        ta.selectionStart = a;
+        ta.selectionEnd = b;
+        notifyEdit();          // → input 事件：记撤销、节流重绘、onChange
+        scrollCaretIntoView();
+        try { ta.focus() } catch (e2) { }
         return api;
       },
       /* 用一对符号包住选区（没有选区时插到中间） */

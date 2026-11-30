@@ -1,9 +1,69 @@
 /* engine.js — JS 脚本引擎（docs/02 契约的 JS 实现）
    脚本 = 一个站点；形式：{ name, icon, site, group, tabs, home(), parse(url,html), search?(kw), fetch?(url) }
    Java/Python 后端后续接入时，同一 JSON 契约不变（docs/01 §1）。 */
+
+/* engineTimeout — 给任意 Promise 加超时护栏。
+   超时 reject 的 Error 带 code='timeout'（B 统一错误码），并且主动取消底层请求，
+   避免「12 秒到了但 socket 还在跑」和「计时器泄漏」。 */
+function engineTimeout(p, ms, msg, url) {
+  if (!p || typeof p.then !== 'function') return Promise.resolve(p);
+  const limit = Number(ms) > 0 ? Number(ms) : 12000;
+  return new Promise(function (resolve, reject) {
+    let done = false;
+    const timer = setTimeout(function () {
+      if (done) return;
+      done = true;
+      try { if (p && typeof p.cancel === 'function') p.cancel(); } catch (e) { }
+      const err = new Error(msg || '网络请求超时');
+      err.code = 'timeout';
+      if (url) err.url = String(url);
+      reject(err);
+    }, limit);
+    p.then(function (v) {
+      if (done) return;
+      done = true;
+      try { clearTimeout(timer) } catch (e) { }
+      resolve(v);
+    }, function (e) {
+      if (done) return;
+      done = true;
+      try { clearTimeout(timer) } catch (e) { }
+      reject(e);
+    });
+  });
+}
 const Engine = {
   builtin: {},          // id -> source（来自 index.html 的 <script type="text/plain">）
   _mods: {},            // id -> 已编译对象
+
+  /* ---------------- 统一错误对象（B 契约） ----------------
+     run() 失败一律返回 {ok:false, error, code, trace?, status?, url?, ms?}
+     错误码：timeout | dns | tls | http | connect | cancel | script | parse | py | unknown
+     error/trace 保持不变（A 现有页面已在用），code 是新增字段。 */
+  errorCode(e) {
+    if (typeof Net !== 'undefined' && Net && Net.classify) return Net.classify(e);
+    return (e && e.code) || 'unknown';
+  },
+
+  errObj(e, extra) {
+    let out;
+    if (typeof Net !== 'undefined' && Net && Net.errObj) out = Net.errObj(e);
+    else out = { ok: false, error: (e && e.message) || String(e || '未知错误'), code: this.errorCode(e), trace: (e && e.stack) || '' };
+    if (!out.code) out.code = 'unknown';
+    if (extra) {
+      for (const k in extra) {
+        if (extra[k] === undefined || k === 'ok') continue;
+        out[k] = extra[k];
+      }
+    }
+    return out;
+  },
+
+  /* 带 code 的 Error（脚本/规则/解析类错误用，便于上层区分展示） */
+  _tag(e, code) {
+    try { if (e && !e.code && code) e.code = code } catch (x) { }
+    return e;
+  },
 
   init() {
     $$('script[type="text/plain"][data-script]').forEach(el => { this.builtin[el.dataset.script] = el.textContent });
@@ -20,17 +80,17 @@ const Engine = {
   /* 编译：去掉 export default，包进 IIFE，返回脚本对象 */
   compile(src, id) {
     let s = String(src || '').trim();
-    if (!s) throw new Error('脚本为空');
-    s = s.replace(/export\s+default\s+/, 'var __rouDefault = ');
+    if (!s) throw this._tag(new Error('脚本为空'), 'script');
+    s = s.replace(/^\s*export\s+default\s+/m, 'var __rouDefault = ');
     s = s.replace(/^\s*export\s+(?=(?:async\s+)?function|const|let|var|class)/gm, '');
     let obj;
     try {
       s += '\n;if(!__rouDefault)__rouDefault={};if(!__rouDefault.config&&typeof CONFIG!==\'undefined\')__rouDefault.config=CONFIG;return __rouDefault;';
       obj = (new Function('"use strict";\n' + s + '\n'))();
     } catch (e) {
-      throw new Error('脚本语法错误: ' + e.message);
+      throw this._tag(new Error('脚本语法错误: ' + e.message), 'script');
     }
-    if (!obj || typeof obj.parse !== 'function') throw new Error('脚本缺少 parse(url, html)');
+    if (!obj || typeof obj.parse !== 'function') throw this._tag(new Error('脚本缺少 parse(url, html)'), 'script');
     obj.__id = id;
     return obj;
   },
@@ -130,7 +190,7 @@ const Engine = {
         mod = this.compileBundle(site.files, site.entry);
       } else {
         const src = this.source(id);
-        if (!src) throw new Error('脚本不存在: ' + id);
+        if (!src) throw this._tag(new Error('脚本不存在: ' + id), 'script');
         mod = this.compile(src, id);
       }
     }
@@ -145,7 +205,7 @@ const Engine = {
     if (!rule) {
       try { rule = JSON.parse(site.script || '{}') } catch (e) { rule = null }
     }
-    if (!rule || (!rule.list && !rule.detail)) throw new Error('规则为空或格式不对');
+    if (!rule || (!rule.list && !rule.detail)) throw this._tag(new Error('规则为空或格式不对'), 'script');
     const self = this;
     return {
       __id: site.id, __rule: rule, name: rule.name || site.name, site: rule.site || site.site,
@@ -169,7 +229,7 @@ const Engine = {
     };
     let doc;
     try { doc = new DOMParser().parseFromString(String(html || ''), 'text/html') } catch (e) { doc = null }
-    if (!doc) throw new Error('HTML 解析失败');
+    if (!doc) throw this._tag(new Error('HTML 解析失败'), 'parse');
 
     const selAttr = (v, dflt) => {
       const s = String(v || '');
@@ -235,7 +295,7 @@ const Engine = {
         items.push({ title, pic: pick(n, list.pic, 'src', true), desc: pick(n, list.desc, 'Text'), url: href });
       });
     }
-    if (!items.length) throw new Error('规则没匹配到任何条目（检查容器/条目选择器）');
+    if (!items.length) throw this._tag(new Error('规则没匹配到任何条目（检查容器/条目选择器）'), 'parse');
 
     if (isHome) {
       return { type: 'home', heroes: [], cats: [], sections: [{ title: rule.name || '推荐', cards: items, more: '' }] };
@@ -255,27 +315,42 @@ const Engine = {
   },
 
   /* 统一执行入口（对齐 docs/02 §2 dispatch）
-     opts: {html, site}  →  {ok, data} | {ok:false, error, trace}
+     opts: {html, site, timeout, signal}
+       成功 → {ok:true, data, ms, py?, mod?}
+       失败 → {ok:false, error, code, trace?, status?, url?, ms}
+     opts.signal（AbortSignal）：页面切走时中止 GET，返回 code='cancel'，不再空等 12 秒。
+     opts.timeout：毫秒，默认 12000。
      py 站点：优先走 Java 的 Native.pyDispatch（APK 内置 Chaquopy 时才有），否则退回 JS 脚本 */
   async run(id, url, opts = {}) {
     const t0 = Date.now();
     const site = DB.site(id);
+    const timeoutMs = Number(opts.timeout) > 0 ? Number(opts.timeout) : 12000;
+    if (opts.signal && opts.signal.aborted) {
+      return this.errObj({ code: 'cancel', message: '请求已取消（页面已离开）' }, { ms: 0 });
+    }
+    const netOpt = { site: opts.site || id, headers: Net.headersFor(opts.site || id) };
+    if (opts.signal) netOpt.signal = opts.signal;
+    const target = String(url == null ? '' : url);
+    const fetchHtml = async function () {
+      const r = await engineTimeout(Net.request('GET', target, netOpt), timeoutMs, '网络请求超时（' + target + '）', target);
+      Log.info('GET ' + target.slice(0, 90) + ' → ' + r.status + ' ' + ((r.txt || '').length) + 'B ' + (Date.now() - t0) + 'ms');
+      return r;
+    };
     if (site && site.type === 'py') {
       /* Python 站点：源码在 DB（用户在 P-05 编辑）→ 落到 filesDir/py/<id>.py → Native.pyDispatch */
       if (!window.Py || !window.Py.available()) {
-        return { ok: false, error: 'Python 运行时未内置（请安装 with-python 包，或用 build.ps1 -WithPython 出包）', trace: '', ms: Date.now() - t0, py: true };
+        return { ok: false, error: 'Python 运行时未内置（请安装 with-python 包，或用 build.ps1 -WithPython 出包）', code: 'py', trace: '', ms: Date.now() - t0, py: true };
       }
       try {
         if (site.script) {
           const w = await window.Py.put(id, site.script);
-          if (!w.ok) throw new Error('脚本落盘失败：' + (w.err || ''));
+          if (!w || !w.ok) throw this._tag(new Error('脚本落盘失败：' + ((w && w.err) || '')), 'py');
         }
         let html = opts.html;
-        let finalUrl = url;
+        let finalUrl = target;
         if (html == null) {
-          const r = await Net.request('GET', url, { site: opts.site || id, headers: Net.headersFor(opts.site || id) });
-          html = r.txt; finalUrl = r.url || url;
-          Log.info('GET ' + url.slice(0, 90) + ' → ' + r.status + ' ' + (html || '').length + 'B ' + (Date.now() - t0) + 'ms');
+          const r = await fetchHtml();
+          html = r.txt; finalUrl = r.url || target;
         }
         try { window.Py.info(true); } catch (e) { }
         if (site && site.files && window.Py.putFiles) {
@@ -283,28 +358,27 @@ const Engine = {
         }
         try { await window.Py.setConfig(id, (site && site.config) || {}); } catch (e) { }
         const res = await window.Py.dispatch(id, finalUrl, html || '');
-        if (!res.ok) throw new Error(res.err || 'Python 执行失败');
+        if (!res || !res.ok) throw this._tag(new Error((res && res.err) || 'Python 执行失败'), 'py');
         return { ok: true, data: res.data, ms: Date.now() - t0, py: true };
       } catch (e) {
-        Log.err('Python 解析失败 ' + id + ': ' + e.message);
-        return { ok: false, error: e.message, trace: '', ms: Date.now() - t0, py: true };
+        Log.err('Python 解析失败 ' + id + ': ' + ((e && e.message) || e));
+        return this.errObj(e, { ms: Date.now() - t0, py: true });
       }
     }
     try {
       const mod = this.get(id);
       let html = opts.html;
-      let finalUrl = url;
+      let finalUrl = target;
       if (html == null) {
-        const r = await Net.request('GET', url, { site: opts.site || id, headers: Net.headersFor(opts.site || id) });
-        html = r.txt; finalUrl = r.url || url;
-        Log.info('GET ' + url.slice(0, 90) + ' → ' + r.status + ' ' + (html || '').length + 'B ' + (Date.now() - t0) + 'ms');
+        const r = await fetchHtml();
+        html = r.txt; finalUrl = r.url || target;
       }
       window.CFG = (site && site.config) || {};
-      const data = await mod.parse(finalUrl, html, window.CFG);
+      const data = await Promise.resolve(mod.parse(finalUrl, html, window.CFG));
       return { ok: true, data, ms: Date.now() - t0, mod };
     } catch (e) {
-      Log.err('解析失败 ' + (id || '') + ': ' + e.message);
-      return { ok: false, error: e.message, trace: (e && e.stack) || '', ms: Date.now() - t0 };
+      Log.err('解析失败 ' + (id || '') + ': ' + ((e && e.message) || e));
+      return this.errObj(e, { ms: Date.now() - t0 });
     }
   },
 

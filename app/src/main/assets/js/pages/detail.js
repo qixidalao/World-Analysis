@@ -1,5 +1,51 @@
 /* detail.js — P-02 详情（kind: video/audio/image/novel 分发）
-   数据源：Engine.run(site, url) → {type:'detail', detail:{kind,title,pic,desc,play,episodes,tags,series}} */
+   数据源：Engine.run(site, url) → {type:'detail', detail:{kind,title,pic,desc,play,episodes,tags,series}}
+   失败：B 给 {ok:false, error, code, trace?}；页面只展示「简短原因 + 重试」，trace 只写日志。
+   辅助函数用 dt* 前缀，避免和别的页面脚本里的同名全局函数互相覆盖。 */
+const DT_ERR_CODE = {
+  timeout: '网络请求超时，请稍后重试',
+  offline: '网络不可用',
+  connect: '无法连接服务器',
+  cancel: '请求已取消',
+  dns: '域名解析失败，请检查网络或 DNS 设置',
+  tls: '证书校验失败，无法安全连接该站点',
+  http: '服务器返回错误',
+  parse: '页面解析失败，站点结构可能已变动',
+  script: '脚本执行失败',
+  py: 'Python 执行失败',
+  invalid: '站点脚本已失效',
+  storage: '本地存储不可用'
+};
+function dtClipMsg(msg, n) {
+  const s = String(msg == null ? '' : msg).trim();
+  const max = n || 120;
+  return s.length > max ? s.slice(0, max) + '…' : s;
+}
+/* 只取给用户看的一句话：首行 + 限长，绝不带 trace */
+function dtErrReason(res) {
+  const r = res || {};
+  let msg = r.error != null ? r.error : r.err;
+  if (msg && typeof msg === 'object') msg = msg.message || '';
+  const s = String(msg == null ? '' : msg).trim();
+  const i = s.indexOf('\n');
+  msg = (i >= 0 ? s.slice(0, i) : s).trim().replace(/^Error:\s*/i, '');
+  const code = String(r.code || '').toLowerCase();
+  let mapped = '';
+  if (code) {
+    if (DT_ERR_CODE[code]) mapped = DT_ERR_CODE[code];
+    else for (const k in DT_ERR_CODE) if (code.indexOf(k) === 0) { mapped = DT_ERR_CODE[k]; break }
+  }
+  if (!msg) msg = mapped || '未知错误';
+  else if (mapped && !/[\u4e00-\u9fa5]/.test(msg)) msg = mapped;
+  return dtClipMsg(msg) || '未知错误';
+}
+function dtLogErr(where, res) {
+  try {
+    const tr = res && res.trace ? String(res.trace).replace(/\s+/g, ' ').slice(0, 400) : '';
+    Log.err(where + '：' + dtErrReason(res) + (tr ? ' | ' + tr : ''));
+  } catch (e) { }
+}
+
 App.pages['detail'] = function (root, params) {
   const siteId = params.site || App.siteId;
   const url = params.url;
@@ -12,7 +58,7 @@ App.pages['detail'] = function (root, params) {
   body.innerHTML = UI.skeleton('rows');
   root.appendChild(body);
 
-  if (!url) { UI.state(body, 'error', { msg: '缺少详情地址' }); return }
+  if (!url) { body.innerHTML = ''; UI.state(body, 'error', { msg: '缺少详情地址' }); return }
 
   let killed = false;
   const st = App.stacks[App.tab][App.stacks[App.tab].length - 1];
@@ -125,21 +171,29 @@ App.pages['detail'] = function (root, params) {
     const cached = App.cachePageGet(siteId, url);
     if (cached) res = { ok: true, data: cached, cached: true };
     else {
-      res = await Engine.run(siteId, url);
-      if (res && res.ok && res.data) App.cachePagePut(siteId, url, res.data);
+      try {
+        res = await Engine.run(siteId, url);
+        if (res && res.ok && res.data) App.cachePagePut(siteId, url, res.data);
+      } catch (e) {
+        /* Engine.run 自己会兜错；万一它抛了（站点数据损坏等）也要落到错误态，
+           否则详情页会永远停在骨架屏、没有重试入口。 */
+        res = { ok: false, error: (e && e.message) || String(e || ''), trace: (e && e.stack) || '' };
+      }
     }
     if (killed) return;
+    if (!res) res = { ok: false, error: '未知错误' };
     if (!res.ok) {
-      Log.err('详情失败 ' + url + ' ' + res.error);
-      if (navigator.onLine === false) return UI.state(body, 'offline');
-      return UI.state(body, 'error', { msg: res.error, trace: res.trace, retry: load });
+      dtLogErr('详情失败 ' + url, res);
+      if (navigator.onLine === false) { body.innerHTML = ''; return UI.state(body, 'offline'); }
+      /* 只给简短原因 + 重试；trace 不再上屏 */
+      return UI.state(body, 'error', { msg: dtErrReason(res), retry: load });
     }
     const data = res.data || {};
     if (data.type === 'player') {
       return App.go('player', { site: siteId, url: url, play: data.play, title: data.title || '' });
     }
     const d = data.detail || (data.type === 'detail' ? data.detail : data);
-    if (!d) return UI.state(body, 'empty', { msg: '没有解析到内容' });
+    if (!d) { body.innerHTML = ''; return UI.state(body, 'empty', { msg: '没有解析到内容' }); }
     Log.info('详情结果 ' + (d.title || '(无标题)') + ' play=' + (d.play ? 'yes' : 'no') + ' eps=' + ((d.episodes || []).length));
 
     /* 媒体类型分发（docs/09 §1） */
@@ -148,7 +202,14 @@ App.pages['detail'] = function (root, params) {
     if (kind === 'audio') return App.replace('audio', { detail: d, site: siteId });
     if (kind === 'novel' || kind === 'book') return App.replace('book', { detail: d, site: siteId, url: url });
 
-    render(d);
+    try {
+      render(d);
+    } catch (e) {
+      /* 数据形状异常时给错误态，不要停在骨架屏 */
+      dtLogErr('详情渲染失败 ' + url, { error: (e && e.message) || String(e || ''), trace: (e && e.stack) || '' });
+      body.innerHTML = '';
+      UI.state(body, 'error', { msg: '详情渲染失败：' + dtClipMsg((e && e.message) || '未知错误', 80), retry: load });
+    }
   }
 
   load();

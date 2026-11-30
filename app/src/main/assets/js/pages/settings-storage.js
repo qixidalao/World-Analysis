@@ -1,6 +1,40 @@
 (function () {
   var K = window.SettingsKit || {};
 
+  /* 清理只走 DB.clearCache：严格限定 rouparser.cache.*，避免分类规则过宽误删其它键。
+     旧版 data.js（热修复错配）没有 clearCache 时宁可不清理，也不退回宽泛的 K.clearCats。 */
+  function clearCache(cats) {
+    try {
+      if (DB && typeof DB.clearCache === 'function') return DB.clearCache(cats);
+    } catch (e) {
+      try { Log.err('清理缓存失败: ' + (e.message || e)); } catch (x) { }
+    }
+    return { n: 0, freed: 0 };
+  }
+
+  /* 清出空间后立刻重试之前因配额失败的写入（DB 内部按 dirty 队列重放） */
+  function flushPending() {
+    try { if (DB && typeof DB.flush === 'function') DB.flush(); } catch (e) { }
+  }
+
+  function healthText() {
+    try {
+      if (!DB || typeof DB.health !== 'function') return '';
+      var h = DB.health() || {};
+      var dirty = (h.dirty || []).filter(Boolean);
+      var corrupt = (h.corrupt || []).filter(Boolean);
+      if (dirty.length) {
+        return '注意：' + dirty.length + ' 项改动因空间不足尚未写入（' + dirty.slice(0, 4).join('、') +
+          '）；清理缓存后会自动重试，清理前请先导出备份。';
+      }
+      if (corrupt.length) {
+        return '检测到 ' + corrupt.length + ' 项数据异常（' + corrupt.slice(0, 4).join('、') +
+          '），原始值已备份到 rouparser.bak.bad.*，可先导出备份再排查。';
+      }
+    } catch (e) { }
+    return '';
+  }
+
   function renderSettingsStorage(root) {
     var t = K.storageTotals();
     var total = Math.max(1, t.total);
@@ -27,8 +61,10 @@
     body.appendChild(Kit.el('div', 'st-grp', { text: '占用 · ' + K.fmtSize(t.total) + '（' + t.keys + ' 个键）' }));
     body.appendChild(Kit.el('div', 'st-bar', { html: bar }));
     body.appendChild(Kit.el('div', 'st-lg-wrap', { html: legend }));
+    var hNote = healthText();
     body.appendChild(Kit.el('div', 'st-note', {
-      text: '按 localStorage 各键的 UTF-8 字节数估算（WebView 配额约 5 MB）。当前只统计 localStorage；已装包在 files、HLS 分片在 IndexedDB，均不计入这里；“其它”为配置/收藏/历史/进度。'
+      text: '按 localStorage 各键的 UTF-8 字节数估算（WebView 配额约 5 MB）。当前只统计 localStorage；已装包在 files、HLS 分片在 IndexedDB，均不计入这里；“其它”为配置/收藏/历史/进度/备份。' +
+        (hNote ? ' ' + hNote : '')
     }));
 
     body.appendChild(Kit.el('div', 'st-grp', { text: '清理' }));
@@ -36,13 +72,17 @@
     clearWrap.appendChild(Kit.button({
       label: '清理全部缓存', variant: 'danger',
       onClick: function () {
-        var bytes = (t.img || 0) + (t.video || 0) + (t.page || 0);
+        var cs = null;
+        try { cs = (DB && typeof DB.cacheStats === 'function') ? DB.cacheStats() : null; } catch (e) { }
+        var bytes = cs ? cs.total : ((t.img || 0) + (t.video || 0) + (t.page || 0));
         UI.dialog({
           title: '清理全部缓存',
-          msg: '将清理图片 / 视频 / 页面缓存，共可释放 ' + K.fmtSize(bytes) + '；日志与已装模块记录保留。不可恢复。',
+          msg: '将清理图片 / 视频 / 页面缓存，共可释放 ' + K.fmtSize(bytes) +
+            '（只删 rouparser.cache.* 键，不动站点/脚本/草稿/收藏/历史）；日志与已装模块记录保留。不可恢复。',
           okText: '清理', cancelText: '取消', danger: true,
           onOk: function () {
-            var r = K.clearCats(['img', 'video', 'page']);
+            var r = clearCache(['img', 'video', 'page']);
+            flushPending();
             Log.ok('清理全部缓存 ' + r.n + ' 项 · ' + K.fmtSize(r.freed));
             UI.toast('已清缓存');
             App.refresh();
@@ -56,18 +96,20 @@
     subWrap.appendChild(Kit.button({
       label: '清图片', variant: 'ghost',
       onClick: function () {
-        var r = K.clearCats(['img']);
+        var r = clearCache(['img']);
+        flushPending();
+        Log.ok('清理图片缓存 ' + r.n + ' 项 · ' + K.fmtSize(r.freed));
         UI.toast('已清图片');
-        Log.ok('清理图片缓存 ' + K.fmtSize(r.freed));
         App.refresh();
       }
     }));
     subWrap.appendChild(Kit.button({
       label: '清视频', variant: 'ghost',
       onClick: function () {
-        var r = K.clearCats(['video']);
+        var r = clearCache(['video']);
+        flushPending();
+        Log.ok('清理视频缓存 ' + r.n + ' 项 · ' + K.fmtSize(r.freed));
         UI.toast('已清视频');
-        Log.ok('清理视频缓存 ' + K.fmtSize(r.freed));
         App.refresh();
       }
     }));
@@ -89,7 +131,7 @@
     }));
     body.appendChild(subWrap);
     body.appendChild(Kit.el('div', 'st-note', {
-      text: '“清理全部缓存”只清图片 / 视频 / 页面缓存，保留日志与已装模块记录。'
+      text: '“清理全部缓存”只清 rouparser.cache.*（图片 / 视频 / 页面），保留日志、草稿、站点与已装模块记录。'
     }));
 
     body.appendChild(Kit.el('div', 'st-grp', { text: '导出' }));

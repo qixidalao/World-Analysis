@@ -41,7 +41,7 @@ const Log = {
   add(level, msg) {
     const rec = { t: now(), lv: level, msg: String(msg) };
     this.buf.push(rec); if (this.buf.length > 500) this.buf.shift();
-    try { DB.pushLog(rec) } catch (e) { }
+    try { if (DB.cfg().logPersist === true) DB.pushLog(rec) } catch (e) { }
     /* 同步打到 console：真机上 adb logcat 能看到 "CONSOLE" 行，便于联调 */
     try { console.log('[' + level + '] ' + rec.msg) } catch (e) { }
     return rec;
@@ -114,6 +114,7 @@ const App = {
   back() {
     /* 编辑器未保存守卫：返回 true 表示它已经处理（弹确认框） */
     if (typeof window.__editGuard === 'function' && window.__editGuard()) return true;
+    if (typeof window.__pageBack === 'function' && window.__pageBack()) return true;
     const st = this.stacks[this.tab];
     if (!st.length) return false;
     const top = st[st.length - 1];
@@ -848,12 +849,32 @@ const UI = {
       UI._codeOverlay = null;
       if (opt.onClosed) setTimeout(function () { try { opt.onClosed(); } catch (e) { } }, 0);
     }
+    function requestClose() {
+      if (closed) return;
+      /* 查找栏打开时，返回/关闭先只收查找栏：
+         Android 返回键走 __codeOverlayBack → 这里，不能一步关掉整个编辑器，
+         也不能在有未保存内容时先弹确认框（用户只是想退出查找）。
+         A 在 editor-shell.js 暴露 isFinding/closeFind，旧版 shell 没有则跳过。 */
+      if (shell && typeof shell.isFinding === 'function' && shell.isFinding()) {
+        if (typeof shell.closeFind === 'function') { try { shell.closeFind(); } catch (e) { } }
+        return;
+      }
+      if (shell && shell.isDirty && shell.isDirty()) {
+        UI.dialog({
+          title: '未保存的修改', msg: '关闭将丢失当前未保存内容。', danger: true,
+          okText: '放弃并关闭', cancelText: '继续编辑',
+          onOk: function () { close(); }
+        });
+        return;
+      }
+      close();
+    }
     if (wide) {
       const tb = this.topbar({ title: opt.title || '编辑', right: [{ i: '关闭', act: 'close' }] });
       const oldBack = tb.querySelector('[data-back]');
-      if (oldBack) oldBack.onclick = function () { close(); };
+      if (oldBack) oldBack.onclick = function () { requestClose(); };
       const closeBtn = tb.querySelector('[data-act=close]');
-      if (closeBtn) closeBtn.onclick = function () { close(); };
+      if (closeBtn) closeBtn.onclick = function () { requestClose(); };
       ov.appendChild(tb);
     }
     const mount = document.createElement('div');
@@ -865,14 +886,15 @@ const UI = {
       lang: opt.lang || 'js',
       filename: opt.filename || 'index.js',
       draftKey: opt.draftKey,
+      extraActions: opt.extraActions,
       onChange: opt.onChange,
       onAutoSave: opt.onAutoSave,
       onSave: function (v) {
         if (opt.onSave) opt.onSave(v);
       }
     });
-    window.__codeOverlayBack = function () { close(); return true; };
-    UI._codeOverlay = { close: close, editor: shell && shell.editor };
+    window.__codeOverlayBack = function () { requestClose(); return true; };
+    UI._codeOverlay = { close: requestClose, editor: shell && shell.editor };
     return UI._codeOverlay;
   },
 

@@ -226,8 +226,11 @@ function home(html, base) {
   /* 通用布局：脚本自己决定首页长什么样，不依赖浏览页硬编码模板。
      title/text/list/section 都是 UI.blocks 的通用组件。 */
   const blocks = [
+    { type: 'image', url: SITE + '/pwa/icon-192.png', height: 54, fit: 'contain', alt: '菜鸟教程' },
     { type: 'title', text: '菜鸟教程', size: 'xl' },
-    { type: 'text', text: '公开教程 · 点击条目进入阅读', muted: true },
+    { type: 'banner', kicker: 'RUNOOB', title: '公开编程教程', desc: secs.length + ' 个分类 · ' + all.length + ' 篇教程', color: '#63b35a' },
+    { type: 'chips', items: secs.map(function (s) { return s.title; }) },
+    { type: 'text', text: '点击分类目录进入阅读；代码示例可在本地终端运行。', muted: true },
     { type: 'spacer', height: 4 }
   ];
   /* 每个技术分区变成一个 section，里面用 list 逐条展示教程。 */
@@ -315,7 +318,7 @@ function detailOf(url, html, base) {
   return {
     type: 'detail',
     detail: {
-      kind: 'novel',
+      kind: 'doc',
       title: title,
       pic: img ? abs(H(img[1]), base) : '',
       desc: T(body).slice(0, 180),

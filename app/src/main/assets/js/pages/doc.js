@@ -1,0 +1,200 @@
+/* doc.js — 通用文档页：渲染教程 HTML、章节切换、代码块本地运行。 */
+(function () {
+  'use strict';
+
+  function escHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+
+  /* 只保留阅读内容，删除脚本/表单/外框等危险或无关元素。 */
+  function sanitize(html) {
+    const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+    doc.querySelectorAll('script, style, iframe, object, embed, link, meta, base, form, input, button').forEach(function (n) { n.remove(); });
+    doc.querySelectorAll('*').forEach(function (el) {
+      Array.from(el.attributes || []).forEach(function (a) {
+        const n = a.name.toLowerCase();
+        const v = String(a.value || '');
+        if (n.indexOf('on') === 0) el.removeAttribute(a.name);
+        else if ((n === 'href' || n === 'src') && /^\s*javascript:/i.test(v)) el.removeAttribute(a.name);
+      });
+    });
+    return doc.body ? doc.body.innerHTML : '';
+  }
+
+  /* 把正文里的相对图片地址补成站点绝对地址。 */
+  function absolutize(root, site) {
+    const base = String(site || '').replace(/\/+$/, '');
+    root.querySelectorAll('img[src]').forEach(function (img) {
+      const src = img.getAttribute('src') || '';
+      if (src.indexOf('/') === 0) img.src = base + src;
+      else if (!/^https?:/i.test(src) && base) img.src = base + '/' + src.replace(/^\.\//, '');
+    });
+  }
+
+  function langOf(pre) {
+    const code = pre.querySelector('code') || pre;
+    const cls = String((code.className || '') + ' ' + (pre.className || '')).toLowerCase();
+    const text = String(code.textContent || '');
+    if (/python|lang-py|\bpy\b/.test(cls)) return 'python';
+    if (/javascript|lang-js|\bjs\b|jquery/.test(cls)) return 'js';
+    if (/shell|bash|console|terminal/.test(cls)) return 'shell';
+    if (/html|xml/.test(cls)) return 'html';
+    if (/^\s*\$\s+|^\s*(python3?|pip3?)\s+/m.test(text)) return 'shell';
+    if (/^>>>|print\(|def\s+\w+\(|import\s+\w+|from\s+\w+\s+import/.test(text)) return 'python';
+    if (/console\.log|function\s+\w+\(|\bconst\s+|\blet\s+|=>/.test(text)) return 'js';
+    return 'text';
+  }
+
+  function runPython(code) {
+    if (!window.Py || !Py.available || !Py.available()) return Promise.resolve({ ok: false, err: 'Python 运行时未接入（lean 包不支持）' });
+    return Py.execCode(code, [], '').then(function (r) {
+      if (!r || !r.ok) return { ok: false, err: (r && r.err) || '执行失败' };
+      return { ok: true, out: String(r.out || ''), err: String(r.err || '') };
+    }).catch(function (e) { return { ok: false, err: String(e.message || e) }; });
+  }
+
+  function runJs(code) {
+    const logs = [];
+    const fake = { log: function () { logs.push(Array.from(arguments).map(String).join(' ')); }, error: function () { logs.push(Array.from(arguments).map(String).join(' ')); }, warn: function () { logs.push(Array.from(arguments).map(String).join(' ')); } };
+    try {
+      new Function('console', code)(fake);
+      return { ok: true, out: logs.join('\n') };
+    } catch (e) { return { ok: false, err: String(e.message || e) }; }
+  }
+
+  /* 走本地终端执行 shell 命令；临时接管 __termEv 收集输出。 */
+  function runShell(code) {
+    /* 终端里没有 Python 可执行文件；python -V / -c 交给内置 Py，结果一致。 */
+    const first = String(code || '').split(/\r?\n/)[0].trim().replace(/^\$\s*/, '');
+    const pm = first.match(/^python3?\s+(.+)$/);
+    if (pm) {
+      if (/^-V|^--version$/.test(pm[1])) return runPython('import sys; print(sys.version)');
+      const cm = pm[1].match(/^-c\s+([\s\S]+)$/);
+      if (cm) return runPython(cm[1]);
+    }
+    return new Promise(function (resolve) {
+      if (!window.Native || !Native.termRun) return resolve({ ok: false, err: '终端未接入' });
+      const job = 'doc-' + Date.now() + '-' + Math.floor(Math.random() * 9999);
+      const prev = window.__termEv;
+      let out = '', err = '', done = false;
+      const finish = function (r) { if (done) return; done = true; window.__termEv = prev || null; resolve(r); };
+      const handler = function (e) {
+        if (!e || e.j !== job) { if (prev) { try { prev(e); } catch (x) { } } return; }
+        if (e.t === 'o') out += e.d || '';
+        else if (e.t === 'e') err += e.d || '';
+        else if (e.t === 'x') finish({ ok: !e.c, out: out, err: err });
+      };
+      window.__termEv = handler;
+      try {
+        const r = JSON.parse(Native.termRun(job, code, '', '{}', 15000) || '{}');
+        if (!r.ok) finish({ ok: false, err: r.err || '终端拒绝执行' });
+      } catch (e) { finish({ ok: false, err: String(e.message || e) }); }
+      setTimeout(function () { if (!done) { try { Native.termKill && Native.termKill(job); } catch (e) { } finish({ ok: false, err: '执行超时', out: out, err: err }); } }, 16000);
+    });
+  }
+
+  App.pages['doc'] = function (root, params) {
+    const d = (params && (params.detail || params.doc)) || {};
+    const siteId = (params && params.site) || App.siteId;
+    const site = DB.site(siteId) || {};
+    const chapters = Array.isArray(d.chapters) ? d.chapters : [];
+    root.innerHTML = '';
+    const bar = Kit.topbar({ title: d.title || '教程', back: true, right: [{ i: '目录', act: 'toc' }, { i: '复制', act: 'copy' }] });
+    root.appendChild(bar);
+    const body = document.createElement('div');
+    body.className = 'doc-page';
+    root.appendChild(body);
+    const article = document.createElement('div');
+    article.className = 'doc-article';
+    body.appendChild(article);
+    let current = d.content || d.html || '';
+
+    function paint(html) {
+      article.innerHTML = sanitize(html);
+      absolutize(article, site.site);
+      enhance();
+      if (UI.externalLinks) { try { UI.externalLinks(article); } catch (e) { } }
+    }
+
+    function addOutput(btn, out) {
+      let box = btn.parentNode.querySelector('.doc-run-out');
+      if (!box) { box = document.createElement('pre'); box.className = 'doc-run-out'; btn.parentNode.appendChild(box); }
+      box.textContent = out;
+      box.classList.add('on');
+    }
+
+    function enhance() {
+      article.querySelectorAll('pre').forEach(function (pre) {
+        if (pre.parentNode && pre.parentNode.classList && pre.parentNode.classList.contains('doc-code')) return;
+        const code = pre.querySelector('code') || pre;
+        const text = String(code.textContent || '');
+        const lang = langOf(pre);
+        const wrap = document.createElement('div');
+        wrap.className = 'doc-code';
+        pre.parentNode.insertBefore(wrap, pre);
+        wrap.appendChild(pre);
+        const tools = document.createElement('div');
+        tools.className = 'doc-code-bar';
+        tools.innerHTML = '<span class="doc-lang">' + escHtml(lang.toUpperCase()) + '</span><button type="button" class="doc-cp">复制</button>' + (lang !== 'text' ? '<button type="button" class="doc-run">▶ 运行</button>' : '');
+        wrap.insertBefore(tools, pre);
+        const cp = tools.querySelector('.doc-cp');
+        if (cp) cp.onclick = function () { UI.copyText(text, '已复制代码'); };
+        const btn = tools.querySelector('.doc-run');
+        if (btn) btn.onclick = function () {
+          btn.disabled = true; btn.textContent = '运行中…';
+          let p;
+          if (lang === 'python') p = runPython(text);
+          else if (lang === 'js') p = Promise.resolve(runJs(text));
+          else if (lang === 'shell') p = runShell(text);
+          else { UI.toast(lang === 'html' ? 'HTML 示例请在浏览器预览' : '该语言暂不支持本地运行'); btn.disabled = false; btn.textContent = '▶ 运行'; return; }
+          Promise.resolve(p).then(function (r) {
+            btn.disabled = false; btn.textContent = '▶ 运行';
+            if (!r || !r.ok) return addOutput(btn, '运行失败：' + ((r && r.err) || '未知错误'));
+            addOutput(btn, (r.out || '(无输出)') + (r.err ? '\n[stderr]\n' + r.err : ''));
+          });
+        };
+      });
+    }
+
+    async function openChapter(url) {
+      if (!url) return;
+      article.innerHTML = '<div class="doc-loading">加载章节…</div>';
+      try {
+        const r = await Net.request('GET', url, { site: siteId, headers: Net.headersFor(siteId) });
+        if (!r || !r.ok) throw new Error((r && r.err) || '请求失败');
+        const mod = Engine.get(siteId);
+        let html = '';
+        if (mod && typeof mod.parse_chapter === 'function') {
+          const x = await mod.parse_chapter(url, r.txt || '');
+          html = typeof x === 'string' ? x : ((x && (x.content || x.html || x.text)) || '');
+        }
+        if (!html) html = (String(r.txt || '').match(/<div[^>]+class="[^"]*article-intro[^"]*"[^>]*>([\s\S]*?)<\/div>/i) || [])[1] || r.txt || '';
+        current = html;
+        paint(html);
+        const t = article.querySelector('h1');
+        if (t) bar.querySelector('.tt').textContent = t.textContent.trim();
+      } catch (e) { article.innerHTML = '<div class="doc-loading">章节加载失败：' + escHtml(e.message || e) + '</div>'; }
+    }
+
+    bar.querySelector('[data-act=toc]').onclick = function () {
+      if (!chapters.length) return UI.toast('没有目录');
+      UI.sheet('<div class="d1-sheet-h">目录 · ' + escHtml(d.title || '教程') + '</div><div class="rows">' + chapters.map(function (c, i) { return '<div class="row tap" data-doc-ch="' + i + '"><div class="t"><div class="nm">' + escHtml(c.title || ('第' + (i + 1) + '节')) + '</div></div><div class="arw">›</div></div>'; }).join('') + '</div>', {
+        onOpen: function (pb) {
+          $$('[data-doc-ch]', pb).forEach(function (row) {
+            row.onclick = function () { UI.closeSheet(); openChapter(chapters[+row.dataset.docCh] && chapters[+row.dataset.docCh].url); };
+          });
+        }
+      });
+    };
+    bar.querySelector('[data-act=copy]').onclick = function () { UI.copyText(article.innerText, '已复制正文'); };
+    article.addEventListener('click', function (e) {
+      const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (!a) return;
+      const href = a.getAttribute('href') || '';
+      if (!href || href.charAt(0) === '#') return;
+      e.preventDefault();
+      const abs = /^https?:/i.test(href) ? href : (href.charAt(0) === '/' ? (site.site || '') + href : (site.site || '') + '/' + href.replace(/^\.\//, ''));
+      if (chapters.some(function (c) { return c.url === abs })) openChapter(abs);
+      else App.go('detail', { url: abs, site: siteId });
+    });
+    paint(current);
+  };
+})();

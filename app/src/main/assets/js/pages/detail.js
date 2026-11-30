@@ -198,6 +198,7 @@ App.pages['detail'] = function (root, params) {
 
     /* 媒体类型分发（docs/09 §1） */
     const kind = d.kind || 'video';
+    if (kind === 'doc' || kind === 'document') return App.replace('doc', { detail: d, site: siteId, url: url });
     if (kind === 'image' || kind === 'images') return App.replace('images', { detail: d, site: siteId });
     if (kind === 'audio') return App.replace('audio', { detail: d, site: siteId });
     if (kind === 'novel' || kind === 'book') return App.replace('book', { detail: d, site: siteId, url: url });

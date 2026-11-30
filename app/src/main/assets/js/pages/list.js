@@ -212,16 +212,9 @@
       }
     }
     function renderReady() {
-      if (docsMode) {
-        body.innerHTML = '<div class="docs-head"><b>' + esc(title) + '</b><span>共 ' + cards.length + ' 条教程</span></div>' +
-          '<div class="doc-list">' + cards.map(function (c) {
-            return '<div class="doc-row" data-u="' + esc(c.url) + '"><div class="doc-ico">📘</div>' +
-              '<div class="doc-t"><b>' + esc(c.title || '未命名教程') + '</b>' +
-              (c.desc ? '<span>' + esc(c.desc) + '</span>' : '') + '</div><div class="doc-arrow">›</div></div>';
-          }).join('') + '</div><div class="p1-foot" id="listFoot"></div>';
-        $$('.doc-row[data-u]', body).forEach(function (el) {
-          el.onclick = function () { App.go('detail', { url: el.dataset.u, site: siteId }); };
-        });
+      if (blocksMode) {
+        body.innerHTML = '<div class="cb-wrap">' + UI.blocks(blocksList) + '</div><div class="p1-foot" id="listFoot"></div>';
+        UI.bindBlocks(body, { open: function (u) { if (u) App.go('detail', { url: u, site: siteId }); } });
       } else {
         body.innerHTML = '<div class="pad">' +
           '<div class="p1-meta"><b>' + esc(title) + '</b><span>·</span><span>' + cards.length + ' 个结果</span></div>' +
@@ -275,7 +268,7 @@
       if (!res || !res.ok) return renderFail(res);
 
       const d = res.data || {};
-      if (d.layout === 'docs' || (DB.site(siteId) && DB.site(siteId).ui === 'docs')) docsMode = true;
+      if (Array.isArray(d.blocks) && d.blocks.length) { blocksMode = true; blocksList = d.blocks; }
       if (!params.title && d.title) setTitle(d.title);
       if (!Array.isArray(d.cards)) {
         body.innerHTML = '';
@@ -291,6 +284,7 @@
       if (!cards.length) return renderEmpty();
 
       renderReady();
+      if (blocksMode) { ended = true; renderFoot('end'); return; }
       attachScroll(inst);
       maybeFill();                       // 首屏太短时补一页，否则用户没得滚
     }

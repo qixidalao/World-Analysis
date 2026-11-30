@@ -526,21 +526,3 @@ body.code-editor-open #toast{z-index:1500}
 .fs-perm button{border:0;border-radius:9px;background:var(--accent);color:#fff;font:600 12px var(--sans);padding:7px 12px;flex:0 0 auto}
 
 .fs-detail{font:12px/1.8 var(--mono);color:var(--txt2);word-break:break-all;max-height:52vh;overflow:auto}
-
-/* ---------- 文档/教程站点布局 ---------- */
-.docs-head{padding:14px var(--pad) 6px;display:flex;flex-direction:column;gap:4px}
-.docs-head b{font-size:22px;letter-spacing:-.3px;color:var(--txt)}
-.docs-head span{font-size:12px;color:var(--txt3)}
-.docs-sec{margin-top:8px}
-.docs-sec .sec-h{display:flex;align-items:center;justify-content:space-between;padding:10px var(--pad) 6px}
-.docs-sec .sec-h h3{font-size:15px;color:var(--txt);margin:0}
-.docs-count{font:11px var(--mono);color:var(--txt3)}
-.doc-list{margin:0 var(--pad);border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface)}
-.doc-row{display:flex;align-items:center;gap:10px;padding:11px 12px;border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent);min-height:58px}
-.doc-row:last-child{border-bottom:0}
-.doc-row:active{background:var(--surface2)}
-.doc-ico{width:34px;height:34px;flex:0 0 auto;border-radius:9px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--accent) 14%,var(--surface2));font-size:17px}
-.doc-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
-.doc-t b{font-size:13px;line-height:1.35;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.doc-t span{font-size:11px;line-height:1.45;color:var(--txt3);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.doc-arrow{color:var(--txt3);font-size:20px;flex:0 0 auto}

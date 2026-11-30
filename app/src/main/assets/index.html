@@ -263,8 +263,28 @@ function home(html, base) {
   secs.forEach(function (s) { s.cards.forEach(function (c) { all.push(c) }); });
   /* 取前 6 个作为轮播/推荐卡片。 */
   const heroes = all.slice(0, 6);
-  /* 返回源界要求的 home 结构。 */
-  return { type: 'home', layout: 'docs', heroes: heroes, cats: [], sections: secs };
+  /* 通用布局：脚本自己决定首页长什么样，不依赖浏览页硬编码模板。
+     title/text/list/section 都是 UI.blocks 的通用组件。 */
+  const blocks = [
+    { type: 'title', text: '菜鸟教程', size: 'xl' },
+    { type: 'text', text: '公开教程 · 点击条目进入阅读', muted: true },
+    { type: 'spacer', height: 4 }
+  ];
+  /* 每个技术分区变成一个 section，里面用 list 逐条展示教程。 */
+  secs.forEach(function (sec) {
+    blocks.push({
+      type: 'section',
+      title: sec.title,
+      items: [{
+        type: 'list',
+        items: sec.cards.map(function (c) {
+          return { title: c.title, desc: c.desc, url: c.url };
+        })
+      }]
+    });
+  });
+  /* 返回 home；blocks 优先，sections 仅作为其他客户端的兼容字段。 */
+  return { type: 'home', heroes: heroes, cats: [], sections: secs, blocks: blocks };
 }
 
 /* 解析列表页/搜索结果：把页面里的教程链接整理成卡片。 */
@@ -305,8 +325,14 @@ function listPage(html, base) {
     /* 使用通用结果。 */
     list = out;
   }
-  /* 返回 list 结构。 */
-  return { type: 'list', layout: 'docs', title: '搜索结果', cards: list };
+  /* 返回 list 结构；blocks 让列表页也能使用通用文档布局。 */
+  return {
+    type: 'list', title: '搜索结果', cards: list,
+    blocks: [
+      { type: 'title', text: '搜索 / 列表', size: 'lg' },
+      { type: 'list', items: list.map(function (c) { return { title: c.title, desc: c.desc, url: c.url }; }) }
+    ]
+  };
 }
 
 /* 解析详情：菜鸟教程是“教程书”结构，因此返回 kind=novel。 */
@@ -348,7 +374,6 @@ export default {
   icon: '📘',                      // 站点图标
   site: SITE,                      // 站点根地址
   group: '学习',                   // 站点分组
-  ui: 'docs',                      // 文档/教程布局，不套视频卡片
 
   /* 首页地址；源界打开站点时先请求这里。 */
   home() { return SITE + '/'; },

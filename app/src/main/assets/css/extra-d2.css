@@ -557,3 +557,18 @@ body.code-editor-open #toast{z-index:1500}
 .doc-run-out{display:none;margin:0;padding:10px 12px;border-top:1px solid var(--line);background:#05080a;font:12px/1.6 var(--mono);color:#9fe6b0;white-space:pre-wrap}
 .doc-run-out.on{display:block}
 .doc-loading{padding:30px 0;color:var(--txt3);font-size:12px}
+
+.doc-error{padding:28px 16px;border:1px solid color-mix(in srgb,var(--err) 35%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--err) 8%,var(--surface));margin:14px 0;text-align:center}
+.doc-error b{display:block;font-size:14px;color:var(--err);margin-bottom:6px}
+.doc-error p{font-size:12px;color:var(--txt2);line-height:1.6;word-break:break-all;margin:0 0 12px}
+.doc-error-acts{display:flex;justify-content:center;gap:8px}
+.doc-error-acts .btn{min-height:34px;height:34px;padding:0 14px;font-size:12px}
+
+/* 全局触摸按压反馈 */
+button,.btn,.row,.tile,.card,.tb,.seg b,.channels b,.doc-row,.cb-li,.hrow,.swipe-item,.pl-btn,.pli,.doc-run,.doc-cp,.cb-banner[data-cb-url],.cb-link[data-cb-url]{
+  transition:transform .08s ease, filter .08s ease, background .12s ease;
+}
+button:active,.btn:active,.row:active,.tile:active,.card:active,.tb:active,.seg b:active,.channels b:active,.doc-row:active,.cb-li:active,.hrow:active,.swipe-item:active,.pl-btn:active,.pli:active,.doc-run:active,.doc-cp:active,.cb-banner:active,.cb-link:active{
+  transform:scale(.975);
+  filter:brightness(1.15);
+}

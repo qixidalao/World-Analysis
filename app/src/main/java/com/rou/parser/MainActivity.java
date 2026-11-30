@@ -12,6 +12,7 @@ import android.content.res.Configuration;
 import android.app.PictureInPictureParams;
 import android.util.Rational;
 import android.view.View;
+import android.view.HapticFeedbackConstants;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.net.Uri;
@@ -491,6 +492,23 @@ public class MainActivity extends Activity {
         super.onPictureInPictureModeChanged(in, cfg);
         pipRequested = in;
         notifyPip(in);
+    }
+
+    /** 原生触摸反馈：0轻/1选择/2成功/3错误/4长按。 */
+    void haptic(final int kind) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                try {
+                    int h = HapticFeedbackConstants.VIRTUAL_KEY;
+                    if (kind == 1) h = HapticFeedbackConstants.KEYBOARD_TAP;
+                    else if (kind == 2) h = HapticFeedbackConstants.CONFIRM;
+                    else if (kind == 3) h = HapticFeedbackConstants.REJECT;
+                    else if (kind == 4) h = HapticFeedbackConstants.LONG_PRESS;
+                    View v = getWindow().getDecorView();
+                    v.performHapticFeedback(h, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                } catch (Throwable e) { Log.d(TAG, "haptic: " + e); }
+            }
+        });
     }
 
     /** 文件系统存储权限状态。 */

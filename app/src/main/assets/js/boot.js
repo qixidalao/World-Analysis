@@ -130,3 +130,30 @@
 
 /* 默认退出应用清日志；永久保留时不动。 */
 try { window.addEventListener('pagehide', function () { try { if (DB.cfg().logPersist !== true) DB.clearLogs() } catch (e) { } }); } catch (e) { }
+
+
+/* 全局触摸反馈：所有可点击控件都有轻反馈；长按有长反馈。 */
+try {
+  var __hapticSel = 'button,.btn,.row,.tile,.card,.tb,.seg b,.channels b,.doc-row,.cb-li,.hrow,.swipe-item,.pl-btn,.pli,a[href],[role="button"]';
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest('input,textarea,select')) return;
+    var hit = t.closest(__hapticSel);
+    if (!hit || hit.disabled) return;
+    var k = hit.getAttribute('data-haptic') || 'light';
+    if (UI.haptic) UI.haptic(k);
+  }, true);
+  var __ht = 0;
+  document.addEventListener('pointerdown', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var hit = t.closest(__hapticSel);
+    if (!hit || hit.disabled) return;
+    clearTimeout(__ht);
+    __ht = setTimeout(function () { if (UI.haptic) UI.haptic('long'); }, 520);
+  }, { passive: true, capture: true });
+  ['pointerup', 'pointercancel', 'pointermove'].forEach(function (ev) {
+    document.addEventListener(ev, function () { clearTimeout(__ht); }, { passive: true, capture: true });
+  });
+} catch (e) { }

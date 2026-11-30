@@ -106,6 +106,8 @@
     article.className = 'doc-article';
     body.appendChild(article);
     let current = d.content || d.html || '';
+    let lastGood = current;
+    let reqSeq = 0;
 
     function paint(html) {
       article.innerHTML = sanitize(html);
@@ -154,12 +156,26 @@
       });
     }
 
+    function showDocError(msg, url) {
+      const safe = escHtml(msg || '请求失败');
+      article.innerHTML = '<div class="doc-error"><b>章节加载失败</b><p>' + safe + '</p>' +
+        '<div class="doc-error-acts"><button type="button" class="btn ghost" data-doc-back>返回上一节</button>' +
+        '<button type="button" class="btn pri" data-doc-retry>重试</button></div></div>';
+      const back = article.querySelector('[data-doc-back]');
+      if (back) back.onclick = function () { paint(lastGood || current || ''); };
+      const retry = article.querySelector('[data-doc-retry]');
+      if (retry) retry.onclick = function () { openChapter(url); };
+    }
+
     async function openChapter(url) {
-      if (!url) return;
+      if (!url) { showDocError('章节没有地址', ''); return; }
+      const my = ++reqSeq;
+      const prev = article.innerHTML;
       article.innerHTML = '<div class="doc-loading">加载章节…</div>';
       try {
         const r = await Net.request('GET', url, { site: siteId, headers: Net.headersFor(siteId) });
-        if (!r || !r.ok) throw new Error((r && r.err) || '请求失败');
+        if (my !== reqSeq) return;
+        if (!r || !r.ok) throw new Error((r && (r.err || r.error)) || '请求失败');
         const mod = Engine.get(siteId);
         let html = '';
         if (mod && typeof mod.parse_chapter === 'function') {
@@ -167,11 +183,18 @@
           html = typeof x === 'string' ? x : ((x && (x.content || x.html || x.text)) || '');
         }
         if (!html) html = (String(r.txt || '').match(/<div[^>]+class="[^"]*article-intro[^"]*"[^>]*>([\s\S]*?)<\/div>/i) || [])[1] || r.txt || '';
+        if (my !== reqSeq) return;
+        if (!String(html || '').trim()) throw new Error('没有解析到正文');
         current = html;
         paint(html);
         const t = article.querySelector('h1');
         if (t) bar.querySelector('.tt').textContent = t.textContent.trim();
-      } catch (e) { article.innerHTML = '<div class="doc-loading">章节加载失败：' + escHtml(e.message || e) + '</div>'; }
+      } catch (e) {
+        if (my !== reqSeq) return;
+        /* 失败必须退出 loading 状态，并提供重试/返回；不要让页面停在“加载章节…”。 */
+        article.innerHTML = prev;
+        showDocError(e.message || e, url);
+      }
     }
 
     bar.querySelector('[data-act=toc]').onclick = function () {
@@ -195,6 +218,7 @@
       if (chapters.some(function (c) { return c.url === abs })) openChapter(abs);
       else App.go('detail', { url: abs, site: siteId });
     });
-    paint(current);
+    if (String(current || '').trim()) paint(current);
+    else showDocError('没有解析到正文', '');
   };
 })();

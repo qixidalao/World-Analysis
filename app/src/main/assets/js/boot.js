@@ -30,7 +30,11 @@
   /* 内置“菜鸟教程”学习示例站点；parser 源码在 index.html 的 text/plain 区块。 */
   (function seedRunoob() {
     try {
-      if (DB.site('runoob')) return;
+      const existed = DB.site('runoob');
+      if (existed) {
+        if (existed.ui !== 'docs') { existed.ui = 'docs'; DB.saveSite(existed); }
+        return;
+      }
       DB.saveSite({
         id: 'runoob', name: '菜鸟教程', icon: '📘', site: 'https://www.runoob.com',
         group: '学习', type: 'js', ui: 'docs', enabled: true, script: '', scriptVer: 1,

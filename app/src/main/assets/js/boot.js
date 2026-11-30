@@ -33,7 +33,7 @@
       if (DB.site('runoob')) return;
       DB.saveSite({
         id: 'runoob', name: '菜鸟教程', icon: '📘', site: 'https://www.runoob.com',
-        group: '学习', type: 'js', enabled: true, script: '', scriptVer: 1,
+        group: '学习', type: 'js', ui: 'docs', enabled: true, script: '', scriptVer: 1,
         referer: 'https://www.runoob.com/'
       });
       try { Log.info('已加入菜鸟教程示例站点'); } catch (e) { }

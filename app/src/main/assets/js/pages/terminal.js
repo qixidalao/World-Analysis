@@ -825,6 +825,11 @@ App.pages['terminal'] = function (root, params, st) {
     enterMode('py');
   }
 
+  function readCap() {
+    var n = Number(S.termInfo && S.termInfo.maxRead);
+    return isFinite(n) && n > 0 ? Math.min(n, 4 * 1024 * 1024) : 512 * 1024;
+  }
+
   function jsCmd(words) {
     if (words[1] === '-e') {
       var code = words.slice(2).join(' ');
@@ -832,9 +837,10 @@ App.pages['terminal'] = function (root, params, st) {
       return runJS(code);
     }
     if (words[1]) {
-      var r = callJSON('termRead', [words[1], S.cwd, 512 * 1024]);
+      var r = callJSON('termRead', [words[1], S.cwd, readCap()]);
       if (!r || !r.ok) { add('err', '读取失败：' + ((r && r.err) || '未知')); return; }
-      add('dimx', '运行 ' + r.abs + '（' + r.size + ' B' + (r.truncated ? '，已截断' : '') + '）');
+      if (r.truncated) { add('err', '文件超过单次读取上限（' + r.read + '/' + r.size + ' B），已拒绝运行截断代码'); return; }
+      add('dimx', '运行 ' + r.abs + '（' + r.size + ' B）');
       return runJS(r.text);
     }
     enterMode('js');
@@ -1851,8 +1857,9 @@ App.pages['terminal'] = function (root, params, st) {
       if (!pyReady()) add('err', PY_MSG);
       else pyRunFile(it.p, []);
     } else if (ext === 'js') {
-      var rr = callJSON('termRead', [it.p, S.cwd, 512 * 1024]);
-      if (rr && rr.ok) runJS(rr.text);
+      var rr = callJSON('termRead', [it.p, S.cwd, readCap()]);
+      if (rr && rr.ok && !rr.truncated) runJS(rr.text);
+      else if (rr && rr.ok) add('err', 'JS 文件超过单次读取上限，已拒绝运行截断代码');
       else add('err', '读取失败：' + ((rr && rr.err) || '未知'));
     } else {
       runShell('sh ' + shellQuotePath(it.p));
@@ -1865,7 +1872,7 @@ App.pages['terminal'] = function (root, params, st) {
   }
 
   function previewFile(it) {
-    var r = callJSON('termRead', [it.p, S.cwd, 256 * 1024]);
+    var r = callJSON('termRead', [it.p, S.cwd, Math.min(256 * 1024, readCap())]);
     if (!r || !r.ok) { UI.toast('读取失败：' + ((r && r.err) || '未知')); return; }
     if (String(r.text).indexOf('\u0000') >= 0) {
       UI.toast('二进制文件（' + fmtSize(it.size || 0) + '），不做文本预览');
@@ -1877,8 +1884,9 @@ App.pages['terminal'] = function (root, params, st) {
   }
 
   function editFile(it) {
-    var r = callJSON('termRead', [it.p, S.cwd, 512 * 1024]);
+    var r = callJSON('termRead', [it.p, S.cwd, readCap()]);
     if (!r || !r.ok) { UI.toast('读取失败：' + ((r && r.err) || '未知')); return; }
+    if (r.truncated) { UI.toast('文件超过单次编辑上限，已拒绝打开：' + r.read + '/' + r.size + ' B'); return; }
     if (String(r.text).indexOf('\u0000') >= 0) { UI.toast('二进制文件不能编辑'); return; }
     UI.sheet('<div class="st-grp">编辑 ' + esc(it.n) + '</div>' +
       '<textarea class="tm-edit" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>' +

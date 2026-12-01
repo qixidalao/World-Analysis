@@ -59,6 +59,15 @@
     el.onclick = () => App.setTab(el.dataset.tab);
   });
 
+  /* 旧 UI.switchRow 只有小开关可点；整行点击等价于点开关。 */
+  document.addEventListener('click', function (e) {
+    const row = e.target && e.target.closest ? e.target.closest('.row[data-swrow]') : null;
+    if (!row) return;
+    const sw = row.querySelector('.switch');
+    if (!sw || sw.contains(e.target)) return;
+    sw.click();
+  });
+
   window.__backRoot = function () {
     if (App.tab !== 'home') { App.setTab('home'); return true; }
     return false;

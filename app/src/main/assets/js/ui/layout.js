@@ -24,12 +24,19 @@
       o = o || {};
       const r = Layout.row({ title: o.title, desc: o.desc });
       const sw = el('div', 'switch' + (o.on ? ' on' : ''));
+      sw.setAttribute('role', 'switch');
+      sw.setAttribute('aria-checked', o.on ? 'true' : 'false');
       sw.appendChild(el('i'));
-      sw.addEventListener('click', () => {
+      const toggle = () => {
         const on = !sw.classList.contains('on');
         sw.classList.toggle('on', on);
+        sw.setAttribute('aria-checked', on ? 'true' : 'false');
         if (o.onChange) o.onChange(on);
-      });
+      };
+      /* 整行可点，符合设置页习惯；点开关本身只触发一次。 */
+      r.classList.add('tap');
+      r.addEventListener('click', toggle);
+      sw.addEventListener('click', e => { e.stopPropagation(); toggle(); });
       r.appendChild(sw);
       return r;
     },

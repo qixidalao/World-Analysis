@@ -27,7 +27,7 @@
 <body>
 <header>
   <h1>源界 · SourceVerse 架构思维导图</h1>
-  <div class="sub">1.10.42 / 98 · 节点 / 交叉点 / 信息镜像 · 包名保持 com.rou.parser</div>
+  <div class="sub">1.10.86 / 142 · 最后同步 2026-12-01 · 包名保持 com.rou.parser</div>
   <nav>
     <a href="./">文档首页</a>
     <a href="MINDMAP.md">Markdown 版本</a>
@@ -39,26 +39,36 @@
   <div class="card">
     <pre class="mermaid">
 flowchart TB
-  L["Launcher<br/>Manifest / strings"] --> A["MainActivity"]
+  L["Launcher<br/>Manifest / strings"] --> A["MainActivity<br/>WebView / PiP / Back"]
   A --> W["WebView<br/>index.html"]
-  W --> C["core.js<br/>App / UI / 路由"]
-  C --> R["Tabs<br/>home / browse / fav / mine"]
-  C --> P["Pages<br/>settings / scripts / editor<br/>modules / terminal / packdocs"]
+  W --> UI["UI 层<br/>core.js / ui/* / component-lib"]
+  UI --> C["App 路由<br/>Tab + 页面栈 + 返回守卫"]
+  C --> R["Tab 页<br/>home / browse / fav / mine"]
+  C --> P["功能页<br/>doc / files / settings / scripts / editor / modules / terminal"]
   C --> DB["DB<br/>localStorage"]
   C --> H["HLS Cache<br/>IndexedDB"]
-  C --> F["filesDir<br/>py / pkg"]
+  P --> F["文件层<br/>私有目录 / 共享存储 / zip"]
   W --> B["Native<br/>JsBridge"]
   B --> N["NetClient<br/>OkHttp / DoH / 代理"]
-  B --> T["TermBridge<br/>shell / py / js"]
+  B --> T["TermBridge<br/>shell / 文件 / MIME"]
   B --> PI["PipBridge<br/>wheel / ABI"]
   B --> PY["Python<br/>engine.py"]
   B --> HF["HotFix<br/>验签 / 灰度 / 回滚"]
   B --> UP["Update<br/>cloud / GitHub"]
+  API["外部 API<br/>rou-mcp CDP / HTTP / MCP"] --> B
+  API --> UI
+  SEC["安全门<br/>release intent / WebView 调试 / 备份"] --> A
+  SEC --> B
+  QA["QA<br/>smoke / auto-verify / audit"] --> API
+  QA --> REL["发布<br/>GitHub Release / cloud"]
   UP --> L
   N --> DB
   PI --> F
   T --> F
   HF --> W
+  DOC["文档<br/>README / docs / Pages"] --> P
+  REL --> UP
+  REL --> DOC
     </pre>
     <div class="note">图是数据流，不是目录树；同一节点可能同时属于 UI、数据和原生桥。</div>
   </div>
@@ -66,15 +76,21 @@ flowchart TB
   <div class="card">
     <h2>前后端交叉点</h2>
     <table>
-      <tr><th>交叉点</th><th>前端</th><th>原生/后端</th><th>契约</th></tr>
-      <tr><td>网络</td><td><code>Net.request</code></td><td><code>JsBridge.req → NetClient</code></td><td>id/method/url/headers；事件回推</td></tr>
-      <tr><td>解析</td><td><code>Engine.run</code></td><td>JS / Python / 规则</td><td>home / list / detail / player</td></tr>
-      <tr><td>Python</td><td><code>pyr.js</code></td><td><code>engine.py</code></td><td>同步 JSON、CFG 注入</td></tr>
-      <tr><td>终端</td><td><code>terminal.js</code></td><td><code>TermBridge</code></td><td>termRun/read/write</td></tr>
-      <tr><td>模块</td><td><code>modules.js</code></td><td><code>PipBridge</code></td><td>wheel / 依赖 / load</td></tr>
-      <tr><td>热修复</td><td><code>boot.js</code></td><td><code>HotFix</code></td><td>version/css/js/sig/rollout</td></tr>
-      <tr><td>更新</td><td>关于页</td><td><code>updateApk</code></td><td>versionName/Code/url</td></tr>
-      <tr><td>文档</td><td><code>packdocs</code></td><td>raw GitHub / Pages</td><td>Markdown</td></tr>
+      <tr><th>交叉点</th><th>前端</th><th>原生/后端</th><th>契约</th><th>检查</th></tr>
+      <tr><td>网络</td><td><code>Net.request</code></td><td><code>JsBridge.req → NetClient</code></td><td>id/method/url/headers；事件回推</td><td>代理/DoH/超时</td></tr>
+      <tr><td>解析</td><td><code>Engine.run</code></td><td>JS / Python / 规则</td><td>home / list / detail / player</td><td>字段缺失/异常栈</td></tr>
+      <tr><td>Python</td><td><code>pyr.js</code></td><td><code>engine.py</code></td><td>同步 JSON、CFG 注入</td><td>ABI/解释器</td></tr>
+      <tr><td>终端</td><td><code>terminal.js</code></td><td><code>TermBridge</code></td><td>termRun/read/write</td><td>截断/退出码</td></tr>
+      <tr><td>文件</td><td><code>file-explorer.js</code></td><td><code>TermBridge</code> / <code>ApkFileProvider</code></td><td>copy/move/read/write/mime；冲突策略；truncated</td><td>路径/编码/zip/MIME</td></tr>
+      <tr><td>组件</td><td><code>UI.C</code> / <code>Kit</code></td><td>DOM/CSS</td><td>style / cssId / className / id</td><td>套壳/样式残留/id</td></tr>
+      <tr><td>文档</td><td><code>doc.js</code></td><td>本地 HTML/CSS/图片</td><td>sanitize、代码卡、TOC</td><td>xlink/on*/style</td></tr>
+      <tr><td>模块</td><td><code>modules.js</code></td><td><code>PipBridge</code></td><td>wheel / 依赖 / load</td><td>来源/哈希/ABI</td></tr>
+      <tr><td>热修复</td><td><code>boot.js</code></td><td><code>HotFix</code></td><td>version/css/js/sig/rollout</td><td>公钥/回滚</td></tr>
+      <tr><td>更新</td><td>关于页</td><td><code>updateApk</code></td><td>versionName/Code/url</td><td>ABI/签名</td></tr>
+      <tr><td>外部 API</td><td><code>tools/rou-mcp</code></td><td>CDP 9222 + HTTP/MCP</td><td>14 路由/工具；token；term opt-in</td><td>设置页 CDP 开关</td></tr>
+      <tr><td>安全</td><td>设置页</td><td><code>Native.webDebug</code></td><td>release 默认关；debug 自动开</td><td>不暴露公网</td></tr>
+      <tr><td>PiP/返回</td><td>Core / boot</td><td><code>MainActivity</code></td><td>__back / __backRoot / __depth / __pipChanged</td><td>异步竞态</td></tr>
+      <tr><td>文档</td><td><code>packdocs</code></td><td>raw GitHub / Pages</td><td>Markdown</td><td>在线失败提示</td></tr>
     </table>
   </div>
 
@@ -84,8 +100,12 @@ flowchart TB
       <tr><th>字段</th><th>主源</th><th>必须同步到</th></tr>
       <tr><td>版本</td><td>AndroidManifest</td><td>build.gradle / core.js / README / docs/index / docs/RELEASE / releases README / cloud version.json / GitHub tag</td></tr>
       <tr><td>品牌</td><td>strings.xml</td><td>index.html / boot.js / pages / README / docs / Pages</td></tr>
-      <tr><td>APK</td><td>构建产物</td><td>GitHub Release assets / cloud URL / docs</td></tr>
-      <tr><td>SHA-256</td><td>本地 APK</td><td>releases/README / docs/RELEASE</td></tr>
+      <tr><td>APK</td><td>构建产物</td><td>GitHub Release assets / cloud URL / docs / SHA256SUMS</td></tr>
+      <tr><td>SHA-256</td><td>本地 APK</td><td>releases/README / docs/RELEASE / 交付目录</td></tr>
+      <tr><td>组件接口</td><td>component-lib.js</td><td>docs/COMPONENT_LIBRARY.md / 示例 parser</td></tr>
+      <tr><td>外部 API</td><td>tools/rou-mcp</td><td>tools/rou-mcp/README.md / SMOKE.md / README</td></tr>
+      <tr><td>本图</td><td>docs/MINDMAP.md</td><td>docs/mindmap.html / project_compass 链接</td></tr>
+      <tr><td>QA 结果</td><td>test/last-run.json</td><td>AUTO_VERIFY.md / 交付说明</td></tr>
       <tr><td>QQ / 邮箱</td><td>README / Mine</td><td>FAQ / QUICKSTART / UI / MODULES / Settings</td></tr>
     </table>
   </div>

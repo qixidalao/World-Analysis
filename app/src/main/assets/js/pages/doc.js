@@ -134,6 +134,7 @@
   }
 
   App.pages['doc'] = function (root, params) {
+    try { if (window.__docDockCleanup) window.__docDockCleanup(); } catch (e) { }
     const d = (params && (params.detail || params.doc)) || {};
     const siteId = (params && params.site) || App.siteId;
     const site = DB.site(siteId) || {};
@@ -186,7 +187,87 @@
         parts.push('<button type="button" class="doc-dev-btn" data-dev-console="1">控制台</button>');
       }
       dock.innerHTML = parts.join('');
-      body.appendChild(dock);
+      /* 必须挂到 #app/body，而不是 .page 内部：.page 的 fade-in 动画带 transform，
+         fixed 子孙会被当成相对动画容器定位，滚动时看起来“被滚上去”。 */
+      const dockHost = floating ? (document.getElementById('app') || document.body) : body;
+      dockHost.appendChild(dock);
+
+      if (floating) {
+        window.__docDock = dock;
+        const POS_KEY = 'rouparser.devDockPos';
+        function clamp(v, min, max) { return Math.max(min, Math.min(max, v)) }
+        function place(x, y) {
+          const r = dock.getBoundingClientRect();
+          dock.style.right = 'auto';
+          dock.style.left = clamp(x, 6, Math.max(6, innerWidth - r.width - 6)) + 'px';
+          dock.style.top = clamp(y, 6, Math.max(6, innerHeight - r.height - 6)) + 'px';
+        }
+        function restorePos() {
+          try {
+            const p = JSON.parse(localStorage.getItem(POS_KEY) || 'null');
+            if (p && isFinite(p.x) && isFinite(p.y)) place(+p.x, +p.y);
+          } catch (e) { }
+        }
+        restorePos();
+        setTimeout(restorePos, 30);
+
+        let lpTimer = 0, dragging = false, suppress = false, sx = 0, sy = 0, ox = 0, oy = 0;
+        const start = function (e) {
+          if (e.button != null && e.button !== 0) return;
+          const r = dock.getBoundingClientRect();
+          sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top;
+          clearTimeout(lpTimer);
+          lpTimer = setTimeout(function () {
+            dragging = true;
+            suppress = true;
+            dock.classList.add('dragging');
+            try { dock.setPointerCapture && dock.setPointerCapture(e.pointerId) } catch (x) { }
+          }, 420);
+        };
+        const move = function (e) {
+          if (!dragging) {
+            if (lpTimer && (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8)) {
+              clearTimeout(lpTimer); lpTimer = 0;
+            }
+            return;
+          }
+          if (e.cancelable) e.preventDefault();
+          suppress = true;
+          place(ox + e.clientX - sx, oy + e.clientY - sy);
+        };
+        const end = function () {
+          clearTimeout(lpTimer); lpTimer = 0;
+          if (dragging) {
+            dragging = false;
+            dock.classList.remove('dragging');
+            try {
+              const r = dock.getBoundingClientRect();
+              localStorage.setItem(POS_KEY, JSON.stringify({ x: r.left, y: r.top }));
+            } catch (e) { }
+            setTimeout(function () { suppress = false }, 250);
+          }
+        };
+        dock.addEventListener('pointerdown', start);
+        document.addEventListener('pointermove', move, { passive: false });
+        document.addEventListener('pointerup', end);
+        document.addEventListener('pointercancel', end);
+        dock.addEventListener('click', function (e) {
+          if (!suppress) return;
+          e.preventDefault();
+          e.stopPropagation();
+        }, true);
+        window.addEventListener('resize', function () { if (window.__docDock === dock) restorePos() });
+        window.__docDockCleanup = function () {
+          if (window.__docDock === dock) window.__docDock = null;
+          try { dock.remove() } catch (e) { }
+          try { document.removeEventListener('pointermove', move) } catch (e) { }
+          try { document.removeEventListener('pointerup', end) } catch (e) { }
+          try { document.removeEventListener('pointercancel', end) } catch (e) { }
+        };
+      } else {
+        window.__docDockCleanup = null;
+      }
+
       dock.querySelectorAll('[data-dev-term]').forEach(function (b) {
         b.onclick = function () {
           const mode = b.dataset.devTerm === 'sh' ? undefined : b.dataset.devTerm;

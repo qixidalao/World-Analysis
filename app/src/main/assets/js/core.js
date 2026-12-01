@@ -361,8 +361,13 @@ const App = {
     if (tb) tb.style.display = st.length ? 'none' : 'flex';
     const app = $('#app');
     if (app) app.style.bottom = st.length ? '0' : 'var(--tabbar-h)';
-    if (!st.length) { box.innerHTML = ''; return }
+    if (!st.length) {
+      try { if (window.__docDockCleanup) window.__docDockCleanup(); } catch (e) { }
+      box.innerHTML = '';
+      return;
+    }
     const top = st[st.length - 1];
+    if (top.name !== 'doc') { try { if (window.__docDockCleanup) window.__docDockCleanup(); } catch (e) { } }
     /* 已有缓存的页面 DOM：直接放回，不再执行页面函数（避免返回时重复请求/重建） */
     if (top.node) {
       box.replaceChildren(top.node);

@@ -38,19 +38,30 @@ const now = () => Date.now();
 /* 简易时间戳日志（P-18 数据源，环形 500 条；落盘见 DB） */
 const Log = {
   buf: [],
-  add(level, msg) {
-    const rec = { t: now(), lv: level, msg: String(msg) };
+  /* opt 可以是站点 id 字符串，或 { site }；不传时跟随当前站点。
+     站点控制台/日志页据此做隔离，不再把 A 站点的请求混进 B 站点。 */
+  add(level, msg, opt) {
+    let site = '';
+    if (typeof opt === 'string') site = opt;
+    else if (opt && typeof opt === 'object' && opt.site != null) site = String(opt.site);
+    else if (window.App && App.siteId) site = String(App.siteId);
+    const rec = { t: now(), lv: level, msg: String(msg), site: String(site || '').slice(0, 80) };
     this.buf.push(rec); if (this.buf.length > 500) this.buf.shift();
     try { if (DB.cfg().logPersist === true) DB.pushLog(rec) } catch (e) { }
     /* 同步打到 console：真机上 adb logcat 能看到 "CONSOLE" 行，便于联调 */
-    try { console.log('[' + level + '] ' + rec.msg) } catch (e) { }
+    try { console.log('[' + level + (rec.site ? ' ' + rec.site : '') + '] ' + rec.msg) } catch (e) { }
     return rec;
   },
-  ok(m) { return this.add('ok', m) },
-  info(m) { return this.add('info', m) },
-  err(m) { return this.add('err', m) },
+  ok(m, opt) { return this.add('ok', m, opt) },
+  info(m, opt) { return this.add('info', m, opt) },
+  err(m, opt) { return this.add('err', m, opt) },
   all() { return this.buf.slice() },
-  clear() { this.buf = [] }
+  bySite(site) { const s = String(site || ''); return this.buf.filter(function (r) { return String(r.site || '') === s }) },
+  clear(site) {
+    if (site == null) { this.buf = []; return }
+    const s = String(site);
+    this.buf = this.buf.filter(function (r) { return String(r.site || '') !== s });
+  }
 };
 
 /* ---------------- 路由 ---------------- */

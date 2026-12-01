@@ -1,45 +1,137 @@
 (function () {
   var K = window.SettingsKit || {};
 
-  function renderLogs(root) {
+  function siteLabel(id) {
+    if (!id) return '全部站点';
+    if (id === '__global') return '未归属';
+    var s = DB.site(id);
+    return s ? (s.name || id) : id;
+  }
+
+  function siteOptions() {
+    var opts = [{ v: '', label: '全部站点' }, { v: '__global', label: '未归属' }];
+    (DB.sites() || []).forEach(function (s) { opts.push({ v: s.id, label: s.name || s.id }) });
+    return opts;
+  }
+
+  function matchesSite(r, filter) {
+    if (!filter) return true;
+    if (filter === '__global') return !r.site;
+    return String(r.site || '') === filter;
+  }
+
+  function renderLogs(root, params) {
     root.innerHTML = '';
     root.appendChild(Kit.topbar({ title: '日志' }));
     var body = Kit.el('div');
     root.appendChild(body);
-    var onlyErr = false;
-    var selecting = false;
-    var selected = {};          /* 稳定行 key（t|lv|msg）；下标会随过滤/新增日志漂移，导致复制错行 */
+    var state = {
+      site: (params && params.site) || '',
+      onlyErr: false,
+      selecting: false,
+      selected: {}
+    };
+
+    function rowKey(r) { return (r.site || '') + '|' + r.t + '|' + r.lv + '|' + r.msg; }
+
+    function allRows() {
+      var persist = DB.cfg().logPersist === true;
+      var all = persist ? K.logsMerged() : (Log.all() || []);
+      return (all || []).filter(function (r) { return matchesSite(r, state.site) });
+    }
+
+    function shownRows(rows) {
+      return rows.filter(function (r) { return !state.onlyErr || r.lv === 'err' }).slice(-300);
+    }
+
+    function selCount(shown) {
+      return shown.filter(function (r) { return state.selected[rowKey(r)] }).length;
+    }
 
     K.longPress(body, '.st-log-row', function (el) {
-      if (selecting) return;
+      if (state.selecting) return;
       K.copyText(el.textContent, '已复制该行');
     });
 
-    function rowKey(r) { return r.t + '|' + r.lv + '|' + r.msg; }
-
-    function selCount(rows) {
-      var n = 0;
-      for (var i = 0; i < rows.length; i++) if (selected[rowKey(rows[i])]) n++;
-      return n;
-    }
+    /* 按下时给出行级虚化边框/涟漪反馈；不改变长按计时器。 */
+    body.addEventListener('pointerdown', function (e) {
+      var row = e.target && e.target.closest ? e.target.closest('.st-log-row') : null;
+      if (!row) return;
+      row.classList.add('press');
+      setTimeout(function () { row.classList.remove('press') }, 650);
+    }, { passive: true });
 
     function draw() {
-      var persist = DB.cfg().logPersist === true;
-      /* 默认只看本次启动的内存日志；永久保留才合并磁盘历史。 */
-      var all = persist ? K.logsMerged() : (Log.all() || []);
-      var rows = onlyErr ? all.filter(function (r) { return r.lv === 'err'; }) : all;
-      var shown = rows.slice(-300);
+      var all = allRows();
+      var rows = shownRows(all);
+      var shown = rows;
       var memN = 0, diskN = 0;
-      try { memN = (Log.all() || []).length; } catch (e) { }
-      try { diskN = (DB.logs() || []).length; } catch (e) { }
+      try { memN = (Log.all() || []).length } catch (e) { }
+      try { diskN = (DB.logs() || []).length } catch (e) { }
 
       body.innerHTML = '';
       var toolbar = Kit.toolbar();
-      toolbar.appendChild(Kit.segmented({
-        value: onlyErr ? 'err' : 'all',
-        items: [{ v: 'all', label: '全部' }, { v: 'err', label: '只看错误' }],
-        onChange: function (v) { onlyErr = v === 'err'; selected = {}; draw(); }
+
+      toolbar.appendChild(Kit.picker({
+        value: state.site,
+        placeholder: '全部站点',
+        options: siteOptions(),
+        onChange: function (v) { state.site = v || ''; state.selected = {}; draw(); }
       }));
+
+      toolbar.appendChild(Kit.segmented({
+        value: state.onlyErr ? 'err' : 'all',
+        items: [{ v: 'all', label: '全部' }, { v: 'err', label: '只看错误' }],
+        onChange: function (v) { state.onlyErr = v === 'err'; state.selected = {}; draw(); }
+      }));
+
+      if (DB.cfg().dev && DB.cfg().dev.siteTools) toolbar.appendChild(Kit.button({
+        label: '站点控制台', variant: 'ghost',
+        onClick: function () {
+          App.go('site-console', { site: state.site && state.site !== '__global' ? state.site : (App.siteId || '') });
+        }
+      }));
+
+      toolbar.appendChild(Kit.button({
+        label: '复制全部', variant: 'ghost',
+        onClick: function () {
+          var txt = rows.map(function (r) { return K.hhmmss(r.t) + ' ' + r.msg; }).join('\n');
+          K.copyText(txt, '已复制 ' + rows.length + ' 条');
+        }
+      }));
+
+      toolbar.appendChild(Kit.button({
+        label: state.selecting ? '退出多选' : '多选', variant: 'ghost',
+        onClick: function () { state.selecting = !state.selecting; state.selected = {}; draw(); }
+      }));
+
+      if (state.selecting) {
+        toolbar.appendChild(Kit.button({
+          label: '全选', variant: 'ghost',
+          onClick: function () { shown.forEach(function (r) { state.selected[rowKey(r)] = true }); draw(); }
+        }));
+        toolbar.appendChild(Kit.button({
+          label: '复制选中(' + selCount(shown) + ')',
+          onClick: function () {
+            var arr = shown.filter(function (r) { return state.selected[rowKey(r)] });
+            if (!arr.length) { UI.toast('先勾选日志'); return; }
+            K.copyText(arr.map(function (r) { return K.hhmmss(r.t) + ' ' + r.msg }).join('\n'), '已复制 ' + arr.length + ' 条');
+          }
+        }));
+        toolbar.appendChild(Kit.button({
+          label: '清空本页', variant: 'ghost',
+          onClick: function () {
+            var keys = {};
+            shown.forEach(function (r) { keys[rowKey(r)] = true });
+            try { Log.clear(state.site === '__global' ? '' : (state.site || undefined)) } catch (e) { }
+            state.selected = {};
+            UI.toast('已清空当前视图日志');
+            draw();
+          }
+        }));
+      }
+
+      var persist = DB.cfg().logPersist === true;
       toolbar.appendChild(Kit.button({
         label: persist ? '永久保留：开' : '永久保留：关', variant: persist ? '' : 'ghost',
         onClick: function () {
@@ -55,43 +147,25 @@
           draw();
         }
       }));
-      toolbar.appendChild(Kit.button({
-        label: '复制全部', variant: 'ghost',
-        onClick: function () {
-          var txt = rows.map(function (r) { return K.hhmmss(r.t) + ' ' + r.msg; }).join('\n');
-          K.copyText(txt, '已复制 ' + rows.length + ' 条');
-        }
-      }));
-      toolbar.appendChild(Kit.button({
-        label: selecting ? '退出多选' : '多选', variant: 'ghost',
-        onClick: function () { selecting = !selecting; selected = {}; draw(); }
-      }));
-      if (selecting) {
-        toolbar.appendChild(Kit.button({
-          label: '全选', variant: 'ghost',
-          onClick: function () { shown.forEach(function (r) { selected[rowKey(r)] = true; }); draw(); }
-        }));
-        toolbar.appendChild(Kit.button({
-          label: '复制选中(' + selCount(shown) + ')',
-          onClick: function () {
-            var arr = shown.filter(function (r) { return selected[rowKey(r)]; });
-            if (!arr.length) { UI.toast('先勾选日志'); return; }
-            K.copyText(arr.map(function (r) { return K.hhmmss(r.t) + ' ' + r.msg; }).join('\n'), '已复制 ' + arr.length + ' 条');
-          }
-        }));
-      }
+
       toolbar.appendChild(Kit.button({
         label: '清理', variant: 'ghost st-clear',
         onClick: function () {
           UI.dialog({
             title: '清理日志',
-            msg: '将清空内存与落盘的运行日志，不可恢复。',
+            msg: '将清空' + (state.site ? '「' + siteLabel(state.site) + '」的' : '全部') + '内存与落盘日志，不可恢复。',
             okText: '清理', cancelText: '取消', danger: true,
             onOk: function () {
-              Log.clear();
-              DB.clearLogs();
-              selected = {};
-              selecting = false;
+              if (state.site && state.site !== '__global') {
+                Log.clear(state.site);
+                var keep = (DB.logs() || []).filter(function (r) { return String(r.site || '') !== state.site });
+                DB._set('logs', keep);
+              } else {
+                Log.clear();
+                DB.clearLogs();
+              }
+              state.selected = {};
+              state.selecting = false;
               UI.toast('已清日志');
               draw();
             }
@@ -100,49 +174,53 @@
       }));
       body.appendChild(toolbar);
 
+      var head = Kit.el('div', 'st-note', {
+        text: (state.site ? '站点：' + siteLabel(state.site) : '全部站点') +
+          ' · 内存 ' + memN + ' 条（环形 500）· 落盘 ' + diskN + ' 条（滚动 400）' +
+          (state.site ? ' · 独立视图' : '') + ' · 长按某行可复制'
+      });
+      body.appendChild(head);
+
       if (shown.length) {
         var log = Kit.el('div', 'st-log');
         shown.forEach(function (r) {
           var lv = (r.lv === 'ok' || r.lv === 'info' || r.lv === 'err') ? r.lv : 'def';
           var row = Kit.el('div', 'st-log-row lv-' + lv);
           var key = rowKey(r);
-          if (selecting) {
+          var selected = !!state.selected[key];
+          if (selected) row.classList.add('sel');
+          if (state.selecting) {
             var box = Kit.el('input', '', { type: 'checkbox' });
-            box.checked = !!selected[key];
+            box.checked = selected;
             box.addEventListener('click', function (e) {
               e.stopPropagation();
-              if (box.checked) selected[key] = true; else delete selected[key];
+              if (box.checked) state.selected[key] = true; else delete state.selected[key];
               draw();
             });
             row.appendChild(box);
             row.addEventListener('click', function () {
-              if (selected[key]) delete selected[key]; else selected[key] = true;
+              if (state.selected[key]) delete state.selected[key]; else state.selected[key] = true;
               draw();
             });
           }
+          if (!state.site && r.site) row.appendChild(Kit.el('span', 'site', { text: siteLabel(r.site) }));
           row.appendChild(Kit.el('span', 'tm', { text: K.hhmmss(r.t) }));
           row.appendChild(Kit.el('span', 'ms', { text: r.msg }));
           log.appendChild(row);
         });
         body.appendChild(log);
       } else {
-        body.appendChild(UI.stateHTML ? Kit.el('div', 'st-note', {
-          text: onlyErr ? '还没有错误日志' : '还没有日志'
-        }) : Kit.el('div', 'st-note', { text: '还没有日志' }));
+        body.appendChild(Kit.el('div', 'st-note', {
+          text: state.onlyErr ? '还没有匹配的错误日志' : '还没有匹配的日志'
+        }));
       }
-
-      body.appendChild(Kit.el('div', 'st-note', {
-        text: (persist ? '永久保留开启 · ' : '仅本次启动 · ') + '内存 ' + memN + ' 条（环形 500）· 落盘 ' + diskN + ' 条（滚动 400，单条截断 2000 字）' + (persist ? '，已合并去重。' : '；退出应用后自动清理。') +
-          (rows.length > shown.length ? ' 当前共 ' + rows.length + ' 条，只展示最近 ' + shown.length + ' 条。' : '') +
-          ' 长按某行可复制。'
-      }));
     }
 
     draw();
   }
 
-  var page = function (root) {
-    try { return renderLogs(root); }
+  var page = function (root, params) {
+    try { return renderLogs(root, params || {}); }
     catch (e) { UI.state(root, 'error', { msg: e.message, retry: function () { App.go('logs'); } }); }
   };
   App.pages['logs'] = page;

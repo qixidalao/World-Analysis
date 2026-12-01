@@ -492,7 +492,7 @@
     const on = s.enabled !== false;
     UI.closeSheet();      // 每次打开前先关，避免叠层
 
-    const rows = [
+    const rowsArr = [
       UI.row({ icon: '▶', title: '打开站点', desc: '进入浏览页并加载该站内容', arrow: true, act: 'open' }),
       UI.row({
         icon: on ? '⏸' : '✓',
@@ -501,7 +501,12 @@
         arrow: true, act: 'toggle'
       }),
       UI.row({ icon: '✎', title: '编辑脚本', desc: '修改该站点的解析脚本', arrow: true, act: 'edit' }),
-      UI.row({ icon: '⚙', title: '站点配置', desc: '查看站点参数与运行状态', arrow: true, act: 'cfg' }),
+      UI.row({ icon: '⚙', title: '站点配置', desc: '查看站点参数与运行状态', arrow: true, act: 'cfg' })
+    ];
+    if (DB.cfg().dev && DB.cfg().dev.siteTools) {
+      rowsArr.push(UI.row({ icon: '🖥', title: '站点控制台', desc: '只看该站点的日志，运行 home/search/parse 调试', arrow: true, act: 'console' }));
+    }
+    rowsArr.push(
       UI.row({
         icon: '★', title: '设为默认站点',
         desc: '下次启动自动载入该站点',
@@ -510,7 +515,8 @@
       }),
       UI.row({ icon: '🧹', title: '清理该站点缓存', desc: cacheDesc(s.id), act: 'clear' }),
       UI.row({ icon: '🗑', title: '删除站点', desc: '删除脚本与缓存，不可恢复', danger: true, act: 'del' })
-    ].join('');
+    );
+    const rows = rowsArr.join('');
 
     UI.sheet(
       '<div class="sheet-hd lp-hd">' +
@@ -538,6 +544,7 @@
               }
               if (act === 'edit') return App.go('scriptEdit', { id: s.id });
               if (act === 'cfg') return App.go('scriptDetail', { id: s.id });
+              if (act === 'console') return App.go('site-console', { site: s.id });
               if (act === 'default') {
                 DB._set('defaultSite', s.id);
                 return UI.toast('已设为默认');

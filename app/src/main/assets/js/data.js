@@ -337,10 +337,11 @@ const DB = {
       const msg = String(r.msg == null ? '' : r.msg);
       const cut = msg.slice(0, this.LOG_MSG_MAX);
       const lv = String(r.lv || 'info').slice(0, 8);
-      if (cut !== msg || lv !== r.lv || typeof r.t !== 'number') changed = true;
-      chars += cut.length + 24;
+      const site = String(r.site == null ? '' : r.site).slice(0, 80);
+      if (cut !== msg || lv !== r.lv || site !== (r.site || '') || typeof r.t !== 'number') changed = true;
+      chars += cut.length + site.length + 24;
       if (chars > this.LOG_CHARS_MAX && out.length) { changed = true; break }
-      out.push({ t: +r.t, lv: lv, msg: cut });
+      out.push({ t: +r.t, lv: lv, msg: cut, site: site });
     }
     if (out.length !== list.length) changed = true;
     out.reverse();
@@ -662,7 +663,8 @@ const DB = {
     const r = {
       t: (rec && isFinite(+rec.t)) ? +rec.t : now(),
       lv: String((rec && rec.lv) || 'info').slice(0, 8),
-      msg: String(rec && rec.msg != null ? rec.msg : '').slice(0, this.LOG_MSG_MAX)
+      msg: String(rec && rec.msg != null ? rec.msg : '').slice(0, this.LOG_MSG_MAX),
+      site: String((rec && rec.site) || '').slice(0, 80)
     };
     l.push(r);
     this._set('logs', this._trimLogs(l).list);

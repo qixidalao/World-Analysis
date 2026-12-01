@@ -66,7 +66,7 @@
   }
 
   /* 走本地终端执行 shell 命令；临时接管 __termEv 收集输出。 */
-  function runShell(code) {
+  function runShell(code, pyFallback) {
     /* 终端里没有 Python 可执行文件；python -V / -c 交给内置 Py，结果一致。 */
     const first = String(code || '').split(/\r?\n/)[0].trim().replace(/^\$\s*/, '');
     const pm = first.match(/^python3?\s+(.+)$/);
@@ -74,6 +74,8 @@
       if (/^-V|^--version$/.test(pm[1])) return runPython('import sys; print(sys.version)');
       const cm = pm[1].match(/^-c\s+([\s\S]+)$/);
       if (cm) return runPython(cm[1]);
+      if (pyFallback && /\.py(?:\s|$)/.test(pm[1])) return runPython(pyFallback);
+      if (pyFallback && pm[1].indexOf('-m ') !== 0) return runPython(pyFallback);
     }
     return new Promise(function (resolve) {
       if (!window.Native || !Native.termRun) return resolve({ ok: false, err: '终端未接入' });
@@ -190,18 +192,34 @@
     }
 
     function addOutput(btn, out) {
-      let box = btn.parentNode.querySelector('.doc-run-out');
-      if (!box) { box = document.createElement('pre'); box.className = 'doc-run-out'; btn.parentNode.appendChild(box); }
+      /* 输出必须落在代码卡片底部，不能塞进工具条。 */
+      const wrap = (btn.closest && btn.closest('.doc-code')) || btn.parentNode;
+      let box = wrap.querySelector('.doc-run-out');
+      if (!box) { box = document.createElement('pre'); box.className = 'doc-run-out'; wrap.appendChild(box); }
       box.textContent = out;
       box.classList.add('on');
     }
 
     function enhance() {
+      /* 教程里常见“单独一行代码”——把这种段落升级成代码卡片，而不是灰底行内码。 */
+      article.querySelectorAll('p').forEach(function (p) {
+        const kids = Array.prototype.filter.call(p.childNodes, function (n) { return n.nodeType === 1 || String(n.textContent || '').trim(); });
+        if (kids.length !== 1 || !kids[0] || kids[0].tagName !== 'CODE') return;
+        const text = String(kids[0].textContent || '');
+        if (!text.trim()) return;
+        const nxt = p.nextElementSibling;
+        if (nxt && nxt.tagName === 'PRE' && String(nxt.textContent || '').trim() === text.trim()) { p.remove(); return; }
+        const pre = document.createElement('pre');
+        pre.textContent = text;
+        p.parentNode.replaceChild(pre, p);
+      });
+      let lastPy = '';
       article.querySelectorAll('pre').forEach(function (pre) {
         if (pre.parentNode && pre.parentNode.classList && pre.parentNode.classList.contains('doc-code')) return;
         const code = pre.querySelector('code') || pre;
         const text = String(code.textContent || '');
         const lang = langOf(pre);
+        if (lang === 'python') lastPy = text;
         if (code !== pre) code.innerHTML = highlight(text, lang);
         else pre.innerHTML = highlight(text, lang);
         const wrap = document.createElement('div');
@@ -220,7 +238,7 @@
           let p;
           if (lang === 'python') p = runPython(text);
           else if (lang === 'js') p = Promise.resolve(runJs(text));
-          else if (lang === 'shell') p = runShell(text);
+          else if (lang === 'shell') p = runShell(text, lastPy);
           else { UI.toast(lang === 'html' ? 'HTML 示例请在浏览器预览' : '该语言暂不支持本地运行'); btn.disabled = false; btn.textContent = '▶ 运行'; return; }
           Promise.resolve(p).then(function (r) {
             btn.disabled = false; btn.textContent = '▶ 运行';

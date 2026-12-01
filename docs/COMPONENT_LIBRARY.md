@@ -2,6 +2,8 @@
 
 站点脚本、文档正文和自定义 HTML 都可以使用同一套组件。实现文件：
 
+> 完整 API 总表、返回结构、Net/Log/tryit/devtools 示例见 [通用 API 参考](API_REFERENCE.md)。
+
 ```text
 app/src/main/assets/js/component-lib.js
 ```

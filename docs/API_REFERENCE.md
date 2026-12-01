@@ -834,7 +834,23 @@ export default {
 
 ---
 
-## 15. 常见错误
+## 15. 完整示例文件
+
+两份可直接导入的完整示例：
+
+- [完整示例 JS](examples/showcase.parser.js)：所有 UI.C 组件、blocks、文档章节、终端、tryit、devtools
+- [完整示例 Python](examples/showcase.parser.py)：CONFIG/CFG、blocks、文档、终端、tryit、devtools
+
+Python 示例使用：
+
+```python
+OFFLINE = True
+```
+
+Engine 会跳过网络请求，直接调用 `parse(url, ' ')`。要求安装含 Python 的 APK；lean 包只显示“Python 未接入”。
+
+## 16. 常见错误
+
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
@@ -848,7 +864,7 @@ export default {
 
 ---
 
-## 16. 相关文档
+## 17. 相关文档
 
 - [组件库](COMPONENT_LIBRARY.md)
 - [脚本 API](SCRIPT_API.md)

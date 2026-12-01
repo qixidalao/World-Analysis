@@ -64,7 +64,11 @@ App.pages['terminal'] = function (root, params, st) {
     pyChecked: false, pyOK: false, info: null,
     termInfo: null
   };
-  if (KEEP.mode === 'js') S.mode = 'js';
+  /* 文档页/解析器可直接指定进入 py 或 js 环境。 */
+  var START_MODE = String(params.mode || (params.terminal && params.terminal.mode) || '');
+  if (START_MODE === 'py' && hasPy) { S.mode = 'py'; KEEP.mode = 'py'; }
+  else if (START_MODE === 'js') { S.mode = 'js'; KEEP.mode = 'js'; }
+  else if (KEEP.mode === 'js') S.mode = 'js';
 
   /* ---------------- 骨架 ---------------- */
   root.innerHTML = '';

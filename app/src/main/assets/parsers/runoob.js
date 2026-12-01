@@ -328,6 +328,7 @@ function detailOf(url, html, base) {
       desc: T(body).slice(0, 180),
       author: '菜鸟教程',
       content: body,
+      terminal: { langs: ['py', 'js'], default: 'py' },
       chapters: chs,
       tags: [],
       related: []

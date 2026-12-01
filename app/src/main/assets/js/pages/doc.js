@@ -117,6 +117,24 @@
     const outline = document.createElement('div');
     outline.className = 'doc-outline';
     body.appendChild(outline);
+    /* 解析器返回 terminal 时，页顶出现通用终端入口；不绑定任何站点名。 */
+    (function addTermEntry() {
+      const cfg = d.terminal || (d.doc && d.doc.terminal);
+      if (!cfg) return;
+      let langs = Array.isArray(cfg) ? cfg : (cfg.langs || ['py', 'js']);
+      langs = langs.filter(function (x) { return x === 'py' || x === 'js'; });
+      if (!langs.length) return;
+      const box = document.createElement('div');
+      box.className = 'doc-term-entry';
+      box.innerHTML = '<span class="doc-term-label">终端</span>' + langs.map(function (l) {
+        return '<button type="button" class="doc-term-btn ' + l + '" data-term="' + l + '">' + (l === 'py' ? 'PY' : 'JS') + '</button>';
+      }).join('');
+      body.appendChild(box);
+      box.querySelectorAll('[data-term]').forEach(function (b) {
+        b.onclick = function () { App.go('terminal', { mode: b.dataset.term, from: 'doc', site: siteId }); };
+      });
+    })();
+
     const article = document.createElement('div');
     article.className = 'doc-article';
     body.appendChild(article);

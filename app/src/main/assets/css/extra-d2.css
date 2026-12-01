@@ -618,3 +618,11 @@ body.code-editor-open #toast{z-index:1500}
 .doc-code.is-long:not(.open) pre{max-height:320px;overflow:hidden}
 .doc-code.is-long:not(.open):after{content:"";position:absolute;left:0;right:0;bottom:0;height:54px;background:linear-gradient(transparent,#0a0f14);pointer-events:none}
 .doc-code.is-long:not(.open) .doc-expand{position:relative;z-index:2}
+
+/* 文档页通用终端入口 */
+.doc-term-entry{position:fixed;right:12px;top:calc(env(safe-area-inset-top) + 62px);z-index:80;display:flex;align-items:center;gap:4px;padding:4px;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:rgba(16,24,30,.94);box-shadow:0 8px 24px rgba(0,0,0,.35);backdrop-filter:blur(8px)}
+.doc-term-label{font:600 9px var(--mono);letter-spacing:1px;color:#8a9aa8;padding:0 4px 0 5px}
+.doc-term-btn{min-width:34px;height:28px;padding:0 7px;border:0;border-radius:8px;background:rgba(255,255,255,.06);color:#c8d5df;font:700 10px var(--mono);letter-spacing:.5px}
+.doc-term-btn.py{color:#8fe3b0;background:rgba(90,200,140,.12)}
+.doc-term-btn.js{color:#ffd28a;background:rgba(255,190,90,.12)}
+.doc-term-btn:active{transform:scale(.94);filter:brightness(1.2)}

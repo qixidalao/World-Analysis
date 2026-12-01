@@ -61,6 +61,12 @@ $js = @'
 '@
 $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($js))
 
+# release 包禁止 intent JS 注入；本脚本只适用于 debuggable 包。
+$pkgFlags = (& $adb shell dumpsys package com.rou.parser 2>$null | Select-String 'ALLOW_DEBUG' | Select-Object -First 1)
+if (-not $pkgFlags) {
+    Write-Host '当前安装包不是 debuggable，release 会拒绝 -e js；请使用 debug 构建，或改用 rou-mcp/CDP。' -ForegroundColor Yellow
+    exit 2
+}
 & $adb logcat -c
 & $adb shell am force-stop com.rou.parser | Out-Null
 Start-Sleep -Milliseconds 600

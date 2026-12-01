@@ -61,6 +61,6 @@ if ($LASTEXITCODE) { exit $LASTEXITCODE }
 # 装完顺手拉起终端页，方便立刻验证 python / pyinfo
 & $adb shell am force-stop com.rou.parser | Out-Null
 Start-Sleep -Milliseconds 500
-& $adb shell am start -n com.rou.parser/.MainActivity -e route "terminal" | Out-Null
-Write-Host '已启动「界析」终端页。' -ForegroundColor Green
-Write-Host '在提示符下输入  pyinfo  可确认 Python 是否可用；输入  python  进入交互解释器。'
+& $adb shell am start -n com.rou.parser/.MainActivity | Out-Null
+Write-Host '已启动「界析」；release 包不接受 -e route，终端页请在应用内打开。' -ForegroundColor Green
+Write-Host '在终端提示符下输入  pyinfo  可确认 Python 是否可用；输入  python  进入交互解释器。'

@@ -20,6 +20,8 @@ const SERVER = path.join(ROOT, 'server.mjs');
 const PORT = Number(process.env.ROU_MCP_SMOKE_PORT || 18838);
 const CDP_PORT = Number(process.env.ROU_MCP_SMOKE_CDP_PORT || 9223);
 const TOKEN = 'smoke-token';
+const SCALE = Math.max(1, Math.min(10, Number(process.env.ROU_MCP_SMOKE_TIMEOUT_SCALE || 1) || 1));
+const MCP_TIMEOUT = Math.round(20000 * SCALE);
 const BASE = `http://127.0.0.1:${PORT}`;
 const results = [];
 const artifacts = [];
@@ -30,6 +32,7 @@ let cdp = null;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function waitFor(fn, timeout = 15000, interval = 200) {
+  timeout = Math.round(timeout * SCALE);
   const deadline = Date.now() + timeout;
   let lastError = null;
   while (Date.now() < deadline) {
@@ -44,7 +47,7 @@ async function waitFor(fn, timeout = 15000, interval = 200) {
   throw new Error(`waitFor timed out after ${timeout}ms${lastError ? `: ${lastError.message}` : ''}`);
 }
 
-async function api(pathname, { method = 'GET', body, token = TOKEN, timeout = 30000 } = {}) {
+async function api(pathname, { method = 'GET', body, token = TOKEN, timeout = 30000 * SCALE } = {}) {
   const headers = {};
   if (token) headers.authorization = `Bearer ${token}`;
   if (body !== undefined) headers['content-type'] = 'application/json';
@@ -103,6 +106,7 @@ async function startServer() {
       ROU_MCP_ALLOW_TERM: '1',
       ROU_MCP_ALLOW_HOST_TERM: '0',
       ROU_CDP_PORT: String(CDP_PORT),
+      ROU_ADB_TIMEOUT_SCALE: String(SCALE),
       ROU_MCP_OUT_DIR: path.join(ROOT, '.out'),
     },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -194,7 +198,7 @@ async function pngInfo(file) {
 async function testMcpStdio() {
   const child = spawn(process.execPath, [SERVER, '--stdio-only'], {
     cwd: ROOT,
-    env: { ...process.env, ROU_MCP_TOKEN: '', ROU_MCP_ALLOW_TERM: '0', ROU_CDP_PORT: String(CDP_PORT) },
+    env: { ...process.env, ROU_MCP_TOKEN: '', ROU_MCP_ALLOW_TERM: '0', ROU_CDP_PORT: String(CDP_PORT), ROU_ADB_TIMEOUT_SCALE: String(SCALE) },
     stdio: ['pipe', 'pipe', 'pipe'],
     windowsHide: true,
   });
@@ -229,7 +233,7 @@ async function testMcpStdio() {
       const timer = setTimeout(() => {
         pending.delete(id);
         reject(new Error(`MCP ${method} timed out; stderr: ${stderr.join('').slice(-1000)}`));
-      }, 20000);
+      }, MCP_TIMEOUT);
       pending.set(id, {
         resolve: (msg) => {
           clearTimeout(timer);

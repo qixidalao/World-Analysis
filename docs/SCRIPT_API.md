@@ -44,10 +44,19 @@ Engine.run(siteId, url)
     play: 'https://example.com/a.m3u8',
     eps: [{ title, url }],
     tags: ['标签'],
-    blocks: []
+    blocks: [],
+    content: '<p>正文 HTML</p>',
+    chapters: [{ title: '第一章', url: 'https://example.com/1.html' }],
+    terminal: { langs: ['py', 'js'], default: 'py' },
+    /* 可选：站点调试入口。不写时跟随“设置 → 开发者选项”，默认关闭。
+       enabled/console/logs/terminal 任一为 true 即开启；
+       floating 默认 true（右上角悬浮，不随正文滚动），false 改为随正文。 */
+    devtools: { enabled: true, floating: true }
   }
 }
 ```
+
+`chapters` 用于文档阅读器的上一节/下一节；`parse_chapter(url, html)` 返回该章节正文 HTML。
 
 ### 播放
 

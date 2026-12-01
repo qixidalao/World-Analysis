@@ -193,10 +193,10 @@
     var seen = {}, out = [];
     mem.concat(disk).forEach(function (r) {
       if (!r || !r.t) return;
-      var k = r.t + '|' + (r.lv || '') + '|' + r.msg;
+      var k = (r.site || '') + '|' + r.t + '|' + (r.lv || '') + '|' + r.msg;
       if (seen[k]) return;
       seen[k] = 1;
-      out.push({ t: +r.t, lv: r.lv || 'info', msg: String(r.msg == null ? '' : r.msg) });
+      out.push({ t: +r.t, lv: r.lv || 'info', msg: String(r.msg == null ? '' : r.msg), site: String(r.site || '') });
     });
     out.sort(function (a, b) { return a.t - b.t });
     return out;

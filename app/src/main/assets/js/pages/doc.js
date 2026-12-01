@@ -140,6 +140,7 @@
     const chapters = Array.isArray(d.chapters) ? d.chapters : [];
     let curUrl = (params && params.url) || '';
     let curIndex = chapters.findIndex(function (c) { return c.url === curUrl; });
+    /* openChapter() 会用 chapterKey() 做一次容错匹配，兼容尾部斜杠/锚点差异。 */
     root.innerHTML = '';
     const bar = Kit.topbar({ title: d.title || '教程', back: true, right: [{ i: '目录', act: 'toc' }, { i: '复制', act: 'copy' }] });
     root.appendChild(bar);
@@ -152,21 +153,51 @@
     const outline = document.createElement('div');
     outline.className = 'doc-outline';
     body.appendChild(outline);
-    /* 解析器返回 terminal 时，页顶出现通用终端入口；不绑定任何站点名。 */
-    (function addTermEntry() {
-      const cfg = d.terminal || (d.doc && d.doc.terminal);
-      if (!cfg) return;
-      let langs = Array.isArray(cfg) ? cfg : (cfg.langs || ['py', 'js']);
+    /* 终端 / 站点日志 / 站点控制台入口。
+       解析器可用 detail.devtools = true 或 { enabled:true, floating:false } 显式打开；
+       不写时完全跟随“设置 → 开发者选项 → 站点日志与控制台入口”（默认关闭）。
+       入口默认 fixed 悬浮在页面右上角，滚动正文不会消失；floating:false 可改为随正文。 */
+    (function addDevDock() {
+      const globalDev = !!(DB.cfg().dev && DB.cfg().dev.siteTools);
+      const raw = d.devtools != null ? d.devtools : (d.devTools != null ? d.devTools : d.dev);
+      const dev = raw === true ? { enabled: true } : (raw && typeof raw === 'object' ? raw : {});
+      const enabled = globalDev || dev.enabled === true || dev.terminal === true || dev.logs === true || dev.console === true;
+      const termCfg = d.terminal || (d.doc && d.doc.terminal);
+      let langs = termCfg ? (Array.isArray(termCfg) ? termCfg : (termCfg.langs || ['py', 'js'])) : [];
       langs = langs.filter(function (x) { return x === 'py' || x === 'js'; });
-      if (!langs.length) return;
-      const box = document.createElement('div');
-      box.className = 'doc-term-entry';
-      box.innerHTML = '<span class="doc-term-label">终端</span>' + langs.map(function (l) {
-        return '<button type="button" class="doc-term-btn ' + l + '" data-term="' + l + '">' + (l === 'py' ? 'PY' : 'JS') + '</button>';
-      }).join('');
-      body.appendChild(box);
-      box.querySelectorAll('[data-term]').forEach(function (b) {
-        b.onclick = function () { App.go('terminal', { mode: b.dataset.term, from: 'doc', site: siteId }); };
+      const showTerm = !!termCfg || enabled;
+      if (!showTerm && !enabled) return;
+      const floatDefault = !(DB.cfg().dev && DB.cfg().dev.siteToolsFloat === false);
+      const floating = dev.floating === undefined ? floatDefault : dev.floating !== false;
+      const dock = document.createElement('div');
+      dock.className = 'doc-dev-dock' + (floating ? '' : ' inline');
+      const parts = ['<span class="doc-dev-label">调试</span>'];
+      if (showTerm) {
+        if (langs.length) {
+          langs.forEach(function (l) {
+            parts.push('<button type="button" class="doc-dev-btn term" data-dev-term="' + l + '">' + (l === 'py' ? 'PY' : 'JS') + '</button>');
+          });
+        } else {
+          parts.push('<button type="button" class="doc-dev-btn term" data-dev-term="sh">终端</button>');
+        }
+      }
+      if (enabled) {
+        parts.push('<button type="button" class="doc-dev-btn" data-dev-logs="1">日志</button>');
+        parts.push('<button type="button" class="doc-dev-btn" data-dev-console="1">控制台</button>');
+      }
+      dock.innerHTML = parts.join('');
+      body.appendChild(dock);
+      dock.querySelectorAll('[data-dev-term]').forEach(function (b) {
+        b.onclick = function () {
+          const mode = b.dataset.devTerm === 'sh' ? undefined : b.dataset.devTerm;
+          App.go('terminal', { mode: mode, from: 'doc', site: siteId });
+        };
+      });
+      dock.querySelectorAll('[data-dev-logs]').forEach(function (b) {
+        b.onclick = function () { App.go('logs', { site: siteId }); };
+      });
+      dock.querySelectorAll('[data-dev-console]').forEach(function (b) {
+        b.onclick = function () { App.go('site-console', { site: siteId, from: 'doc' }); };
       });
     })();
 
@@ -179,6 +210,107 @@
     let current = d.content || d.html || '';
     let lastGood = current;
     let reqSeq = 0;
+    const chapterCache = {};
+
+    function chapterKey(u) {
+      return String(u || '').replace(/#.*$/, '').replace(/\/+$/, '');
+    }
+
+    function chapterIndex(u) {
+      const key = chapterKey(u);
+      return chapters.findIndex(function (c) { return chapterKey(c.url) === key });
+    }
+
+    function urlVariant(u) {
+      let s = String(u || '');
+      if (!s) return '';
+      if (/^http:\/\//i.test(s)) s = s.replace(/^http:/i, 'https:');
+      if (!/^https?:\/\//i.test(s)) s = 'https://' + s.replace(/^\/+/, '');
+      try {
+        const x = new URL(s);
+        if (/^www\./i.test(x.hostname)) x.hostname = x.hostname.replace(/^www\./i, '');
+        else x.hostname = 'www.' + x.hostname;
+        return x.toString();
+      } catch (e) { return s; }
+    }
+
+    function extractArticle(html) {
+      const raw = String(html || '');
+      if (typeof DOMParser !== 'undefined') {
+        try {
+          const doc = new DOMParser().parseFromString(raw, 'text/html');
+          const sels = ['#content', '.article-intro', '.article-body', 'article'];
+          let best = '';
+          let bestLen = 0;
+          sels.forEach(function (sel) {
+            Array.prototype.slice.call(doc.querySelectorAll(sel)).forEach(function (el) {
+              const clone = el.cloneNode(true);
+              Array.prototype.slice.call(clone.querySelectorAll('script,style,ins,nav,footer,.adsbygoogle,.sidebar-box,.previous-next-links,.article-footer,.comment')).forEach(function (n) { n.remove() });
+              const len = String(clone.textContent || '').trim().length;
+              if (len > bestLen) { bestLen = len; best = clone.innerHTML; }
+            });
+          });
+          if (bestLen > 20) return best;
+        } catch (e) { }
+      }
+      const starts = [
+        /<div[^>]+class="[^"]*article-intro[^"]*"[^>]*>/i,
+        /<div[^>]+id="content"[^>]*>/i,
+        /<div[^>]+class="[^"]*article-body[^"]*"[^>]*>/i
+      ];
+      for (let i = 0; i < starts.length; i++) {
+        const m = starts[i].exec(raw);
+        if (!m) continue;
+        const tail = raw.slice(m.index + m[0].length);
+        const cut = tail.search(/<div[^>]+class="[^"]*(previous-next-links|sidebar-box|article-footer|comment)/i);
+        const body = cut > 0 ? tail.slice(0, cut) : tail.slice(0, 240000);
+        if (String(body.replace(/<[^>]+>/g, '')).trim().length > 20) return body;
+      }
+      return '';
+    }
+
+    async function fetchChapter(url, referer) {
+      const cacheKey = chapterKey(url);
+      if (chapterCache[cacheKey]) return chapterCache[cacheKey];
+      const baseHeaders = Object.assign({}, Net.headersFor(siteId), {
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.7'
+      });
+      if (referer) baseHeaders['Referer'] = referer;
+      const attempts = [
+        { url: url, headers: baseHeaders },
+        { url: url, headers: Object.assign({}, baseHeaders, { 'Referer': site.site || siteId }) },
+        { url: urlVariant(url), headers: baseHeaders }
+      ];
+      let lastErr = null;
+      for (let i = 0; i < attempts.length; i++) {
+        const a = attempts[i];
+        if (!a.url) continue;
+        try {
+          const r = await Net.request('GET', a.url, { site: siteId, headers: a.headers });
+          if (!r || r.ok === false || (r.status && r.status >= 400)) {
+            throw new Error((r && (r.err || r.error)) || ('HTTP ' + (r && r.status || '?')));
+          }
+          const raw = r.txt || r.text || '';
+          if (!raw) throw new Error('响应为空');
+          let html = '';
+          const mod = Engine.get(siteId);
+          if (mod && typeof mod.parse_chapter === 'function') {
+            const x = await mod.parse_chapter(a.url, raw);
+            html = typeof x === 'string' ? x : ((x && (x.content || x.html || x.text)) || '');
+          }
+          if (!html && mod && typeof mod.parse === 'function') {
+            const p = mod.parse(a.url, raw);
+            html = (p && p.detail && p.detail.content) || '';
+          }
+          if (!html) html = extractArticle(raw);
+          if (!String(html || '').trim()) throw new Error('没有解析到正文');
+          chapterCache[cacheKey] = html;
+          return html;
+        } catch (e) { lastErr = e; }
+      }
+      throw lastErr || new Error('章节请求失败');
+    }
 
     function updateMeta() {
       const siteName = site.name || '站点';
@@ -315,33 +447,27 @@
 
     async function openChapter(url) {
       if (!url) { showDocError('章节没有地址', ''); return; }
+      const prevUrl = curUrl;
       curUrl = url;
-      curIndex = chapters.findIndex(function (c) { return c.url === url; });
+      curIndex = chapterIndex(url);
       updateMeta();
       const my = ++reqSeq;
       const prev = article.innerHTML;
       article.innerHTML = '<div class="doc-loading">加载章节…</div>';
       try {
-        const r = await Net.request('GET', url, { site: siteId, headers: Net.headersFor(siteId) });
+        const html = await fetchChapter(url, prevUrl || curUrl);
         if (my !== reqSeq) return;
-        if (!r || !r.ok) throw new Error((r && (r.err || r.error)) || '请求失败');
-        const mod = Engine.get(siteId);
-        let html = '';
-        if (mod && typeof mod.parse_chapter === 'function') {
-          const x = await mod.parse_chapter(url, r.txt || '');
-          html = typeof x === 'string' ? x : ((x && (x.content || x.html || x.text)) || '');
-        }
-        if (!html) html = (String(r.txt || '').match(/<div[^>]+class="[^"]*article-intro[^"]*"[^>]*>([\s\S]*?)<\/div>/i) || [])[1] || r.txt || '';
-        if (my !== reqSeq) return;
-        if (!String(html || '').trim()) throw new Error('没有解析到正文');
         current = html;
+        lastGood = html;
         paint(html);
         const t = article.querySelector('h1');
         if (t) bar.querySelector('.tt').textContent = t.textContent.trim();
+        try { Log.info('章节加载成功 ' + url, { site: siteId }); } catch (e) { }
       } catch (e) {
         if (my !== reqSeq) return;
         /* 失败必须退出 loading 状态，并提供重试/返回；不要让页面停在“加载章节…”。 */
         article.innerHTML = prev;
+        try { Log.err('章节加载失败 ' + url + '：' + (e.message || e), { site: siteId }); } catch (x) { }
         showDocError(e.message || e, url);
       }
     }

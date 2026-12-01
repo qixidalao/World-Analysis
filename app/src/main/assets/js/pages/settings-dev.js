@@ -32,6 +32,21 @@
         '不写 devtools 时完全跟随这里的开关；脚本显式开启时默认悬浮，floating:false 可改为随正文滚动。'
     }));
 
+    body.appendChild(Kit.section('外部 AI'));
+    body.appendChild(Kit.switchRow({
+      title: '允许外部 AI 调用',
+      desc: '允许解析脚本/页面通过 ExternalAI.request 调用外部 http(s) 服务；默认关闭',
+      on: cfg.externalAI === true,
+      onChange: function (on) {
+        DB.setCfg({ dev: Object.assign({}, DB.cfg().dev || {}, { externalAI: !!on }) });
+        UI.toast(on ? '已允许外部 AI 调用' : '已禁止外部 AI 调用');
+      }
+    }));
+    body.appendChild(Kit.el('div', 'st-note', {
+      text: '这是通用权限门，不绑定厂商。调用方自己提供 URL、鉴权和请求体；App 不会把站点 Cookie 自动发给第三方。' +
+        '关闭时 ExternalAI.request 会直接抛出 external-ai-disabled。'
+    }));
+
     body.appendChild(Kit.section('当前站点'));
     var site = App.siteId ? DB.site(App.siteId) : null;
     body.appendChild(Kit.row({

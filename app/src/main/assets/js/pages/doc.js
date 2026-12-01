@@ -101,23 +101,68 @@
     const siteId = (params && params.site) || App.siteId;
     const site = DB.site(siteId) || {};
     const chapters = Array.isArray(d.chapters) ? d.chapters : [];
+    let curUrl = (params && params.url) || '';
+    let curIndex = chapters.findIndex(function (c) { return c.url === curUrl; });
     root.innerHTML = '';
     const bar = Kit.topbar({ title: d.title || '教程', back: true, right: [{ i: '目录', act: 'toc' }, { i: '复制', act: 'copy' }] });
     root.appendChild(bar);
     const body = document.createElement('div');
     body.className = 'doc-page';
     root.appendChild(body);
+    const meta = document.createElement('div');
+    meta.className = 'doc-meta';
+    body.appendChild(meta);
+    const outline = document.createElement('div');
+    outline.className = 'doc-outline';
+    body.appendChild(outline);
     const article = document.createElement('div');
     article.className = 'doc-article';
     body.appendChild(article);
+    const botnav = document.createElement('div');
+    botnav.className = 'doc-botnav';
+    body.appendChild(botnav);
     let current = d.content || d.html || '';
     let lastGood = current;
     let reqSeq = 0;
+
+    function updateMeta() {
+      const siteName = site.name || '站点';
+      const idx = curIndex >= 0 ? curIndex : 0;
+      meta.innerHTML = '<div class="doc-crumb"><span>' + escHtml(siteName) + '</span><i>›</i><span>' + escHtml(d.title || '教程') + '</span></div>' +
+        '<div class="doc-pos">' + (chapters.length ? ('第 ' + (idx + 1) + ' / ' + chapters.length + ' 节') : '教程') + '</div>';
+      const prev = curIndex > 0 ? chapters[curIndex - 1] : null;
+      const next = curIndex >= 0 && curIndex < chapters.length - 1 ? chapters[curIndex + 1] : null;
+      botnav.innerHTML = (prev ? '<button class="doc-navbtn prev" data-doc-prev><small>上一节</small><b>' + escHtml(prev.title || '') + '</b></button>' : '<span></span>') +
+        (next ? '<button class="doc-navbtn next" data-doc-next><small>下一节</small><b>' + escHtml(next.title || '') + '</b></button>' : '<span></span>');
+      const p = botnav.querySelector('[data-doc-prev]');
+      const n = botnav.querySelector('[data-doc-next]');
+      if (p && prev) p.onclick = function () { openChapter(prev.url); };
+      if (n && next) n.onclick = function () { openChapter(next.url); };
+    }
+
+    function buildOutline() {
+      const hs = Array.prototype.slice.call(article.querySelectorAll('h2,h3')).filter(function (h) { return String(h.textContent || '').trim().length > 0; });
+      if (hs.length < 2) { outline.innerHTML = ''; outline.style.display = 'none'; return; }
+      outline.style.display = 'block';
+      outline.innerHTML = '<div class="doc-outline-h">本页导航</div><div class="doc-outline-list">' + hs.map(function (h, i) {
+        h.id = h.id || ('doc-h-' + i);
+        return '<button type="button" class="' + (h.tagName === 'H2' ? 'lv2' : 'lv3') + '" data-doc-anchor="' + h.id + '">' + escHtml(h.textContent.trim()) + '</button>';
+      }).join('') + '</div>';
+      outline.querySelectorAll('[data-doc-anchor]').forEach(function (b) {
+        b.onclick = function () {
+          const el = article.querySelector('#' + b.dataset.docAnchor);
+          if (!el) return;
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        };
+      });
+    }
 
     function paint(html) {
       article.innerHTML = sanitize(html);
       absolutize(article, site.site);
       enhance();
+      buildOutline();
+      updateMeta();
       if (UI.externalLinks) { try { UI.externalLinks(article); } catch (e) { } }
       try { var pv = document.querySelector('#pageview'); if (pv) pv.scrollTop = 0; } catch (e) { }
     }
@@ -202,6 +247,9 @@
 
     async function openChapter(url) {
       if (!url) { showDocError('章节没有地址', ''); return; }
+      curUrl = url;
+      curIndex = chapters.findIndex(function (c) { return c.url === url; });
+      updateMeta();
       const my = ++reqSeq;
       const prev = article.innerHTML;
       article.innerHTML = '<div class="doc-loading">加载章节…</div>';
@@ -232,7 +280,7 @@
 
     bar.querySelector('[data-act=toc]').onclick = function () {
       if (!chapters.length) return UI.toast('没有目录');
-      UI.sheet('<div class="d1-sheet-h">目录 · ' + escHtml(d.title || '教程') + '</div><div class="rows">' + chapters.map(function (c, i) { return '<div class="row tap" data-doc-ch="' + i + '"><div class="t"><div class="nm">' + escHtml(c.title || ('第' + (i + 1) + '节')) + '</div></div><div class="arw">›</div></div>'; }).join('') + '</div>', {
+      UI.sheet('<div class="d1-sheet-h">目录 · ' + escHtml(d.title || '教程') + '</div><div class="rows">' + chapters.map(function (c, i) { return '<div class="row tap' + (i === curIndex ? ' doc-current' : '') + '" data-doc-ch="' + i + '"><div class="t"><div class="nm">' + escHtml(c.title || ('第' + (i + 1) + '节')) + '</div></div><div class="arw">' + (i === curIndex ? '●' : '›') + '</div></div>'; }).join('') + '</div>', {
         onOpen: function (pb) {
           $$('[data-doc-ch]', pb).forEach(function (row) {
             row.onclick = function () { UI.closeSheet(); openChapter(chapters[+row.dataset.docCh] && chapters[+row.dataset.docCh].url); };

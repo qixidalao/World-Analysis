@@ -311,6 +311,7 @@ const App = {
   },
 
   renderTab() {
+    if (window.UI && UI.clearAllStyles) UI.clearAllStyles();
     const box = $('#tabview');
     if (this.tab === 'home' || this.tab === 'browse') this.ensureActiveSite();
     if (this.tab === 'home' && this._homeDirty) {
@@ -340,6 +341,7 @@ const App = {
   },
 
   renderPage() {
+    if (window.UI && UI.clearAllStyles) UI.clearAllStyles();
     const box = $('#pageview');
     const st = this.stacks[this.tab];
     box.style.display = st.length ? 'block' : 'none';
@@ -649,7 +651,8 @@ const UI = {
     if (this.components[t] && typeof this.components[t].render === 'function') {
       try {
         const inner = this.components[t].render(b);
-        if (inner != null) return this._cbWrap(t, b, String(inner));
+        /* 已注册组件自身负责 id/cssId/style，避免和 _cbWrap 双重套壳。 */
+        if (inner != null) return `<div class="cb cb-${t}" data-ui-component="${esc(t)}">${String(inner)}</div>`;
       } catch (e) {
         try { Log.err('pack component ' + t + ': ' + e.message); } catch (x) { }
       }

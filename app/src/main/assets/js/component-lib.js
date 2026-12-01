@@ -65,7 +65,14 @@
       (o.desc ? '<div class="ui-card-d">' + esc(o.desc) + '</div>' : '') +
       (o.html || ''));
   };
-  C.grid = (cols, items, o) => { const q = mix(o, 'ui-grid'); q.style = Object.assign({ gridTemplateColumns: 'repeat(' + Math.max(1, Math.min(4, cols || 2)) + ',minmax(0,1fr))' }, (o && o.style) || {}); return el('div', q, (items || []).join('')); };
+  C.grid = (cols, items, o) => {
+    const q = mix(o, 'ui-grid');
+    const extra = (o && o.style) || {};
+    q.style = typeof extra === 'string'
+      ? extra
+      : Object.assign({ gridTemplateColumns: 'repeat(' + Math.max(1, Math.min(4, cols || 2)) + ',minmax(0,1fr))' }, extra);
+    return el('div', q, (items || []).join(''));
+  };
   C.split = (left, right, o) => el('div', mix(o, 'ui-split'), '<div>' + (left || '') + '</div><div>' + (right || '') + '</div>');
 
   /* 列表/步骤/时间线 */
@@ -111,7 +118,7 @@
   /* 按钮/链接 */
   C.button = (text, o) => {
     o = o || {};
-    return '<button type="button"' + attrs(o, 'ui-btn') + (o.href ? ' data-ui-href="' + esc(o.href) + '"' : '') + '>' + esc(text) + '</button>';
+    return '<button type="button" data-ui-btn' + attrs(o, 'ui-btn') + (o.href ? ' data-ui-href="' + esc(o.href) + '"' : '') + '>' + esc(text) + '</button>';
   };
 
   /* 图片 */
@@ -134,6 +141,7 @@
     });
     return applied;
   };
+  UI.clearAllStyles = function () { document.querySelectorAll('style[data-ui-scope]').forEach(function (n) { n.remove(); }); };
   UI.clearStyles = function (scope) {
     const scopeId = safeId(scope || 'global') || 'global';
     document.querySelectorAll('style[data-ui-scope="' + scopeId + '"]').forEach(function (n) { n.remove(); });

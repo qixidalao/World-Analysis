@@ -442,12 +442,13 @@ export function createActions({ device, adb, term, config }) {
         }
         let pathname = null;
         try {
-          /* URL resolution collapses dot segments, so /android_asset/../../x becomes /x. */
-          pathname = new URL(url).pathname;
+          /* URL pathname 不解码 %2F；必须先解码再规范化，否则 ..%2f 可绕过。 */
+          pathname = decodeURIComponent(new URL(url).pathname);
+          pathname = path.posix.normalize(pathname);
         } catch (e) {
           throw new RouError('E_BAD_REQUEST', 'invalid file URL', { status: 400 });
         }
-        if (!pathname.startsWith('/android_asset/')) {
+        if (!pathname.startsWith('/android_asset/') || pathname.split('/').indexOf('..') >= 0 || pathname.indexOf('%') >= 0) {
           throw new RouError('E_FORBIDDEN', 'path traversal outside /android_asset is not allowed', { status: 403 });
         }
       }

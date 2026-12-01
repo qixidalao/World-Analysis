@@ -547,11 +547,26 @@ public class JsBridge {
     @JavascriptInterface
     public String termMove(String src, String dest, String cwd) { return term.moveJson(src, dest, cwd); }
 
+    /** 冲突策略版复制 / 移动：policy = error | overwrite | skip（默认 error 由前端询问后重试）。 */
+    @JavascriptInterface
+    public String termCopyEx(String src, String dest, String cwd, String policy) {
+        return term.copyJson(src, dest, cwd, policy);
+    }
+
+    @JavascriptInterface
+    public String termMoveEx(String src, String dest, String cwd, String policy) {
+        return term.moveJson(src, dest, cwd, policy);
+    }
+
     @JavascriptInterface
     public String termZip(String path, String cwd) { return term.zipJson(path, cwd); }
 
+    /** 路径 MIME 推断（apk/zip/图片/文本/未知；未知才回退 octet-stream）。 */
     @JavascriptInterface
-    public String shareFile(String path) { return act.shareFile(path); }
+    public String termMime(String path, String cwd) { return term.mimeJson(path, cwd); }
+
+    @JavascriptInterface
+    public String shareFile(String path) { return shareFileTyped(path); }
 
     /** 安装 APK / 外部解压器打开压缩包 / 内置 zip 解压。 */
     @JavascriptInterface
@@ -561,7 +576,85 @@ public class JsBridge {
 
     @JavascriptInterface
     public String openArchive(String path, String pkg) {
-        return act.openArchive(path, pkg);
+        return viewWith(path, pkg, "选择解压器");
+    }
+
+    /** 用其他应用打开任意文件：按扩展名推断 MIME，不再一律 octet-stream。 */
+    @JavascriptInterface
+    public String openWith(String path) {
+        return viewWith(path, null, "用其他应用打开");
+    }
+
+    private File fileFromBridge(String path) {
+        try {
+            String p = path == null ? "" : path.trim();
+            if (p.isEmpty()) return null;
+            return new File(p);
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    /**
+     * 分享：显式用推断出的 MIME（不再依赖 ContentProvider.getType 的 octet-stream 兜底），
+     * 并通过 ClipData + FLAG_GRANT_READ_URI_PERMISSION 把读权限授给目标应用。
+     */
+    private String shareFileTyped(String path) {
+        JSONObject o = new JSONObject();
+        try {
+            File f = fileFromBridge(path);
+            if (f == null || !f.isFile()) return jsonFail("not_found", "文件不存在");
+            Uri u = ApkFileProvider.uriFor(act, f);
+            String mime = TermBridge.mimeOf(f);
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType(mime);
+            send.putExtra(Intent.EXTRA_STREAM, u);
+            send.setClipData(ClipData.newUri(act.getContentResolver(), f.getName(), u));
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            Intent chooser = Intent.createChooser(send, "分享文件");
+            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            act.startActivity(chooser);
+            o.put("ok", true);
+            o.put("mime", mime);
+        } catch (Throwable e) {
+            return jsonFail("share_failed", String.valueOf(e.getMessage()));
+        }
+        return o.toString();
+    }
+
+    /** ACTION_VIEW 统一入口：显式 MIME + FileProvider URI + 读权限。pkg 非空时优先指定应用。 */
+    private String viewWith(String path, String pkg, String chooserTitle) {
+        JSONObject o = new JSONObject();
+        try {
+            File f = fileFromBridge(path);
+            if (f == null || !f.isFile()) return jsonFail("not_found", "文件不存在");
+            Uri u = ApkFileProvider.uriFor(act, f);
+            String mime = TermBridge.mimeOf(f);
+            Intent it = new Intent(Intent.ACTION_VIEW);
+            it.setDataAndType(u, mime);
+            it.setClipData(ClipData.newUri(act.getContentResolver(), f.getName(), u));
+            it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (pkg != null && !pkg.trim().isEmpty()) {
+                it.setPackage(pkg.trim());
+                try {
+                    act.startActivity(it);
+                    o.put("ok", true);
+                    o.put("mime", mime);
+                    o.put("package", pkg.trim());
+                    return o.toString();
+                } catch (Throwable ignore) {
+                    it.setPackage(null);
+                }
+            }
+            Intent chooser = Intent.createChooser(it, chooserTitle == null ? "打开方式" : chooserTitle);
+            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            act.startActivity(chooser);
+            o.put("ok", true);
+            o.put("mime", mime);
+        } catch (Throwable e) {
+            return jsonFail("open_failed", String.valueOf(e.getMessage()));
+        }
+        return o.toString();
     }
 
     @JavascriptInterface
@@ -806,6 +899,37 @@ public class JsBridge {
     @JavascriptInterface
     public String pipEnter(int w, int h) {
         try { return act.enterPip(w, h); } catch (Throwable e) { return "{\"ok\":false,\"err\":\"" + String.valueOf(e.getMessage()).replace("\"", "'") + "\"}"; }
+    }
+
+    /**
+     * WebView 调试（chrome://inspect / CDP）开关。
+     *
+     * release 默认关闭；只有 app 自己（设置页或页面脚本）调用 Native.webDebug(true) 才打开，
+     * 选择写进 SharedPreferences（rou_native/webview_debug），重启仍生效。
+     * debug 构建恒开（isDebuggable），这里的 false 不会把它关掉。
+     * 打开后 rou-mcp Stage 0 才能通过
+     *   adb forward tcp:9222 localabstract:webview_devtools_remote_<pid>
+     * 连上；关掉后 socket 不存在。
+     */
+    @JavascriptInterface
+    public String webDebug(boolean on) {
+        try {
+            boolean eff = act.setWebViewDebug(on);
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("enabled", eff);
+            o.put("debuggable", act.isDebuggable());
+            return o.toString();
+        } catch (Throwable e) {
+            Log.w(TAG, "webDebug: " + e);
+            return jsonFail("webdebug", String.valueOf(e));
+        }
+    }
+
+    /** 查询当前 devtools 是否开启（不改变设置）。 */
+    @JavascriptInterface
+    public boolean webDebugOn() {
+        try { return act.webViewDebugOn(); } catch (Throwable e) { return false; }
     }
 
     @JavascriptInterface

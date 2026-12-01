@@ -19,6 +19,7 @@ export default {
   icon: '🧩',
   site: SITE,
   group: '示例',
+  offline: true,
 
   home() {
     return SITE + '/';

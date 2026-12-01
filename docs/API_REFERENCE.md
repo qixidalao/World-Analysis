@@ -85,6 +85,7 @@ export default {
 | `search(kw)` | 否 | 返回搜索 URL；没有搜索可不实现 |
 | `parse(url, html)` | 是 | 根据 URL/HTML 返回页面数据 |
 | `parse_chapter(url, html)` | 否 | 文档阅读器按章节加载正文 |
+| `offline` / `demo` | 否 | `true` 时不请求网络，由 `parse(url,'')` 本地返回示例/离线数据 |
 
 ### 2.2 parse 返回类型
 
@@ -196,6 +197,30 @@ parse_chapter
 → 失败或空时退回 parse(url, html).detail.content
 → 再退回通用正文提取
 ```
+
+### 2.5 离线/演示 parser
+
+```js
+export default {
+  name: '离线示例',
+  site: 'https://demo.invalid',
+  offline: true,
+
+  home() { return 'https://demo.invalid/'; },
+
+  parse(url, html) {
+    return { type: 'home', blocks: [{ type: 'text', text: '不请求网络' }] };
+  }
+};
+```
+
+`offline: true` 时 Engine 不会发任何请求，直接调用：
+
+```js
+parse(url, '')
+```
+
+适合示例脚本、离线数据包和可复现测试。普通站点不要设置。
 
 ---
 

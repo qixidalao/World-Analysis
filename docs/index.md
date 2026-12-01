@@ -10,6 +10,8 @@ title: 源界 · SourceVerse 文档
 - [快速上手](QUICKSTART.md)
 - [用户手册](USER_GUIDE.md)
 - [脚本 API](SCRIPT_API.md)
+- [通用组件库](COMPONENT_LIBRARY.md)
+- [外部 AI API / MCP](https://github.com/qixidalao/World-Analysis/blob/main/tools/rou-mcp/README.md)
 - [Python API](PYTHON_API.md)
 - [规则 API](RULE_API.md)
 - [高级用法](ADVANCED.md)

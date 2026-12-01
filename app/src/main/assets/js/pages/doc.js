@@ -191,13 +191,10 @@
       return out + es.slice(last);
     }
 
-    function addOutput(btn, out) {
-      /* 输出必须落在代码卡片底部，不能塞进工具条。 */
-      const wrap = (btn.closest && btn.closest('.doc-code')) || btn.parentNode;
-      let box = wrap.querySelector('.doc-run-out');
-      if (!box) { box = document.createElement('pre'); box.className = 'doc-run-out'; wrap.appendChild(box); }
-      box.textContent = out;
-      box.classList.add('on');
+    function renderLines(html) {
+      return html.split('\n').map(function (line) {
+        return '<span class="doc-line">' + (line || ' ') + '</span>';
+      }).join('');
     }
 
     function enhance() {
@@ -213,38 +210,38 @@
         pre.textContent = text;
         p.parentNode.replaceChild(pre, p);
       });
-      let lastPy = '';
       article.querySelectorAll('pre').forEach(function (pre) {
         if (pre.parentNode && pre.parentNode.classList && pre.parentNode.classList.contains('doc-code')) return;
         const code = pre.querySelector('code') || pre;
         const text = String(code.textContent || '');
         const lang = langOf(pre);
-        if (lang === 'python') lastPy = text;
-        if (code !== pre) code.innerHTML = highlight(text, lang);
-        else pre.innerHTML = highlight(text, lang);
+        const marked = renderLines(highlight(text, lang));
+        if (code !== pre) code.innerHTML = marked;
+        else pre.innerHTML = marked;
         const wrap = document.createElement('div');
         wrap.className = 'doc-code';
         pre.parentNode.insertBefore(wrap, pre);
         wrap.appendChild(pre);
+        const lineCount = text.split('\n').length;
+        const long = lineCount > 18;
+        if (long) wrap.classList.add('is-long');
         const tools = document.createElement('div');
         tools.className = 'doc-code-bar';
-        tools.innerHTML = '<span class="doc-lang">' + escHtml(lang.toUpperCase()) + '</span><button type="button" class="doc-cp">复制</button>' + (lang !== 'text' ? '<button type="button" class="doc-run">▶ 运行</button>' : '');
+        tools.innerHTML = '<span class="doc-lang"><i></i>' + escHtml(lang.toUpperCase()) + '</span>' +
+          '<span class="doc-lines">' + lineCount + ' 行</span>' +
+          '<button type="button" class="doc-cp">复制</button>' +
+          (long ? '<button type="button" class="doc-expand">展开</button>' : '');
         wrap.insertBefore(tools, pre);
         const cp = tools.querySelector('.doc-cp');
-        if (cp) cp.onclick = function () { UI.copyText(text, '已复制代码'); };
-        const btn = tools.querySelector('.doc-run');
-        if (btn) btn.onclick = function () {
-          btn.disabled = true; btn.textContent = '运行中…';
-          let p;
-          if (lang === 'python') p = runPython(text);
-          else if (lang === 'js') p = Promise.resolve(runJs(text));
-          else if (lang === 'shell') p = runShell(text, lastPy);
-          else { UI.toast(lang === 'html' ? 'HTML 示例请在浏览器预览' : '该语言暂不支持本地运行'); btn.disabled = false; btn.textContent = '▶ 运行'; return; }
-          Promise.resolve(p).then(function (r) {
-            btn.disabled = false; btn.textContent = '▶ 运行';
-            if (!r || !r.ok) return addOutput(btn, '运行失败：' + ((r && r.err) || '未知错误'));
-            addOutput(btn, (r.out || '(无输出)') + (r.err ? '\n[stderr]\n' + r.err : ''));
-          });
+        if (cp) cp.onclick = function () {
+          UI.copyText(text, '已复制代码');
+          cp.textContent = '已复制'; cp.classList.add('ok');
+          setTimeout(function () { cp.textContent = '复制'; cp.classList.remove('ok'); }, 1200);
+        };
+        const exp = tools.querySelector('.doc-expand');
+        if (exp) exp.onclick = function () {
+          const open = wrap.classList.toggle('open');
+          exp.textContent = open ? '收起' : '展开';
         };
       });
     }

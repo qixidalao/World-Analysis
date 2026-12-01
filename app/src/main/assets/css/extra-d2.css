@@ -600,3 +600,21 @@ body.code-editor-open #toast{z-index:1500}
 .doc-navbtn:active{background:var(--surface2)}
 .doc-current{background:rgba(255,116,86,.10);border-radius:8px}
 .doc-current .nm{color:var(--accent);font-weight:600}
+
+/* 代码卡片：行号、语言点、复制反馈、折叠 */
+.doc-code{position:relative;border-radius:12px;background:linear-gradient(180deg,#101820,#0b1116);border:1px solid rgba(255,255,255,.08);box-shadow:0 8px 24px rgba(0,0,0,.18);overflow:hidden}
+.doc-code-bar{background:rgba(255,255,255,.035);border-bottom:1px solid rgba(255,255,255,.07)}
+.doc-lang{display:flex;align-items:center;gap:6px;color:#aebdca;font-weight:600}
+.doc-lang i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#ff7456;box-shadow:0 0 0 3px rgba(255,116,86,.12)}
+.doc-lines{flex:0 0 auto;color:#5f6e7b;font:10px var(--mono);white-space:nowrap;margin-right:2px}
+.doc-code-bar button{transition:background .12s ease,color .12s ease,transform .12s ease}
+.doc-code-bar button:active{transform:scale(.95)}
+.doc-code-bar .doc-cp.ok{background:rgba(90,200,140,.16);color:#8fe3b0}
+.doc-code-bar .doc-expand{color:#ffb08e}
+.doc-code pre{counter-reset:docln;padding:10px 12px 10px 44px;background:#0a0f14}
+.doc-line{display:block;position:relative;min-height:1.6em;white-space:pre}
+.doc-line:before{counter-increment:docln;content:counter(docln);position:absolute;left:-32px;width:22px;text-align:right;color:#43515e;font:10px/1.9 var(--mono);user-select:none;pointer-events:none}
+.doc-line:first-child:before{color:#7d8b98}
+.doc-code.is-long:not(.open) pre{max-height:320px;overflow:hidden}
+.doc-code.is-long:not(.open):after{content:"";position:absolute;left:0;right:0;bottom:0;height:54px;background:linear-gradient(transparent,#0a0f14);pointer-events:none}
+.doc-code.is-long:not(.open) .doc-expand{position:relative;z-index:2}

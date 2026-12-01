@@ -147,6 +147,8 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -WithPython -PyAbi arm64-v8a 
 
 ### WebView 调试（CDP / rou-mcp Stage 0）
 
+App 内路径：`设置 → 关于 → 外部调试（CDP）` 可打开/关闭；默认关闭。
+
 `WebView.setWebContentsDebuggingEnabled` 不再无条件开启，规则是：
 
 | 构建 | 默认 | 说明 |

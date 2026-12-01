@@ -61,14 +61,7 @@ public class ApkFileProvider extends ContentProvider {
     @Override public String getType(Uri uri) {
         File f = fileOf(uri);
         if (f == null) return "application/octet-stream";
-        String n = f.getName().toLowerCase(java.util.Locale.US);
-        if (n.endsWith(".apk")) return "application/vnd.android.package-archive";
-        if (n.endsWith(".zip")) return "application/zip";
-        if (n.endsWith(".jar")) return "application/java-archive";
-        if (n.endsWith(".7z")) return "application/x-7z-compressed";
-        if (n.endsWith(".rar")) return "application/x-rar-compressed";
-        if (n.endsWith(".tar")) return "application/x-tar";
-        if (n.endsWith(".gz")) return "application/gzip";
+        try { return TermBridge.mimeOfName(f.getName()); } catch (Throwable ignore) { }
         return "application/octet-stream";
     }
 

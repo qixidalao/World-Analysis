@@ -20,7 +20,10 @@ param(
     # 前置：先跑 pyruntime\fetch.ps1 下载工件
     [switch]$WithPython,
     [string]$PyAbi    = 'x86_64',
-    [string]$PyVersion = '3.11'
+    [string]$PyVersion = '3.11',
+    # 仅供本机 QA：显式产出 debuggable 包，允许 am start -e js / CDP；
+    # 默认 false，release 包不接受 intent 注入。
+    [switch]$Debuggable
 )
 
 $ErrorActionPreference = 'Stop'
@@ -109,15 +112,19 @@ Write-Host '[1/6] aapt2 compile res' -ForegroundColor Cyan
 if ($LASTEXITCODE) { throw "aapt2 compile 失败 ($LASTEXITCODE)" }
 
 Write-Host '[2/6] aapt2 link' -ForegroundColor Cyan
-& $aapt2 link -o "$build\base.apk" `
-    -I $androidJar `
-    --manifest $mani `
-    -A $assets `
-    --java "$build\gen" `
-    --min-sdk-version $MinSdk `
-    --target-sdk-version $TargetSdk `
-    --auto-add-overlay `
-    "$build\res.zip"
+$linkArgs = @(
+    '-o', "$build\base.apk",
+    '-I', $androidJar,
+    '--manifest', $mani,
+    '-A', $assets,
+    '--java', "$build\gen",
+    '--min-sdk-version', "$MinSdk",
+    '--target-sdk-version', "$TargetSdk",
+    '--auto-add-overlay'
+)
+if ($Debuggable) { $linkArgs += '--debug-mode' }
+$linkArgs += "$build\res.zip"
+& $aapt2 link @linkArgs
 if ($LASTEXITCODE) { throw "aapt2 link 失败 ($LASTEXITCODE)" }
 
 Write-Host '[3/6] javac' -ForegroundColor Cyan

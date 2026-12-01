@@ -7,6 +7,9 @@ wheels/
 shots/
 fixtures/
 rules/
-test/
+/test/
+!/tools/rou-mcp/test/
+!/tools/rou-mcp/test/**
+tools/rou-mcp/test/last-run.json
 pyruntime/vendor/
 __pycache__/

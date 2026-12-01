@@ -20,6 +20,7 @@ UI.injectStyles // 注入自定义 CSS
 {
   style: { background: '#111', borderRadius: 12 }, // 对象或 CSS 字符串
   cssId: 'my-block',                               // 对应 UI.injectStyles({ 'my-block': '...' })
+  // styleId 是 cssId 的别名
   className: 'my-class',
   id: 'dom-id',
   attrs: { 'data-x': '1' }
@@ -65,11 +66,13 @@ return {
 styles: [{ id: 'my-theme', css: '...' }]
 ```
 
-浏览页、列表页、文档页都会注入；样式标签 id 固定为：
+浏览页、列表页、文档页都会注入；样式标签 id 为：
 
 ```text
-ui-css-<id>
+ui-css-<scope>-<id>
 ```
+
+页面切换/重新渲染时会清理上一个页面的自定义样式，避免跨站污染。
 
 ## 组件列表
 
@@ -93,7 +96,7 @@ ui-css-<id>
 | `C.code(code, opts)` | 代码卡片，复制/行数/语言标签 |
 | `C.button(text, opts)` | 按钮，可用 `href` |
 | `C.image(src, opts)` | 图片 |
-| `C.styleTag(id, css)` | 直接注入 CSS |
+| `C.styleTag(styles, scope?)` | 直接注入 CSS（底层 `UI.injectStyles`） |
 
 `C.tabs`：
 

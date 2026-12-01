@@ -26,7 +26,7 @@
     function cleanDoc(doc) {
       doc.querySelectorAll(BAD).forEach(function (n) { n.remove(); });
       doc.querySelectorAll('button').forEach(function (n) {
-        if (!n.hasAttribute('data-ui-copy') && !n.hasAttribute('data-ui-tab') && !n.hasAttribute('data-ui-href')) n.remove();
+        if (!n.hasAttribute('data-ui-copy') && !n.hasAttribute('data-ui-tab') && !n.hasAttribute('data-ui-href') && !n.hasAttribute('data-ui-btn')) n.remove();
       });
       doc.querySelectorAll('[class*="adsbygoogle"],[class*="article-heading-ad"],[class*="sidebar"],[class*="previous-next"],[class*="breadcrumb"]').forEach(function (el) { el.remove(); });
       doc.querySelectorAll('*').forEach(function (el) {
@@ -34,6 +34,11 @@
           const n = a.name.toLowerCase();
           const v = String(a.value || '');
           if (n.indexOf('on') === 0 || n.indexOf('xlink:') === 0 || n === 'xmlns' || n === 'srcset' || n === 'formaction' || n === 'srcdoc') { el.removeAttribute(a.name); return; }
+          if (n === 'id') {
+            const keepId = el.closest('[data-css-id], [data-ui-css]') || /(^|\s)ui-/.test(String(el.className || ''));
+            if (!keepId) el.removeAttribute(a.name);
+            return;
+          }
           if (n === 'style') { cleanStyle(el); return; }
           if (n === 'href' || n === 'src' || n === 'action') {
             const u = v.replace(/[\u0000-\u0020]/g, '');

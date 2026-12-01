@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.provider.Settings;
 import android.os.Environment;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.Manifest;
 import android.content.pm.ActivityInfo;
@@ -48,6 +49,12 @@ import java.util.Map;
  *   -e route "page?a=1&amp;b=2"        执行 App.go(page,{a:'1',b:'2'})
  *   -e net "proxy|direct|doh|both"   写 DB.cfg().net.mode 并让 Net 重新生效
  *   -e proxy "127.0.0.1:7890"       配合 -e net 设置代理地址
+ *   -e pip "1"                       进小窗，配合 logcat 看 PiP 生命周期
+ *
+ * 安全边界：这些 extra 只有在 **debug 构建**（android:debuggable=true，等价于
+ * BuildConfig.DEBUG）里才生效。release 忽略全部 extra —— 否则同机任意应用都能
+ * `am start -n com.rou.parser/.MainActivity -e js "..."` 往页面里注入 JS。
+ * 手工 aapt2 构建没有 BuildConfig，所以用 ApplicationInfo.FLAG_DEBUGGABLE 判断。
  */
 public class MainActivity extends Activity {
     static final String TAG = "rou.parser";
@@ -75,9 +82,20 @@ public class MainActivity extends Activity {
     private HotFix hotfix;
     private JsBridge bridge;
     private volatile int lastDepth = 0;
+    /** 正在/已经进入 PiP：期间 onPause 不得暂停 WebView，否则小窗黑屏、停帧。 */
     private volatile boolean pipRequested = false;
+    /** PiP 进出导致视口尺寸变化：下一次恢复渲染时补发一次 resize。 */
+    private volatile boolean pipViewportNudge = false;
     private volatile boolean immersiveEdge = false;
     private long lastBackAt = 0;
+    /** 每次系统返回键自增；evaluateJavascript 是异步的，只有最后一次的结果可以生效。 */
+    private volatile int backSeq = 0;
+    /** 本机私有设置（与前端 localStorage 无关），目前只有 webview_debug 一项。 */
+    private static final String PREFS_NATIVE = "rou_native";
+    /** release 里显式打开 WebView 调试的唯一开关；debug 构建不看它，默认开。 */
+    private static final String KEY_WEBVIEW_DEBUG = "webview_debug";
+    /** ApplicationInfo.FLAG_DEBUGGABLE 缓存（-1 = 还没读）。 */
+    private int appDebugFlag = -1;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     private final LruCache<String, NetClient.Fetched> resCache =
@@ -98,6 +116,7 @@ public class MainActivity extends Activity {
 
     /* 调试 extra */
     private String dbgJs, dbgRoute, dbgNet, dbgProxy;
+    private boolean dbgPip = false;
     private boolean dbgDone = true;      // true = 没有待执行的调试动作
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -131,8 +150,12 @@ public class MainActivity extends Activity {
         s.setLoadWithOverviewMode(false);
         s.setJavaScriptCanOpenWindowsAutomatically(false);
         s.setUserAgentString(s.getUserAgentString() + " RouParser/1.0");
+        /* 只有 debug 构建、或本机私有设置显式打开时才允许 chrome://inspect。
+         * release 默认关闭：开着 devtools 等于给同机任意进程一个往页面注入 JS 的通道。 */
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
-            WebView.setWebContentsDebuggingEnabled(true);
+            boolean enable = webViewDebugEnabled();
+            WebView.setWebContentsDebuggingEnabled(enable);
+            Log.i(TAG, "WebView 调试 " + (enable ? "已开启（debug/显式设置）" : "关闭（release 默认）"));
         }
 
         web.setWebChromeClient(new WebChromeClient() {
@@ -274,37 +297,41 @@ public class MainActivity extends Activity {
 
     /* ---------------- 返回键 ---------------- */
 
+    /**
+     * 返回顺序由页面决定（boot.js 的 __back：dialog → 覆盖层 → sheet → 页面栈），
+     * 原生只负责把事件送进去，并把「页面没消费」翻译成退出/再按一次。
+     *
+     * 这里原来有三个原生侧问题，和 JS 的顺序无关：
+     *   1) evaluateJavascript 是异步的，连点两次会同时挂两个回调，同一次返回被消费两次
+     *      （一次关弹层、一次又去关页面，看起来像「返回乱跳」）→ 用 backSeq 只认最后一次；
+     *   2) 页面消费了返回后没有清退出计时，之前按过一次「再按一次退出」，之后在任何页面
+     *      返回都可能在 2s 内直接退出 → 消费时清零 lastBackAt；
+     *   3) 已经在 finish 中还走一次 super.onBackPressed() → 重复退出。
+     */
     @Override
     @Deprecated
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
         final WebView w = web;
-        if (w == null) {
+        if (w == null || isFinishing()) {
             backToSystem();
             return;
         }
+        final int seq = ++backSeq;
         try {
             w.evaluateJavascript("window.__back&&window.__back()", new ValueCallback<String>() {
                 @Override
                 public void onReceiveValue(String value) {
-                    if ("true".equals(value)) return;
+                    if (seq != backSeq) return;            // 已有更新的一次返回，旧结果作废
+                    if ("true".equals(value)) { lastBackAt = 0; return; }
                     // 页面栈已经到底：非主页先回主页
                     w.evaluateJavascript("window.__backRoot&&window.__backRoot()", new ValueCallback<String>() {
                         @Override
                         public void onReceiveValue(String value2) {
-                            if ("true".equals(value2)) return;
+                            if (seq != backSeq) return;
+                            if ("true".equals(value2)) { lastBackAt = 0; return; }
                             // 已在主页：2 秒内再按一次才退出
-                            long now = System.currentTimeMillis();
-                            if (now - lastBackAt <= 2000) {
-                                lastBackAt = 0;
-                                backToSystem();
-                            } else {
-                                lastBackAt = now;
-                                try {
-                                    android.widget.Toast.makeText(MainActivity.this,
-                                            "再按一次退出", android.widget.Toast.LENGTH_SHORT).show();
-                                } catch (Throwable ignore) { }
-                            }
+                            exitOrArm();
                         }
                     });
                 }
@@ -312,6 +339,21 @@ public class MainActivity extends Activity {
         } catch (Throwable e) {
             backToSystem();
         }
+    }
+
+    /** 根页面返回：2s 内第二次才真正退出，否则只提示。 */
+    private void exitOrArm() {
+        long now = System.currentTimeMillis();
+        if (lastBackAt != 0 && now - lastBackAt <= 2000) {
+            lastBackAt = 0;
+            backToSystem();
+            return;
+        }
+        lastBackAt = now;
+        try {
+            android.widget.Toast.makeText(MainActivity.this,
+                    "再按一次退出", android.widget.Toast.LENGTH_SHORT).show();
+        } catch (Throwable ignore) { }
     }
 
     /** 系统返回（根层：退出 Activity）。 */
@@ -333,14 +375,56 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        if (web != null && !pipRequested) web.onPause();      // PiP 小窗不暂停 WebView
+        /* PiP 小窗还得出画面：只在小窗之外暂停 WebView。
+         * 判断同时看 pipRequested 和系统真值 isInPictureInPictureMode()：
+         * 进小窗的那一次 onPause 有可能早于 onPictureInPictureModeChanged(true)，
+         * 单看 pipRequested 会在「系统手势自动进小窗」路径上把 WebView 停掉。 */
+        if (web != null && !pipRequested && !isReallyInPip()) {
+            try { web.onPause(); } catch (Throwable e) { Log.w(TAG, "web.onPause: " + e); }
+        }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (web != null) web.onResume();
+        /* 从 PiP / 后台回来：pipRequested 若已不成立就归一化，避免它卡在 true
+         * 让以后每次 onPause 都不再暂停 WebView（后台继续跑、耗电）。 */
+        if (pipRequested && !isReallyInPip()) pipRequested = false;
+        resumeWebView("onResume");
         notifyStorageChanged();
+    }
+
+    /** 恢复 WebView 渲染（幂等）：onResume + 失效 + 在下一帧再通知页面重算视口。 */
+    private void resumeWebView(String why) {
+        final WebView w = web;
+        if (w == null) return;
+        try {
+            w.onResume();
+            w.invalidate();
+            w.requestLayout();
+            Log.i(TAG, "WebView 恢复渲染 (" + why + ")");
+        } catch (Throwable e) {
+            Log.w(TAG, "WebView 恢复渲染失败(" + why + "): " + e);
+        }
+        /* 只在 PiP 进出时补一次 resize：平时 onResume 不打扰页面自己的布局。 */
+        if (!pipViewportNudge) return;
+        pipViewportNudge = false;
+        ui.post(new Runnable() {
+            @Override public void run() {
+                try {
+                    w.requestLayout();
+                    /* 有些机型退出小窗后不会自己重排，页面拿到的 innerWidth/Height 还是小窗的，
+                     * 播放器会按错误尺寸排版（黑边/黑屏）。补一发 resize 让页面自己重算。 */
+                    w.evaluateJavascript("(function(){try{window.dispatchEvent(new Event('resize'))}catch(e){}})()", null);
+                } catch (Throwable ignore) { }
+            }
+        });
+    }
+
+    /** API 26+ 的系统真值；低版本永远 false。 */
+    private boolean isReallyInPip() {
+        if (Build.VERSION.SDK_INT < 26) return false;
+        try { return isInPictureInPictureMode(); } catch (Throwable e) { return false; }
     }
 
     private void notifyStorageChanged() {
@@ -467,30 +551,93 @@ public class MainActivity extends Activity {
 
     boolean pipAvailable() { return Build.VERSION.SDK_INT >= 26; }
 
+    /**
+     * 进小窗。要点：
+     *   - 已经在小窗里就直接返回成功，避免重复 enter 抛 IllegalStateException；
+     *   - 宽高比夹到系统允许的 [1:2.39, 2.39:1]，竖视频/超宽视频不会因为
+     *     IllegalArgumentException 进不去（JS 传的是 videoWidth/videoHeight 原始值）；
+     *   - pipRequested 只在真正进入后才保持 true：系统拒绝/抛异常必须回滚，
+     *     否则 onPause 永远不暂停 WebView，后台白跑。
+     */
     String enterPip(int w, int h) {
         JSONObject o = new JSONObject();
         try {
             if (Build.VERSION.SDK_INT < 26) throw new Exception("系统不支持小窗");
+            if (isReallyInPip()) {
+                pipRequested = true;
+                o.put("ok", true);
+                o.put("already", true);
+                return o.toString();
+            }
             PictureInPictureParams.Builder b = new PictureInPictureParams.Builder();
-            if (w > 0 && h > 0) b.setAspectRatio(new Rational(Math.max(1, w), Math.max(1, h)));
+            Rational ar = pipAspectRatio(w, h);
+            if (ar != null) b.setAspectRatio(ar);
             pipRequested = true;
-            boolean ok = enterPictureInPictureMode(b.build());
-            o.put("ok", ok);
-            if (!ok) { pipRequested = false; o.put("err", "系统拒绝进入小窗"); }
+            boolean ok = false;
+            try {
+                ok = enterPictureInPictureMode(b.build());
+            } finally {
+                boolean real = isReallyInPip();
+                if (!ok && !real) pipRequested = false;   // 回滚，别让状态卡死
+                Log.i(TAG, "enterPip ok=" + ok + " inPip=" + real + " aspect=" + (ar == null ? "-" : ar));
+            }
+            boolean in = isReallyInPip();
+            o.put("ok", ok || in);
+            if (!ok && !in) o.put("err", "系统拒绝进入小窗");
         } catch (Throwable e) {
+            pipRequested = false;
+            Log.w(TAG, "enterPip 失败: " + e);
             try { o.put("ok", false); o.put("err", String.valueOf(e.getMessage())); } catch (Throwable ignore) { }
         }
         return o.toString();
     }
 
-    void notifyPip(final boolean in) {
-        try { if (web != null) web.evaluateJavascript("window.__pipChanged&&window.__pipChanged(" + in + ")", null); } catch (Throwable e) { }
+    /** 宽高比 → Rational，并夹到 Android 允许的范围；宽高非法时返回 null（用系统默认）。 */
+    private static Rational pipAspectRatio(int w, int h) {
+        if (w <= 0 || h <= 0) return null;
+        final double MIN = 1.0 / 2.39, MAX = 2.39;
+        double r = (double) w / (double) h;
+        if (r < MIN) r = MIN;
+        if (r > MAX) r = MAX;
+        try {
+            int num = (int) Math.round(r * 100);
+            if (num < 1) num = 1;
+            return new Rational(num, 100);
+        } catch (Throwable e) {
+            return null;
+        }
     }
 
+    void notifyPip(final boolean in) {
+        final WebView w = web;
+        if (w == null) return;
+        try { w.evaluateJavascript("window.__pipChanged&&window.__pipChanged(" + in + ")", null); } catch (Throwable e) { }
+    }
+
+    /**
+     * PiP 状态切换。两条路径都要兜住：
+     *   a) 页面按钮 Native.pipEnter() 主动进 → 进之前 pipRequested 已置位；
+     *   b) 系统手势/厂商自动进（onUserLeaveHint 路径）→ 进之前没人置位，
+     *      onPause 可能已经把 WebView 暂停了，小窗里就是黑屏/停帧。
+     * 所以这里统一恢复渲染，退出小窗时再补一次重排。
+     */
     @Override
     public void onPictureInPictureModeChanged(boolean in, Configuration cfg) {
         super.onPictureInPictureModeChanged(in, cfg);
         pipRequested = in;
+        pipViewportNudge = true;          // 小窗尺寸变了：下一次恢复渲染时补一发 resize
+        Log.i(TAG, "PiP -> " + in);
+        if (in) {
+            resumeWebView("pip-enter");
+        } else {
+            resumeWebView("pip-exit");
+            /* 退出小窗回到全屏：下一帧再补一次重排，避免个别机型 WebView 表面仍是小窗尺寸。 */
+            ui.postDelayed(new Runnable() {
+                @Override public void run() {
+                    if (!pipRequested) resumeWebView("pip-exit-late");
+                }
+            }, 150);
+        }
         notifyPip(in);
     }
 
@@ -746,22 +893,89 @@ public class MainActivity extends Activity {
 
     /* ---------------- 调试入口 ---------------- */
 
-    /** 读 intent extra；返回是否带调试动作。无 extra 时什么都不做。 */
+    private android.content.SharedPreferences settings() {
+        return getSharedPreferences(PREFS_NATIVE, android.content.Context.MODE_PRIVATE);
+    }
+
+    /** 等价于 BuildConfig.DEBUG：debug 变体 android:debuggable=true，release 不具备该 flag。 */
+    boolean isDebuggable() {
+        if (appDebugFlag >= 0) return appDebugFlag == 1;
+        boolean d = false;
+        try {
+            ApplicationInfo ai = getApplicationInfo();
+            d = ai != null && (ai.flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        } catch (Throwable e) {
+            Log.w(TAG, "读取 debuggable 标记失败: " + e);
+        }
+        appDebugFlag = d ? 1 : 0;
+        return d;
+    }
+
+    /** debug 构建默认开；release 只在私有设置 webview_debug=true 时才开。 */
+    private boolean webViewDebugEnabled() {
+        if (isDebuggable()) return true;
+        try { return settings().getBoolean(KEY_WEBVIEW_DEBUG, false); } catch (Throwable e) { return false; }
+    }
+
+    /** 当前实际是否开着 devtools（供 JsBridge/日志用）。 */
+    boolean webViewDebugOn() {
+        return webViewDebugEnabled();
+    }
+
+    /**
+     * 打开/关闭 WebView 调试（供 JsBridge.webDebug 调用）。
+     * 写私有 SharedPreferences 并立刻生效；debug 构建恒开，传 false 也关不掉。
+     * 返回实际生效值。
+     */
+    boolean setWebViewDebug(boolean on) {
+        boolean eff = on || isDebuggable();
+        try {
+            settings().edit().putBoolean(KEY_WEBVIEW_DEBUG, on).apply();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+                WebView.setWebContentsDebuggingEnabled(eff);
+            }
+            Log.i(TAG, "WebView 调试开关 -> " + on + "（实际 " + eff + "）");
+        } catch (Throwable e) {
+            Log.w(TAG, "WebView 调试开关失败: " + e);
+        }
+        return eff;
+    }
+
+    /**
+     * 读 intent extra；返回是否带调试动作。无 extra 时什么都不做。
+     * release（非 debuggable）一律忽略：不读内容、不执行、不落日志内容。
+     */
     private boolean readDebugExtras(Intent it) {
         if (it == null) return false;
+        boolean hasAny = false;
+        try {
+            hasAny = it.hasExtra("js") || it.hasExtra("route") || it.hasExtra("net")
+                    || it.hasExtra("proxy") || it.hasExtra("pip");
+        } catch (Throwable e) {
+            return false;
+        }
+        if (!hasAny) return false;
+        if (!isDebuggable()) {
+            /* P0：release 不接受任何 intent 注入。任何本机应用都能 am start 带 extra，
+             * 放开 -e js 等于给它们一个在 file:// 页面（可读所有本地文件）里执行 JS 的入口。 */
+            Log.w(TAG, "忽略调试 extra：当前不是 debug 构建（release 拒绝 intent 注入）");
+            return false;
+        }
         try {
             String js = val(it.getStringExtra("js"));
             String route = val(it.getStringExtra("route"));
             String net = val(it.getStringExtra("net"));
             String proxy = val(it.getStringExtra("proxy"));
-            if (js == null && route == null && net == null && proxy == null) return false;
+            String pip = val(it.getStringExtra("pip"));
+            if (js == null && route == null && net == null && proxy == null && pip == null) return false;
             dbgJs = js;
             dbgRoute = route;
             dbgNet = net;
             dbgProxy = proxy;
+            dbgPip = pip != null && ("1".equals(pip.trim()) || "true".equalsIgnoreCase(pip.trim()));
             dbgDone = false;
             Log.i(TAG, "调试参数 route=" + route + " net=" + net + " proxy=" + proxy
-                    + " js=" + (js == null ? "-" : js.length() + " 字符"));
+                    + " pip=" + dbgPip + " js=" + (js == null ? "-" : js.length() + " 字符"));
             return true;
         } catch (Throwable e) {
             Log.w(TAG, "调试参数读取失败: " + e);
@@ -790,7 +1004,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** onPageFinished 之后延时执行：先网络模式，再路由，最后任意 js。 */
+    /** onPageFinished 之后延时执行：先网络模式，再路由，再小窗，最后任意 js。 */
     private void runDebugActions() {
         if (dbgDone) return;
         dbgDone = true;
@@ -801,6 +1015,16 @@ public class MainActivity extends Activity {
         }
         if (dbgRoute != null && !dbgRoute.isEmpty()) {
             evalLater(buildRouteJs(dbgRoute.trim()), t);
+            t += 300;
+        }
+        if (dbgPip) {
+            /* 只用于 QA 验证 PiP 生命周期：-e pip 1 → onPageFinished 后直接进小窗。 */
+            final long pipAt = t;
+            ui.postDelayed(new Runnable() {
+                @Override public void run() {
+                    try { Log.i(TAG, "调试进小窗: " + enterPip(16, 9)); } catch (Throwable e) { Log.w(TAG, "调试进小窗失败: " + e); }
+                }
+            }, pipAt);
             t += 300;
         }
         if (dbgJs != null && !dbgJs.isEmpty()) {

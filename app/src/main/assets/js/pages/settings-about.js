@@ -64,6 +64,10 @@
     otherRows.appendChild(row({ title: '文档中心', desc: '快速上手 · 高级用法 · 扩展包 · 脚本 API · 模块 · 终端 · FAQ', right: '打开', arrow: true, act: 'docs' }));
     otherRows.appendChild(row({ title: '反馈与问题', desc: 'QQ 群 452480715 · GitHub Issues', right: '联系', arrow: true, act: 'feedbackHelp' }));
     otherRows.appendChild(row({ title: '项目主页', desc: 'GitHub 仓库 · 在线文档', right: '打开', arrow: true, act: 'gh' }));
+    var webDebugOn = false;
+    try { webDebugOn = !!(window.Native && Native.webDebugOn && Native.webDebugOn()); } catch (e) { }
+    var webDebugRow = row({ title: '外部调试（CDP）', desc: '允许 MCP / 外部 AI 连接 WebView；仅本机 ADB 调试使用', right: webDebugOn ? '已开启' : '关闭', arrow: true, act: 'webdebug' });
+    otherRows.appendChild(webDebugRow);
     body.appendChild(otherRows);
 
     var foot = Kit.el('div', 'st-about-foot', {
@@ -152,6 +156,36 @@
           };
         }).catch(function () { UI.toast('检查失败：发布通道与 GitHub 均不可用'); });
       });
+    };
+
+    if (webDebugRow) webDebugRow.onclick = function () {
+      if (!window.Native || !Native.webDebug) { UI.toast('当前安装包不支持调试开关'); return; }
+      var on = false;
+      try { on = !!Native.webDebugOn(); } catch (e) { }
+      if (!on) {
+        UI.sheet('<div class="sheet-hd">开启外部调试？</div>' +
+          '<div class="st-note">开启后 WebView 会暴露 CDP，调试工具和外部 AI 可读取/操作当前页面。只在本机 ADB 调试时使用，用完请关闭。</div>' +
+          '<div class="btn-row"><button class="btn" data-webdebug-on>开启</button><button class="btn ghost" data-webdebug-cancel>取消</button></div>', {
+          onOpen: function (pb) {
+            var yes = $('[data-webdebug-on]', pb), no = $('[data-webdebug-cancel]', pb);
+            if (no) no.onclick = function () { UI.closeSheet(); };
+            if (yes) yes.onclick = function () {
+              try {
+                var r = JSON.parse(Native.webDebug(true) || '{}');
+                webDebugRow.querySelector('.v').textContent = '已开启';
+                UI.closeSheet();
+                UI.toast(r.ok ? '外部调试已开启（重启仍生效）' : '开启失败');
+              } catch (e) { UI.toast('开启失败：' + (e.message || e)); }
+            };
+          }
+        });
+        return;
+      }
+      try {
+        Native.webDebug(false);
+        webDebugRow.querySelector('.v').textContent = '关闭';
+        UI.toast('外部调试已关闭');
+      } catch (e) { UI.toast('关闭失败：' + (e.message || e)); }
     };
 
     var lk = $('[data-act=lic]', body);

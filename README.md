@@ -145,6 +145,34 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -WithPython -PyAbi arm64-v8a 
 
 细节、签名、三 ABI、Python 资产见 [BUILD.md](docs/BUILD.md)。
 
+### WebView 调试（CDP / rou-mcp Stage 0）
+
+`WebView.setWebContentsDebuggingEnabled` 不再无条件开启，规则是：
+
+| 构建 | 默认 | 说明 |
+|---|---|---|
+| debug（`android:debuggable="true"`） | 开 | 等价 `BuildConfig.DEBUG`，QA/rou-mcp 直接可用 |
+| release | 关 | 不能靠 intent extra 打开；必须由 app 自己显式打开 |
+
+release 打开方式（在 app 内执行，写 `SharedPreferences` 的 `rou_native/webview_debug`，重启仍生效）：
+
+```js
+Native.webDebug(true)    // 打开，返回 {ok:true, enabled:true, debuggable:false}
+Native.webDebugOn()      // 查询当前状态
+Native.webDebug(false)   // 关闭
+```
+
+打开后 rou-mcp Stage 0 用 CDP 9222：
+
+```powershell
+$pid = adb shell pidof com.rou.parser
+adb forward tcp:9222 localabstract:webview_devtools_remote_$pid
+```
+
+> 安全说明：devtools 等于一个能在 `file://` 页面执行 JS 的通道，所以 release 默认关闭、也不接受
+> `am start -e js` 注入（详见 [SECURITY.md](docs/SECURITY.md)）。只在自己排障/内测时打开，用完关掉。
+
+
 ---
 
 ## 目录
@@ -170,6 +198,10 @@ build.ps1            手工构建脚本
 - 扩展包权限确认、升级/卸载清理；
 - 规则源签名校验；
 - 外链不劫持 SPA；
+- release 不接受 intent 注入（`-e js/route` 仅 debug 构建生效）；
+- WebView 调试（CDP）release 默认关闭，需 app 内 `Native.webDebug(true)` 显式打开；
+- `allowBackup=false` + 备份/设备迁移规则全排除，token/Cookie/本地数据不进云备份；
+- PiP 状态机与返回键竞态的原生侧修复；
 - 发布 APK 扫描 R18/备份文件。
 
 未做：

@@ -584,7 +584,51 @@ message
 
 ---
 
+## 6.5 外部 AI 权限门
+
+默认关闭：
+
+```text
+设置 → 开发者选项 → 允许外部 AI 调用
+```
+
+关闭时：
+
+```js
+await ExternalAI.request('https://api.example.com/v1/chat', {...});
+// throw: external-ai-disabled
+```
+
+开启后：
+
+```js
+const r = await ExternalAI.request('https://api.example.com/v1/chat', {
+  method: 'POST',
+  headers: { Authorization: 'Bearer ...' },
+  body: { model: '...', messages: [...] }
+});
+```
+
+OpenAI 兼容快捷方法：
+
+```js
+const r = await ExternalAI.chat(
+  [{ role: 'user', content: 'hello' }],
+  { baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', apiKey: '...' }
+);
+```
+
+规则：
+
+```text
+只允许 http(s)
+不自动发送站点 Cookie
+关闭时明确抛 external-ai-disabled
+URL/鉴权/请求体由调用方提供；App 不绑定厂商
+```
+
 ## 7. 导航与动作
+
 
 ```js
 App.go('detail', { url: 'https://example.com/a.html', site: App.siteId });

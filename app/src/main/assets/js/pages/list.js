@@ -138,6 +138,9 @@
 
     let cards = [];
     let seen = Object.create(null);
+    let blocksMode = false;
+    let blocksList = [];
+    let blocksStyles = null;
     let pageNo = 0;
     let loading = false;
     let ended = false;
@@ -213,7 +216,7 @@
     }
     function renderReady() {
       if (blocksMode) {
-        if (UI.injectStyles) { try { UI.clearStyles('site-' + siteId); UI.injectStyles(d.styles, 'site-' + siteId); } catch (e) { } }
+        if (UI.injectStyles) { try { UI.clearStyles('site-' + siteId); UI.injectStyles(blocksStyles, 'site-' + siteId); } catch (e) { } }
         body.innerHTML = '<div class="cb-wrap">' + UI.blocks(blocksList) + '</div><div class="p1-foot" id="listFoot"></div>';
         UI.bindBlocks(body, { open: function (u) { if (u) App.go('detail', { url: u, site: siteId }); } });
       } else {
@@ -239,6 +242,9 @@
       if (scrollCtl === inst) detachScroll();
       cards = [];
       seen = Object.create(null);
+      blocksMode = false;
+      blocksList = [];
+      blocksStyles = null;
       pageNo = 0;
       loading = true;
       ended = false;
@@ -269,9 +275,13 @@
       if (!res || !res.ok) return renderFail(res);
 
       const d = res.data || {};
-      if (Array.isArray(d.blocks) && d.blocks.length) { blocksMode = true; blocksList = d.blocks; }
+      if (Array.isArray(d.blocks) && d.blocks.length) {
+        blocksMode = true;
+        blocksList = d.blocks;
+        blocksStyles = d.styles || null;
+      }
       if (!params.title && d.title) setTitle(d.title);
-      if (!Array.isArray(d.cards)) {
+      if (!Array.isArray(d.cards) && !blocksMode) {
         body.innerHTML = '';
         UI.state(body, 'error', {
           msg: '返回的不是列表（type=' + clipMsg(d.type || '未知', 20) + '）',
@@ -280,9 +290,9 @@
         return;
       }
 
-      mergeCards(cards, d.cards, seen);
+      mergeCards(cards, Array.isArray(d.cards) ? d.cards : [], seen);
       pageNo = 1;
-      if (!cards.length) return renderEmpty();
+      if (!cards.length && !blocksMode) return renderEmpty();
 
       renderReady();
       if (blocksMode) { ended = true; renderFoot('end'); return; }

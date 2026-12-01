@@ -14,6 +14,8 @@ export class Adb {
     this.adbPath = adbPath;
     this.serial = serial;
     this._serialPromise = null;
+    const scale = Number(process.env.ROU_ADB_TIMEOUT_SCALE || 1);
+    this.timeoutScale = Number.isFinite(scale) && scale > 0 ? Math.min(scale, 10) : 1;
   }
 
   async resolveSerial() {
@@ -56,15 +58,16 @@ export class Adb {
   async run(args, { timeout = 15000, encoding = 'utf8', maxBuffer = 32 * 1024 * 1024, allowFail = true } = {}) {
     const serial = await this.resolveSerial();
     const full = serial ? ['-s', serial, ...args] : args;
+    const effectiveTimeout = Math.max(1000, Math.round(timeout * this.timeoutScale));
     try {
-      const r = await execFileAsync(this.adbPath, full, { timeout, maxBuffer, encoding, windowsHide: true });
+      const r = await execFileAsync(this.adbPath, full, { timeout: effectiveTimeout, maxBuffer, encoding, windowsHide: true });
       return { code: 0, stdout: r.stdout, stderr: r.stderr };
     } catch (e) {
       if (e.code === 'ENOENT') {
         throw new RouError('E_ADB_NOT_FOUND', `adb executable not found: ${this.adbPath}`, { status: 500 });
       }
       if (e.killed || e.signal) {
-        throw new RouError('E_TIMEOUT', `adb ${args[0]} timed out after ${timeout}ms`, { status: 504 });
+        throw new RouError('E_TIMEOUT', `adb ${args[0]} timed out after ${effectiveTimeout}ms`, { status: 504 });
       }
       const result = {
         code: typeof e.code === 'number' ? e.code : 1,

@@ -146,35 +146,39 @@ function sections(html, base) {
 
 /* 提取教程详情页的正文 HTML；book 页面需要它作为第一段正文。 */
 function articleHtml(html) {
-  /* 优先定位 article-intro / #content 的正文容器。 */
+  /* 不同设备/UA 下菜鸟可能返回不同模板；先用 DOM 选正文，避免正则错位。 */
+  if (typeof DOMParser !== 'undefined') {
+    try {
+      const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+      const sels = ['.article-intro', '#content', '.article-body', 'article'];
+      for (let i = 0; i < sels.length; i++) {
+        const el = doc.querySelector(sels[i]);
+        if (!el || T(el.textContent).length < 30) continue;
+        const clone = el.cloneNode(true);
+        clone.querySelectorAll('script,style,ins,nav,footer,.adsbygoogle,.sidebar-box,.previous-next-links,.article-footer,.article-heading-ad').forEach(function (n) { n.remove(); });
+        const out = clone.innerHTML;
+        if (T(out).length > 30) return out;
+      }
+    } catch (e) { }
+  }
+  /* 旧 WebView 没有 DOMParser 时保留正则兜底。 */
   const starts = [
     /<div[^>]+class="[^"]*article-intro[^"]*"[^>]*>/i,
     /<div[^>]+id="content"[^>]*>/i,
     /<div[^>]+class="[^"]*article-body[^"]*"[^>]*>/i
   ];
-  /* 依次尝试每个起点。 */
   for (let i = 0; i < starts.length; i++) {
-    /* 找到起点位置。 */
     const m = starts[i].exec(html);
-    /* 找不到就试下一个。 */
     if (!m) continue;
-    /* 正文通常在这两个标记之前结束。 */
     const endMarks = ['<div class="previous-next-links"', '<div class="sidebar-box', '<div class="article-footer"', '<footer'];
-    /* 取一个足够大的默认终点。 */
     let end = html.length;
-    /* 查找最近的结束标记。 */
     endMarks.forEach(function (mk) {
-      /* 只在当前起点之后找。 */
       const at = html.indexOf(mk, m.index + m[0].length);
-      /* 找到更早的结束标记就更新终点。 */
       if (at > m.index && at < end) end = at;
     });
-    /* 截取正文 HTML。 */
     const body = html.slice(m.index + m[0].length, Math.min(end, m.index + 240000));
-    /* 正文太短说明选错了容器，继续尝试。 */
     if (T(body).length > 30) return body;
   }
-  /* 全部失败时返回通用正文片段。 */
   return '';
 }
 

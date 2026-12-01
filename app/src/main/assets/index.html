@@ -272,7 +272,7 @@ function home(html, base) {
   const blocks = [
     { type: 'image', url: SITE + '/pwa/icon-192.png', height: 54, fit: 'contain', alt: '菜鸟教程' },
     { type: 'title', text: '菜鸟教程', size: 'xl' },
-    { type: 'banner', kicker: 'RUNOOB', title: '公开编程教程', desc: secs.length + ' 个分类 · ' + all.length + ' 篇教程', color: '#63b35a' },
+    { type: 'banner', kicker: 'RUNOOB', title: '公开编程教程', desc: secs.length + ' 个分类 · ' + all.length + ' 篇教程', color: '#63b35a', cssId: 'runoob-brand' },
     { type: 'chips', items: secs.map(function (s) { return s.title; }) },
     { type: 'text', text: '点击分类目录进入阅读；代码示例可在本地终端运行。', muted: true },
     { type: 'spacer', height: 4 }
@@ -291,7 +291,7 @@ function home(html, base) {
     });
   });
   /* 返回 home；blocks 优先，sections 仅作为其他客户端的兼容字段。 */
-  return { type: 'home', heroes: heroes, cats: [], sections: secs, blocks: blocks };
+  return { type: 'home', heroes: heroes, cats: [], sections: secs, blocks: blocks, styles: { 'runoob-brand': '.cb-banner{border:1px solid rgba(255,116,86,.18)}' } };
 }
 
 /* 解析列表页/搜索结果：把页面里的教程链接整理成卡片。 */
@@ -440,6 +440,7 @@ export default {
 <script src="hls.min.js"></script>
 <script src="js/kernel.js"></script>
 <script src="js/core.js"></script>
+<script src="js/component-lib.js"></script>
 <script src="js/ui/dom.js"></script>
 <script src="js/ui/layout.js"></script>
 <script src="js/ui/overlay.js"></script>

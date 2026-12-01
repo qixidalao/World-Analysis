@@ -1,0 +1,4 @@
+# runtime screenshots and test artifacts
+.out/
+*.png
+test/last-run.json

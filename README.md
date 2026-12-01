@@ -145,6 +145,16 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -WithPython -PyAbi arm64-v8a 
 
 细节、签名、三 ABI、Python 资产见 [BUILD.md](docs/BUILD.md)。
 
+### 本机 QA 构建
+
+普通 release 包拒绝 `am start -e js`。需要跑 `scripts/check-phone.ps1` / `scripts/py-test.ps1` 时，显式构建 debug 包：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -Debuggable -OutName SourceVerse-debug.apk
+```
+
+debug 包 `android:debuggable=true`，`-e js`/CDP 自动开启；不要分发。release 默认关闭，使用设置里的“外部调试（CDP）”显式开启。
+
 ### WebView 调试（CDP / rou-mcp Stage 0）
 
 App 内路径：`设置 → 关于 → 外部调试（CDP）` 可打开/关闭；默认关闭。

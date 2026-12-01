@@ -17,25 +17,36 @@
       .replace(/&amp;/gi, '&');
   }
 
-  function extractCode(html) {
+  function extractCode(html, selector) {
     const raw = String(html || '');
+    const sel = String(selector || '').trim();
     if (typeof DOMParser !== 'undefined') {
       try {
         const doc = new DOMParser().parseFromString(raw, 'text/html');
-        const ta = doc.querySelector('textarea#textareaCode, textarea[name="textareaCode"]');
-        if (ta) return ta.textContent || '';
+        const node = sel ? doc.querySelector(sel) : doc.querySelector('textarea[data-code], textarea.code, textarea, pre code');
+        if (node) {
+          if (node.tagName === 'TEXTAREA') return node.value || node.textContent || '';
+          return node.textContent || '';
+        }
       } catch (e) { }
     }
-    const m = raw.match(/<textarea[^>]+(?:id|name)=["']textareaCode["'][^>]*>([\s\S]*?)<\/textarea>/i);
+    if (sel) {
+      const escSel = sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const m = raw.match(new RegExp('<[^>]+(?:id|class)=["\'][^"\']*' + escSel + '[^"\']*["\'][^>]*>([\\s\\S]*?)<\\/', 'i'));
+      if (m) return decode(m[1]);
+    }
+    const m = raw.match(/<textarea[^>]*>([\s\S]*?)<\/textarea>/i);
     return m ? decode(m[1]) : '';
   }
 
   App.pages['tryit'] = async function (root, params) {
     const siteId = (params && params.site) || App.siteId;
     const url = (params && params.url) || '';
+    const selector = (params && params.selector) || '';
+    const directCode = (params && params.code) || '';
     root.innerHTML = '';
     const bar = Kit.topbar({
-      title: '尝试一下',
+      title: (params && params.title) || '尝试一下',
       right: [
         { i: '浏览器', act: 'open' },
         { i: '复制', act: 'copy' }
@@ -46,21 +57,22 @@
     root.appendChild(body);
     body.innerHTML = '<div class="doc-loading">正在加载示例…</div>';
 
-    let code = '';
+    let code = directCode;
     const copy = bar.querySelector('[data-act=copy]');
     const open = bar.querySelector('[data-act=open]');
     if (open) open.onclick = function () {
+      if (!url) return UI.toast('没有可打开的示例地址');
       try { if (window.Native && Native.openUrl) Native.openUrl(url); else window.open(url, '_blank'); } catch (e) { UI.toast('无法打开浏览器'); }
     };
-    if (copy) copy.onclick = function () { UI.copyText(code || extractCode(body.innerHTML), '已复制示例代码'); };
+    if (copy) copy.onclick = function () { UI.copyText(code, '已复制示例代码'); };
 
     try {
       let r = null;
-      if (url && !/^file:/i.test(url)) {
+      if (!code && url && !/^file:/i.test(url)) {
         r = await Net.request('GET', url, { site: siteId, headers: Net.headersFor(siteId) });
         if (r && (r.ok === false || (r.status && r.status >= 400))) throw new Error((r.err || r.error) || ('HTTP ' + r.status));
       }
-      code = r ? extractCode(r.txt || r.text || '') : '';
+      if (!code) code = r ? extractCode(r.txt || r.text || '', selector) : '';
       if (!code) throw new Error('示例页没有找到可运行代码');
       body.innerHTML = '<div class="tryit-meta">沙箱预览 · 代码来自菜鸟教程 · 不共享 App 登录态</div>' +
         '<iframe class="tryit-frame" sandbox="allow-scripts allow-forms allow-modals allow-popups" referrerpolicy="no-referrer"></iframe>';

@@ -139,6 +139,9 @@
     const siteId = (params && params.site) || App.siteId;
     const site = DB.site(siteId) || {};
     const chapters = Array.isArray(d.chapters) ? d.chapters : [];
+    /* 通用“尝试一下”协议：脚本在 detail.tryit 里声明代码选择器和 URL 规则，
+       App 不绑定任何站点域名/路径；也可以只在链接上写 data-rou-try。 */
+    const tryitCfg = d.tryit || d.tryIt || (d.doc && d.doc.tryit) || null;
     let curUrl = (params && params.url) || '';
     let curIndex = chapters.findIndex(function (c) { return c.url === curUrl; });
     /* openChapter() 会用 chapterKey() 做一次容错匹配，兼容尾部斜杠/锚点差异。 */
@@ -571,8 +574,19 @@
       if (!href || href.charAt(0) === '#') return;
       e.preventDefault();
       const abs = /^https?:/i.test(href) ? href : (href.charAt(0) === '/' ? (site.site || '') + href : (site.site || '') + '/' + href.replace(/^\.\//, ''));
-      if (/\/(?:try\/try|tryit)\.php(?:[?#]|$)/i.test(abs)) {
-        App.go('tryit', { url: abs, site: siteId });
+      let isTryit = a.hasAttribute('data-rou-try') || a.hasAttribute('data-tryit');
+      if (!isTryit && tryitCfg && tryitCfg.enabled !== false && tryitCfg.urlPattern) {
+        try { isTryit = new RegExp(String(tryitCfg.urlPattern), 'i').test(abs); } catch (e) { }
+      }
+      if (isTryit) {
+        App.go('tryit', {
+          url: abs,
+          site: siteId,
+          title: (tryitCfg && tryitCfg.title) || a.textContent.trim() || '尝试一下',
+          selector: (tryitCfg && (tryitCfg.selector || tryitCfg.codeSelector)) || '',
+          code: (tryitCfg && tryitCfg.code) || '',
+          tryit: tryitCfg
+        });
         return;
       }
       if (chapters.some(function (c) { return c.url === abs })) openChapter(abs);

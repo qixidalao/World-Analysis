@@ -571,6 +571,10 @@
       if (!href || href.charAt(0) === '#') return;
       e.preventDefault();
       const abs = /^https?:/i.test(href) ? href : (href.charAt(0) === '/' ? (site.site || '') + href : (site.site || '') + '/' + href.replace(/^\.\//, ''));
+      if (/\/(?:try\/try|tryit)\.php(?:[?#]|$)/i.test(abs)) {
+        App.go('tryit', { url: abs, site: siteId });
+        return;
+      }
       if (chapters.some(function (c) { return c.url === abs })) openChapter(abs);
       else App.go('detail', { url: abs, site: siteId });
     });

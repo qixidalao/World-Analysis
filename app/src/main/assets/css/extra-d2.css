@@ -242,6 +242,9 @@
 .site-console-form{display:flex;gap:8px;padding:10px var(--pad);position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line)}
 .site-console-form .input{flex:1;min-width:0;font:12px var(--mono)}
 .site-console-form .btn{flex:0 0 auto}
+.tryit-page{position:absolute;inset:calc(var(--topbar-h) + env(safe-area-inset-top)) 0 0 0;display:flex;flex-direction:column;min-height:0}
+.tryit-meta{flex:0 0 auto;padding:8px var(--pad);font:11px var(--sans);color:var(--txt3);border-bottom:1px solid var(--line)}
+.tryit-frame{flex:1;width:100%;border:0;background:#fff;min-height:0}
 .st-log-row .tm{flex:0 0 auto;font:var(--cap);color:var(--txt3)}
 .st-log-row .ms{flex:1;min-width:0;white-space:pre-wrap;word-break:break-all}
 .st-log-row.lv-ok .ms{color:var(--ok)}

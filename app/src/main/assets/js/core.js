@@ -367,7 +367,11 @@ const App = {
       return;
     }
     const top = st[st.length - 1];
-    if (top.name !== 'doc') { try { if (window.__docDockCleanup) window.__docDockCleanup(); } catch (e) { } }
+    /* 文档阅读器仍在当前 Tab 的栈里时，保留悬浮调试条：
+       从控制台/日志/终端返回文档页不应该把入口弄丢。
+       只有文档页真正被弹出/清栈后才清理。 */
+    const hasDocPage = st.some(function (p) { return p && p.name === 'doc' });
+    if (!hasDocPage) { try { if (window.__docDockCleanup) window.__docDockCleanup(); } catch (e) { } }
     /* 已有缓存的页面 DOM：直接放回，不再执行页面函数（避免返回时重复请求/重建） */
     if (top.node) {
       box.replaceChildren(top.node);

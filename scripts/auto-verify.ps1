@@ -41,13 +41,18 @@ function Try-Connect {
     Start-Sleep -Milliseconds 700
 }
 
-Set-Content -Path $report -Value "# 自动验收轮询`n" -Encoding UTF8
-Log "开始轮询：serial=$Serial attempts=$Attempts interval=${IntervalSec}s"
+$baseCount = 0
+if (Test-Path $report) {
+    $baseCount = @(Select-String -Path $report -Pattern '轮询 #([0-9]+)' -AllMatches | ForEach-Object { $_.Matches.Count }).Count
+} else {
+    Set-Content -Path $report -Value "# 自动验收轮询`n" -Encoding UTF8
+}
+Log "开始轮询：serial=$Serial attempts=$Attempts interval=${IntervalSec}s（已有 $baseCount 次）"
 $count = 0
 $online = $null
 
 for ($i = 1; $i -le $Attempts; $i++) {
-    $count = $i
+    $count = $baseCount + $i
     $online = Device-Line
     if (-not $online) {
         Try-Connect

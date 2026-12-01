@@ -57,6 +57,8 @@ flowchart TB
   B --> UP["Update<br/>cloud / GitHub"]
   API["外部 API<br/>rou-mcp CDP / HTTP / MCP"] --> B
   API --> UI
+  DEV["站点调试<br/>site-console / logs / devtools"] --> P
+  DEV --> API
   SEC["安全门<br/>release intent / WebView 调试 / 备份"] --> A
   SEC --> B
   QA["QA<br/>smoke / auto-verify / audit"] --> API
@@ -88,6 +90,7 @@ flowchart TB
       <tr><td>热修复</td><td><code>boot.js</code></td><td><code>HotFix</code></td><td>version/css/js/sig/rollout</td><td>公钥/回滚</td></tr>
       <tr><td>更新</td><td>关于页</td><td><code>updateApk</code></td><td>versionName/Code/url</td><td>ABI/签名</td></tr>
       <tr><td>外部 API</td><td><code>tools/rou-mcp</code></td><td>CDP 9222 + HTTP/MCP</td><td>14 路由/工具；token；term opt-in</td><td>设置页 CDP 开关</td></tr>
+      <tr><td>站点调试</td><td><code>settings-dev.js</code> / <code>settings-logs.js</code> / <code>site-console.js</code></td><td><code>Log</code> site 字段、DB 日志</td><td>默认关闭；devtools / 开发者选项；入口默认悬浮</td><td>站点日志隔离、章节重试</td></tr>
       <tr><td>安全</td><td>设置页</td><td><code>Native.webDebug</code></td><td>release 默认关；debug 自动开</td><td>不暴露公网</td></tr>
       <tr><td>PiP/返回</td><td>Core / boot</td><td><code>MainActivity</code></td><td>__back / __backRoot / __depth / __pipChanged</td><td>异步竞态</td></tr>
       <tr><td>文档</td><td><code>packdocs</code></td><td>raw GitHub / Pages</td><td>Markdown</td><td>在线失败提示</td></tr>

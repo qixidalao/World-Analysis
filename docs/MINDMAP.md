@@ -27,6 +27,7 @@ flowchart TB
   HF["HotFix<br/>验签 / 灰度 / 回滚"]
   UP["Update<br/>cloud version.json / GitHub Releases"]
   API["外部 API<br/>tools/rou-mcp<br/>CDP / HTTP / MCP"]
+  DEV["站点调试<br/>site-console / logs / devtools"]
   SEC["安全门<br/>release intent / WebView 调试 / 备份"]
   QA["QA<br/>smoke / auto-verify / audit"]
   DOC["文档<br/>README / docs / GitHub Pages"]
@@ -53,6 +54,8 @@ flowchart TB
   UP --> L
   API --> B
   API --> UI
+  DEV --> P
+  DEV --> API
   SEC --> A
   SEC --> B
   QA --> API
@@ -84,6 +87,7 @@ flowchart TB
 | HF | HotFix | `HotFix.java` + `boot.js` | 拉取、验签、注入、回滚 | 启动 |
 | UP | Update | `settings-about.js` + `JsBridge` | 云端检查、GitHub 回退、下载安装 | 关于页 |
 | API | 外部 API | `tools/rou-mcp/**` | CDP/HTTP/MCP Stage 0、14 个工具/路由 | 外部 AI/测试 |
+| DEV | 站点调试 | `pages/settings-dev.js`、`pages/settings-logs.js`、`pages/site-console.js`、`doc.js` | 站点独立日志、解析控制台、悬浮调试入口；默认关闭，解析器可 `devtools` 显式开启 | 开发者/解析器 |
 | SEC | 安全门 | `MainActivity.java`、`JsBridge.java`、`AndroidManifest.xml`、`res/xml/*` | 拒绝 release intent JS、CDP 默认关、allowBackup=false | 系统/所有 |
 | QA | QA | `tools/rou-mcp/test/smoke.mjs`、`scripts/auto-verify.ps1`、`scripts/audit-info.ps1` | smoke、设备轮询、信息审计 | 发布/开发者 |
 | DOC | Docs | `docs/` + Pages | 用户/开发文档 | 用户/开发者 |
@@ -104,6 +108,7 @@ flowchart TB
 | 热修复 | `boot.js` | `HotFix` | `version/css/js/sig/rollout` | 公钥、降级、回滚 |
 | 更新 | `settings-about.js` | `updateApk` | `versionName/Code/url` | ABI、签名、GitHub 回退 |
 | 外部 API | `tools/rou-mcp` | CDP 9222 + HTTP/MCP | 14 路由/工具、token、term opt-in | 需要“外部调试（CDP）”开启 |
+| 站点调试 | `settings-dev.js` / `settings-logs.js` / `site-console.js` | `Log` 的 `site` 字段、DB 日志 | 默认关闭；`devtools` / 开发者选项开启；入口默认悬浮 | 站点日志隔离、章节重试 |
 | 安全 | 设置页开关 | `Native.webDebug` / `MainActivity` | release 默认关闭；debug 包自动开 | 不把 CDP 暴露给不可信网络 |
 | PiP/返回 | `Core`/页面/`boot.js` | `MainActivity` | `__back`、`__backRoot`、`__depth`、`__pipChanged` | 异步返回竞态、PiP 恢复 |
 | 文档 | `packdocs` | raw GitHub / Pages | Markdown 文本 | 在线失败提示 QQ |

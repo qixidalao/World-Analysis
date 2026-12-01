@@ -3,7 +3,7 @@
 
 
   function row(title, desc, right, onClick) {
-    return Kit.row({ title: title, desc: desc, right: right, onClick: onClick });
+    return Kit.row({ title: title, desc: desc, right: right, arrow: !!onClick, onClick: onClick });
   }
 
   function renderSettings(root) {

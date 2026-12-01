@@ -811,8 +811,8 @@ const UI = {
       <div class="t"><div class="nm">${esc(o.title)}</div>${o.desc ? `<div class="ds">${esc(o.desc)}</div>` : ''}</div>${right}${arrow}</div>`;
   },
   switchRow(o) {
-    return `<div class="row" data-act="${o.act || ''}"><div class="t"><div class="nm">${esc(o.title)}</div>${o.desc ? `<div class="ds">${esc(o.desc)}</div>` : ''}</div>
-      <div class="switch ${o.on ? 'on' : ''}" data-sw="${o.act || ''}"><i></i></div></div>`;
+    return `<div class="row tap" data-swrow="1" data-act="${o.act || ''}"><div class="t"><div class="nm">${esc(o.title)}</div>${o.desc ? `<div class="ds">${esc(o.desc)}</div>` : ''}</div>
+      <div class="switch ${o.on ? 'on' : ''}" data-sw="${o.act || ''}" role="switch" aria-checked="${o.on ? 'true' : 'false'}"><i></i></div></div>`;
   },
 
   /* ---------- 时间/尺寸徽标 ---------- */

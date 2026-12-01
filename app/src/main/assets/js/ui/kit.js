@@ -77,9 +77,15 @@
         });
         document.body.appendChild(menu);
         const r = btn.getBoundingClientRect();
-        menu.style.left = Math.max(8, r.left) + 'px';
-        menu.style.width = Math.max(180, Math.min(320, r.width)) + 'px';
-        menu.style.top = Math.min(window.innerHeight - 20, r.bottom + 4) + 'px';
+        const vh = window.innerHeight || 800;
+        const below = Math.max(0, vh - r.bottom - 8);
+        const above = Math.max(0, r.top - 8);
+        const openUp = below < 180 && above > below;
+        menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 328)) + 'px';
+        menu.style.width = Math.max(180, Math.min(320, window.innerWidth - 16, r.width)) + 'px';
+        menu.style.maxHeight = Math.max(96, Math.min(320, openUp ? above : below)) + 'px';
+        menu.style.top = openUp ? Math.max(8, r.top - menu.getBoundingClientRect().height - 4) + 'px'
+                                : Math.min(vh - 8, r.bottom + 4) + 'px';
         setTimeout(function () {
           document.addEventListener('click', function h() {
             menu.remove();

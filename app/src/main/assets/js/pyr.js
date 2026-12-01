@@ -137,6 +137,13 @@ const Py = {
     return (j && typeof j === 'object') ? j : { ok: false, err: String(j) };
   },
 
+  /* Python 脚本的 home()；避免站点记录里的旧 URL 覆盖脚本的新 SITE。 */
+  homeUrl(site) {
+    const j = this._raw('pyHome', [String(site || '')]);
+    if (!j || !j.ok) return '';
+    return String(j.url || '');
+  },
+
   putFiles(site, files, entry) {
     return Promise.resolve(this._raw('pyPutFiles', [String(site || ''), JSON.stringify({ files: files || {}, entry: entry || 'index.py' })]));
   },

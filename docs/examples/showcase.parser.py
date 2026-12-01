@@ -1,10 +1,10 @@
 # 源界通用能力完整示例（Python）
 # 需要 with-python APK；lean 包没有 Python 运行时。
 # OFFLINE = True：Engine 不请求网络，直接调用 parse(url, ' ')。
-# site 只是演示占位域名，不会真的访问。
+# SITE 是给旧版 APK / 未识别 OFFLINE 时的网络 seed；新版 OFFLINE 不请求。
 
 NAME = '完整示例 Python'
-SITE = 'https://demo.invalid'
+SITE = 'https://www.runoob.com'
 ICON = '🐍'
 GROUP = '示例'
 OFFLINE = True
@@ -22,7 +22,7 @@ def home():
 
 
 def search(kw):
-    return SITE + '/search?q=' + str(kw or '')
+    return SITE + '/?s=' + str(kw or '')
 
 
 def _home_page():
@@ -58,9 +58,9 @@ def _home_page():
                 ['调试入口', 'devtools']
             ]},
             {'type': 'section', 'title': '阅读与列表', 'items': [
-                {'type': 'button', 'text': '打开文档', 'url': SITE + '/doc', 'style': 'pri'},
-                {'type': 'button', 'text': '块示例', 'url': SITE + '/blocks'},
-                {'type': 'button', 'text': '搜索结果', 'url': SITE + '/search?q=demo'}
+                {'type': 'button', 'text': '打开文档', 'url': SITE + '/python3/python3-tutorial.html', 'style': 'pri'},
+                {'type': 'button', 'text': '块示例', 'url': SITE + '/python3/python3-basic-syntax.html'},
+                {'type': 'button', 'text': '搜索结果', 'url': SITE + '/?s=demo'}
             ]}
         ]
     }
@@ -84,7 +84,7 @@ def _blocks_page():
             ]},
             {'type': 'list', 'items': [
                 {'title': '第一项', 'desc': '带描述'},
-                {'title': '第二项', 'desc': '点击跳转文档', 'url': SITE + '/doc'}
+                {'title': '第二项', 'desc': '点击跳转文档', 'url': SITE + '/python3/python3-tutorial.html'}
             ]},
             {'type': 'gallery', 'cols': 2, 'items': [
                 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22300%22 height=%22180%22%3E%3Crect width=%22300%22 height=%22180%22 fill=%22%231b2735%22/%3E%3C/svg%3E',
@@ -126,17 +126,17 @@ def parse(url, html):
     u = str(url or '')
     if u in (SITE, SITE + '/'):
         return _home_page()
-    if '/blocks' in u:
+    if 'basic-syntax' in u or '/blocks' in u:
         return _blocks_page()
-    if '/doc' in u:
+    if 'python3-tutorial' in u or '/doc' in u:
         return _detail_page(u)
-    if '/search' in u or '?q=' in u:
+    if '?s=' in u or '/search' in u:
         return {
             'type': 'list',
             'title': 'Python 示例列表',
             'cards': [
-                {'title': '文档', 'pic': '', 'desc': '章节/终端', 'url': SITE + '/doc'},
-                {'title': '块', 'pic': '', 'desc': 'blocks', 'url': SITE + '/blocks'}
+                {'title': '文档', 'pic': '', 'desc': '章节/终端', 'url': SITE + '/python3/python3-tutorial.html'},
+                {'title': '块', 'pic': '', 'desc': 'blocks', 'url': SITE + '/python3/python3-basic-syntax.html'}
             ]
         }
     return _detail_page(u)

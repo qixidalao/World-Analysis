@@ -43,17 +43,44 @@
     var bar = Kit.topbar({
       title: '站点控制台',
       sub: selected ? siteName(selected) : '选择站点',
-      right: [{ i: '清空', act: 'clear' }]
+      right: [{ i: '清屏', act: 'clear' }]
     });
     root.appendChild(bar);
     var body = Kit.el('div');
     root.appendChild(body);
+    var selecting = false;
+    var picked = {};
+    function logKey(r) { return (r.t || 0) + '|' + (r.lv || '') + '|' + (r.msg || ''); }
+
+    K.longPress(body, '.st-log-row', function (el) {
+      if (selecting) return;
+      K.copyText(el.textContent, '已复制该行');
+    });
+    body.addEventListener('pointerdown', function (e) {
+      var row = e.target && e.target.closest ? e.target.closest('.st-log-row') : null;
+      if (!row) return;
+      row.classList.add('press');
+      setTimeout(function () { row.classList.remove('press') }, 650);
+    }, { passive: true });
 
     if (!(DB.cfg().dev && DB.cfg().dev.siteTools) && !(params && params.from === 'doc')) {
       body.appendChild(Kit.el('div', 'st-note', {
         text: '站点控制台默认关闭。请在 设置 → 开发者选项 → 站点日志与控制台入口 开启，或由站点解析脚本返回 devtools:true。'
       }));
       return;
+    }
+
+    function clearScreen() {
+      if (!selected) return;
+      try {
+        Log.clear(selected);
+        var keep = (DB.logs() || []).filter(function (r) { return String(r.site || '') !== selected });
+        DB._set('logs', keep);
+      } catch (e) { }
+      selecting = false;
+      picked = {};
+      UI.toast('已清屏');
+      draw();
     }
 
     function draw() {
@@ -76,10 +103,36 @@
 
       body.appendChild(Kit.el('div', 'st-note', {
         text: '独立日志：只显示 ' + (site.name || site.id) + ' 的请求/解析失败。' +
-          ' 命令：home / search 关键词 / parse URL'
+          ' 命令：home / search 关键词 / parse URL · 长按行复制'
       }));
 
       var logs = siteLogs(selected);
+      var pickedCount = logs.filter(function (r) { return picked[logKey(r)] }).length;
+      var tools = Kit.toolbar();
+      tools.appendChild(Kit.button({
+        label: selecting ? '退出多选' : '多选', variant: 'ghost',
+        onClick: function () { selecting = !selecting; picked = {}; draw(); }
+      }));
+      if (selecting) {
+        tools.appendChild(Kit.button({
+          label: '全选', variant: 'ghost',
+          onClick: function () { logs.forEach(function (r) { picked[logKey(r)] = true }); draw(); }
+        }));
+        tools.appendChild(Kit.button({
+          label: '复制选中(' + pickedCount + ')',
+          onClick: function () {
+            var arr = logs.filter(function (r) { return picked[logKey(r)] });
+            if (!arr.length) { UI.toast('先勾选控制台行'); return; }
+            K.copyText(arr.map(function (r) { return K.hhmmss(r.t) + ' ' + r.msg }).join('\n'), '已复制 ' + arr.length + ' 行');
+          }
+        }));
+      }
+      tools.appendChild(Kit.button({
+        label: '清屏', variant: 'ghost',
+        onClick: clearScreen
+      }));
+      body.appendChild(tools);
+
       var logBox = Kit.el('div', 'st-log');
       if (!logs.length) {
         logBox.appendChild(Kit.el('div', 'st-note', { text: '这个站点还没有日志。' }));
@@ -87,6 +140,22 @@
         logs.forEach(function (r) {
           var lv = (r.lv === 'ok' || r.lv === 'info' || r.lv === 'err') ? r.lv : 'def';
           var row = Kit.el('div', 'st-log-row lv-' + lv);
+          var key = logKey(r);
+          if (picked[key]) row.classList.add('sel');
+          if (selecting) {
+            var box = Kit.el('input', '', { type: 'checkbox' });
+            box.checked = !!picked[key];
+            box.addEventListener('click', function (e) {
+              e.stopPropagation();
+              if (box.checked) picked[key] = true; else delete picked[key];
+              draw();
+            });
+            row.appendChild(box);
+            row.addEventListener('click', function () {
+              if (picked[key]) delete picked[key]; else picked[key] = true;
+              draw();
+            });
+          }
           row.appendChild(Kit.el('span', 'tm', { text: K.hhmmss(r.t) }));
           row.appendChild(Kit.el('span', 'ms', { text: r.msg }));
           logBox.appendChild(row);
@@ -153,16 +222,7 @@
       }
     }
 
-    bar.querySelector('[data-act=clear]').onclick = function () {
-      if (!selected) return;
-      try {
-        Log.clear(selected);
-        var keep = (DB.logs() || []).filter(function (r) { return String(r.site || '') !== selected });
-        DB._set('logs', keep);
-      } catch (e) { }
-      UI.toast('已清空该站点日志');
-      draw();
-    };
+    bar.querySelector('[data-act=clear]').onclick = clearScreen;
     draw();
   };
 })();

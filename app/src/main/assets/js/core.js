@@ -427,7 +427,23 @@ const UI = {
     if (b) b.onclick = () => {
       if (kind === 'offline') return App.go('settings.net');
       if (kind === 'invalid') return App.go('scripts');
-      (o.retry || (() => App.refresh()))();
+      /* 点击重试必须先有可见状态：禁用 + 转圈 + “重试中…”，
+         成功由页面重渲染，失败时按钮恢复；不再让用户怀疑没点中。 */
+      const old = b.innerHTML;
+      let settled = false;
+      const restore = () => {
+        if (settled) return;
+        settled = true;
+        if (b.isConnected) { b.disabled = false; b.classList.remove('busy'); b.innerHTML = old; b.removeAttribute('aria-busy'); }
+      };
+      b.disabled = true;
+      b.classList.add('busy');
+      b.setAttribute('aria-busy', 'true');
+      b.innerHTML = '重试中…';
+      let ret;
+      try { ret = (o.retry || (() => App.refresh()))(); } catch (e) { restore(); throw e; }
+      if (ret && typeof ret.then === 'function') ret.then(restore, restore);
+      setTimeout(restore, 12000);
     };
   },
   /* 区块级降级：错误条 */

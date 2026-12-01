@@ -564,19 +564,12 @@ body.code-editor-open #toast{z-index:1500}
 .doc-error-acts{display:flex;justify-content:center;gap:8px}
 .doc-error-acts .btn{min-height:34px;height:34px;padding:0 14px;font-size:12px}
 
-/* 全局触摸按压反馈 */
-button,.btn,.row,.tile,.card,.tb,.seg b,.channels b,.doc-row,.cb-li,.hrow,.swipe-item,.pl-btn,.pli,.doc-run,.doc-cp,.cb-banner[data-cb-url],.cb-link[data-cb-url]{
-  transition:transform .08s ease, filter .08s ease, background .12s ease;
-}
-button:active,.btn:active,.row:active,.tile:active,.card:active,.tb:active,.seg b:active,.channels b:active,.doc-row:active,.cb-li:active,.hrow:active,.swipe-item:active,.pl-btn:active,.pli:active,.doc-run:active,.doc-cp:active,.cb-banner:active,.cb-link:active{
-  transform:scale(.975);
-  filter:brightness(1.15);
-}
+.btn.busy,.btn[disabled]{cursor:default;opacity:.75}
+.btn.busy:before{content:"";display:inline-block;width:12px;height:12px;margin-right:6px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;vertical-align:-2px;animation:btn-spin .7s linear infinite}
+@keyframes btn-spin{to{transform:rotate(360deg)}}
 
-/* 触摸视觉涟漪：固定在屏幕坐标，导航后仍能看到 */
-.ui-touch-ripple{position:fixed;left:0;top:0;width:68px;height:68px;margin:-34px 0 0 -34px;border-radius:50%;border:3px solid rgba(255,120,90,.95);box-shadow:0 0 0 10px rgba(255,90,60,.20),0 0 32px rgba(255,90,60,.55);pointer-events:none;z-index:99999;animation:ui-touch-ring .72s cubic-bezier(.2,.7,.2,1) forwards}
-.ui-touch-ripple:after{content:"";position:absolute;inset:17px;border-radius:50%;background:rgba(255,145,110,.95);animation:ui-touch-dot .55s ease-out forwards}
-.ui-touch-ripple.on-accent{border-color:#fff}
-@keyframes ui-touch-ring{0%{transform:scale(.35);opacity:.95}65%{opacity:.55}100%{transform:scale(1.65);opacity:0}}
-@keyframes ui-touch-dot{0%{transform:scale(.6);opacity:.8}100%{transform:scale(1.8);opacity:0}}
-.ui-pressed{filter:brightness(1.28) saturate(1.12);box-shadow:inset 0 0 0 999px rgba(255,255,255,.10),0 0 0 2px rgba(255,90,60,.75),0 8px 24px rgba(255,90,60,.22)!important}
+/* 轻量按压反馈：小、短、柔和 */
+.ui-tap-ripple{position:fixed;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:2px solid rgba(255,116,86,.62);background:rgba(255,90,60,.08);box-shadow:0 0 0 5px rgba(255,90,60,.07);pointer-events:none;z-index:99999;animation:ui-tap-ring .42s cubic-bezier(.2,.7,.2,1) forwards}
+.ui-tap-ripple.on-pri{border-color:rgba(255,255,255,.6);background:rgba(255,255,255,.10)}
+@keyframes ui-tap-ring{0%{transform:scale(.55);opacity:.85}100%{transform:scale(1.35);opacity:0}}
+.ui-pressed{filter:brightness(1.08);box-shadow:inset 0 0 0 999px rgba(255,255,255,.035),0 0 0 1px rgba(255,116,86,.38)!important}

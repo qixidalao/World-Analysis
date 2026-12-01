@@ -164,7 +164,10 @@
       const back = article.querySelector('[data-doc-back]');
       if (back) back.onclick = function () { paint(lastGood || current || ''); };
       const retry = article.querySelector('[data-doc-retry]');
-      if (retry) retry.onclick = function () { openChapter(url); };
+      if (retry) retry.onclick = function () {
+        retry.disabled = true; retry.classList.add('busy'); retry.textContent = '重试中…';
+        openChapter(url);
+      };
     }
 
     async function openChapter(url) {

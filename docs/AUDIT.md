@@ -1,8 +1,9 @@
 # 信息同步审计
 
-> 审计版本：**源界 / SourceVerse 1.10.42（98）**  
+> 历史审计快照：**源界 / SourceVerse 1.10.42（98）**  
 > 审计时间：2026-11-29  
-> 关联图：[MINDMAP.md](MINDMAP.md)
+> 当前版本：**1.10.86 / 142**；当前结构见 [MINDMAP.md](MINDMAP.md)  
+> 当前信息审计请运行 `scripts/audit-info.ps1`；本页保留旧记录，不把 1.10.42 的哈希/Release 状态当作当前状态。
 
 ## 1. 结论
 

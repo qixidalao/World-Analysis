@@ -8,6 +8,8 @@
   function sanitize(html) {
     const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
     doc.querySelectorAll('script, style, iframe, object, embed, link, meta, base, form, input, button').forEach(function (n) { n.remove(); });
+    doc.querySelectorAll('[style]').forEach(function (el) { el.removeAttribute('style'); });
+    doc.querySelectorAll('[class*="adsbygoogle"],[class*="article-heading-ad"],[class*="sidebar"],[class*="previous-next"],[class*="breadcrumb"]').forEach(function (el) { el.remove(); });
     doc.querySelectorAll('*').forEach(function (el) {
       Array.from(el.attributes || []).forEach(function (a) {
         const n = a.name.toLowerCase();
@@ -26,6 +28,9 @@
       const src = img.getAttribute('src') || '';
       if (src.indexOf('/') === 0) img.src = base + src;
       else if (!/^https?:/i.test(src) && base) img.src = base + '/' + src.replace(/^\.\//, '');
+      img.loading = 'lazy';
+      img.onerror = function () { img.style.display = 'none'; };
+      if (img.complete && img.naturalWidth === 0) img.style.display = 'none';
     });
   }
 
@@ -114,6 +119,29 @@
       absolutize(article, site.site);
       enhance();
       if (UI.externalLinks) { try { UI.externalLinks(article); } catch (e) { } }
+      try { var pv = document.querySelector('#pageview'); if (pv) pv.scrollTop = 0; } catch (e) { }
+    }
+
+    /* 轻量语法高亮：只高亮代码文本，不改变复制/运行使用的原始文本。 */
+    function highlight(text, lang) {
+      const es = escHtml(text);
+      if (lang !== 'python' && lang !== 'js') return es;
+      const kw = lang === 'python'
+        ? 'False|None|True|and|as|assert|async|await|break|class|continue|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|nonlocal|not|or|pass|raise|return|try|while|with|yield'
+        : 'await|break|case|catch|class|const|continue|default|delete|do|else|export|extends|finally|for|from|function|if|import|in|instanceof|let|new|of|return|super|switch|this|throw|try|typeof|var|void|while|yield';
+      const re = new RegExp('(#[^\\n]*|"(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\'|\\b(?:' + kw + ')\\b|\\b\\d+(?:\\.\\d+)?\\b)', 'g');
+      let out = '', last = 0, m;
+      while ((m = re.exec(es))) {
+        out += es.slice(last, m.index);
+        const t = m[0];
+        let cls = 'num';
+        if (t[0] === '#') cls = 'cm';
+        else if (t[0] === '"' || t[0] === "'") cls = 'str';
+        else if (!/^\d/.test(t)) cls = 'kw';
+        out += '<span class="' + cls + '">' + t + '</span>';
+        last = m.index + t.length;
+      }
+      return out + es.slice(last);
     }
 
     function addOutput(btn, out) {
@@ -129,6 +157,8 @@
         const code = pre.querySelector('code') || pre;
         const text = String(code.textContent || '');
         const lang = langOf(pre);
+        if (code !== pre) code.innerHTML = highlight(text, lang);
+        else pre.innerHTML = highlight(text, lang);
         const wrap = document.createElement('div');
         wrap.className = 'doc-code';
         pre.parentNode.insertBefore(wrap, pre);

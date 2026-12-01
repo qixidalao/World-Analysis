@@ -213,6 +213,7 @@
     }
     function renderReady() {
       if (blocksMode) {
+        if (UI.injectStyles) { try { UI.clearStyles('site-' + siteId); UI.injectStyles(d.styles, 'site-' + siteId); } catch (e) { } }
         body.innerHTML = '<div class="cb-wrap">' + UI.blocks(blocksList) + '</div><div class="p1-foot" id="listFoot"></div>';
         UI.bindBlocks(body, { open: function (u) { if (u) App.go('detail', { url: u, site: siteId }); } });
       } else {

@@ -574,6 +574,30 @@ const UI = {
     if (/^var\(--[-\w]+\)$/.test(s)) return s;
     return '';
   },
+  /* 组件样式参数：对象/字符串都接受；拒绝明显危险的 CSS 注入。 */
+  _styleText(v) {
+    if (v == null || v === '') return '';
+    if (typeof v === 'string') return /url\s*\(\s*['"]?\s*javascript:|expression\s*\(/i.test(v) ? '' : v;
+    if (typeof v !== 'object') return '';
+    const out = [];
+    Object.keys(v).forEach(k => {
+      let val = v[k];
+      if (val == null || val === '') return;
+      if (typeof val === 'number' && !/^(opacity|z-index|flex|order|line-height|font-weight)$/.test(k)) val = val + 'px';
+      val = String(val);
+      if (/url\s*\(\s*['"]?\s*javascript:|expression\s*\(/i.test(val)) return;
+      const prop = k.indexOf('--') === 0 ? k : k.replace(/[A-Z]/g, m => '-' + m.toLowerCase());
+      out.push(prop + ':' + val);
+    });
+    return out.join(';');
+  },
+  _cbAttrs(b) {
+    const out = [];
+    const cid = String(b.cssId || b.styleId || '').trim();
+    if (/^[-_a-zA-Z][-_a-zA-Z0-9]{0,48}$/.test(cid)) { out.push('data-css-id="' + esc(cid) + '"'); out.push('data-ui-css="' + esc(cid) + '"'); }
+    if (b.id && /^[-_a-zA-Z][-_a-zA-Z0-9:.]{0,64}$/.test(String(b.id))) out.push('id="' + esc(b.id) + '"');
+    return out.length ? ' ' + out.join(' ') : '';
+  },
   _cbCommon(b) {
     const st = [];
     const n = (k, lo, hi, dflt, unit) => {
@@ -604,10 +628,16 @@ const UI = {
     if (b.width === 'half') st.push('width:calc(50% - 4px)');
     if (b.width === 'third') st.push('width:calc(33.33% - 6px)');
     if (b.align === 'center' || b.align === 'right') st.push('text-align:' + b.align);
-    return st.length ? ' style="' + st.join(';') + '"' : '';
+    const raw = this._styleText(b.style);
+    if (raw) st.push(raw);
+    return st.length ? ' style="' + esc(st.join(';')) + '"' : '';
   },
   _cbWrap(t, b, inner) {
-    return `<div class="cb cb-${t}"${this._cbCommon(b)}>${inner}</div>`;
+    const cid = String(b.cssId || b.styleId || '').trim();
+    const extra = String(b.className || b.cls || '').trim();
+    const cls = (/^[-_a-zA-Z][-_a-zA-Z0-9]{0,48}$/.test(cid) ? ' ui-css-' + cid : '') +
+      (/^[-_a-zA-Z0-9\s]{1,120}$/.test(extra) ? ' ' + extra : '');
+    return `<div class="cb cb-${t}${cls}"${this._cbAttrs(b)}${this._cbCommon(b)}>${inner}</div>`;
   },
   blocks(list) {
     if (!Array.isArray(list)) return '';

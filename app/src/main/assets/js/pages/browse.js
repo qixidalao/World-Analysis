@@ -109,6 +109,7 @@ App.tabs['browse'] = function (root) {
 
   /* 脚本完全接管：d.html + d.css；链接用 data-cb-url 或 a[href]。 */
   function renderCustomHtml(d) {
+    if (UI.injectStyles) { try { UI.clearStyles('site-' + siteId); UI.injectStyles(d.styles, 'site-' + siteId); } catch (e) { } }
     const old = document.getElementById('site-layout-css');
     if (old) old.remove();
     if (d.css) {
@@ -136,6 +137,7 @@ App.tabs['browse'] = function (root) {
 
   /* 通用自定义布局：脚本返回 blocks 即可自由组合标题、列表、图片、网格等。 */
   function renderBlocks(d) {
+    if (UI.injectStyles) { try { UI.clearStyles('site-' + siteId); UI.injectStyles(d.styles, 'site-' + siteId); } catch (e) { } }
     /* 先移除上一次脚本布局样式，避免切换站点时串样式。 */
     const old = document.getElementById('site-layout-css');
     if (old) old.remove();

@@ -6,19 +6,49 @@
 
   /* 只保留阅读内容，删除脚本/表单/外框等危险或无关元素。 */
   function sanitize(html) {
-    const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
-    doc.querySelectorAll('script, style, iframe, object, embed, link, meta, base, form, input, button').forEach(function (n) { n.remove(); });
-    doc.querySelectorAll('[style]').forEach(function (el) { el.removeAttribute('style'); });
-    doc.querySelectorAll('[class*="adsbygoogle"],[class*="article-heading-ad"],[class*="sidebar"],[class*="previous-next"],[class*="breadcrumb"]').forEach(function (el) { el.remove(); });
-    doc.querySelectorAll('*').forEach(function (el) {
-      Array.from(el.attributes || []).forEach(function (a) {
-        const n = a.name.toLowerCase();
-        const v = String(a.value || '');
-        if (n.indexOf('on') === 0) el.removeAttribute(a.name);
-        else if ((n === 'href' || n === 'src') && /^\s*javascript:/i.test(v)) el.removeAttribute(a.name);
+    const BAD = 'script, style, iframe, object, embed, link, meta, base, form, input, noscript, template, noembed, noframes, xmp, plaintext';
+    const ALLOWED = /^(color|background-color|border|border-[a-z]+|border-radius|margin|margin-[a-z]+|padding|padding-[a-z]+|font|font-size|font-weight|font-family|line-height|letter-spacing|text-align|text-decoration|width|max-width|min-width|height|max-height|min-height|gap|row-gap|column-gap|display|align-items|justify-content|flex|flex-[a-z]+|opacity|white-space|overflow|overflow-x)$/;
+    function cleanStyle(el) {
+      const raw = String(el.getAttribute('style') || '');
+      if (!raw || raw.length > 800) { el.removeAttribute('style'); return; }
+      const out = [];
+      raw.split(';').forEach(function (part) {
+        const at = part.indexOf(':');
+        if (at < 0) return;
+        const prop = part.slice(0, at).trim().toLowerCase();
+        const val = part.slice(at + 1).trim();
+        if (!ALLOWED.test(prop) || !val || /url\s*\(|expression\s*\(|javascript:|position|inset|z-index/i.test(val)) return;
+        out.push(prop + ':' + val);
       });
-    });
-    return doc.body ? doc.body.innerHTML : '';
+      if (out.length) el.setAttribute('style', out.join(';'));
+      else el.removeAttribute('style');
+    }
+    function cleanDoc(doc) {
+      doc.querySelectorAll(BAD).forEach(function (n) { n.remove(); });
+      doc.querySelectorAll('button').forEach(function (n) {
+        if (!n.hasAttribute('data-ui-copy') && !n.hasAttribute('data-ui-tab') && !n.hasAttribute('data-ui-href')) n.remove();
+      });
+      doc.querySelectorAll('[class*="adsbygoogle"],[class*="article-heading-ad"],[class*="sidebar"],[class*="previous-next"],[class*="breadcrumb"]').forEach(function (el) { el.remove(); });
+      doc.querySelectorAll('*').forEach(function (el) {
+        Array.from(el.attributes || []).forEach(function (a) {
+          const n = a.name.toLowerCase();
+          const v = String(a.value || '');
+          if (n.indexOf('on') === 0 || n.indexOf('xlink:') === 0 || n === 'xmlns' || n === 'srcset' || n === 'formaction' || n === 'srcdoc') { el.removeAttribute(a.name); return; }
+          if (n === 'style') { cleanStyle(el); return; }
+          if (n === 'href' || n === 'src' || n === 'action') {
+            const u = v.replace(/[\u0000-\u0020]/g, '');
+            if (/^(javascript|vbscript):/i.test(u) || /^data:text\/html/i.test(u)) el.removeAttribute(a.name);
+          }
+        });
+      });
+      return doc;
+    }
+    let doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+    cleanDoc(doc);
+    /* 二次解析：处理 noscript 等提前闭合造成的重解析片段。 */
+    const second = new DOMParser().parseFromString(doc.body ? doc.body.innerHTML : '', 'text/html');
+    cleanDoc(second);
+    return second.body ? second.body.innerHTML : '';
   }
 
   /* 把正文里的相对图片地址补成站点绝对地址。 */
@@ -165,12 +195,12 @@
       if (hs.length < 2) { outline.innerHTML = ''; outline.style.display = 'none'; return; }
       outline.style.display = 'block';
       outline.innerHTML = '<div class="doc-outline-h">本页导航</div><div class="doc-outline-list">' + hs.map(function (h, i) {
-        h.id = h.id || ('doc-h-' + i);
-        return '<button type="button" class="' + (h.tagName === 'H2' ? 'lv2' : 'lv3') + '" data-doc-anchor="' + h.id + '">' + escHtml(h.textContent.trim()) + '</button>';
+        h.id = 'doc-h-' + i;
+        return '<button type="button" class="' + (h.tagName === 'H2' ? 'lv2' : 'lv3') + '" data-doc-anchor="' + escHtml(h.id) + '">' + escHtml(h.textContent.trim()) + '</button>';
       }).join('') + '</div>';
       outline.querySelectorAll('[data-doc-anchor]').forEach(function (b) {
         b.onclick = function () {
-          const el = article.querySelector('#' + b.dataset.docAnchor);
+          const el = document.getElementById(b.dataset.docAnchor);
           if (!el) return;
           el.scrollIntoView({ behavior: 'smooth', block: 'start' });
         };
@@ -178,35 +208,34 @@
     }
 
     function paint(html) {
+      if (UI.injectStyles) { try { UI.clearStyles('doc-' + siteId); UI.injectStyles(d.styles, 'doc-' + siteId); } catch (e) { } }
       article.innerHTML = sanitize(html);
       absolutize(article, site.site);
       enhance();
       buildOutline();
       updateMeta();
-      if (UI.externalLinks) { try { UI.externalLinks(article); } catch (e) { } }
       try { var pv = document.querySelector('#pageview'); if (pv) pv.scrollTop = 0; } catch (e) { }
     }
 
     /* 轻量语法高亮：只高亮代码文本，不改变复制/运行使用的原始文本。 */
     function highlight(text, lang) {
-      const es = escHtml(text);
-      if (lang !== 'python' && lang !== 'js') return es;
+      if (lang !== 'python' && lang !== 'js') return escHtml(text);
       const kw = lang === 'python'
         ? 'False|None|True|and|as|assert|async|await|break|class|continue|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|nonlocal|not|or|pass|raise|return|try|while|with|yield'
         : 'await|break|case|catch|class|const|continue|default|delete|do|else|export|extends|finally|for|from|function|if|import|in|instanceof|let|new|of|return|super|switch|this|throw|try|typeof|var|void|while|yield';
-      const re = new RegExp('(#[^\\n]*|"(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\'|\\b(?:' + kw + ')\\b|\\b\\d+(?:\\.\\d+)?\\b)', 'g');
+      const re = new RegExp('("(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\'|' + (lang === 'python' ? '#[^\\n]*' : '//[^\\n]*') + '|\\b(?:' + kw + ')\\b|\\b\\d+(?:\\.\\d+)?\\b)', 'g');
       let out = '', last = 0, m;
-      while ((m = re.exec(es))) {
-        out += es.slice(last, m.index);
+      while ((m = re.exec(text))) {
+        out += escHtml(text.slice(last, m.index));
         const t = m[0];
         let cls = 'num';
-        if (t[0] === '#') cls = 'cm';
+        if (t.indexOf('//') === 0 || t[0] === '#') cls = 'cm';
         else if (t[0] === '"' || t[0] === "'") cls = 'str';
         else if (!/^\d/.test(t)) cls = 'kw';
-        out += '<span class="' + cls + '">' + t + '</span>';
+        out += '<span class="' + cls + '">' + escHtml(t) + '</span>';
         last = m.index + t.length;
       }
-      return out + es.slice(last);
+      return out + escHtml(text.slice(last));
     }
 
     function renderLines(html) {
@@ -229,6 +258,7 @@
         p.parentNode.replaceChild(pre, p);
       });
       article.querySelectorAll('pre').forEach(function (pre) {
+        if (pre.closest && pre.closest('.ui-code')) return;
         if (pre.parentNode && pre.parentNode.classList && pre.parentNode.classList.contains('doc-code')) return;
         const code = pre.querySelector('code') || pre;
         const text = String(code.textContent || '');

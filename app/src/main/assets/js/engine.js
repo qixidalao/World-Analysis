@@ -367,12 +367,16 @@ const Engine = {
     }
     try {
       const mod = this.get(id);
+      /* offline/demo 解析器：首页、详情都由脚本本地返回，不请求网络。
+         用于示例脚本、离线数据包和可复现测试；普通站点不设置即可。 */
+      const offline = !!(mod && (mod.offline === true || mod.demo === true));
       let html = opts.html;
       let finalUrl = target;
-      if (html == null) {
+      if (html == null && !offline) {
         const r = await fetchHtml();
         html = r.txt; finalUrl = r.url || target;
       }
+      if (html == null) html = '';
       window.CFG = (site && site.config) || {};
       const data = await Promise.resolve(mod.parse(finalUrl, html, window.CFG));
       return { ok: true, data, ms: Date.now() - t0, mod };

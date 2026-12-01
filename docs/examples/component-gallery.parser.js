@@ -26,6 +26,7 @@ export default {
   icon: '🧩',
   site: 'https://example.invalid',
   group: '示例',
+  offline: true,
 
   home() { return 'https://example.invalid/'; },
 

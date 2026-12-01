@@ -51,12 +51,20 @@ Engine.run(siteId, url)
     /* 可选：站点调试入口。不写时跟随“设置 → 开发者选项”，默认关闭。
        enabled/console/logs/terminal 任一为 true 即开启；
        floating 默认 true（右上角悬浮，不随正文滚动），false 改为随正文。 */
-    devtools: { enabled: true, floating: true }
+    devtools: { enabled: true, floating: true },
+    /* 可选：通用“尝试一下”协议。App 不认任何站点域名/路径。
+       urlPattern 匹配正文链接，selector 从示例页取代码；
+       也可以直接给 data-rou-try 标记链接，或 tryit.code 提供代码。 */
+    tryit: {
+      urlPattern: '/try/try\\.php',
+      selector: 'textarea#textareaCode'
+    }
   }
 }
 ```
 
-`chapters` 用于文档阅读器的上一节/下一节；`parse_chapter(url, html)` 返回该章节正文 HTML。
+`chapters` 用于文档阅读器的上一节/下一节；`parse_chapter(url, html)` 返回该章节正文 HTML。  
+`tryit` 是可选能力：其他站点用自己的 `urlPattern` 和 `selector` 接入，不需要改 APK。
 
 ### 播放
 

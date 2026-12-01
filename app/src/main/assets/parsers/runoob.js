@@ -415,6 +415,9 @@ function detailOf(url, html, base) {
       author: '菜鸟教程',
       content: body,
       terminal: { langs: ['py', 'js'], default: 'py' },
+      /* 通用“尝试一下”协议：App 只认这个配置，不认 runoob 域名。
+         其他站点脚本只要声明自己的选择器/URL 规则即可。 */
+      tryit: { selector: 'textarea#textareaCode', urlPattern: '/try/try\\.php' },
       chapters: chapters,
       tags: [],
       related: []

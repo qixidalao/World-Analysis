@@ -348,16 +348,22 @@ const Engine = {
         }
         let html = opts.html;
         let finalUrl = target;
-        if (html == null) {
+        /* Python 脚本可写 OFFLINE = True；示例/离线数据包不请求网络。
+           dispatch 用空 html 会自行 fetch，所以这里传一个空格哨兵，只走 parse。 */
+        let pySource = String(site.script || '');
+        if (site.files) Object.keys(site.files).forEach(function (k) { pySource += '\n' + String(site.files[k] || '') });
+        const pyOffline = /^\s*OFFLINE\s*=\s*True\b/m.test(pySource);
+        if (html == null && !pyOffline) {
           const r = await fetchHtml();
           html = r.txt; finalUrl = r.url || target;
         }
+        if (html == null) html = pyOffline ? ' ' : '';
         try { window.Py.info(true); } catch (e) { }
         if (site && site.files && window.Py.putFiles) {
           try { await window.Py.putFiles(id, site.files, site.entry); } catch (e) { }
         }
         try { await window.Py.setConfig(id, (site && site.config) || {}); } catch (e) { }
-        const res = await window.Py.dispatch(id, finalUrl, html || '');
+        const res = await window.Py.dispatch(id, finalUrl, html || (pyOffline ? ' ' : ''));
         if (!res || !res.ok) throw this._tag(new Error((res && res.err) || 'Python 执行失败'), 'py');
         return { ok: true, data: res.data, ms: Date.now() - t0, py: true };
       } catch (e) {

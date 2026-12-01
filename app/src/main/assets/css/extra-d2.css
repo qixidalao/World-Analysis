@@ -635,10 +635,13 @@ body.code-editor-open #toast{z-index:1500}
 
 /* 文档页通用终端入口 */
 .doc-term-entry{position:fixed;right:12px;top:calc(env(safe-area-inset-top) + 62px);z-index:90;display:flex;align-items:center;gap:4px;padding:4px;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:rgba(16,24,30,.94);box-shadow:0 8px 24px rgba(0,0,0,.35);backdrop-filter:blur(8px)}
-.doc-dev-dock{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 62px);z-index:90;display:flex;align-items:center;gap:4px;padding:4px 5px;
+.doc-dev-dock{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 62px);z-index:110;display:flex;align-items:center;gap:4px;padding:4px 5px;
   border:1px solid color-mix(in srgb,var(--accent) 26%,rgba(255,255,255,.12));border-radius:12px;
   background:color-mix(in srgb,var(--surface) 92%,transparent);box-shadow:0 8px 24px rgba(0,0,0,.35);
-  backdrop-filter:blur(10px);max-width:calc(100vw - 24px);overflow:auto}
+  backdrop-filter:blur(10px);max-width:calc(100vw - 24px);overflow:auto;
+  touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.doc-dev-dock.dragging{opacity:.9;cursor:grabbing;box-shadow:0 12px 32px rgba(0,0,0,.5),0 0 0 1px var(--accent)}
+.doc-dev-dock.dragging .doc-dev-btn{pointer-events:none}
 .doc-dev-dock.inline{position:relative;right:auto;top:auto;margin:8px var(--pad);display:inline-flex}
 .doc-dev-label{font:10px var(--sans);color:var(--txt3);padding:0 4px;white-space:nowrap}
 .doc-dev-btn{height:28px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--txt2);font:11px var(--sans);padding:0 8px;white-space:nowrap}

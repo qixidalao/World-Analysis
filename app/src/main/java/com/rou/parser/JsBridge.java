@@ -1009,6 +1009,13 @@ public class JsBridge {
     }
 
     @JavascriptInterface
+    public String pyHome(String site) {
+        return pyInvoke("homeJson",
+                new Class<?>[]{String.class},
+                new Object[]{site});
+    }
+
+    @JavascriptInterface
     public String pyPutFiles(String site, String json) {
         return pyInvoke("putFilesJson",
                 new Class<?>[]{String.class, String.class},

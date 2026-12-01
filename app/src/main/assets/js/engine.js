@@ -400,6 +400,15 @@ const Engine = {
   },
 
   homeUrl(id) {
+    /* Python 脚本的 SITE 在脚本里；站点记录可能是导入时的旧地址。
+       优先问 Python 模块的 home()，再退回 JS parser / 记录地址。 */
+    try {
+      const site = DB.site(id);
+      if (site && site.type === 'py' && window.Py && typeof Py.homeUrl === 'function') {
+        const pyHome = Py.homeUrl(id);
+        if (pyHome) return pyHome;
+      }
+    } catch (e) { }
     try { const m = this.get(id); return m.home ? m.home() : (m.site || '') } catch (e) { return '' }
   },
   searchUrl(id, kw) {

@@ -379,6 +379,15 @@ public final class PyBridge {
         } catch (Throwable t) { return errJson(t).toString(); }
     }
 
+    public static String homeJson(String script) {
+        if (!ensureStarted(appCtx)) return notStarted().toString();
+        try {
+            PyObject r = Python.getInstance().getModule("engine").callAttr("home_url",
+                    script == null ? "" : script);
+            return r == null ? "{\"ok\":false}" : r.toString();
+        } catch (Throwable t) { return errJson(t).toString(); }
+    }
+
     public static String configJson(String script) {
         if (!ensureStarted(appCtx)) return notStarted().toString();
         try {

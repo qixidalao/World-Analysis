@@ -492,6 +492,37 @@ public class MainActivity extends Activity {
         if (f != null) f.complete(json == null ? "{}" : json);
     }
 
+    /** 把当前 WebView 画面截成 PNG base64，供 MCP 的 ui_screenshot 返回。 */
+    String mcpScreenshot() {
+        final WebView w = web;
+        if (w == null) return "{\"ok\":false,\"error\":\"webview not ready\"}";
+        final String[] out = { "{\"ok\":false,\"error\":\"screenshot failed\"}" };
+        final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+        runOnUiThread(() -> {
+            try {
+                int width = w.getWidth(), height = w.getHeight();
+                if (width <= 0 || height <= 0) {
+                    out[0] = "{\"ok\":false,\"error\":\"webview has no size\"}";
+                    return;
+                }
+                android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888);
+                android.graphics.Canvas canvas = new android.graphics.Canvas(bmp);
+                w.draw(canvas);
+                java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, bos);
+                bmp.recycle();
+                String b64 = android.util.Base64.encodeToString(bos.toByteArray(), android.util.Base64.NO_WRAP);
+                out[0] = "{\"ok\":true,\"mimeType\":\"image/png\",\"data\":\"" + b64 + "\"}";
+            } catch (Throwable e) {
+                out[0] = "{\"ok\":false,\"error\":" + JSONObject.quote(String.valueOf(e.getMessage())) + "}";
+            } finally {
+                latch.countDown();
+            }
+        });
+        try { latch.await(8, java.util.concurrent.TimeUnit.SECONDS); } catch (Throwable ignored) { }
+        return out[0];
+    }
+
     @Override
     protected void onDestroy() {
         try { if (mcpServer != null) mcpServer.stop(); } catch (Throwable ignore) { }

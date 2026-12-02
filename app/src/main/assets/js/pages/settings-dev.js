@@ -62,8 +62,8 @@
       mcpEnd.innerHTML = '<b>' + (st.running ? '运行中' : '已停止') + '</b><br>' +
         'MCP 端点：<code>' + esc(endpoint) + '</code><br>' +
         '协议：Streamable HTTP / JSON-RPC 2.0<br>' +
-        '数据工具：data_status / data_sites / data_parse / data_search / data_logs<br>' +
-        '仿人类工具：ui_controls / ui_click / ui_tap / ui_type / ui_scroll / ui_back / ui_open / ui_tab';
+        '数据工具：data_status / data_sites / data_parse / data_search / data_logs / data_page / data_favorites / data_history / data_modules / data_cache<br>' +
+        '仿人类工具：ui_controls / ui_click / ui_tap / ui_type / ui_scroll / ui_back / ui_open / ui_tab / ui_state / ui_wait / ui_screenshot';
       mcpEnd.querySelectorAll('code').forEach(function (n) {
         n.onclick = function () { UI.copyText(n.textContent, '已复制端点'); };
       });

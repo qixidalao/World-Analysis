@@ -106,6 +106,36 @@
           limit: { type: 'number', description: '默认 30，最大 200' }
         }, additionalProperties: false
       }
+    },
+    {
+      name: 'data_page',
+      description: '[数据] 当前 Tab、页面栈、路由参数、滚动位置，不做点击。',
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false }
+    },
+    {
+      name: 'data_favorites',
+      description: '[数据] 收藏列表。',
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false }
+    },
+    {
+      name: 'data_history',
+      description: '[数据] 浏览历史。',
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false }
+    },
+    {
+      name: 'data_modules',
+      description: '[数据] 已安装模块/扩展包。',
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false }
+    },
+    {
+      name: 'data_cache',
+      description: '[数据] 缓存统计；传 clear=true 才清理，默认只统计。',
+      inputSchema: {
+        type: 'object', properties: {
+          clear: { type: 'boolean' },
+          cats: { type: 'array', items: { type: 'string' } }
+        }, additionalProperties: false
+      }
     }
   ];
 
@@ -184,6 +214,27 @@
       inputSchema: {
         type: 'object', properties: { tab: { type: 'string' } }, required: ['tab'], additionalProperties: false
       }
+    },
+    {
+      name: 'ui_state',
+      description: '[观察] 当前路由/页面栈/滚动/可见控件；每次点击后用它确认结果。',
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false }
+    },
+    {
+      name: 'ui_wait',
+      description: '[观察] 等待文字或选择器出现，确认异步渲染完成。',
+      inputSchema: {
+        type: 'object', properties: {
+          text: { type: 'string' },
+          selector: { type: 'string' },
+          timeoutMs: { type: 'number', description: '默认 3000，最大 10000' }
+        }, additionalProperties: false
+      }
+    },
+    {
+      name: 'ui_screenshot',
+      description: '[观察] 截取当前 WebView 画面，返回 PNG base64，用于核对每一步渲染。',
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false }
     }
   ];
 
@@ -281,6 +332,23 @@
     return { el: el };
   }
 
+  function pageState() {
+    var st = [];
+    try { st = (App.stacks && App.stacks[App.tab] || []).map(function (p) { return { name: p.name, params: p.params || {} }; }); } catch (e) { }
+    var top = st[st.length - 1] || null;
+    var scroller = document.getElementById('pageview');
+    return {
+      tab: App.tab || '',
+      route: top ? top.name : '',
+      params: top ? top.params : {},
+      stack: st,
+      scrollTop: scroller ? scroller.scrollTop : 0,
+      scrollHeight: scroller ? scroller.scrollHeight : 0,
+      title: (document.querySelector('.topbar .tt, #topbar .tt') || {}).textContent || '',
+      controls: findControls().slice(0, 24)
+    };
+  }
+
   async function callData(name, args) {
     args = args || {};
     if (name === 'data_status') {
@@ -322,6 +390,30 @@
         return { t: r.t || r.time || '', level: r.level || '', msg: clip(r.msg || '', 500) };
       }) };
     }
+    if (name === 'data_page') return pageState();
+    if (name === 'data_favorites') {
+      var fav = [];
+      try { fav = (DB.fav() || []).map(function (x) { return { title: x.title || x.name || '', url: x.url || '', site: x.site || '' }; }); } catch (e) { }
+      return { count: fav.length, favorites: fav };
+    }
+    if (name === 'data_history') {
+      var hist = [];
+      try { hist = (DB.hist() || []).map(function (x) { return { title: x.title || x.name || '', url: x.url || '', site: x.site || '', t: x.t || x.time || '' }; }); } catch (e) { }
+      return { count: hist.length, history: hist.slice(-100) };
+    }
+    if (name === 'data_modules') {
+      var mods = [];
+      try { mods = (DB.installed() || []).map(function (m) { return { id: m.id, name: m.name || m.id, version: m.version || '', enabled: m.enabled !== false }; }); } catch (e) { }
+      return { count: mods.length, modules: mods };
+    }
+    if (name === 'data_cache') {
+      var stats = {};
+      try { stats = DB.cacheStats() || {}; } catch (e) { }
+      if (args.clear === true) {
+        try { DB.clearCache(args.cats && args.cats.length ? args.cats : undefined); } catch (e) { }
+      }
+      return { cleared: args.clear === true, stats: stats };
+    }
     return fail('未知数据工具：' + name);
   }
 
@@ -340,7 +432,7 @@
       if (f.err) return fail(f.err);
       var text = (textOf(f.el) || selectorOf(f.el)).slice(0, 100);
       humanClick(f.el);
-      return { clicked: true, text: text, selector: selectorOf(f.el), center: center(f.el) };
+      return { clicked: true, text: text, selector: selectorOf(f.el), center: center(f.el), state: pageState() };
     }
     if (name === 'ui_tap') {
       var x = Number(args.x), y = Number(args.y);
@@ -348,7 +440,7 @@
       var el = document.elementFromPoint(x, y);
       if (!el) return fail('坐标处没有元素');
       humanClick(el);
-      return { tapped: true, x: x, y: y, tag: el.tagName.toLowerCase(), text: clip(textOf(el), 120) };
+      return { tapped: true, x: x, y: y, tag: el.tagName.toLowerCase(), text: clip(textOf(el), 120), state: pageState() };
     }
     if (name === 'ui_type') {
       var el2 = null;
@@ -368,31 +460,58 @@
       } catch (e) { el2.value = String(args.text || ''); }
       el2.dispatchEvent(new Event('input', { bubbles: true }));
       el2.dispatchEvent(new Event('change', { bubbles: true }));
-      return { typed: true, selector: selectorOf(el2), length: String(args.text || '').length };
+      return { typed: true, selector: selectorOf(el2), length: String(args.text || '').length, state: pageState() };
     }
     if (name === 'ui_scroll') {
       var target = args.selector ? document.querySelector(args.selector) : (document.getElementById('pageview') || document.scrollingElement);
       if (!target) return fail('没有滚动容器');
       var dy = Number(args.dy) || 600;
       target.scrollBy({ top: dy, behavior: 'smooth' });
-      return { scrolled: true, dy: dy, top: target.scrollTop };
+      return { scrolled: true, dy: dy, top: target.scrollTop, state: pageState() };
     }
     if (name === 'ui_back') {
       App.back();
-      return { back: true };
+      return { back: true, state: pageState() };
     }
     if (name === 'ui_open') {
       var sid = siteId(args.site);
       var url = String(args.url || '');
       if (!/^https?:\/\//i.test(url)) return fail('需要 http(s) URL');
       App.go('detail', { url: url, site: sid });
-      return { opened: true, site: sid, url: url };
+      return { opened: true, site: sid, url: url, state: pageState() };
     }
     if (name === 'ui_tab') {
       var tab = String(args.tab || '');
       if (!tab) return fail('需要 tab');
       App.setTab(tab);
-      return { tab: tab, ok: true };
+      return { tab: tab, ok: true, state: pageState() };
+    }
+    if (name === 'ui_state') return pageState();
+    if (name === 'ui_wait') {
+      var until = Date.now() + Math.max(200, Math.min(10000, Number(args.timeoutMs) || 3000));
+      var textWant = String(args.text || '');
+      var selWant = String(args.selector || '');
+      while (Date.now() < until) {
+        if (selWant) {
+          try { if (document.querySelector(selWant)) return { found: true, selector: selWant, state: pageState() }; } catch (e) { return fail('选择器无效'); }
+        } else if (textWant) {
+          var hit = findControls().filter(function (c) { return c.text.indexOf(textWant) >= 0; })[0];
+          if (hit) return { found: true, text: textWant, control: hit, state: pageState() };
+        } else return fail('需要 text 或 selector');
+        await new Promise(function (r) { setTimeout(r, 150); });
+      }
+      return { found: false, text: textWant, selector: selWant, state: pageState() };
+    }
+    if (name === 'ui_screenshot') {
+      var raw = '';
+      try { raw = Native.mcpScreenshot ? Native.mcpScreenshot() : ''; } catch (e) { return fail('截图失败：' + e.message); }
+      var shot = {};
+      try { shot = JSON.parse(raw || '{}'); } catch (e) { }
+      if (!shot.ok) return fail('截图失败：' + (shot.error || 'unknown'));
+      return { content: [
+        { type: 'image', data: shot.data, mimeType: shot.mimeType || 'image/png' },
+        { type: 'text', text: JSON.stringify(pageState()) }
+      ] };
     }
     return fail('未知仿人类工具：' + name);
   }

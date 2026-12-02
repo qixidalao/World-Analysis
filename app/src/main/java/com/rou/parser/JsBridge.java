@@ -1038,6 +1038,11 @@ public class JsBridge {
     }
 
     @JavascriptInterface
+    public String mcpScreenshot() {
+        return act.mcpScreenshot();
+    }
+
+    @JavascriptInterface
     public String pyPutFiles(String site, String json) {
         return pyInvoke("putFilesJson",
                 new Class<?>[]{String.class, String.class},

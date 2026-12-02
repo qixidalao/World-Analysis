@@ -29,6 +29,24 @@
 Authorization: Bearer <访问令牌>
 ```
 
+### 完全权限（危险）
+
+在 MCP 分组下打开：
+
+```text
+完全权限（危险）
+```
+
+默认关闭。开启后才允许：
+
+```text
+data_files    App 私有目录读写/删除/复制/分享
+data_config   修改 App 配置
+data_script   读取/保存站点脚本源码
+```
+
+这是 **App 沙箱内的完全权限**，不是 Android root。关闭时这些工具返回“需要开启完全权限”。只在自己信任外部 AI 时开启。
+
 ## 2. 监听地址
 
 ### 仅本机（默认）
@@ -129,6 +147,14 @@ curl -s http://127.0.0.1:8765/mcp \
 | `data_parse` | `url`, 可选 `site` | parser 解析后的结构化摘要 |
 | `data_search` | `keyword`, 可选 `site` | 搜索并解析结果列表 |
 | `data_logs` | 可选 `site`, `limit` | 最近日志 |
+| `data_page` | 无 | 当前 Tab/页面栈/路由/滚动 |
+| `data_favorites` | 无 | 收藏列表 |
+| `data_history` | 无 | 浏览历史 |
+| `data_modules` | 无 | 已安装模块/扩展包 |
+| `data_cache` | `clear`, `cats` | 缓存统计/清理 |
+| `data_files` | `op`, `path`, ... | **完全权限**：文件 list/read/write/mkdir/delete/rename/copy/move/share/mime |
+| `data_config` | `op`, `patch` | **完全权限**：读/写 App 配置 |
+| `data_script` | `op`, `site`, `script` | **完全权限**：读/保存站点脚本源码 |
 
 ### 仿人类操作工具（操作界面）
 
@@ -142,6 +168,11 @@ curl -s http://127.0.0.1:8765/mcp \
 | `ui_back` | 无 | 返回上一页 |
 | `ui_open` | `url`, 可选 `site` | 打开详情页 |
 | `ui_tab` | `tab` | 切换底部 Tab |
+| `ui_longpress` | `text`/`selector`, `ms` | 长按 |
+| `ui_swipe` | `x1,y1,x2,y2` | 滑动 |
+| `ui_state` | 无 | 当前路由/页面栈/控件 |
+| `ui_wait` | `text`/`selector`, `timeoutMs` | 等待渲染 |
+| `ui_screenshot` | `save` | 软件内 PNG 截图 |
 
 `data_parse` / `data_search` 不返回整页 HTML，只返回标题、卡片、章节、正文摘要，避免把 WebView 大页面塞进 AI 上下文。  
 `ui_*` 是页面内 DOM 事件模拟，不是 Android 注入；系统弹窗/通知栏不在范围内。
@@ -159,10 +190,10 @@ curl -s http://127.0.0.1:8765/mcp \
 | 收藏 / 历史 | `data_favorites` / `data_history` 只读 | 可以点击收藏/删除 |
 | 缓存 | `data_cache` 统计/清理 | 可以点击缓存页按钮 |
 | 模块/扩展包 | `data_modules` 只读 | 可以点击模块页 |
-| 文件系统 | 未暴露 | 可以进入页面并点击 |
-| 终端 | 未暴露 | 可以进入终端并输入 |
-| 脚本编辑器 | 未暴露读写 | 可以进入编辑器并点击/输入 |
-| 设置 | 未做直连配置写入 | 可以点击设置项 |
+| 文件系统 | `data_files`（完全权限） | 可以进入页面并点击 |
+| 终端 | 未做同步直连 | 可以进入终端并输入 |
+| 脚本编辑器 | `data_script`（完全权限） | 可以进入编辑器并点击/输入 |
+| 设置 | `data_config`（完全权限） | 可以点击设置项 |
 | Android 系统权限弹窗/通知栏 | 不可能 | 不可能 |
 
 所以：

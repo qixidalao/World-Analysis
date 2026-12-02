@@ -155,6 +155,8 @@ curl -s http://127.0.0.1:8765/mcp \
 | `data_files` | `op`, `path`, ... | **完全权限**：文件 list/read/write/mkdir/delete/rename/copy/move/share/mime |
 | `data_config` | `op`, `patch` | **完全权限**：读/写 App 配置 |
 | `data_script` | `op`, `site`, `script` | **完全权限**：读/保存站点脚本源码 |
+| `data_terminal` | `command`, `cwd`, `timeoutMs` | **完全权限**：同步执行 sh，返回 stdout/退出码 |
+| `data_player` | `action`, `play`/`seconds`/... | 播放器 open/state/play/pause/seek/rate/volume/fullscreen/next |
 
 ### 仿人类操作工具（操作界面）
 
@@ -186,12 +188,12 @@ curl -s http://127.0.0.1:8765/mcp \
 | 首页 / 站点卡片 | 部分（status/sites） | 可以点击所有渲染出的卡片 |
 | 搜索 / 列表 / 详情 | `data_search` / `data_parse` | 可以点击结果、返回、滚动 |
 | 文档章节 / tryit | `data_parse` 摘要 | 可以点击章节/运行入口 |
-| 播放器 | 未做直连播放控制 | 可以进入播放页并点击控件 |
+| 播放器 | `data_player` 播放/暂停/进度/倍速/音量/全屏 | 可以进入播放页并点击控件 |
 | 收藏 / 历史 | `data_favorites` / `data_history` 只读 | 可以点击收藏/删除 |
 | 缓存 | `data_cache` 统计/清理 | 可以点击缓存页按钮 |
 | 模块/扩展包 | `data_modules` 只读 | 可以点击模块页 |
 | 文件系统 | `data_files`（完全权限） | 可以进入页面并点击 |
-| 终端 | 未做同步直连 | 可以进入终端并输入 |
+| 终端 | `data_terminal`（完全权限） | 可以进入终端并输入 |
 | 脚本编辑器 | `data_script`（完全权限） | 可以进入编辑器并点击/输入 |
 | 设置 | `data_config`（完全权限） | 可以点击设置项 |
 | Android 系统权限弹窗/通知栏 | 不可能 | 不可能 |

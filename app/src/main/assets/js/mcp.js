@@ -170,6 +170,26 @@
           site: { type: 'string' }, script: { type: 'string' }
         }, required: ['op', 'site'], additionalProperties: false
       }
+    },
+    {
+      name: 'data_terminal',
+      description: '[完全权限] 在 App 沙箱执行 sh 命令并返回 stdout/stderr/退出码。',
+      inputSchema: {
+        type: 'object', properties: {
+          command: { type: 'string' }, cwd: { type: 'string' }, timeoutMs: { type: 'number' }
+        }, required: ['command'], additionalProperties: false
+      }
+    },
+    {
+      name: 'data_player',
+      description: '[数据] 播放器控制：open/state/play/pause/seek/rate/volume/fullscreen/next。',
+      inputSchema: {
+        type: 'object', properties: {
+          action: { type: 'string', enum: ['open', 'state', 'play', 'pause', 'seek', 'rate', 'volume', 'fullscreen', 'next'] },
+          play: { type: 'string' }, url: { type: 'string' }, title: { type: 'string' },
+          seconds: { type: 'number' }, rate: { type: 'number' }, volume: { type: 'number' }
+        }, required: ['action'], additionalProperties: false
+      }
     }
   ];
 
@@ -503,6 +523,40 @@
         return { ok: true, site: sidS, saved: true };
       }
       return { site: sidS, type: sS.type || 'js', script: sS.script || '' };
+    }
+    if (name === 'data_terminal') {
+      if (!fullAllowed()) return fail('需要开启“完全权限”才能执行命令');
+      var rawT = '';
+      try { rawT = Native.termExecSync(String(args.command || ''), String(args.cwd || ''), Number(args.timeoutMs) || 15000); }
+      catch (e) { return fail('终端执行失败：' + e.message); }
+      try { return JSON.parse(rawT || '{}'); } catch (e) { return { raw: rawT }; }
+    }
+    if (name === 'data_player') {
+      var actP = String(args.action || 'state');
+      if (actP === 'open') {
+        var purl = String(args.play || args.url || '');
+        if (!purl) return fail('需要 play/url');
+        App.go('player', { play: purl, url: purl, title: String(args.title || '播放'), site: App.siteId });
+        return { ok: true, opened: purl };
+      }
+      var v = document.getElementById('pv');
+      if (!v) return fail('当前不在播放器页面，先 action=open');
+      if (actP === 'play') { try { v.play(); } catch (e) { } }
+      else if (actP === 'pause') { try { v.pause(); } catch (e) { } }
+      else if (actP === 'seek') { try { v.currentTime = Math.max(0, Number(args.seconds) || 0); } catch (e) { } }
+      else if (actP === 'rate') { try { v.playbackRate = Math.max(0.25, Math.min(4, Number(args.rate) || 1)); } catch (e) { } }
+      else if (actP === 'volume') { try { v.volume = Math.max(0, Math.min(1, Number(args.volume) == null ? 1 : Number(args.volume))); } catch (e) { } }
+      else if (actP === 'fullscreen') { var bf = document.getElementById('pbfull'); if (bf) humanClick(bf); else return fail('全屏按钮不存在'); }
+      else if (actP === 'next') { var bn = document.querySelector('[data-nextgo]'); if (bn) humanClick(bn); else return fail('没有下一集按钮'); }
+      return {
+        action: actP,
+        paused: !!v.paused,
+        time: v.currentTime || 0,
+        duration: v.duration || 0,
+        rate: v.playbackRate || 1,
+        volume: v.volume == null ? 1 : v.volume,
+        src: v.currentSrc || v.src || ''
+      };
     }
     return fail('未知数据工具：' + name);
   }

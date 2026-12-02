@@ -2,7 +2,7 @@
 
 > 当前版本：**1.10.86 / 142**
 > 包名：`com.rou.parser`（刻意保留，保证旧版本覆盖升级）
-> 最后同步：2026-12-01
+> 最后同步：2026-12-02
 > 本图按“节点 → 交叉点 → 契约 → 信息镜像”记录；不同步或没有验证的内容不写成“已完成”。
 
 ## 1. 全景图
@@ -27,6 +27,11 @@ flowchart TB
   HF["HotFix<br/>验签 / 灰度 / 回滚"]
   UP["Update<br/>cloud version.json / GitHub Releases"]
   API["外部 API<br/>tools/rou-mcp<br/>CDP / HTTP / MCP"]
+  MCP["内置 MCP 服务<br/>McpServer.java + mcp.js"]
+  DATA["data_* 数据直连<br/>站点/解析/搜索/日志/文件/配置"]
+  UIA["ui_* 仿人类操作<br/>点击/输入/滚动/状态/截图"]
+  SHOT["软件内截图<br/>WebView PNG"]
+  FULL["完全权限<br/>文件/配置/脚本"]
   DEV["站点调试<br/>site-console / logs / devtools"]
   SEC["安全门<br/>release intent / WebView 调试 / 备份"]
   QA["QA<br/>smoke / auto-verify / audit"]
@@ -54,6 +59,13 @@ flowchart TB
   UP --> L
   API --> B
   API --> UI
+  MCP --> B
+  MCP --> UI
+  MCP --> DB
+  DATA --> MCP
+  UIA --> MCP
+  SHOT --> B
+  FULL --> MCP
   DEV --> P
   DEV --> API
   SEC --> A
@@ -87,6 +99,11 @@ flowchart TB
 | HF | HotFix | `HotFix.java` + `boot.js` | 拉取、验签、注入、回滚 | 启动 |
 | UP | Update | `settings-about.js` + `JsBridge` | 云端检查、GitHub 回退、下载安装 | 关于页 |
 | API | 外部 API | `tools/rou-mcp/**` | CDP/HTTP/MCP Stage 0、14 个工具/路由 | 外部 AI/测试 |
+| MCP | 内置 MCP | `McpServer.java`、`mcp.js`、`settings-dev.js` | APK 内 HTTP MCP；令牌/局域网/完全权限；JSON-RPC 工具层 | 外部 AI/开发者 |
+| DATA | MCP 数据工具 | `mcp.js` 的 `data_*` | 状态/站点/解析/搜索/日志/页面/收藏/历史/模块/缓存；完全权限下文件/配置/脚本 | 外部 AI |
+| UIA | MCP 仿人类工具 | `mcp.js` 的 `ui_*` | 控件列表/点击/坐标/输入/滚动/返回/打开/Tab/长按/滑动/状态/等待 | 外部 AI |
+| SHOT | 软件内截图 | `screenshot.js`、`MainActivity.mcpScreenshot` | WebView 自绘 PNG，不依赖系统截图权限；可保存/分享 | MCP/页面 |
+| FULL | 完全权限 | `settings-dev.js`、`DB.cfg().dev.mcp.full` | 文件/配置/脚本直连，默认关闭，App 沙箱内 | MCP |
 | DEV | 站点调试 | `pages/settings-dev.js`、`pages/settings-logs.js`、`pages/site-console.js`、`doc.js` | 站点独立日志、解析控制台、悬浮调试入口；默认关闭，解析器可 `devtools` 显式开启 | 开发者/解析器 |
 | SEC | 安全门 | `MainActivity.java`、`JsBridge.java`、`AndroidManifest.xml`、`res/xml/*` | 拒绝 release intent JS、CDP 默认关、allowBackup=false | 系统/所有 |
 | QA | QA | `tools/rou-mcp/test/smoke.mjs`、`scripts/auto-verify.ps1`、`scripts/audit-info.ps1` | smoke、设备轮询、信息审计 | 发布/开发者 |
@@ -108,6 +125,8 @@ flowchart TB
 | 热修复 | `boot.js` | `HotFix` | `version/css/js/sig/rollout` | 公钥、降级、回滚 |
 | 更新 | `settings-about.js` | `updateApk` | `versionName/Code/url` | ABI、签名、GitHub 回退 |
 | 外部 API | `tools/rou-mcp` | CDP 9222 + HTTP/MCP | 14 路由/工具、token、term opt-in | 需要“外部调试（CDP）”开启 |
+| 内置 MCP | `settings-dev.js` / `mcp.js` | `McpServer.java` / `JsBridge` | POST /mcp + Bearer；data_*/ui_*；完全权限 | 默认关、仅本机、令牌、局域网显式开 |
+| 软件内截图 | `Screenshot.capture` / `ui_screenshot` | `MainActivity.mcpScreenshot` | WebView PNG base64；保存 `files/screenshots` | 系统截图受限手机、FLAG_SECURE |
 | 站点调试 | `settings-dev.js` / `settings-logs.js` / `site-console.js` | `Log` 的 `site` 字段、DB 日志 | 默认关闭；`devtools` / 开发者选项开启；入口默认悬浮 | 站点日志隔离、章节重试 |
 | 安全 | 设置页开关 | `Native.webDebug` / `MainActivity` | release 默认关闭；debug 包自动开 | 不把 CDP 暴露给不可信网络 |
 | PiP/返回 | `Core`/页面/`boot.js` | `MainActivity` | `__back`、`__backRoot`、`__depth`、`__pipChanged` | 异步返回竞态、PiP 恢复 |
@@ -126,6 +145,7 @@ flowchart TB
 | SHA-256 | 本地构建产物 | `releases/README`、`docs/RELEASE`、交付目录 `SHA256SUMS.txt` |
 | 组件接口 | `component-lib.js` | `docs/COMPONENT_LIBRARY.md`、示例 parser |
 | 外部 API | `tools/rou-mcp/**` | `tools/rou-mcp/README.md`、`SMOKE.md`、README |
+| 内置 MCP | `McpServer.java` / `mcp.js` | `docs/MCP.md`、`docs/API_REFERENCE.md`、设置页提示 |
 | 本图 | `docs/MINDMAP.md` | `docs/mindmap.html`、`project_compass` 的 mindmap 链接 |
 | QA 结果 | `tools/rou-mcp/test/last-run.json` | `AUTO_VERIFY.md`、交付说明 |
 | QQ 群 | `452480715` | README、FAQ、QUICKSTART、UI、MODULES、Settings、Mine |
@@ -151,5 +171,6 @@ flowchart TB
 - APK：`SourceVerse-1.10.86-*`，versionCode `142`；
 - 页面/文档/Release 已按同一套名称检查；
 - 本图与 `docs/mindmap.html` 同一版本、同一节点集；
+- MCP：APK 内 HTTP 服务，data_* 直连 + ui_* 仿人类 + 软件内截图；完全权限默认关闭；
 - 设备验证仍需注意：最终 ARM64 包的安装/网络传输验证与 lean 包验证结果不能混写；
 - 详细历史审计快照见 [AUDIT.md](AUDIT.md)；当前字段审计以 `scripts/audit-info.ps1` 为准。

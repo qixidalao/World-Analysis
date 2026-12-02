@@ -1044,6 +1044,16 @@ const RULE_FORM = [
         showErr('保存失败：入口文件缺少 parse(url, html) 函数');
         return;
       }
+      /* py 语法校验：缩进错误（Tab/空格混用、def 后未缩进）是最常见的坑，保存前直接拦下 */
+      if (type === 'py' && window.Native && window.Native.pyCheck) {
+        try {
+          const ck = JSON.parse(window.Native.pyCheck(text) || '{}');
+          if (ck && ck.ok === false) {
+            showErr('保存失败：Python 语法错误\n' + String(ck.err || ck.error || '').split('\n').slice(0, 4).join('\n'));
+            return;
+          }
+        } catch (e) { }
+      }
       const recBase = (type === 'rule') ? { script: text } : { script: text, files: files, entry: entry };
       try { DB.saveSite(Object.assign({ id: id }, recBase)) } catch (e) { showErr('保存失败：' + e.message); return }
       if (draftSite) {

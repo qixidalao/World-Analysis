@@ -323,7 +323,8 @@ body.pl-portrait-full .pl-wrap.ctl .pl-bottom{opacity:1;pointer-events:auto}
 
 /* ---------- 悬浮小窗内控制条 ---------- */
 .pl-pipbar{display:none}
-body.pl-pip .pl-pipbar{display:flex;position:absolute;left:0;right:0;bottom:0;z-index:60;align-items:center;gap:4px;padding:5px 6px 6px;background:linear-gradient(0deg,#000e,#0008 70%,transparent);backdrop-filter:blur(6px)}
+/* 小窗默认只显示画面：不主动铺操作条，避免遮挡视频/误触。 */
+body.pl-pip .pl-pipbar{display:none!important}
 body.pl-pip .pl-top,body.pl-pip .pl-info,body.pl-pip .pl-acts,body.pl-pip .pl-next,body.pl-pip .pl-resume,body.pl-pip .pl-full-fl,body.pl-pip .pl-bottom,body.pl-pip .pl-bigplay,body.pl-pip .pl-osd{display:none!important}
 body.pl-pip .pl-main{height:100%}
 body.pl-pip .pl-stage{height:100%}

@@ -49,5 +49,9 @@ b,strong{font-weight:700}
 s{text-decoration:none}
 button,select,input,textarea{font:inherit;color:inherit}
 img{display:block;border:0}
-::-webkit-scrollbar{width:0;height:0}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--txt2,#8a8f98) 34%,transparent);border-radius:99px;border:1px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:active{background:color-mix(in srgb,var(--accent,#FF5A3C) 72%,transparent);background-clip:padding-box}
+::-webkit-scrollbar-corner{background:transparent}
 .scroll{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}

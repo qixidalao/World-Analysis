@@ -492,6 +492,7 @@
               <button class="pl-btn" id="pbfull">⛶ 全屏</button>
               <button class="pl-btn" id="pbfullwide">↔ 横屏</button>
               <button class="pl-btn" id="pbpip">小窗</button>
+              <button class="pl-btn" id="pbdl">下载</button>
               <button class="pl-btn" id="pbrate">倍速 1×</button>
               <button class="pl-btn" id="pbsub">字幕</button>
               <button class="pl-btn" id="pbline">选源</button>
@@ -1428,6 +1429,32 @@
     trackEl.addEventListener('pointerup', endDrag);
     trackEl.addEventListener('pointercancel', function () { dragging = false; pendingSeekUI = false; updateTime() });
 
+    function downloadCurrent() {
+      if (!(window.Native && typeof Native.downloadMedia === 'function')) {
+        UI.toast('当前安装包不支持视频下载');
+        return;
+      }
+      let src = String(state.play || '');
+      if (!/^https?:\/\//i.test(src)) src = String(video.currentSrc || video.src || '');
+      if (!/^https?:\/\//i.test(src) || /^blob:/i.test(src)) {
+        UI.toast('当前是本地/分片源，暂不能直接下载');
+        return;
+      }
+      if (/\.m3u8(?:[?#]|$)/i.test(src)) {
+        UI.toast('HLS 分片暂不支持直接下载');
+        return;
+      }
+      try {
+        const headers = JSON.stringify(Net.headersFor(site) || {});
+        const name = String(state.title || 'video').replace(/[\\/:*?"<>|]/g, '_').slice(0, 60) || 'video';
+        const r = JSON.parse(Native.downloadMedia(src, name, headers) || '{}');
+        if (!r.ok) { UI.toast('下载失败：' + (r.error || '未知错误')); return; }
+        UI.toast('已加入系统下载：' + (r.name || name));
+      } catch (e) {
+        UI.toast('下载失败：' + (e.message || e));
+      }
+    }
+
     /* ---------- 按钮 ---------- */
     /* 横屏时返回键/返回按钮先退出横屏，不直接退出播放器（硬件返回由 window.__playerBack 接管） */
     $('[data-back]', wrap).onclick = function () {
@@ -1439,6 +1466,8 @@
     if (fullBtn) fullBtn.onclick = toggleFull;
     if (wideBtn) wideBtn.onclick = toggleTurn;
     if (pipBtn) pipBtn.onclick = enterPip;
+    const dlBtn = document.getElementById('pbdl');
+    if (dlBtn) dlBtn.onclick = downloadCurrent;
     if (pipPlay) pipPlay.onclick = function () { togglePlay(); updatePipUI(); };
     const pipBack = document.getElementById('ppipback'), pipFwd = document.getElementById('ppipfwd');
     if (pipBack) pipBack.onclick = function () { try { video.currentTime = Math.max(0, video.currentTime - 10) } catch (e) { } updatePipUI(); };

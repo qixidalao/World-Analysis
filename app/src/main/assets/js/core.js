@@ -314,11 +314,25 @@ const App = {
       el.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
+    /* 修复：每个 Tab 记住自己的滚动位置。以前共用 #tabview 的 scrollTop，
+       在别处滚到底再切回主页会停在底部（看着像按百分比，其实是绝对残留）。
+       只在 Tab 层记录；进入第 2 层页面栈时不记录。 */
+    this.tabScroll = this.tabScroll || {};
+    if (!this.stacks[this.tab].length) {
+      this.tabScroll[this.tab] = $('#tabview').scrollTop || 0;
+    }
     this.tab = t;
     Log.info('tab ' + t);
     this.renderTab();
     this.renderPage();
     $$('#tabbar .tb').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+    if (!this.stacks[t].length) {
+      const tb2 = $('#tabview');
+      const want = this.tabScroll[t] || 0;
+      tb2.scrollTop = want;
+      /* 内容异步渲染后高度才准，补一次（仅非零时） */
+      if (want > 0) setTimeout(function () { const b2 = $('#tabview'); if (b2) b2.scrollTop = want }, 60);
+    }
   },
 
   renderTab() {
@@ -344,6 +358,9 @@ const App = {
     const fn = this.tabs[this.tab];
     if (!fn) { box.innerHTML = ''; return }
     box.innerHTML = '<div class="page fade-in" id="tabpage"></div>';
+    /* 新建 Tab 内容时先归位到该 Tab 自己记住的位置（没有就是 0），
+       避免继承上一个 Tab 残留的 scrollTop。 */
+    box.scrollTop = (this.tabScroll && this.tabScroll[this.tab]) || 0;
     const root = $('#tabpage');
     try {
       const r = fn(root, this);

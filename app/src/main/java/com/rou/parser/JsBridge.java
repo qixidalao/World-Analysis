@@ -1165,6 +1165,53 @@ public class JsBridge {
         }
     }
 
+    /** 视频下载服务：直接媒体 URL 交给系统 DownloadManager，保存到公共 Downloads。 */
+    @JavascriptInterface
+    public String downloadMedia(String url, String name, String headersJson) {
+        try {
+            String u = url == null ? "" : url.trim();
+            if (!u.matches("(?i)^https?://.*")) return jsonFail("bad-url", "只支持 http(s) 媒体地址");
+            String n = safeName(name);
+            if (n.length() == 0) n = "video";
+            if (!n.matches(".*\\.[A-Za-z0-9]{1,8}$")) {
+                String low = u.toLowerCase(Locale.US);
+                String ext = low.contains(".mp4") ? ".mp4" : low.contains(".webm") ? ".webm" : low.contains(".mkv") ? ".mkv" : low.contains(".m4v") ? ".m4v" : ".mp4";
+                n += ext;
+            }
+            DownloadManager dm = (DownloadManager) act.getSystemService(Context.DOWNLOAD_SERVICE);
+            if (dm == null) return jsonFail("no-dm", "系统下载服务不可用");
+            DownloadManager.Request rq = new DownloadManager.Request(Uri.parse(u));
+            rq.setTitle(n);
+            rq.setDescription("源界视频下载");
+            rq.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            rq.setAllowedOverMetered(true);
+            rq.setAllowedOverRoaming(true);
+            try {
+                JSONObject h = new JSONObject(headersJson == null ? "{}" : headersJson);
+                java.util.Iterator<String> it = h.keys();
+                while (it.hasNext()) {
+                    String k = it.next();
+                    String v = h.optString(k, "");
+                    if (!k.isEmpty() && !v.isEmpty()) rq.addRequestHeader(k, v);
+                }
+            } catch (Throwable ignored) { }
+            String low = u.toLowerCase(Locale.US);
+            if (low.contains(".mp4") || low.contains(".m4v")) rq.setMimeType("video/mp4");
+            else if (low.contains(".webm")) rq.setMimeType("video/webm");
+            else if (low.contains(".mkv")) rq.setMimeType("video/x-matroska");
+            rq.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, n);
+            long id = dm.enqueue(rq);
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("id", id);
+            o.put("name", n);
+            o.put("path", "Downloads/" + n);
+            return o.toString();
+        } catch (Throwable e) {
+            return jsonFail("download", String.valueOf(e.getMessage()));
+        }
+    }
+
     @JavascriptInterface
     public String saveScreenshot(String b64, String name) {
         try {

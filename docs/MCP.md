@@ -213,6 +213,58 @@ ui_wait       等文字或控件出现
 ui_screenshot 返回当前 WebView PNG，核对真实渲染
 ```
 
+## 4.2 连接失败的常见原因：端口被写成 80
+
+错误：
+
+```text
+Failed to connect to localhost/127.0.0.1:80
+```
+
+说明客户端 URL **没有带端口**，`http://localhost` 默认就是 80 端口，不是源界的 8765。
+
+必须使用完整 URL：
+
+```text
+http://127.0.0.1:8765/mcp
+```
+
+不要写：
+
+```text
+http://localhost
+http://localhost/mcp
+http://127.0.0.1
+```
+
+如果客户端在 PC 上、源界在手机上：
+
+```bash
+adb forward tcp:8765 tcp:8765
+```
+
+然后 PC 客户端仍然使用：
+
+```text
+http://127.0.0.1:8765/mcp
+```
+
+如果客户端在另一台设备/局域网：
+
+```text
+http://<手机 IP>:8765/mcp
+```
+
+不能使用 `localhost`，因为那指向客户端自己。
+
+先做连通性检查：
+
+```bash
+curl http://127.0.0.1:8765/health
+```
+
+能返回 JSON 才说明端口和监听正常；再检查 `/mcp` 的令牌。
+
 ## 5. MCP 客户端配置
 
 支持 Streamable HTTP 的客户端可以这样填：

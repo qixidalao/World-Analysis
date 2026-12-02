@@ -335,6 +335,70 @@ adb forward tcp:8765 tcp:8765
 > 不同 AI 客户端的 MCP 配置字段可能不同；核心是 URL + Authorization 头。
 > 当前实现是 HTTP JSON-RPC，不提供 stdio 子进程模式。
 
+### RikkaHub 接入
+
+RikkaHub 的 MCP 配置选择：
+
+```text
+传输：Streamable HTTP
+URL：http://127.0.0.1:8765/mcp
+```
+
+不要选 SSE，除非客户端明确要求 SSE transport。
+
+RikkaHub 源码的 `McpSessionRegistry.kt` 会在**每个请求**的 `requestBuilder` 里追加配置的 headers，并会把 OAuth access token 自动拼成：
+
+```text
+Authorization: Bearer <OAuth access token>
+```
+
+因此令牌有两种填法，二选一：
+
+#### 方式 A：自定义请求头
+
+```text
+名称：Authorization
+值：Bearer <源界访问令牌>
+```
+
+#### 方式 B：OAuth access token
+
+```text
+OAuth access token：<源界访问令牌>
+```
+
+只填裸令牌，不要再写 `Bearer`。  
+RikkaHub 会自动加 `Bearer`，填成 `Bearer xxx` 会变成 `Bearer Bearer xxx`，服务端返回 401。
+
+RikkaHub 还会在 initialize 后发送：
+
+```text
+notifications/initialized
+```
+
+源界现在对该通知返回：
+
+```text
+HTTP 202
+空 body
+```
+
+不会再出现 Kotlin SDK 的：
+
+```text
+Invalid RequestId type: null
+```
+
+如果 RikkaHub 报连接失败，检查顺序：
+
+```text
+1. 传输选 Streamable HTTP
+2. URL 必须带 :8765 和 /mcp
+3. token 是裸令牌还是完整 Bearer
+4. App 的 MCP 开关是否运行中
+5. PC 客户端是否做了 adb forward
+```
+
 ## 6. 安全边界
 
 ```text

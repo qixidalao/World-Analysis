@@ -174,10 +174,10 @@ public final class McpServer {
                 write(s, 405, "{\"ok\":false,\"error\":\"POST required\"}", "application/json; charset=utf-8");
                 return;
             }
-            String supplied = "";
-            if (auth.toLowerCase().startsWith("bearer ")) supplied = auth.substring(7).trim();
-            else if (!auth.isEmpty()) supplied = auth.trim(); // 兼容把裸 token 放进 Authorization 的客户端
-            else supplied = tokenHeader.trim();
+            String supplied = auth.trim();
+            /* 兼容部分客户端把 OAuth token 填成 "Bearer xxx" 后又自动加一次 Bearer。 */
+            while (supplied.toLowerCase().startsWith("bearer ")) supplied = supplied.substring(7).trim();
+            if (supplied.isEmpty()) supplied = tokenHeader.trim();
             if (token.isEmpty() || !constantTimeEquals(token, supplied)) {
                 write(s, 401, "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32001,\"message\":\"invalid MCP token\"},\"id\":null}",
                         "application/json; charset=utf-8");

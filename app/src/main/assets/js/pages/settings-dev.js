@@ -32,20 +32,107 @@
         '不写 devtools 时完全跟随这里的开关；脚本显式开启时默认悬浮，floating:false 可改为随正文滚动。'
     }));
 
-    body.appendChild(Kit.section('外部 AI'));
+    body.appendChild(Kit.section('MCP 服务（外部 AI 调用）'));
+    var mcpCfg = cfg.mcp || {};
+    var mcpPort = Number(mcpCfg.port) || 8765;
+    var mcpToken = String(mcpCfg.token || '');
+    var mcpEnd = Kit.el('div', 'st-note');
+    function randomToken() {
+      try {
+        var a = new Uint8Array(16);
+        crypto.getRandomValues(a);
+        return Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+      } catch (e) {
+        return String(Date.now()) + Math.random().toString(16).slice(2, 10);
+      }
+    }
+    function saveMcp(patch) {
+      var d = Object.assign({}, DB.cfg().dev || {});
+      d.mcp = Object.assign({}, d.mcp || {}, patch);
+      DB.setCfg({ dev: d });
+      return d.mcp;
+    }
+    function mcpStatus() {
+      try { return JSON.parse((window.Native && Native.mcpStatus) ? Native.mcpStatus() : '{}'); }
+      catch (e) { return {}; }
+    }
+    function renderMcp() {
+      var st = mcpStatus();
+      var endpoint = st.endpoint || ('http://127.0.0.1:' + mcpPort + '/mcp');
+      mcpEnd.innerHTML = '<b>' + (st.running ? '运行中' : '已停止') + '</b><br>' +
+        'MCP 端点：<code>' + esc(endpoint) + '</code><br>' +
+        '协议：Streamable HTTP / JSON-RPC 2.0<br>' +
+        '数据工具：data_status / data_sites / data_parse / data_search / data_logs<br>' +
+        '仿人类工具：ui_controls / ui_click / ui_tap / ui_type / ui_scroll / ui_back / ui_open / ui_tab';
+      mcpEnd.querySelectorAll('code').forEach(function (n) {
+        n.onclick = function () { UI.copyText(n.textContent, '已复制端点'); };
+      });
+    }
+    if (!mcpToken) mcpToken = randomToken();
+    if (cfg.mcp == null || cfg.mcp.token !== mcpToken) saveMcp({ token: mcpToken, port: mcpPort });
     body.appendChild(Kit.switchRow({
-      title: '允许外部 AI 调用',
-      desc: '允许解析脚本/页面通过 ExternalAI.request 调用外部 http(s) 服务；默认关闭',
-      on: cfg.externalAI === true,
+      title: '启用 MCP 服务',
+      desc: '在 App 内启动 HTTP MCP 服务，外部 AI 可通过令牌调用；默认关闭',
+      on: mcpCfg.enabled === true,
       onChange: function (on) {
-        DB.setCfg({ dev: Object.assign({}, DB.cfg().dev || {}, { externalAI: !!on }) });
-        UI.toast(on ? '已允许外部 AI 调用' : '已禁止外部 AI 调用');
+        if (!window.Native || typeof Native.mcpStart !== 'function') { UI.toast('当前安装包不支持 MCP 服务'); return; }
+        saveMcp({ enabled: !!on, port: mcpPort, token: mcpToken });
+        try {
+          if (on) {
+            var r = JSON.parse(Native.mcpStart(mcpPort, mcpCfg.lan === true, mcpToken) || '{}');
+            if (!r.ok) { UI.toast('MCP 启动失败：' + (r.error || '未知错误')); saveMcp({ enabled: false }); }
+            else UI.toast('MCP 已启动');
+          } else {
+            Native.mcpStop();
+            UI.toast('MCP 已停止');
+          }
+        } catch (e) { UI.toast('MCP 操作失败：' + e.message); }
+        renderMcp();
       }
     }));
-    body.appendChild(Kit.el('div', 'st-note', {
-      text: '这是通用权限门，不绑定厂商。调用方自己提供 URL、鉴权和请求体；App 不会把站点 Cookie 自动发给第三方。' +
-        '关闭时 ExternalAI.request 会直接抛出 external-ai-disabled。'
+    body.appendChild(Kit.switchRow({
+      title: '允许局域网访问',
+      desc: '关闭时只监听 127.0.0.1（可 ADB forward）；开启后监听局域网网卡，仍必须带令牌',
+      on: mcpCfg.lan === true,
+      onChange: function (on) {
+        saveMcp({ lan: !!on });
+        if (mcpCfg.enabled) {
+          try {
+            Native.mcpStop();
+            Native.mcpStart(mcpPort, !!on, mcpToken);
+          } catch (e) { }
+        }
+        renderMcp();
+        UI.toast(on ? '已允许局域网访问' : '仅本机监听');
+      }
     }));
+    body.appendChild(Kit.row({
+      title: '端口',
+      desc: 'MCP HTTP 端口（默认 8765）',
+      right: String(mcpPort)
+    }));
+    body.appendChild(Kit.row({
+      title: '访问令牌',
+      desc: mcpToken,
+      right: '复制',
+      onClick: function () { UI.copyText(mcpToken, '令牌已复制'); }
+    }));
+    body.appendChild(Kit.row({
+      title: '重置令牌',
+      desc: '旧客户端令牌会立即失效',
+      right: '重置',
+      onClick: function () {
+        mcpToken = randomToken(); saveMcp({ token: mcpToken });
+        if (mcpCfg.enabled) { try { Native.mcpStop(); Native.mcpStart(mcpPort, mcpCfg.lan === true, mcpToken); } catch (e) { } }
+        UI.toast('令牌已重置'); renderMcp();
+      }
+    }));
+    body.appendChild(mcpEnd);
+    body.appendChild(Kit.el('div', 'st-note', {
+      text: '外部 AI 配置：POST /mcp，Authorization: Bearer 令牌。MCP 工具在 App 的 WebView 内执行，' +
+        '因此能读取当前站点、调用 parser、打开详情页；关闭开关立即停止监听。'
+    }));
+    renderMcp();
 
     body.appendChild(Kit.section('当前站点'));
     var site = App.siteId ? DB.site(App.siteId) : null;

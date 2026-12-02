@@ -73,6 +73,7 @@ APK 不打进 Git 工作树（`.gitignore` 排除 `*.apk`），文件在 **GitHu
 - [用户手册](docs/USER_GUIDE.md)
 - [脚本 API](docs/SCRIPT_API.md)
 - [通用 API 参考](docs/API_REFERENCE.md)
+- [MCP 服务](docs/MCP.md)
 - [规则 API](docs/RULE_API.md)
 - [Python API](docs/PYTHON_API.md)
 

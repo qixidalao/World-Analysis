@@ -1,0 +1,459 @@
+/* mcp.js — 源界内置 MCP 服务的 JSON-RPC 工具层。
+ *
+ * 两个工具模块：
+ *   data_*  直接调用 App/Engine/DB/Log 的数据能力（不模拟点击）
+ *   ui_*    仿人类操作：列出控件、点击文字/选择器、坐标点击、输入、滚动、返回、打开页面
+ *
+ * Java 的 McpServer 负责 HTTP/鉴权；结果通过 Native.mcpResult 回传。
+ */
+(function () {
+  'use strict';
+
+  var PROTOCOL = '2024-11-05';
+  var SERVER = { name: '源界 MCP', version: (window.App && App.info && App.info.version) || '1.10.86' };
+
+  function clip(s, n) {
+    s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+    n = n || 500;
+    return s.length > n ? s.slice(0, n) + '…' : s;
+  }
+  function siteId(v) { return String(v || App.siteId || ''); }
+  function siteInfo(id) {
+    try {
+      var s = DB.site(id);
+      return s ? { id: s.id, name: s.name || s.id, site: s.site || '', type: s.type || 'js', enabled: s.enabled !== false } : null;
+    } catch (e) { return null; }
+  }
+  function textResult(obj, isError) {
+    return {
+      content: [{ type: 'text', text: typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2) }],
+      isError: !!isError
+    };
+  }
+  function fail(msg) { return textResult(String(msg || '执行失败'), true); }
+
+  function summarize(d) {
+    if (!d || typeof d !== 'object') return { type: 'unknown', text: clip(d, 1000) };
+    if (d.type === 'home') {
+      return {
+        type: 'home', title: d.title || '',
+        heroes: (d.heroes || []).slice(0, 20).map(function (x) { return { title: x.title || '', url: x.url || '' } }),
+        sections: (d.sections || []).slice(0, 20).map(function (s) {
+          return { title: s.title || '', cards: (s.cards || []).slice(0, 20).map(function (c) { return { title: c.title || '', url: c.url || '' } }) };
+        }),
+        blocks: Array.isArray(d.blocks) ? d.blocks.length : 0
+      };
+    }
+    if (d.type === 'list') {
+      return {
+        type: 'list', title: d.title || '',
+        cards: (d.cards || []).slice(0, 30).map(function (c) { return { title: c.title || '', desc: clip(c.desc || '', 160), url: c.url || '' } }),
+        blocks: Array.isArray(d.blocks) ? d.blocks.length : 0
+      };
+    }
+    if (d.type === 'detail') {
+      var x = d.detail || {};
+      return {
+        type: 'detail', kind: x.kind || 'detail', title: x.title || '',
+        desc: clip(x.desc || '', 300),
+        content: clip(x.content || x.html || '', 1500),
+        chapters: (x.chapters || []).slice(0, 200).map(function (c) { return { title: c.title || '', url: c.url || '' } }),
+        terminal: x.terminal || null,
+        tags: x.tags || []
+      };
+    }
+    if (d.type === 'player') return { type: 'player', title: d.title || '', play: d.play || '', eps: (d.episodes || d.eps || []).length };
+    return { type: d.type || 'unknown', keys: Object.keys(d).slice(0, 30) };
+  }
+
+  var DATA_TOOLS = [
+    {
+      name: 'data_status',
+      description: '[数据] 查看源界版本、活动站点、站点数量、Python、MCP 服务状态。',
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false }
+    },
+    {
+      name: 'data_sites',
+      description: '[数据] 列出已保存的站点/解析器。',
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false }
+    },
+    {
+      name: 'data_parse',
+      description: '[数据] 用指定站点 parser 解析 URL，返回结构化摘要。',
+      inputSchema: {
+        type: 'object', properties: {
+          site: { type: 'string', description: '站点 id；省略时用当前活动站点' },
+          url: { type: 'string', description: 'http(s) URL' }
+        }, required: ['url'], additionalProperties: false
+      }
+    },
+    {
+      name: 'data_search',
+      description: '[数据] 用指定站点 search() 搜索关键词并解析结果。',
+      inputSchema: {
+        type: 'object', properties: {
+          site: { type: 'string', description: '站点 id；省略时用当前活动站点' },
+          keyword: { type: 'string', description: '关键词' }
+        }, required: ['keyword'], additionalProperties: false
+      }
+    },
+    {
+      name: 'data_logs',
+      description: '[数据] 读取最近运行日志，诊断网络/解析失败。',
+      inputSchema: {
+        type: 'object', properties: {
+          site: { type: 'string' },
+          limit: { type: 'number', description: '默认 30，最大 200' }
+        }, additionalProperties: false
+      }
+    }
+  ];
+
+  var UI_TOOLS = [
+    {
+      name: 'ui_controls',
+      description: '[仿人类] 列出当前页面可点击控件、输入框、链接及坐标，先看这个再点击。',
+      inputSchema: {
+        type: 'object', properties: {
+          limit: { type: 'number', description: '默认 80，最大 200' },
+          filter: { type: 'string', description: '只返回文字/选择器包含此字符串的控件' }
+        }, additionalProperties: false
+      }
+    },
+    {
+      name: 'ui_click',
+      description: '[仿人类] 通过文字或 CSS 选择器点击控件；会依次触发 pointer/mouse 事件。',
+      inputSchema: {
+        type: 'object', properties: {
+          text: { type: 'string', description: '按可见文字匹配，优先精确匹配' },
+          selector: { type: 'string', description: 'CSS 选择器；与 text 二选一' },
+          index: { type: 'number', description: '多个匹配时选第几个，默认 0' },
+          exact: { type: 'boolean', description: '文字是否精确匹配，默认 false' }
+        }, additionalProperties: false
+      }
+    },
+    {
+      name: 'ui_tap',
+      description: '[仿人类] 按视口坐标点击；适合脚本生成的自定义按钮。',
+      inputSchema: {
+        type: 'object', properties: {
+          x: { type: 'number' }, y: { type: 'number' }
+        }, required: ['x', 'y'], additionalProperties: false
+      }
+    },
+    {
+      name: 'ui_type',
+      description: '[仿人类] 向输入框/文本域填入文本（不发 Android 输入法，触发 input/change）。',
+      inputSchema: {
+        type: 'object', properties: {
+          text: { type: 'string', description: '要输入的文字' },
+          selector: { type: 'string', description: '目标控件选择器；默认当前聚焦元素' },
+          index: { type: 'number', description: '多个匹配时选第几个，默认 0' },
+          clear: { type: 'boolean', description: '先清空，默认 true' }
+        }, required: ['text'], additionalProperties: false
+      }
+    },
+    {
+      name: 'ui_scroll',
+      description: '[仿人类] 滚动页面；正数向下，负数向上。',
+      inputSchema: {
+        type: 'object', properties: {
+          dy: { type: 'number', description: '像素，默认 600' },
+          selector: { type: 'string', description: '滚动容器，默认 #pageview' }
+        }, additionalProperties: false
+      }
+    },
+    {
+      name: 'ui_back',
+      description: '[仿人类] 执行 App 返回上一页。',
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false }
+    },
+    {
+      name: 'ui_open',
+      description: '[仿人类] 让 App 打开指定详情页。',
+      inputSchema: {
+        type: 'object', properties: {
+          site: { type: 'string' },
+          url: { type: 'string' }
+        }, required: ['url'], additionalProperties: false
+      }
+    },
+    {
+      name: 'ui_tab',
+      description: '[仿人类] 切换底部 Tab：home / browse / fav / me（以 App 实际 Tab 名为准）。',
+      inputSchema: {
+        type: 'object', properties: { tab: { type: 'string' } }, required: ['tab'], additionalProperties: false
+      }
+    }
+  ];
+
+  var TOOLS = DATA_TOOLS.concat(UI_TOOLS);
+
+  function isVisible(el) {
+    if (!el || !el.getBoundingClientRect) return false;
+    var r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return false;
+    var s = getComputedStyle(el);
+    return s.display !== 'none' && s.visibility !== 'hidden' && Number(s.opacity || 1) > 0.01;
+  }
+  function center(el) {
+    var r = el.getBoundingClientRect();
+    return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+  }
+  function selectorOf(el) {
+    if (!el || el.nodeType !== 1) return '';
+    if (el.id) return '#' + CSS.escape(el.id);
+    var ds = el.dataset || {};
+    for (var k in ds) {
+      if (k && /^[a-zA-Z][\w-]*$/.test(k)) return el.tagName.toLowerCase() + '[data-' + k.replace(/[A-Z]/g, function (m) { return '-' + m.toLowerCase(); }) + ']';
+    }
+    var cls = Array.prototype.slice.call(el.classList || []).filter(function (c) { return c && c.length < 40; }).slice(0, 2);
+    return el.tagName.toLowerCase() + (cls.length ? '.' + cls.join('.') : '');
+  }
+  function textOf(el) {
+    return String((el.innerText || el.textContent || el.getAttribute('aria-label') || el.getAttribute('placeholder') || '') + '').replace(/\s+/g, ' ').trim();
+  }
+  function humanClick(el) {
+    if (!el) return false;
+    try { el.scrollIntoView({ block: 'center', inline: 'center' }); } catch (e) { }
+    var c = center(el);
+    var opts = { bubbles: true, cancelable: true, composed: true, clientX: c.x, clientY: c.y, button: 0, buttons: 1 };
+    function fire(type) {
+      try {
+        if (type.indexOf('pointer') === 0 && typeof PointerEvent !== 'undefined') el.dispatchEvent(new PointerEvent(type, opts));
+        else el.dispatchEvent(new MouseEvent(type.replace('pointer', 'mouse'), opts));
+      } catch (e) { }
+    }
+    try { el.focus(); } catch (e) { }
+    fire('pointerdown'); fire('mousedown'); fire('pointerup'); fire('mouseup');
+    try { el.click(); } catch (e) { fire('click'); }
+    return true;
+  }
+  function findControls() {
+    var root = document.body;
+    var all = root.querySelectorAll('button,a[href],input,textarea,select,[role="button"],[data-cb-url],[data-ui-href],[data-act],[data-tile],.row.tap,.card,.tile,.btn');
+    var out = [];
+    var seen = new Set();
+    Array.prototype.forEach.call(all, function (el) {
+      if (!isVisible(el)) return;
+      if (el.tagName === 'A' && !String(el.getAttribute('href') || '').trim()) return;
+      var key = selectorOf(el) + '|' + textOf(el) + '|' + JSON.stringify(center(el));
+      if (seen.has(key)) return;
+      seen.add(key);
+      var c = center(el);
+      out.push({
+        tag: el.tagName.toLowerCase(),
+        type: el.getAttribute('type') || '',
+        text: clip(textOf(el), 120),
+        selector: selectorOf(el),
+        x: c.x, y: c.y,
+        disabled: !!el.disabled,
+        href: el.getAttribute('href') || el.getAttribute('data-cb-url') || el.getAttribute('data-ui-href') || ''
+      });
+    });
+    return out;
+  }
+  function findOne(args) {
+    args = args || {};
+    var el = null;
+    if (args.selector) {
+      try {
+        var list = document.querySelectorAll(args.selector);
+        el = list[Number(args.index) || 0] || null;
+      } catch (e) { return { err: '选择器无效：' + e.message }; }
+    } else if (args.text != null) {
+      var want = String(args.text).trim();
+      var exact = args.exact === true;
+      var matches = findControls().filter(function (c) {
+        return exact ? c.text === want : c.text.indexOf(want) >= 0;
+      });
+      var pick = matches[Number(args.index) || 0];
+      if (!pick) return { err: '没有找到文字：' + want };
+      try {
+        var nodes = document.querySelectorAll(pick.selector);
+        for (var i = 0; i < nodes.length; i++) {
+          if (isVisible(nodes[i]) && textOf(nodes[i]).indexOf(want) >= 0) { el = nodes[i]; break; }
+        }
+      } catch (e) { }
+      if (!el) return { err: '控件已失效，请重新 ui_controls' };
+    } else return { err: '需要 text 或 selector' };
+    if (!el) return { err: '没有找到控件' };
+    return { el: el };
+  }
+
+  async function callData(name, args) {
+    args = args || {};
+    if (name === 'data_status') {
+      var mcp = {};
+      try { mcp = JSON.parse(Native.mcpStatus() || '{}'); } catch (e) { }
+      return {
+        version: (App.info && App.info.version) || '?',
+        versionCode: (App.info && App.info.versionCode) || 0,
+        package: (App.info && App.info.packageName) || 'com.rou.parser',
+        activeSite: siteInfo(App.siteId),
+        siteCount: (function () { try { return (DB.sites() || []).length; } catch (e) { return 0; } })(),
+        python: !!(window.Py && Py.available && Py.available()),
+        mcp: mcp
+      };
+    }
+    if (name === 'data_sites') {
+      var list = [];
+      try {
+        list = (DB.sites() || []).map(function (s) {
+          return { id: s.id, name: s.name || s.id, site: s.site || '', type: s.type || 'js', enabled: s.enabled !== false };
+        });
+      } catch (e) { }
+      return { count: list.length, sites: list };
+    }
+    if (name === 'data_parse' || name === 'data_search') {
+      var sid = siteId(args.site);
+      if (!sid) return fail('没有活动站点，请传 site');
+      var u = name === 'data_search' ? Engine.searchUrl(sid, args.keyword || '') : String(args.url || '');
+      if (!/^https?:\/\//i.test(u)) return fail('需要 http(s) URL');
+      var res = await Engine.run(sid, u);
+      if (!res || !res.ok) return fail('解析失败：' + ((res && (res.error || res.err)) || '未知错误'));
+      return { site: sid, url: u, data: summarize(res.data) };
+    }
+    if (name === 'data_logs') {
+      var sid2 = siteId(args.site);
+      var limit = Math.max(1, Math.min(200, Number(args.limit) || 30));
+      var rows = sid2 ? Log.bySite(sid2) : Log.all();
+      return { site: sid2, count: rows.length, logs: rows.slice(-limit).map(function (r) {
+        return { t: r.t || r.time || '', level: r.level || '', msg: clip(r.msg || '', 500) };
+      }) };
+    }
+    return fail('未知数据工具：' + name);
+  }
+
+  async function callUi(name, args) {
+    args = args || {};
+    if (name === 'ui_controls') {
+      var limit = Math.max(1, Math.min(200, Number(args.limit) || 80));
+      var filter = String(args.filter || '').trim().toLowerCase();
+      var all = findControls().filter(function (c) {
+        return !filter || (c.text + ' ' + c.selector + ' ' + c.href).toLowerCase().indexOf(filter) >= 0;
+      });
+      return { count: all.length, controls: all.slice(0, limit), truncated: all.length > limit };
+    }
+    if (name === 'ui_click') {
+      var f = findOne(args);
+      if (f.err) return fail(f.err);
+      var text = (textOf(f.el) || selectorOf(f.el)).slice(0, 100);
+      humanClick(f.el);
+      return { clicked: true, text: text, selector: selectorOf(f.el), center: center(f.el) };
+    }
+    if (name === 'ui_tap') {
+      var x = Number(args.x), y = Number(args.y);
+      if (!isFinite(x) || !isFinite(y)) return fail('需要数字 x/y');
+      var el = document.elementFromPoint(x, y);
+      if (!el) return fail('坐标处没有元素');
+      humanClick(el);
+      return { tapped: true, x: x, y: y, tag: el.tagName.toLowerCase(), text: clip(textOf(el), 120) };
+    }
+    if (name === 'ui_type') {
+      var el2 = null;
+      if (args.selector) {
+        try { el2 = document.querySelectorAll(args.selector)[Number(args.index) || 0] || null; } catch (e) { return fail('选择器无效'); }
+      } else {
+        el2 = document.activeElement;
+      }
+      if (!el2 || !/^(INPUT|TEXTAREA)$/.test(el2.tagName)) return fail('需要 INPUT/TEXTAREA 或先聚焦输入框');
+      try { el2.focus(); } catch (e) { }
+      if (args.clear !== false) el2.value = '';
+      try {
+        var proto = Object.getPrototypeOf(el2);
+        var setter = Object.getOwnPropertyDescriptor(proto, 'value') && Object.getOwnPropertyDescriptor(proto, 'value').set;
+        if (setter) setter.call(el2, String(args.text || ''));
+        else el2.value = String(args.text || '');
+      } catch (e) { el2.value = String(args.text || ''); }
+      el2.dispatchEvent(new Event('input', { bubbles: true }));
+      el2.dispatchEvent(new Event('change', { bubbles: true }));
+      return { typed: true, selector: selectorOf(el2), length: String(args.text || '').length };
+    }
+    if (name === 'ui_scroll') {
+      var target = args.selector ? document.querySelector(args.selector) : (document.getElementById('pageview') || document.scrollingElement);
+      if (!target) return fail('没有滚动容器');
+      var dy = Number(args.dy) || 600;
+      target.scrollBy({ top: dy, behavior: 'smooth' });
+      return { scrolled: true, dy: dy, top: target.scrollTop };
+    }
+    if (name === 'ui_back') {
+      App.back();
+      return { back: true };
+    }
+    if (name === 'ui_open') {
+      var sid = siteId(args.site);
+      var url = String(args.url || '');
+      if (!/^https?:\/\//i.test(url)) return fail('需要 http(s) URL');
+      App.go('detail', { url: url, site: sid });
+      return { opened: true, site: sid, url: url };
+    }
+    if (name === 'ui_tab') {
+      var tab = String(args.tab || '');
+      if (!tab) return fail('需要 tab');
+      App.setTab(tab);
+      return { tab: tab, ok: true };
+    }
+    return fail('未知仿人类工具：' + name);
+  }
+
+  async function callTool(name, args) {
+    if (name.indexOf('data_') === 0) return callData(name, args);
+    if (name.indexOf('ui_') === 0) return callUi(name, args);
+    return fail('未知工具：' + name);
+  }
+
+  async function handle(raw) {
+    var req;
+    try { req = JSON.parse(raw); } catch (e) {
+      return { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'parse error' } };
+    }
+    if (Array.isArray(req)) return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'batch not supported' } };
+    var id = req && req.id != null ? req.id : null;
+    var method = req && req.method ? String(req.method) : '';
+    var params = (req && req.params) || {};
+    try {
+      if (method === 'initialize') {
+        return {
+          jsonrpc: '2.0', id: id,
+          result: {
+            protocolVersion: params.protocolVersion || PROTOCOL,
+            capabilities: { tools: { listChanged: false } },
+            serverInfo: SERVER,
+            instructions: '两套工具：data_* 直接读数据/解析；ui_* 仿人类点击、输入、滚动、返回。先 ui_controls 找控件。'
+          }
+        };
+      }
+      if (method === 'notifications/initialized' || method === 'initialized') return { jsonrpc: '2.0', id: id, result: {} };
+      if (method === 'ping') return { jsonrpc: '2.0', id: id, result: {} };
+      if (method === 'tools/list') return { jsonrpc: '2.0', id: id, result: { tools: TOOLS } };
+      if (method === 'tools/call') {
+        var name = String(params.name || '');
+        var out = await callTool(name, params.arguments || {});
+        return { jsonrpc: '2.0', id: id, result: out };
+      }
+      return { jsonrpc: '2.0', id: id, error: { code: -32601, message: 'method not found: ' + method } };
+    } catch (e) {
+      return { jsonrpc: '2.0', id: id, error: { code: -32603, message: String(e && e.message || e) } };
+    }
+  }
+
+  window.__mcpHandle = function (id, raw) {
+    Promise.resolve(handle(raw)).then(function (resp) {
+      try { Native.mcpResult(id, JSON.stringify(resp)); } catch (e) { }
+    }).catch(function (e) {
+      try { Native.mcpResult(id, JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32603, message: String(e && e.message || e) } })); } catch (x) { }
+    });
+  };
+
+  function autoStart() {
+    try {
+      var c = (DB.cfg().dev || {}).mcp || {};
+      if (!c.enabled || !window.Native || typeof Native.mcpStart !== 'function') return;
+      var token = c.token || '';
+      if (!token) return;
+      Native.mcpStart(Number(c.port) || 8765, c.lan === true, token);
+    } catch (e) { }
+  }
+  setTimeout(autoStart, 1500);
+})();

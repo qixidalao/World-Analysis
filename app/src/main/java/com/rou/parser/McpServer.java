@@ -196,7 +196,11 @@ public final class McpServer {
                 out = "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32603,\"message\":\"internal error\"},\"id\":null}";
                 android.util.Log.w(TAG, "MCP handler: " + e);
             }
-            if (out == null || out.isEmpty()) out = "{\"jsonrpc\":\"2.0\",\"result\":{},\"id\":null}";
+            if (out == null || out.isEmpty()) {
+                /* JSON-RPC notification（notifications/initialized 等）不需要响应体。 */
+                write(s, 202, "", "text/plain");
+                return;
+            }
             write(s, 200, out, "application/json; charset=utf-8");
         } catch (Throwable e) {
             android.util.Log.w(TAG, "MCP request: " + e);
@@ -215,7 +219,7 @@ public final class McpServer {
     private static void write(Socket s, int code, String body, String type) {
         try {
             byte[] b = body == null ? new byte[0] : body.getBytes(StandardCharsets.UTF_8);
-            String head = "HTTP/1.1 " + code + " " + (code == 200 ? "OK" : code == 204 ? "No Content" : code == 401 ? "Unauthorized" : "Error") + "\r\n" +
+            String head = "HTTP/1.1 " + code + " " + (code == 200 ? "OK" : code == 202 ? "Accepted" : code == 204 ? "No Content" : code == 401 ? "Unauthorized" : "Error") + "\r\n" +
                     "Content-Type: " + type + "\r\n" +
                     "Content-Length: " + b.length + "\r\n" +
                     "Cache-Control: no-store\r\n" +

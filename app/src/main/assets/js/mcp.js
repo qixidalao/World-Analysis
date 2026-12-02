@@ -725,7 +725,7 @@
           }
         };
       }
-      if (method === 'notifications/initialized' || method === 'initialized') return { jsonrpc: '2.0', id: id, result: {} };
+      if (method === 'notifications/initialized' || method === 'initialized') return ''; // JSON-RPC notification: no response body
       if (method === 'ping') return { jsonrpc: '2.0', id: id, result: {} };
       if (method === 'tools/list') return { jsonrpc: '2.0', id: id, result: { tools: TOOLS } };
       if (method === 'tools/call') {
@@ -741,7 +741,7 @@
 
   window.__mcpHandle = function (id, raw) {
     Promise.resolve(handle(raw)).then(function (resp) {
-      try { Native.mcpResult(id, JSON.stringify(resp)); } catch (e) { }
+      try { Native.mcpResult(id, resp === '' || resp == null ? '' : JSON.stringify(resp)); } catch (e) { }
     }).catch(function (e) {
       try { Native.mcpResult(id, JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32603, message: String(e && e.message || e) } })); } catch (x) { }
     });

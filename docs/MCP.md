@@ -213,7 +213,49 @@ ui_wait       等文字或控件出现
 ui_screenshot 返回当前 WebView PNG，核对真实渲染
 ```
 
-## 4.2 连接失败的常见原因：端口被写成 80
+## 4.2 401 invalid MCP token
+
+错误：
+
+```text
+{"jsonrpc":"2.0","error":{"code":-32001,"message":"invalid MCP token"}}
+```
+
+说明已经连到 `8765`，但请求头没有带对令牌。
+
+服务端接受：
+
+```http
+Authorization: Bearer <访问令牌>
+```
+
+或：
+
+```http
+X-MCP-Token: <访问令牌>
+```
+
+也兼容把裸令牌放在 `Authorization` 里。令牌必须从：
+
+```text
+设置 → 开发者选项 → MCP 服务 → 访问令牌 → 复制
+```
+
+重新复制；不要在令牌前后加空格/换行。Kotlin Streamable HTTP 客户端要确保 header 加在**所有** POST/GET 请求上，而不是只加在 initialize：
+
+```kotlin
+HttpClient(OkHttp) {
+    defaultRequest {
+        header("Authorization", "Bearer $token")
+    }
+}
+```
+
+如果 SDK 的 transport 有独立 `requestBuilder`，也要在那里加同一个 header。
+
+令牌重置后旧客户端立即失效；重新复制新令牌。
+
+## 4.3 连接失败的常见原因：端口被写成 80
 
 错误：
 

@@ -108,7 +108,7 @@
     }));
     body.appendChild(Kit.switchRow({
       title: '完全权限（危险）',
-      desc: '额外开放 App 私有目录读写、脚本保存、配置写入、终端任务；仅在自己完全信任的 MCP 客户端上开启',
+      desc: '额外开放 App 私有目录读写、脚本保存、配置写入；仅在自己完全信任的 MCP 客户端上开启',
       on: mcpCfg.full === true,
       onChange: function (on) {
         if (on) {

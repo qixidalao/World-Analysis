@@ -27,7 +27,7 @@
 <body>
 <header>
   <h1>源界 · SourceVerse 架构思维导图</h1>
-  <div class="sub">1.10.86 / 142 · 最后同步 2026-12-01 · 包名保持 com.rou.parser</div>
+  <div class="sub">1.10.86 / 142 · 最后同步 2026-12-02 · 包名保持 com.rou.parser</div>
   <nav>
     <a href="./">文档首页</a>
     <a href="MINDMAP.md">Markdown 版本</a>
@@ -57,6 +57,13 @@ flowchart TB
   B --> UP["Update<br/>cloud / GitHub"]
   API["外部 API<br/>rou-mcp CDP / HTTP / MCP"] --> B
   API --> UI
+  MCP["内置 MCP 服务<br/>McpServer.java + mcp.js"] --> B
+  MCP --> UI
+  MCP --> DB
+  DATA["data_* 数据直连<br/>站点/解析/搜索/日志/文件/配置"] --> MCP
+  UIA["ui_* 仿人类操作<br/>点击/输入/滚动/状态/截图"] --> MCP
+  SHOT["软件内截图<br/>WebView PNG"] --> B
+  FULL["完全权限<br/>文件/配置/脚本"] --> MCP
   DEV["站点调试<br/>site-console / logs / devtools"] --> P
   DEV --> API
   SEC["安全门<br/>release intent / WebView 调试 / 备份"] --> A

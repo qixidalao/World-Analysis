@@ -1212,6 +1212,17 @@ public class JsBridge {
         }
     }
 
+    /** HLS 伪下载：后台拉 m3u8/分片、AES-128 解密、合并 .ts，完成后回调 window.__hlsDl(cb,json)。 */
+    @JavascriptInterface
+    public String downloadHls(String url, String name, String headersJson, String cb) {
+        try {
+            HlsDownloader.start(act, web, url, name, headersJson, cb);
+            return "{\"ok\":true,\"started\":true}";
+        } catch (Throwable e) {
+            return jsonFail("hls", String.valueOf(e.getMessage()));
+        }
+    }
+
     @JavascriptInterface
     public String saveScreenshot(String b64, String name) {
         try {

@@ -1429,6 +1429,14 @@
     trackEl.addEventListener('pointerup', endDrag);
     trackEl.addEventListener('pointercancel', function () { dragging = false; pendingSeekUI = false; updateTime() });
 
+    window.__hlsDl = function (cb, raw) {
+      try {
+        const r = JSON.parse(raw || '{}');
+        if (!r.ok) { UI.toast('HLS 下载失败：' + (r.error || '未知错误')); return; }
+        UI.toast('HLS 已合并：' + (r.name || 'video.ts') + ' · ' + (r.segments || 0) + ' 片');
+      } catch (e) { UI.toast('HLS 下载完成'); }
+    };
+
     function downloadCurrent() {
       if (!(window.Native && typeof Native.downloadMedia === 'function')) {
         UI.toast('当前安装包不支持视频下载');
@@ -1440,12 +1448,21 @@
         UI.toast('当前是本地/分片源，暂不能直接下载');
         return;
       }
+      const headers = JSON.stringify(Net.headersFor(site) || {});
+      const name = String(state.title || 'video').replace(/[\\/:*?"<>|]/g, '_').slice(0, 60) || 'video';
       if (/\.m3u8(?:[?#]|$)/i.test(src)) {
-        UI.toast('HLS 分片暂不支持直接下载');
+        if (!(window.Native && typeof Native.downloadHls === 'function')) {
+          UI.toast('当前安装包不支持 HLS 下载');
+          return;
+        }
+        try {
+          const r = JSON.parse(Native.downloadHls(src, name, headers, 'hlsDl') || '{}');
+          if (!r.ok) { UI.toast('HLS 下载失败：' + (r.error || '未知错误')); return; }
+          UI.toast('HLS 分片下载中，完成后会合并为 .ts');
+        } catch (e) { UI.toast('HLS 下载失败：' + (e.message || e)); }
         return;
       }
       try {
-        const headers = JSON.stringify(Net.headersFor(site) || {});
         const name = String(state.title || 'video').replace(/[\\/:*?"<>|]/g, '_').slice(0, 60) || 'video';
         const r = JSON.parse(Native.downloadMedia(src, name, headers) || '{}');
         if (!r.ok) { UI.toast('下载失败：' + (r.error || '未知错误')); return; }

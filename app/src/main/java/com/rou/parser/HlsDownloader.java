@@ -1,0 +1,191 @@
+package com.rou.parser;
+
+import android.content.Context;
+import android.webkit.WebView;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import javax.crypto.Cipher;
+import javax.crypto.spec.IvParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+
+/**
+ * HLS 伪下载：拉取 m3u8 → 逐片下载 → 解密 AES-128 → 合并为单个 .ts。
+ * 不做 TS→MP4 重封装；输出是可直接用支持 TS 的播放器打开的合并文件。
+ * 所有请求走 NetClient 当前的代理/DoH 配置。
+ */
+public final class HlsDownloader {
+    private static final int TIMEOUT = 30000;
+    private static final int MAX_PLAYLIST = 4 * 1024 * 1024;
+    private static final int MAX_SEGMENT = 64 * 1024 * 1024;
+    private static final long MAX_TOTAL = 1024L * 1024 * 1024;
+    private static final int MAX_SEGMENTS = 5000;
+
+    private HlsDownloader() { }
+
+    public static void start(Context ctx, WebView web, String url, String name, String headersJson, String cb) {
+        new Thread(() -> {
+            JSONObject out = new JSONObject();
+            try {
+                String media = selectMediaPlaylist(url, headersJson);
+                if (media == null) throw new IllegalStateException("没有找到 HLS 媒体列表");
+                String base = media;
+                String playlist = fetchText(media, headersJson);
+                if (!playlist.contains("#EXTINF")) throw new IllegalStateException("m3u8 没有分片");
+                File dir = new File(ctx.getFilesDir(), "downloads");
+                if (!dir.exists() && !dir.mkdirs() && !dir.isDirectory()) throw new IllegalStateException("无法创建下载目录");
+                String safe = safeName(name);
+                File outFile = new File(dir, safe.endsWith(".ts") ? safe : safe + ".ts");
+                FileOutputStream fos = new FileOutputStream(outFile);
+
+                int seq = 0;
+                Matcher ms = Pattern.compile("#EXT-X-MEDIA-SEQUENCE:(\\d+)").matcher(playlist);
+                if (ms.find()) try { seq = Integer.parseInt(ms.group(1)); } catch (Throwable ignored) { }
+
+                String keyUrl = null;
+                byte[] key = null;
+                byte[] iv = null;
+                String mapUrl = null;
+                int count = 0;
+                long total = 0;
+                String[] lines = playlist.split("\\r?\\n");
+                for (int i = 0; i < lines.length; i++) {
+                    String line = lines[i].trim();
+                    if (line.startsWith("#EXT-X-KEY:")) {
+                        String attrs = line.substring(11);
+                        String method = attr(attrs, "METHOD");
+                        if (method != null && !"NONE".equalsIgnoreCase(method) && !"AES-128".equalsIgnoreCase(method)) {
+                            throw new IllegalStateException("不支持的 HLS 加密：" + method);
+                        }
+                        String ku = attr(attrs, "URI");
+                        keyUrl = ku == null ? null : resolve(base, ku);
+                        key = keyUrl == null ? null : fetchBytes(keyUrl, headersJson, 1024);
+                        String ivs = attr(attrs, "IV");
+                        iv = ivs == null ? null : parseHex(ivs);
+                        continue;
+                    }
+                    if (line.startsWith("#EXT-X-MAP:")) {
+                        String mu = attr(line.substring(11), "URI");
+                        if (mu != null) mapUrl = resolve(base, mu);
+                        continue;
+                    }
+                    if (line.isEmpty() || line.startsWith("#")) continue;
+                    String segUrl = resolve(base, line);
+                    if (mapUrl != null) {
+                        byte[] init = fetchBytes(mapUrl, headersJson, MAX_SEGMENT);
+                        fos.write(init); total += init.length; mapUrl = null;
+                    }
+                    byte[] bytes = fetchBytes(segUrl, headersJson, MAX_SEGMENT);
+                    if (key != null) bytes = decrypt(bytes, key, iv != null ? iv : ivFor(seq));
+                    fos.write(bytes);
+                    total += bytes.length;
+                    seq++;
+                    count++;
+                    if (count > MAX_SEGMENTS) throw new IllegalStateException("分片过多");
+                    if (total > MAX_TOTAL) throw new IllegalStateException("下载超过 1GB");
+                }
+                fos.flush();
+                fos.close();
+                out.put("ok", true);
+                out.put("path", outFile.getAbsolutePath());
+                out.put("bytes", total);
+                out.put("segments", count);
+                out.put("name", outFile.getName());
+            } catch (Throwable e) {
+                try { out.put("ok", false); out.put("error", String.valueOf(e.getMessage())); } catch (Throwable ignored) { }
+            }
+            final String json = out.toString();
+            if (web != null) {
+                web.post(() -> {
+                    try {
+                        web.evaluateJavascript("window.__hlsDl&&window.__hlsDl(" + JSONObject.quote(cb == null ? "" : cb) + "," + JSONObject.quote(json) + ")", null);
+                    } catch (Throwable ignored) { }
+                });
+            }
+        }, "sourceverse-hls").start();
+    }
+
+    private static String selectMediaPlaylist(String url, String headers) throws Exception {
+        String text = fetchText(url, headers);
+        if (!text.contains("#EXT-X-STREAM-INF")) return url;
+        String[] lines = text.split("\\r?\\n");
+        String best = null;
+        long bestBw = -1;
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i].trim();
+            if (!line.startsWith("#EXT-X-STREAM-INF:")) continue;
+            long bw = 0;
+            Matcher m = Pattern.compile("BANDWIDTH=(\\d+)").matcher(line);
+            if (m.find()) try { bw = Long.parseLong(m.group(1)); } catch (Throwable ignored) { }
+            for (int j = i + 1; j < lines.length; j++) {
+                String u = lines[j].trim();
+                if (u.isEmpty() || u.startsWith("#")) continue;
+                if (bw > bestBw) { bestBw = bw; best = resolve(url, u); }
+                i = j;
+                break;
+            }
+        }
+        return best;
+    }
+
+    private static String fetchText(String url, String headers) throws Exception {
+        byte[] b = fetchBytes(url, headers, MAX_PLAYLIST);
+        return new String(b, StandardCharsets.UTF_8);
+    }
+
+    private static byte[] fetchBytes(String url, String headers, int max) throws Exception {
+        NetClient.Fetched f = NetClient.get().fetchSync(url, headers, TIMEOUT, max);
+        if (f == null || f.bytes == null) throw new IllegalStateException("请求失败：" + url);
+        return f.bytes;
+    }
+
+    private static String resolve(String base, String ref) {
+        try { return new URI(base).resolve(ref).toString(); } catch (Throwable e) { return ref; }
+    }
+
+    private static String attr(String attrs, String name) {
+        Matcher m = Pattern.compile("(?:^|,)\\s*" + Pattern.quote(name) + "\\s*=\\s*(?:\"([^\"]*)\"|([^,]*))").matcher(attrs);
+        if (m.find()) return m.group(1) != null ? m.group(1) : (m.group(2) == null ? null : m.group(2).trim());
+        return null;
+    }
+
+    private static byte[] parseHex(String s) {
+        String h = s == null ? "" : s.trim();
+        if (h.startsWith("0x") || h.startsWith("0X")) h = h.substring(2);
+        if ((h.length() & 1) == 1) h = "0" + h;
+        byte[] out = new byte[h.length() / 2];
+        for (int i = 0; i < out.length; i++) {
+            try { out[i] = (byte) Integer.parseInt(h.substring(i * 2, i * 2 + 2), 16); } catch (Throwable e) { out[i] = 0; }
+        }
+        return out;
+    }
+
+    private static byte[] ivFor(int seq) {
+        byte[] iv = new byte[16];
+        long s = seq;
+        for (int i = 15; i >= 12; i--) { iv[i] = (byte) (s & 0xff); s >>= 8; }
+        return iv;
+    }
+
+    private static byte[] decrypt(byte[] data, byte[] key, byte[] iv) throws Exception {
+        Cipher c = Cipher.getInstance("AES/CBC/PKCS5Padding");
+        c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new IvParameterSpec(iv));
+        return c.doFinal(data);
+    }
+
+    private static String safeName(String s) {
+        String n = s == null ? "" : s.replaceAll("[^A-Za-z0-9._-]", "_");
+        if (n.isEmpty()) n = "video_" + System.currentTimeMillis();
+        return n.length() > 80 ? n.substring(0, 80) : n;
+    }
+}

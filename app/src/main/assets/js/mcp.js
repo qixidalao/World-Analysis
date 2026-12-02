@@ -430,7 +430,7 @@
         package: (App.info && App.info.packageName) || 'com.rou.parser',
         activeSite: siteInfo(App.siteId),
         siteCount: (function () { try { return (DB.sites() || []).length; } catch (e) { return 0; } })(),
-        python: !!(window.Py && Py.available && Py.available()),
+        python: !!(window.Py && Py._info && Py._info.ok),
         mcp: mcp
       };
     }
@@ -731,7 +731,13 @@
       if (method === 'tools/call') {
         var name = String(params.name || '');
         var out = await callTool(name, params.arguments || {});
-        return { jsonrpc: '2.0', id: id, result: out };
+        /* MCP tools/call 必须是 CallToolResult：{content:[...],isError}。
+           裸业务对象会让 Kotlin SDK 报 Cannot determine RequestResult type。 */
+        var wrapped = (out && Array.isArray(out.content)) ? out : {
+          content: [{ type: 'text', text: JSON.stringify(out == null ? {} : out, null, 2) }],
+          isError: false
+        };
+        return { jsonrpc: '2.0', id: id, result: wrapped };
       }
       return { jsonrpc: '2.0', id: id, error: { code: -32601, message: 'method not found: ' + method } };
     } catch (e) {

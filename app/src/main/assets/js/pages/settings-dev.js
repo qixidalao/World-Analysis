@@ -106,6 +106,26 @@
         UI.toast(on ? '已允许局域网访问' : '仅本机监听');
       }
     }));
+    body.appendChild(Kit.switchRow({
+      title: '完全权限（危险）',
+      desc: '额外开放 App 私有目录读写、脚本保存、配置写入、终端任务；仅在自己完全信任的 MCP 客户端上开启',
+      on: mcpCfg.full === true,
+      onChange: function (on) {
+        if (on) {
+          UI.dialog({
+            title: '开启完全权限？',
+            msg: 'MCP 客户端将能读写 App 文件、保存脚本和修改配置。只在你信任外部 AI 时开启。',
+            onOk: function () {
+              saveMcp({ full: true });
+              UI.toast('已开启完全权限');
+            }
+          });
+          return;
+        }
+        saveMcp({ full: false });
+        UI.toast('已关闭完全权限');
+      }
+    }));
     body.appendChild(Kit.row({
       title: '端口',
       desc: 'MCP HTTP 端口（默认 8765）',

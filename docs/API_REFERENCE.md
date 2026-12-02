@@ -602,6 +602,24 @@ data_status / data_sites / data_parse / data_search / data_logs
 ui_controls / ui_click / ui_tap / ui_type / ui_scroll / ui_back / ui_open / ui_tab
 ```
 
+### 6.7 软件内快速截图
+
+不依赖 Android 系统截图权限，直接由 WebView 自己绘制：
+
+```js
+const shot = await Screenshot.capture();
+// { dataUrl, base64, mimeType, path, bytes }
+
+await Screenshot.capture({ save: true, name: 'step1' });
+// 保存到 files/screenshots/*.png
+
+await Screenshot.share({ name: 'step1' });
+// 截图 + 系统分享
+```
+
+返回 `dataUrl` 可直接给 MCP/图像接口；`path` 是 App 私有目录，分享前由 App 处理。
+部分手机系统截图被 FLAG_SECURE/权限限制时，仍可用这个函数。
+
 ## 7. 导航与动作
 
 

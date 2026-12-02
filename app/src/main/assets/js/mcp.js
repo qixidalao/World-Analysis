@@ -24,6 +24,9 @@
       return s ? { id: s.id, name: s.name || s.id, site: s.site || '', type: s.type || 'js', enabled: s.enabled !== false } : null;
     } catch (e) { return null; }
   }
+  function fullAllowed() {
+    try { return !!(DB.cfg().dev && DB.cfg().dev.mcp && DB.cfg().dev.mcp.full === true); } catch (e) { return false; }
+  }
   function textResult(obj, isError) {
     return {
       content: [{ type: 'text', text: typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2) }],
@@ -136,6 +139,37 @@
           cats: { type: 'array', items: { type: 'string' } }
         }, additionalProperties: false
       }
+    },
+    {
+      name: 'data_files',
+      description: '[完全权限] App 私有目录文件操作：list/read/write/mkdir/delete/rename/copy/move/share/mime。',
+      inputSchema: {
+        type: 'object', properties: {
+          op: { type: 'string', enum: ['list', 'read', 'write', 'mkdir', 'delete', 'rename', 'copy', 'move', 'share', 'mime'] },
+          path: { type: 'string' }, dest: { type: 'string' }, name: { type: 'string' },
+          text: { type: 'string' }, cwd: { type: 'string' }, limit: { type: 'number' }
+        }, required: ['op', 'path'], additionalProperties: false
+      }
+    },
+    {
+      name: 'data_config',
+      description: '[完全权限] 读取/写入 App 配置；set 时 patch 为 JSON 对象。',
+      inputSchema: {
+        type: 'object', properties: {
+          op: { type: 'string', enum: ['get', 'set'] },
+          patch: { type: 'object' }
+        }, required: ['op'], additionalProperties: false
+      }
+    },
+    {
+      name: 'data_script',
+      description: '[完全权限] 读取/保存站点脚本源码。',
+      inputSchema: {
+        type: 'object', properties: {
+          op: { type: 'string', enum: ['get', 'save'] },
+          site: { type: 'string' }, script: { type: 'string' }
+        }, required: ['op', 'site'], additionalProperties: false
+      }
     }
   ];
 
@@ -233,8 +267,24 @@
     },
     {
       name: 'ui_screenshot',
-      description: '[观察] 截取当前 WebView 画面，返回 PNG base64，用于核对每一步渲染。',
-      inputSchema: { type: 'object', properties: {}, additionalProperties: false }
+      description: '[观察] 截取当前 WebView 画面，返回 PNG base64；可自动保存到 files/screenshots。',
+      inputSchema: { type: 'object', properties: { save: { type: 'boolean', description: '是否保存 PNG，默认 false' } }, additionalProperties: false }
+    },
+    {
+      name: 'ui_longpress',
+      description: '[仿人类] 长按控件（文字或选择器）。',
+      inputSchema: {
+        type: 'object', properties: { text: { type: 'string' }, selector: { type: 'string' }, index: { type: 'number' }, ms: { type: 'number' } }, additionalProperties: false
+      }
+    },
+    {
+      name: 'ui_swipe',
+      description: '[仿人类] 在视口内滑动；x1/y1/x2/y2 为 CSS 坐标。',
+      inputSchema: {
+        type: 'object', properties: {
+          x1: { type: 'number' }, y1: { type: 'number' }, x2: { type: 'number' }, y2: { type: 'number' }, ms: { type: 'number' }
+        }, required: ['x1', 'y1', 'x2', 'y2'], additionalProperties: false
+      }
     }
   ];
 
@@ -414,6 +464,46 @@
       }
       return { cleared: args.clear === true, stats: stats };
     }
+    if (name === 'data_files') {
+      if (!fullAllowed()) return fail('需要开启“完全权限”才能操作文件');
+      var op = String(args.op || '');
+      var path = String(args.path || '');
+      var cwd = String(args.cwd || '');
+      var raw = '';
+      try {
+        if (op === 'list') raw = Native.termList(path, cwd);
+        else if (op === 'read') raw = Native.termRead(path, cwd, Math.min(500000, Number(args.limit) || 200000));
+        else if (op === 'write') raw = Native.termWrite(path, String(args.text == null ? '' : args.text), cwd);
+        else if (op === 'mkdir') raw = Native.termMkdir(path, cwd);
+        else if (op === 'delete') raw = Native.termDelete(path, cwd);
+        else if (op === 'rename') raw = Native.termRename(path, String(args.name || ''), cwd);
+        else if (op === 'copy') raw = Native.termCopyEx(path, String(args.dest || ''), cwd, 'overwrite');
+        else if (op === 'move') raw = Native.termMoveEx(path, String(args.dest || ''), cwd, 'overwrite');
+        else if (op === 'share') raw = Native.shareFile(path);
+        else if (op === 'mime') raw = Native.termMime(path, cwd);
+        else return fail('未知文件操作：' + op);
+      } catch (e) { return fail('文件操作失败：' + e.message); }
+      try { return JSON.parse(raw || '{}'); } catch (e) { return { raw: raw }; }
+    }
+    if (name === 'data_config') {
+      if (!fullAllowed()) return fail('需要开启“完全权限”才能修改配置');
+      if (args.op === 'set') {
+        try { DB.setCfg(args.patch || {}); } catch (e) { return fail('写入配置失败：' + e.message); }
+        return { ok: true, cfg: DB.cfg() };
+      }
+      return { ok: true, cfg: DB.cfg() };
+    }
+    if (name === 'data_script') {
+      if (!fullAllowed()) return fail('需要开启“完全权限”才能读写脚本');
+      var sidS = String(args.site || '');
+      var sS = DB.site(sidS);
+      if (!sS) return fail('站点不存在：' + sidS);
+      if (args.op === 'save') {
+        try { DB.saveSite({ id: sidS, script: String(args.script || '') }); } catch (e) { return fail('保存失败：' + e.message); }
+        return { ok: true, site: sidS, saved: true };
+      }
+      return { site: sidS, type: sS.type || 'js', script: sS.script || '' };
+    }
     return fail('未知数据工具：' + name);
   }
 
@@ -503,15 +593,53 @@
       return { found: false, text: textWant, selector: selWant, state: pageState() };
     }
     if (name === 'ui_screenshot') {
-      var raw = '';
-      try { raw = Native.mcpScreenshot ? Native.mcpScreenshot() : ''; } catch (e) { return fail('截图失败：' + e.message); }
-      var shot = {};
-      try { shot = JSON.parse(raw || '{}'); } catch (e) { }
-      if (!shot.ok) return fail('截图失败：' + (shot.error || 'unknown'));
-      return { content: [
-        { type: 'image', data: shot.data, mimeType: shot.mimeType || 'image/png' },
-        { type: 'text', text: JSON.stringify(pageState()) }
-      ] };
+      if (!window.Screenshot) return fail('当前安装包不支持软件内截图');
+      var shot;
+      try { shot = await Screenshot.capture({ save: args.save === true }); }
+      catch (e) { return fail('截图失败：' + e.message); }
+      return {
+        content: [
+          { type: 'image', data: shot.base64, mimeType: 'image/png' },
+          { type: 'text', text: JSON.stringify({ state: pageState(), path: shot.path, bytes: shot.bytes }) }
+        ]
+      };
+    }
+    if (name === 'ui_longpress') {
+      var fl = findOne(args);
+      if (fl.err) return fail(fl.err);
+      var elL = fl.el;
+      var cL = center(elL);
+      var optsL = { bubbles: true, cancelable: true, clientX: cL.x, clientY: cL.y, button: 0, buttons: 1 };
+      try { elL.dispatchEvent(new PointerEvent('pointerdown', optsL)); } catch (e) { }
+      try { elL.dispatchEvent(new MouseEvent('mousedown', optsL)); } catch (e) { }
+      await new Promise(function (r) { setTimeout(r, Math.max(300, Math.min(3000, Number(args.ms) || 700))); });
+      try { elL.dispatchEvent(new PointerEvent('pointerup', optsL)); } catch (e) { }
+      try { elL.dispatchEvent(new MouseEvent('mouseup', optsL)); } catch (e) { }
+      try { elL.dispatchEvent(new MouseEvent('click', optsL)); } catch (e) { }
+      return { longpressed: true, text: clip(textOf(elL), 120), state: pageState() };
+    }
+    if (name === 'ui_swipe') {
+      var x1 = Number(args.x1), y1 = Number(args.y1), x2 = Number(args.x2), y2 = Number(args.y2);
+      var ms = Math.max(100, Math.min(3000, Number(args.ms) || 400));
+      var startEl = document.elementFromPoint(x1, y1);
+      if (!startEl) return fail('起点没有元素');
+      function ev(elS, type, x, y, buttons) {
+        try {
+          var o = { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: buttons };
+          elS.dispatchEvent(new PointerEvent(type, o));
+        } catch (e) { }
+      }
+      ev(startEl, 'pointerdown', x1, y1, 1);
+      var steps = 8;
+      for (var i = 1; i <= steps; i++) {
+        await new Promise(function (r) { setTimeout(r, Math.max(10, ms / steps)); });
+        ev(startEl, 'pointermove', x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps, 1);
+      }
+      ev(startEl, 'pointerup', x2, y2, 0);
+      if (startEl.tagName === 'HTML' || startEl.tagName === 'BODY' || startEl.id === 'pageview' || startEl.id === 'tabview') {
+        try { startEl.scrollBy({ top: y1 - y2, behavior: 'smooth' }); } catch (e) { }
+      }
+      return { swiped: true, from: [x1, y1], to: [x2, y2], state: pageState() };
     }
     return fail('未知仿人类工具：' + name);
   }

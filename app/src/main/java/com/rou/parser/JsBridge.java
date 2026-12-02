@@ -1120,6 +1120,26 @@ public class JsBridge {
         }
     }
 
+    @JavascriptInterface
+    public String saveScreenshot(String b64, String name) {
+        try {
+            byte[] bytes = Base64.decode(b64 == null ? "" : b64, Base64.DEFAULT);
+            if (bytes == null || bytes.length == 0) return jsonFail("bad-data", "截图数据为空");
+            File dir = new File(act.getFilesDir(), "screenshots");
+            if (!dir.exists() && !dir.mkdirs() && !dir.isDirectory()) return jsonFail("no-dir", "无法创建截图目录");
+            File out = new File(dir, safeName(name) + ".png");
+            FileOutputStream fos = new FileOutputStream(out);
+            try { fos.write(bytes); } finally { fos.close(); }
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("path", out.getAbsolutePath().replace("\\", "/"));
+            o.put("bytes", bytes.length);
+            return o.toString();
+        } catch (Throwable e) {
+            return jsonFail("unknown", String.valueOf(e.getMessage()));
+        }
+    }
+
     private static String safeName(String s) {
         String n = s == null ? "" : s.replaceAll("[^A-Za-z0-9._-]", "_");
         if (n.length() == 0) n = "bg";

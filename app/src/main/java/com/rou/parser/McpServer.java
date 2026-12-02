@@ -176,6 +176,7 @@ public final class McpServer {
             }
             String supplied = "";
             if (auth.toLowerCase().startsWith("bearer ")) supplied = auth.substring(7).trim();
+            else if (!auth.isEmpty()) supplied = auth.trim(); // 兼容把裸 token 放进 Authorization 的客户端
             else supplied = tokenHeader.trim();
             if (token.isEmpty() || !constantTimeEquals(token, supplied)) {
                 write(s, 401, "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32001,\"message\":\"invalid MCP token\"},\"id\":null}",

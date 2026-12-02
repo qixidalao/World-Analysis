@@ -55,7 +55,7 @@
       title: '自定义语法',
       desc: '扩展名 · 关键字 · 注释高亮',
       right: (window.Packs ? (Packs.syntaxes() || []).length : 0) + ' 个',
-      onClick: function () { App.go('settings.ui'); }
+      onClick: function () { openCustomSyntax(root); }
     }));
     syntaxRows.appendChild(Kit.row({
       title: '语法配色',
@@ -71,6 +71,60 @@
     body.appendChild(Kit.el('div', 'st-note', {
       text: '格式化按当前文件类型执行：JSON 美化、JS/CSS/HTML 基础缩进、Python 规整空白。详细编辑器设置都在这里，不再占用工具栏。'
     }));
+
+    function openCustomSyntax(pageRoot) {
+      var list = (window.Packs && Packs.syntaxes()) || [];
+      var listHtml = list.length ? list.map(function (s) {
+        return '<div class="row"><div class="t"><div class="nm">' + esc(s.name) + '</div>' +
+          '<div class="ds mono">.' + esc(s.exts) + ' · ' + esc((s.keywords || []).join(' ')) + '</div></div>' +
+          '<button class="btn ghost" data-delsyn="' + esc(s.name) + '">删除</button></div>';
+      }).join('') : '<div class="st-note">还没有自定义语法。</div>';
+      UI.sheet('<div class="sheet-hd">自定义语法</div>' +
+        '<div class="st-note">注册后，编辑器按扩展名自动启用关键字/注释高亮。关键字用空格或逗号分隔。</div>' +
+        '<div class="rows">' + listHtml + '</div>' +
+        '<div class="sh-grp">新增</div>' +
+        '<div class="d1-pad">' +
+        '<input class="input" data-syn-name placeholder="名称，例如 mylang">' +
+        '<input class="input" data-syn-exts placeholder="扩展名，例如 my,myx">' +
+        '<input class="input" data-syn-kw placeholder="关键字：if else return">' +
+        '<input class="input" data-syn-types placeholder="类型：int str bool">' +
+        '<input class="input" data-syn-consts placeholder="常量：true false null">' +
+        '<input class="input" data-syn-fns placeholder="函数：print len open">' +
+        '<input class="input" data-syn-line placeholder="行注释，例如 //">' +
+        '<input class="input" data-syn-block placeholder="块注释，例如 /*,*/">' +
+        '<button class="btn pri block" data-syn-save>保存语法</button></div>', {
+        onOpen: function (pb) {
+          $$('[data-delsyn]', pb).forEach(function (b) {
+            b.onclick = function () {
+              Packs.removeCustomSyntax(b.dataset.delsyn);
+              UI.closeSheet();
+              UI.toast('已删除');
+              renderSettingsEditor(pageRoot);
+            };
+          });
+          var sv = $('[data-syn-save]', pb);
+          if (sv) sv.onclick = function () {
+            var name = String($('[data-syn-name]', pb).value || '').trim();
+            var exts = String($('[data-syn-exts]', pb).value || '').trim();
+            if (!name || !exts) { UI.toast('名称和扩展名必填'); return; }
+            var block = String($('[data-syn-block]', pb).value || '').split(',');
+            var ok = Packs.addCustomSyntax({
+              name: name,
+              exts: exts,
+              keywords: String($('[data-syn-kw]', pb).value || '').split(/[,\s]+/).filter(Boolean),
+              types: String($('[data-syn-types]', pb).value || '').split(/[,\s]+/).filter(Boolean),
+              constants: String($('[data-syn-consts]', pb).value || '').split(/[,\s]+/).filter(Boolean),
+              functions: String($('[data-syn-fns]', pb).value || '').split(/[,\s]+/).filter(Boolean),
+              lineComment: String($('[data-syn-line]', pb).value || '').trim(),
+              blockComment: block.length === 2 && block[0].trim() ? [block[0].trim(), block[1].trim()] : null
+            });
+            UI.closeSheet();
+            UI.toast(ok ? '语法已保存' : '保存失败');
+            if (ok) renderSettingsEditor(pageRoot);
+          };
+        }
+      });
+    }
 
     root.appendChild(body);
   }

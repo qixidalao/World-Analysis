@@ -1121,6 +1121,51 @@ public class JsBridge {
     }
 
     @JavascriptInterface
+    public String termExecSync(String cmd, String cwd, int timeoutMs) {
+        JSONObject out = new JSONObject();
+        try {
+            if (cmd == null || cmd.trim().isEmpty()) {
+                out.put("ok", false); out.put("error", "命令为空"); return out.toString();
+            }
+            File dir = new File(cwd == null || cwd.isEmpty() ? act.getFilesDir().getAbsolutePath() : cwd);
+            if (!dir.isDirectory()) dir = act.getFilesDir();
+            ProcessBuilder pb = new ProcessBuilder("/system/bin/sh", "-c", cmd);
+            pb.directory(dir);
+            pb.redirectErrorStream(true);
+            Process p = pb.start();
+            java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+            byte[] chunk = new byte[8192];
+            int n;
+            java.io.InputStream in = p.getInputStream();
+            long end = System.currentTimeMillis() + Math.max(1000, Math.min(60000, timeoutMs <= 0 ? 15000 : timeoutMs));
+            boolean truncated = false;
+            while (true) {
+                if (System.currentTimeMillis() > end) { p.destroyForcibly(); truncated = true; break; }
+                if (in.available() > 0) {
+                    n = in.read(chunk);
+                    if (n > 0) {
+                        if (buf.size() + n > 512 * 1024) { truncated = true; break; }
+                        buf.write(chunk, 0, n);
+                    }
+                } else {
+                    try { if (p.waitFor(30, java.util.concurrent.TimeUnit.MILLISECONDS)) break; } catch (Throwable ignored) { }
+                }
+            }
+            if (!truncated) { try { p.waitFor(2, java.util.concurrent.TimeUnit.SECONDS); } catch (Throwable ignored) { } }
+            String text = new String(buf.toByteArray(), StandardCharsets.UTF_8);
+            out.put("ok", true);
+            out.put("code", p.isAlive() ? -1 : p.exitValue());
+            out.put("out", text);
+            out.put("truncated", truncated);
+            out.put("cwd", dir.getAbsolutePath());
+            return out.toString();
+        } catch (Throwable e) {
+            try { out.put("ok", false); out.put("error", String.valueOf(e.getMessage())); } catch (Throwable ignored) { }
+            return out.toString();
+        }
+    }
+
+    @JavascriptInterface
     public String saveScreenshot(String b64, String name) {
         try {
             byte[] bytes = Base64.decode(b64 == null ? "" : b64, Base64.DEFAULT);

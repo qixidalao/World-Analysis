@@ -140,39 +140,57 @@ def set_files(script, payload_json):
         return json.dumps({'ok': False, 'error': str(e)}, ensure_ascii=False)
 
 def _load(script):
-    """加载脚本模块：用户目录优先，其次内置 scripts 包；每次都重新执行（热更新）。"""
-    d = os.path.join(USER_DIR, str(script))
-    if os.path.isdir(d):
-        entry = _ENTRIES.get(str(script), 'index.py')
-        p = os.path.join(d, os.path.basename(entry))
-        if not os.path.isfile(p):
-            raise ImportError('入口文件不存在: ' + p)
-        if d not in sys.path:
-            sys.path.insert(0, d)
-        modname = 'jxb_dir_' + str(script)
-        spec = importlib.util.spec_from_file_location(modname, p)
-        if spec is None or spec.loader is None:
-            raise ImportError('无法加载用户脚本: ' + p)
-        m = importlib.util.module_from_spec(spec)
-        sys.modules[modname] = m
-        spec.loader.exec_module(m)
-        return m
-    p = _user_path(script)
+    """加载脚本模块：单文件（<id>.py）优先，其次多文件目录（<id>/<entry>），最后内置 scripts 包。
+    任一层失败自动回落下一层；每次都重新执行（热更新）。
+    修复：以前目录优先，残留的旧 index.py（缩进损坏）会盖住编辑器保存的 <id>.py。"""
+    sid = str(script)
+    last_err = None
+
+    # 1) 单文件：编辑器保存的就是这一份
+    p = _user_path(sid)
     if p:
-        modname = 'jxb_user_' + script
-        spec = importlib.util.spec_from_file_location(modname, p)
-        if spec is None or spec.loader is None:
-            raise ImportError('无法加载用户脚本: ' + p)
-        m = importlib.util.module_from_spec(spec)
-        sys.modules[modname] = m
-        spec.loader.exec_module(m)
-        return m
-    mod = 'scripts.' + script
-    if mod in sys.modules:
-        m = sys.modules[mod]
-        importlib.reload(m)
-        return m
-    return importlib.import_module(mod)
+        try:
+            modname = 'jxb_user_' + sid
+            spec = importlib.util.spec_from_file_location(modname, p)
+            if spec is not None and spec.loader is not None:
+                m = importlib.util.module_from_spec(spec)
+                sys.modules[modname] = m
+                spec.loader.exec_module(m)
+                return m
+        except Exception as e:
+            last_err = e
+
+    # 2) 多文件目录（只有多文件模式站点会走到这里）
+    d = os.path.join(USER_DIR, sid)
+    if os.path.isdir(d):
+        entry = _ENTRIES.get(sid, 'index.py')
+        ep = os.path.join(d, os.path.basename(entry))
+        if os.path.isfile(ep):
+            try:
+                if d not in sys.path:
+                    sys.path.insert(0, d)
+                modname = 'jxb_dir_' + sid
+                spec = importlib.util.spec_from_file_location(modname, ep)
+                if spec is not None and spec.loader is not None:
+                    m = importlib.util.module_from_spec(spec)
+                    sys.modules[modname] = m
+                    spec.loader.exec_module(m)
+                    return m
+            except Exception as e:
+                last_err = e
+
+    # 3) 内置脚本包
+    mod = 'scripts.' + sid
+    try:
+        if mod in sys.modules:
+            m = sys.modules[mod]
+            importlib.reload(m)
+            return m
+        return importlib.import_module(mod)
+    except Exception as e:
+        if last_err is not None:
+            raise last_err
+        raise
 
 
 def list_scripts():

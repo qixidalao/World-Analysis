@@ -1015,6 +1015,28 @@ public class JsBridge {
                 new Object[]{site});
     }
 
+    /* ---------------- 内置 MCP 服务 ---------------- */
+
+    @JavascriptInterface
+    public String mcpStart(int port, boolean lan, String token) {
+        return act.mcpStart(port, lan, token);
+    }
+
+    @JavascriptInterface
+    public String mcpStop() {
+        return act.mcpStop();
+    }
+
+    @JavascriptInterface
+    public String mcpStatus() {
+        return act.mcpStatus();
+    }
+
+    @JavascriptInterface
+    public void mcpResult(String id, String json) {
+        act.mcpResolve(id, json);
+    }
+
     @JavascriptInterface
     public String pyPutFiles(String site, String json) {
         return pyInvoke("putFilesJson",

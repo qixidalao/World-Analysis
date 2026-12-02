@@ -81,6 +81,10 @@ public class MainActivity extends Activity {
     private WebView web;
     private HotFix hotfix;
     private JsBridge bridge;
+    private McpServer mcpServer;
+    private final java.util.concurrent.atomic.AtomicLong mcpSeq = new java.util.concurrent.atomic.AtomicLong();
+    private final java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.CompletableFuture<String>> mcpPending =
+            new java.util.concurrent.ConcurrentHashMap<>();
     private volatile int lastDepth = 0;
     /** 正在/已经进入 PiP：期间 onPause 不得暂停 WebView，否则小窗黑屏、停帧。 */
     private volatile boolean pipRequested = false;
@@ -437,8 +441,60 @@ public class MainActivity extends Activity {
         if (requestCode == 0x5701) notifyStorageChanged();
     }
 
+    /* ---------------- 内置 MCP 服务（外部 AI 调用入口） ---------------- */
+
+    String mcpStart(int port, boolean lan, String token) {
+        try {
+            if (mcpServer == null) mcpServer = new McpServer();
+            String r = mcpServer.start(port, lan, token, this::mcpForward);
+            Log.i(TAG, "MCP start: " + r);
+            return r;
+        } catch (Throwable e) {
+            Log.w(TAG, "MCP start failed: " + e);
+            return "{\"ok\":false,\"error\":" + JSONObject.quote(String.valueOf(e.getMessage())) + "}";
+        }
+    }
+
+    String mcpStop() {
+        try { if (mcpServer != null) mcpServer.stop(); } catch (Throwable ignore) { }
+        mcpPending.clear();
+        return mcpServer == null ? "{\"ok\":true,\"running\":false}" : mcpServer.statusJson();
+    }
+
+    String mcpStatus() {
+        return mcpServer == null ? "{\"ok\":false,\"running\":false}" : mcpServer.statusJson();
+    }
+
+    /** MCP HTTP worker 把 JSON-RPC 交给 WebView；JS 通过 Native.mcpResult 回传。 */
+    String mcpForward(String body) {
+        final WebView w = web;
+        if (w == null) return "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32002,\"message\":\"webview not ready\"},\"id\":null}";
+        final String id = String.valueOf(mcpSeq.incrementAndGet());
+        final java.util.concurrent.CompletableFuture<String> f = new java.util.concurrent.CompletableFuture<>();
+        mcpPending.put(id, f);
+        final String js = "window.__mcpHandle&&window.__mcpHandle(" + JSONObject.quote(id) + "," + JSONObject.quote(body) + ")";
+        runOnUiThread(() -> {
+            try { w.evaluateJavascript(js, null); }
+            catch (Throwable e) { mcpResolve(id, "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32603,\"message\":\"js bridge failed\"},\"id\":null}"); }
+        });
+        try {
+            return f.get(30, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (Throwable e) {
+            return "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32603,\"message\":\"app timeout\"},\"id\":null}";
+        } finally {
+            mcpPending.remove(id);
+        }
+    }
+
+    void mcpResolve(String id, String json) {
+        if (id == null) return;
+        java.util.concurrent.CompletableFuture<String> f = mcpPending.remove(id);
+        if (f != null) f.complete(json == null ? "{}" : json);
+    }
+
     @Override
     protected void onDestroy() {
+        try { if (mcpServer != null) mcpServer.stop(); } catch (Throwable ignore) { }
         Log.i(TAG, "退出：子资源缓存 hit=" + resHit + " miss=" + resMiss);
         try { if (bridge != null) bridge.detach(); } catch (Throwable ignore) { }
         try { NetClient.get().cancelAll(); } catch (Throwable ignore) { }

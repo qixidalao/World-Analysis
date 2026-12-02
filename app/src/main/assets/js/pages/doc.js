@@ -356,6 +356,26 @@
     async function fetchChapter(url, referer) {
       const cacheKey = chapterKey(url);
       if (chapterCache[cacheKey]) return chapterCache[cacheKey];
+      /* 离线 parser：不要为了章节再发网络请求。 */
+      let offlineMod = null;
+      try { offlineMod = Engine.get(siteId) } catch (e) { }
+      if (offlineMod && (offlineMod.offline === true || offlineMod.demo === true)) {
+        let local = '';
+        try {
+          if (typeof offlineMod.parse_chapter === 'function') {
+            const x = await offlineMod.parse_chapter(url, '');
+            local = typeof x === 'string' ? x : ((x && (x.content || x.html || x.text)) || '');
+          }
+          if (!local && typeof offlineMod.parse === 'function') {
+            const p = await offlineMod.parse(url, '');
+            local = (p && p.detail && p.detail.content) || '';
+          }
+        } catch (e) { }
+        if (String(local || '').trim()) {
+          chapterCache[cacheKey] = local;
+          return local;
+        }
+      }
       const baseHeaders = Object.assign({}, Net.headersFor(siteId), {
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
         'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.7'

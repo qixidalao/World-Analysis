@@ -51,7 +51,7 @@
 ## 发布校验命令
 
 ```sh
-python scripts/verify-release.py v1.10.130 --dir C:\Users\one\Downloads\SourceVerse-1.10.130-delivery
+python scripts/verify-release.py v1.10.131 --dir C:\Users\one\Downloads\SourceVerse-1.10.131-delivery
 python scripts/verify-update-channel.py
 python scripts/audit-structure.py
 ```

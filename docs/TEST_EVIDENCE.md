@@ -1067,3 +1067,32 @@ GitHub asset size
 本地 SHA256SUMS.txt
 ```
 
+## 1.23 按需通知权限（2026-12-03）
+
+之前：
+
+```text
+冷启动立即弹“要允许源界发送通知吗”
+```
+
+现在：
+
+```text
+MainActivity 不再在 onCreate 请求
+下载按钮调用 Native.requestNotificationPermission()
+```
+
+实测清除数据启动：
+
+```text
+直接进入首页
+没有通知权限弹窗
+```
+
+结论：
+
+```text
+✅ 冷启动不再弹通知权限
+✅ 下载时才请求
+```
+

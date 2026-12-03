@@ -1496,6 +1496,7 @@
     };
 
     function downloadCurrent() {
+      try { if (window.Native && Native.requestNotificationPermission) Native.requestNotificationPermission(); } catch (e) { }
       if (!(window.Native && typeof Native.downloadMedia === 'function')) {
         UI.toast('当前安装包不支持视频下载');
         return;

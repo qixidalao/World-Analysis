@@ -1033,6 +1033,11 @@ public class JsBridge {
     /* ---------------- 内置 MCP 服务 ---------------- */
 
     @JavascriptInterface
+    public void requestNotificationPermission() {
+        try { act.requestNotificationPermission(); } catch (Throwable ignored) { }
+    }
+
+    @JavascriptInterface
     public String mcpStart(int port, boolean lan, String token) {
         return act.mcpStart(port, lan, token);
     }

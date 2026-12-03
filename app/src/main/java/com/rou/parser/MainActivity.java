@@ -148,11 +148,6 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         try {
-            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 0x5702);
-            }
-        } catch (Throwable ignored) { }
-        try {
             IntentFilter f = new IntentFilter(PIP_ACTION);
             if (Build.VERSION.SDK_INT >= 33) registerReceiver(pipActionReceiver, f, Context.RECEIVER_EXPORTED);
             else registerReceiver(pipActionReceiver, f);
@@ -665,6 +660,15 @@ public class MainActivity extends Activity {
                 } catch (Throwable e) { Log.w(TAG, "exitImmersive: " + e); }
             }
         });
+    }
+
+    /** 第一次真正开始下载时再请求通知权限，避免冷启动弹窗。 */
+    void requestNotificationPermission() {
+        try {
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 0x5702);
+            }
+        } catch (Throwable ignored) { }
     }
 
     boolean pipAvailable() { return Build.VERSION.SDK_INT >= 26; }

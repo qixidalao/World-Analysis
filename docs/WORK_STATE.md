@@ -8,27 +8,27 @@
 
 ## 刚完成
 
-**P7-002 Python 运行时生命周期** — DONE
+**P8-001 单文件编辑/保存/运行** — DONE
 
 ```text
-Python 启动/热更新正确
-pyDispatch/pyRun 同步无超时，死循环卡 UI（高）
-startError 粘性需重启（中）
+修复单文件同行 export 不转换
+引擎回归扩到 13 个用例 PASS
+保存前语法/Py/Rule 校验路径已核对
 ```
 
-任务卡：[P7-002-python-lifecycle.md](audit/P7-002-python-lifecycle.md)  
-评分：94/100 = 9.4/10
+任务卡：[P8-001-single-file-editor.md](audit/P8-001-single-file-editor.md)  
+评分：97/100 = 9.7/10
 
 ## 下一任务
 
-**P8-001 单文件编辑/保存/运行** — QUEUED
+**P8-002 多文件 import/export/入口** — QUEUED
 
 预期：
 
 ```text
-编辑、保存、测试运行、重载
-脏状态/退出保护
-失败回退
+文件标签/入口/相对 import/动态 import/CommonJS
+切换文件不丢编辑
+多文件测试运行
 不修改代码
 ```
 

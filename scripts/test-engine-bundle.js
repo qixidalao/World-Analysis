@@ -56,11 +56,33 @@ const cases = [
   }, 'a/c.js']
 ];
 
+/* 单文件 compile：同行 export default / export const 也要支持。 */
+const singleCases = [
+  ['single-default', "const x=1; export default { parse(){ return 'ok'; } };", 'ok'],
+  ['single-named', "export const x=2; export default { parse(){ return String(x); } };", '2'],
+  ['single-line-start', "export default { parse(){ return 'line'; } };", 'line']
+];
+
 (async () => {
   let fail = 0;
   for (const [name, files, want] of cases) {
     try {
       const mod = E.compileBundle(files, 'main.js');
+      const got = await mod.parse();
+      if (String(got) !== want) {
+        console.log('FAIL', name, 'want=' + want, 'got=' + got);
+        fail++;
+      } else {
+        console.log('OK', name, got);
+      }
+    } catch (e) {
+      console.log('FAIL', name, e.message);
+      fail++;
+    }
+  }
+  for (const [name, src, want] of singleCases) {
+    try {
+      const mod = E.compile(src);
       const got = await mod.parse();
       if (String(got) !== want) {
         console.log('FAIL', name, 'want=' + want, 'got=' + got);

@@ -383,12 +383,53 @@ sourceverse 显示绿色连接标记
 ✅ 传输类型/URL/请求头正确
 ```
 
+### 代理抓包：实际请求
+
+把 RikkaHub 的 URL 临时改成 PC 代理 `http://127.0.0.1:8767/mcp`
+（`adb reverse tcp:8767 tcp:8767`，代理转发到源界 8765），抓到：
+
+```text
+POST /mcp
+method=server/discover
+protocol=2026-07-28
+clientInfo.name=sourceverse
+
+POST /mcp
+method=initialize
+protocol=2025-11-25
+clientInfo.name=sourceverse
+```
+
+服务端响应：
+
+```json
+{"jsonrpc":"2.0","error":{"code":-32001,"message":"invalid MCP token"},"id":null}
+```
+
+原因：
+
+```text
+RikkaHub 自定义请求头实际保存为
+Authorization: Bearer
+没有带 token。
+```
+
+这是输入/配置值不完整，不是服务端解析错误。
+
 ### 未完成
 
 ```text
-没有在 RikkaHub 对话中实际触发 tool call
+没有完成带正确 token 的 RikkaHub tool call
 RikkaHub 工具页仍提示“添加后查看”，未展示工具清单
 ```
 
-因此只证明“配置与连接状态”，不把实际工具调用标为通过。
+因此只证明：
+
+```text
+RikkaHub 确实发起了 Streamable HTTP MCP 请求
+服务端确实收到并返回 401
+token 配置不完整
+```
+
+不把实际工具调用标为通过。
 

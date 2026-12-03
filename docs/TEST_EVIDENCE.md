@@ -4387,3 +4387,31 @@ mLastReportedPictureInPictureMode=true
 ⚠️ 系统导航条本身被沉浸式隐藏，需要真机确认可用的呼出手势
 ```
 
+## 1.163 云端 version.json 现状（2026-12-04）
+
+GET：
+
+```text
+https://cloud.lenv.top/pub/jiexi/version.json
+HTTP 200
+versionName=1.10.85
+versionCode=141
+url=""
+notes=底部快捷栏改为纯手势横向拖动...
+```
+
+SSH：
+
+```text
+ssh root@cloud.lenv.top:22
+Connection timed out
+```
+
+结论：
+
+```text
+❌ 云端仍停在 1.10.85，不能作为 1.10.128 更新源
+❌ 本轮没有可用 SSH 凭据，无法上传新 version.json
+✅ App 会因云端版本过旧回退 GitHub Releases（1.10.123 已实测“已是最新”）
+```
+

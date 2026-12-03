@@ -64,8 +64,10 @@
         } catch (e) { UI.toast('分享失败'); }
       };
       row.querySelector('[data-dl-del]').onclick = function () {
-        DB.removeDownload(r.id);
-        render(root);
+        UI.dialog({
+          title: '删除记录', msg: '只删除记录，不会删除已下载文件。', danger: true,
+          okText: '删除', onOk: function () { DB.removeDownload(r.id); render(root); }
+        });
       };
       rows.appendChild(row);
     });

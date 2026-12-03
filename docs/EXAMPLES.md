@@ -68,6 +68,10 @@ C.button / C.image
 
 ## 5. tetris.parser.js
 
+![俄罗斯方块脚本站点](images/tetris-parser.png)
+
+> 截图：内置示例站点通过 `detail.embed` 运行本地游戏。
+
 这是一个 **脚本站点示例**，不是 App 功能页。
 
 它演示：

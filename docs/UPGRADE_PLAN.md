@@ -1,3 +1,44 @@
+## 已完成（截至 1.10.101）
+
+```text
+HLS 3 线程并发 + 保序合并
+HLS 最高码率主列表选择
+HLS 单分片 500 自动重试
+HLS 失败半成品清理
+HLS 合并 SHA-256 与拼接一致
+HLS 同名文件 (1)
+HLS 重复标题唯一记录
+下载记录实时刷新
+直链 DownloadManager 状态刷新
+直链中文文件名
+直链/回退/公共 Downloads 同名避让
+下载记录删除/清空
+底部 Tab/iframe 遮挡修复
+MCP initialize / 28 tools / data_status
+MCP data_sites / ui_screenshot / ui_tab / ui_state
+MCP data_player open/state/pause/seek/play
+MCP 完全权限默认拒绝
+MCP 完全权限配置写
+MCP data_files write text/content
+MCP data_terminal stdout/exit code
+终端 timedOut / outputTruncated 区分
+终端输出上限终止进程
+PiP playpause/rew/fwd 广播
+PiP ±10 秒精确落点
+浏览页空分区“暂无内容”占位
+1.10.84 → 1.10.101 连续发布与对账
+```
+
+## 仍未完成
+
+```text
+HLS 断点续传（尝试未通过，未发布）
+PiP 系统菜单按钮物理点击
+系统三键导航栏真机视觉验证
+cloud version.json 写入（无凭据）
+ARM64 真机安装
+```
+
 # 源界升级工作大纲（分层版）
 
 > 审查依据：[ARCHITECTURE_AUDIT.md](ARCHITECTURE_AUDIT.md)  

@@ -248,3 +248,61 @@ RikkaHub Kotlin 客户端实连
 完全权限工具（data_files/data_terminal）
 ```
 
+## 1.4 安装 / 升级 / 回滚（2026-12-03）
+
+### 同版本覆盖升级
+
+```text
+已安装 1.10.86 / 142，开启 MCP，站点 3 个
+adb install -r SourceVerse-x86_64.apk
+→ Success
+```
+
+升级后：
+
+```text
+versionName 1.10.86
+versionCode 142
+MCP 仍运行
+data_status siteCount = 3
+```
+
+结论：
+
+```text
+✅ 同版本覆盖安装保留 App 数据与 MCP 配置
+```
+
+### 回滚（降级）
+
+构建临时 1.10.85 / 141 包，执行：
+
+```bash
+adb install -r -d SourceVerse-x86_64-141.apk
+```
+
+实际：
+
+```text
+Failure [INSTALL_FAILED_VERSION_DOWNGRADE:
+Downgrade detected: Update version code 141 is older than current 142]
+```
+
+系统仍显示：
+
+```text
+versionCode=142
+versionName=1.10.86
+MCP token 仍有效，siteCount=3
+```
+
+结论：
+
+```text
+✅ Android 15 拒绝降级安装（即使 adb -d）
+✅ 拒绝后原 App 数据未受影响
+⚠️ 若必须回滚，只能卸载重装；会丢 App 数据
+```
+
+临时 141 构建已删除，构建目录恢复 1.10.86 / 142。
+

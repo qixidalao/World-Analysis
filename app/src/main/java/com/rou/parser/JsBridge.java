@@ -1193,6 +1193,9 @@ public class JsBridge {
                 String ext = low.contains(".mp4") ? ".mp4" : low.contains(".webm") ? ".webm" : low.contains(".mkv") ? ".mkv" : low.contains(".m4v") ? ".m4v" : ".mp4";
                 n += ext;
             }
+            if (act.getPackageManager().resolveContentProvider("downloads", 0) == null) {
+                return mediaFallback(u, n, headersJson);
+            }
             DownloadManager dm = (DownloadManager) act.getSystemService(Context.DOWNLOAD_SERVICE);
             if (dm == null) return mediaFallback(u, n, headersJson);
             DownloadManager.Request rq = new DownloadManager.Request(Uri.parse(u));
@@ -1238,24 +1241,28 @@ public class JsBridge {
             File dir = new File(act.getFilesDir(), "downloads");
             if (!dir.exists() && !dir.mkdirs() && !dir.isDirectory()) return jsonFail("no-dir", "无法创建下载目录");
             File out = uniqueFile(dir, name);
-            final String fu = u, fh = headersJson == null ? "{}" : headersJson, fn = out.getName();
+            int guard = 0;
+            while (!out.createNewFile() && guard++ < 20) out = uniqueFile(dir, name);
+            if (guard > 20) return jsonFail("name", "无法创建下载文件");
+            final File fout = out;
+            final String fu = u, fh = headersJson == null ? "{}" : headersJson, fn = fout.getName();
             new Thread(new Runnable() {
                 @Override public void run() {
                     boolean ok = false;
                     String err = "";
                     try {
-                        ok = NetClient.get().downloadToFile(fu, fh, 60000, 4L * 1024 * 1024 * 1024, out, null);
+                        ok = NetClient.get().downloadToFile(fu, fh, 60000, 4L * 1024 * 1024 * 1024, fout, null);
                         if (!ok) err = "下载失败";
                     } catch (Throwable e) {
                         err = String.valueOf(e.getMessage());
                     }
-                    if (!ok) { try { out.delete(); } catch (Throwable ignored) { } }
+                    if (!ok) { try { fout.delete(); } catch (Throwable ignored) { } }
                     try {
                         JSONObject r = new JSONObject();
                         r.put("ok", ok);
                         r.put("name", fn);
-                        r.put("path", out.getAbsolutePath());
-                        if (out.exists()) r.put("bytes", out.length());
+                        r.put("path", fout.getAbsolutePath());
+                        if (fout.exists()) r.put("bytes", fout.length());
                         if (!ok) r.put("error", err);
                         final String js = "window.__mediaDl&&window.__mediaDl(" + JSONObject.quote(r.toString()) + ")";
                         if (web != null) web.post(new Runnable() { @Override public void run() { try { web.evaluateJavascript(js, null); } catch (Throwable ignored) { } } });

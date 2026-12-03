@@ -1,5 +1,8 @@
 # 错误思维库
 
+> **状态：历史/内部。** 内部错误思维库，不是用户文档。
+
+
 > 不是流水账，也不是全文匹配文档。
 > 主数据在 [THINKING_LESSONS.jsonl](THINKING_LESSONS.jsonl)，每条是一行 JSON。
 > 以后遇到相似问题，先按 `signals / tags / retrieval_phrases / anti_pattern` 做语义近似检索，再读 `correct_thinking / checks`。

@@ -3999,3 +3999,25 @@ data_page → route=settings.dev, title=源界 v1.10.125
 
 测试后关闭 MCP 并移除转发。
 
+## 1.147 MCP ui_back/ui_click/ui_screenshot（2026-12-04）
+
+最终版：
+
+```text
+ui_back        → route settings
+ui_click 关于  → route settings.about
+data_page      → title 源界 v1.10.125
+ui_screenshot  → image 212,840 bytes + text
+```
+
+结论：
+
+```text
+✅ ui_back 返回上一页
+✅ ui_click 按文字点击“关于”
+✅ data_page 确认路由变为 settings.about
+✅ ui_screenshot 返回 PNG 图像
+```
+
+测试后关闭 MCP 并移除转发。
+

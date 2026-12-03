@@ -2295,3 +2295,28 @@ RELEASE PASS
 HLS 断点续传
 ```
 
+## 1.76 导出记录到公共 Downloads（2026-12-04）
+
+点击“导出记录”后：
+
+```text
+/sdcard/Download/SourceVerse/downloads-1796316119818.json
+470 B
+```
+
+拉取并解析：
+
+```text
+count=2
+记录B.ts
+记录A.ts
+```
+
+结论：
+
+```text
+✅ 导出文件直接进入公共 Downloads
+✅ 文件可被系统文件管理器访问
+✅ JSON 可解析且记录数正确
+```
+

@@ -1,7 +1,7 @@
 {
-  "versionName": "1.10.130",
-  "versionCode": 186,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v1.10.130/SourceVerse-1.10.130-arm64.apk",
-  "notes": "1.10.130：更新检查新增 GitHub Pages 通道。",
+  "versionName": "1.10.131",
+  "versionCode": 187,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v1.10.131/SourceVerse-1.10.131-arm64.apk",
+  "notes": "1.10.131：MCP data_files 路径边界修复。",
   "at": "2026-12-04"
 }

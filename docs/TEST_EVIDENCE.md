@@ -1861,3 +1861,28 @@ match=True
 ✅ 实际内容与高码率变体一致
 ```
 
+## 1.57 PiP 三个 RemoteAction（2026-12-03）
+
+广播实测：
+
+```text
+PIP_ACTION playpause paused=true t=10.026667
+PIP_ACTION rew paused=false t=0.69604
+PIP_ACTION fwd paused=false t=0.84977
+```
+
+结论：
+
+```text
+✅ playpause 广播进入播放器
+✅ rew 广播进入播放器
+✅ fwd 广播进入播放器
+```
+
+限制：
+
+```text
+测试视频只有 10 秒且循环，±10 秒的精确落点难以用日志观察；
+系统 PiP 菜单按钮的物理点击仍未验证。
+```
+

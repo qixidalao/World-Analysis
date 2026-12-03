@@ -3209,3 +3209,49 @@ HTML 资源保持原样
 HLS 主列表故障回退
 ```
 
+## 1.112 资源文件与 path.join 归一化（2026-12-04）
+
+编译包：
+
+```text
+index.js
+sub/helper.js
+els.html
+style.css
+data.json
+```
+
+HTML/CSS/JSON 内容：
+
+```html
+<script>export default 1; import x from "y";</script>
+@import "y.css"; /* export default */
+{"import":"x","require":"z"}
+```
+
+结果：
+
+```text
+HTML_RAW true
+path.join('a','..','b') = b
+path.basename('x/y.txt') = y.txt
+```
+
+结论：
+
+```text
+✅ 资源文件不再被模块转换改写
+✅ path.join 会归一化 ..
+✅ 嵌套目录相对模块可加载
+```
+
+## 1.113 GitHub Release 1.10.115
+
+```text
+tag: v1.10.115
+arm64   sha256:164ce48c...
+x86_64  sha256:82b8861d...
+lean    sha256:4603fd7a...
+RELEASE PASS
+```
+

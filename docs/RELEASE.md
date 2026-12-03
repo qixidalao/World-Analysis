@@ -1,5 +1,13 @@
 # 发布记录
 
+## 1.10.90 / 146
+
+- 修复 PiP RemoteAction 广播：接收器改为 RECEIVER_EXPORTED。
+- `PIP_ACTION` 广播在 adb 直发时已能进入 `PiP action: playpause`。
+- 保留下载完成通知与小窗动作。
+
+
+
 ## 1.10.89 / 145
 
 - 小窗 PiP 增加系统动作：播放/暂停、后退10秒、前进10秒。

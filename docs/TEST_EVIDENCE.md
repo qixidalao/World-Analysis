@@ -4681,3 +4681,42 @@ lean    sha256:b5450b3e...
 RELEASE PASS
 ```
 
+## 1.174 Pages 通道运行时验证（2026-12-04）
+
+临时把 Pages `version.json` 设为 1.10.131 / 187：
+
+1.10.130 → 关于 → 检查更新：
+
+```text
+发现新版本（GitHub Pages）
+1.10.131 (#187)
+TEST ONLY Pages channel probe
+下载并安装 / 复制地址
+```
+
+结论：
+
+```text
+✅ App 实际读到了 GitHub Pages 通道
+✅ 高于当前版本时会弹更新 sheet
+✅ 云端 stale 不再影响这条通道
+```
+
+测试后已把 Pages 版本号恢复为 1.10.130 / 186。
+
+## 1.175 Pages 版本恢复验证
+
+```text
+HTTP 200
+versionName=1.10.130
+versionCode=186
+url=.../v1.10.130/SourceVerse-1.10.130-arm64.apk
+```
+
+结论：
+
+```text
+✅ 临时 1.10.131 探针已撤回
+✅ Pages 与正式发布版本一致
+```
+

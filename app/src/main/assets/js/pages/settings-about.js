@@ -107,14 +107,15 @@
     body.insertBefore(upd, foot);
     if (upd) upd.onclick = function () {
       UI.toast('正在检查更新…');
+      function updToast(m) { UI.toast(m, 3200); }
       function showGithub(o2) {
         var tag = String(o2.tag_name || '').replace(/^v/, '');
         var curName = String((App.info && (App.info.versionName || App.info.version)) || VERSION || '').replace(/^v/, '');
-        if (!tag) { UI.toast('GitHub 发布信息为空'); return; }
-        if (curName && cmpVersion(tag, curName) <= 0) { UI.toast('已是最新 ' + curName + '（GitHub）'); return; }
+        if (!tag) { updToast('GitHub 发布信息为空'); return; }
+        if (curName && cmpVersion(tag, curName) <= 0) { updToast('已是最新 ' + curName + '（GitHub）'); return; }
         var a = pickReleaseAsset(o2.assets || []);
         var dl = a ? (a.browser_download_url || '') : '';
-        if (!a) { UI.toast('GitHub 发布没有适配当前 ABI/运行时的 APK'); return; }
+        if (!a) { updToast('GitHub 发布没有适配当前 ABI/运行时的 APK'); return; }
         UI.sheet('<div class="sheet-hd">发现新版本（GitHub）</div><div class="st-note">' +
           esc(tag || '') + (dl ? '<br>' + esc(a.name) : '') + '</div>' +
           '<div class="btn-row">' + (dl ? '<button class="btn" data-upd-install>下载并安装</button>' : '') +
@@ -158,7 +159,7 @@
           try { Native.updateApk(o.url); } catch (e) { UI.toast('下载失败：' + (e.message || e)); }
         };
       }).catch(function () {
-        checkGithub().catch(function () { UI.toast('检查失败：发布通道与 GitHub 均不可用'); });
+        checkGithub().catch(function () { updToast('检查失败：发布通道与 GitHub 均不可用'); });
       });
     };
 

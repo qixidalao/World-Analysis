@@ -4,6 +4,9 @@
 #app{position:fixed;inset:0 0 var(--tabbar-h) 0}
 .screen{position:absolute;inset:0;display:none;background:var(--bg)}
 .screen.on{display:block}
+/* Tab 层滚动区必须止于 Tab 栏上沿：#tabbar 是 fixed 覆盖层，不预留时每个 Tab 页
+   最后 56dp 会被 Tab 栏/系统导航栏盖住（browse 页没有 .tab-end，问题最明显）。 */
+#tabview{bottom:calc(var(--tabbar-h) + env(safe-area-inset-bottom))}
 .page{min-height:100%;padding-bottom:var(--s5)}
 .pad{padding:0 var(--pad)}
 

@@ -1453,3 +1453,41 @@ RELEASE PASS
 ✅ GitHub latest 正常返回
 ```
 
+## 1.37 底部 Tab/系统导航遮挡修复（2026-12-03）
+
+复现：360×640dp，俄罗斯方块 browse 首页，第二排“落下/暂停”被 Tab 栏截断。
+
+修复：
+
+```text
+#tabview 底部预留 tabbar-h + safe-area
+.doc-embed-frame 限高，iframe 不再伸到 Tab 栏下
+MainActivity 监听 WindowInsets，给 WebView 底部 padding
+```
+
+验证：
+
+```text
+after-tetris.png      按钮完整在 Tab 栏上方
+after-home-bottom.png 首页滚到底签名完整
+after-browse-bottom.png 浏览页最后一项完整
+after-detail.png      详情页全屏正常
+```
+
+限制：
+
+```text
+MuMu Android 15 无导航栏 InsetsSource，
+Java insets 的导航栏视觉未验证；真机需复核。
+```
+
+## 1.38 GitHub Release 1.10.95
+
+```text
+tag: v1.10.95
+arm64   27,645,455   sha256:9b7b77e2...
+x86_64  27,858,365   sha256:118871f9...
+lean     1,002,104   sha256:2edd2181...
+RELEASE PASS
+```
+

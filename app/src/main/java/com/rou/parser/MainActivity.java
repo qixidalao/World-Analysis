@@ -10,7 +10,13 @@ import android.content.pm.PackageManager;
 import android.Manifest;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
+import android.graphics.drawable.Icon;
 import android.app.PictureInPictureParams;
+import android.app.PendingIntent;
+import android.app.RemoteAction;
 import android.util.Rational;
 import android.view.View;
 import android.view.HapticFeedbackConstants;
@@ -38,6 +44,8 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
 import java.net.URLDecoder;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -90,6 +98,17 @@ public class MainActivity extends Activity {
     private volatile boolean pipRequested = false;
     /** PiP 进出导致视口尺寸变化：下一次恢复渲染时补发一次 resize。 */
     private volatile boolean pipViewportNudge = false;
+    private static final String PIP_ACTION = "com.rou.parser.PIP_ACTION";
+    private final BroadcastReceiver pipActionReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            final String a = i == null ? "" : i.getStringExtra("action");
+            final WebView w = web;
+            if (w == null || a == null) return;
+            w.post(() -> {
+                try { w.evaluateJavascript("window.__pipAction&&window.__pipAction(" + JSONObject.quote(a) + ")", null); } catch (Throwable ignored) { }
+            });
+        }
+    };
     private volatile boolean immersiveEdge = false;
     private long lastBackAt = 0;
     /** 每次系统返回键自增；evaluateJavascript 是异步的，只有最后一次的结果可以生效。 */
@@ -131,6 +150,11 @@ public class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 0x5702);
             }
+        } catch (Throwable ignored) { }
+        try {
+            IntentFilter f = new IntentFilter(PIP_ACTION);
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(pipActionReceiver, f, Context.RECEIVER_NOT_EXPORTED);
+            else registerReceiver(pipActionReceiver, f);
         } catch (Throwable ignored) { }
         // 全屏 + 窗口底色，避免白屏闪烁
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
@@ -530,6 +554,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        try { unregisterReceiver(pipActionReceiver); } catch (Throwable ignored) { }
         try { if (mcpServer != null) mcpServer.stop(); } catch (Throwable ignore) { }
         Log.i(TAG, "退出：子资源缓存 hit=" + resHit + " miss=" + resMiss);
         try { if (bridge != null) bridge.detach(); } catch (Throwable ignore) { }
@@ -651,6 +676,27 @@ public class MainActivity extends Activity {
      *   - pipRequested 只在真正进入后才保持 true：系统拒绝/抛异常必须回滚，
      *     否则 onPause 永远不暂停 WebView，后台白跑。
      */
+    private List<RemoteAction> pipActions() {
+        List<RemoteAction> list = new ArrayList<>();
+        try {
+            list.add(pipAction(android.R.drawable.ic_media_play, "播放/暂停", "playpause", 1));
+            list.add(pipAction(android.R.drawable.ic_media_rew, "后退10秒", "rew", 2));
+            list.add(pipAction(android.R.drawable.ic_media_ff, "前进10秒", "fwd", 3));
+        } catch (Throwable ignored) { }
+        return list;
+    }
+
+    private RemoteAction pipAction(int iconRes, String title, String action, int code) {
+        Intent i = new Intent(PIP_ACTION);
+        i.setPackage(getPackageName());
+        i.putExtra("action", action);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
+        PendingIntent pi = PendingIntent.getBroadcast(this, code, i, flags);
+        Icon icon = Icon.createWithResource(this, iconRes);
+        return new RemoteAction(icon, title, title, pi);
+    }
+
     String enterPip(int w, int h) {
         JSONObject o = new JSONObject();
         try {
@@ -664,6 +710,8 @@ public class MainActivity extends Activity {
             PictureInPictureParams.Builder b = new PictureInPictureParams.Builder();
             Rational ar = pipAspectRatio(w, h);
             if (ar != null) b.setAspectRatio(ar);
+            List<RemoteAction> acts = pipActions();
+            if (acts != null && !acts.isEmpty() && Build.VERSION.SDK_INT >= 26) b.setActions(acts);
             pipRequested = true;
             boolean ok = false;
             try {

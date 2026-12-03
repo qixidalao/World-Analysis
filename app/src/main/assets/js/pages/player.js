@@ -1652,6 +1652,20 @@
         try { const p = video.play(); if (p && p.catch) p.catch(function () { }); } catch (e) { }
       } else { document.body.classList.remove('pl-pip'); showCtl(); }
     };
+    window.__pipAction = function (a) {
+      if (!pipActive) return;
+      try {
+        if (a === 'playpause') {
+          if (video.paused) { const p = video.play(); if (p && p.catch) p.catch(function () { }); }
+          else video.pause();
+        } else if (a === 'rew') {
+          video.currentTime = Math.max(0, (video.currentTime || 0) - 10);
+        } else if (a === 'fwd') {
+          video.currentTime = Math.min(video.duration || 0, (video.currentTime || 0) + 10);
+        }
+        updatePipUI();
+      } catch (e) { }
+    };
     window.__playerExitFullscreen = exitFull;
 
     function cleanup() {
@@ -1684,6 +1698,7 @@
       if (window.__playerBack === backHook) window.__playerBack = null;
       if (window.__playerExitFullscreen === exitFull) window.__playerExitFullscreen = null;
       if (window.__pipChanged) window.__pipChanged = null;
+      window.__pipAction = null;
       window.__pipActive = false;
       document.body.classList.remove('pl-pip');
       if (window.__rouPlayerCleanup === cleanup) window.__rouPlayerCleanup = null;

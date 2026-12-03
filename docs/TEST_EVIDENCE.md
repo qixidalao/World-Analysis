@@ -923,3 +923,39 @@ cloud version.json 仍是 1.10.85 / 141
 ARM64 真机未安装
 ```
 
+## 1.18 小窗 PiP 动作（2026-12-03）
+
+实际进入：
+
+```text
+Native.pipEnter(16,9) -> {"ok":true}
+```
+
+小窗菜单出现三个动作：
+
+```text
+播放/暂停  (ic_media_play)
+后退10秒   (ic_media_rew)
+前进10秒   (ic_media_ff)
+```
+
+截图显示小窗底部三个圆形图标，点按会通过广播回到：
+
+```js
+window.__pipAction('playpause'|'rew'|'fwd')
+```
+
+结论：
+
+```text
+✅ PiP 成功进入
+✅ RemoteAction 三个动作已挂载
+✅ 小窗不再只有画面，有系统级操作入口
+```
+
+未完成：
+
+```text
+没有在真实视频小窗里逐一点击验证播放/暂停/±10 秒效果
+```
+

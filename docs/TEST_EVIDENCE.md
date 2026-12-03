@@ -1386,3 +1386,21 @@ Native.downloadStatus(id)
 ✅ 下载记录页可据此刷新直链记录
 ```
 
+## 1.34 直链中文文件名与状态刷新（2026-12-03）
+
+修复 `JsBridge.safeName` 允许中文后，直链下载记录：
+
+```text
+直链状态验收.mp4
+Downloads/直链状态验收.mp4
+770 KB · direct · 已完成
+```
+
+结论：
+
+```text
+✅ 直链中文文件名不再变成下划线
+✅ 下载记录页真实显示“已完成”
+✅ status 由 DownloadManager 查询刷新
+```
+

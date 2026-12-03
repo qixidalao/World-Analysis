@@ -4042,3 +4042,30 @@ data_config get
 
 本轮没有成功打开完全权限，因此 data_files 写入成功未标通过。
 
+## 1.149 MCP 完全权限文件读写删除（2026-12-04）
+
+开启 MCP + 完全权限，并确认“开启完全权限？”：
+
+```text
+write mcp_test.txt "ok"
+→ ok=true
+→ /data/user/0/com.rou.parser/files/home/mcp_test.txt
+→ bytes=2
+
+read mcp_test.txt
+→ text="ok" size=2
+
+delete mcp_test.txt
+→ ok=true
+```
+
+结论：
+
+```text
+✅ 完全权限开关确认后生效
+✅ data_files 可写/读/删 App 私有文件
+✅ 操作限制在 files/home 下
+```
+
+测试后关闭完全权限与 MCP，移除端口转发。
+

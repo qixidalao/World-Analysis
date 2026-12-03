@@ -1341,3 +1341,26 @@ RELEASE PASS
 ✅ 资产 digest 一致
 ```
 
+## 1.32 直链下载同名文件（2026-12-03）
+
+同一 `DownloadManager` 请求连续两次：
+
+```text
+direct_collision.mp4        788,493 bytes
+direct_collision-1.mp4      788,493 bytes
+```
+
+结论：
+
+```text
+✅ DownloadManager 自动生成 -1，没有覆盖
+✅ 两次文件大小一致
+```
+
+说明：
+
+```text
+直链同名由系统 DownloadManager 管理；
+内置回退同名使用 (1) 命名。
+```
+

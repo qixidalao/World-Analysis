@@ -28,7 +28,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P4-002 | 逻辑 | 下载/HLS 断点与合并算法 | **DONE** |
 | P4-003 | 逻辑 | 编码转换（GBK/非 UTF-8） | **DONE** |
 | P4-004 | 逻辑 | 站点 encoding 透传到请求 | QUEUED |
-| P5-001 | 数据 | localStorage/DB schema 与迁移 | QUEUED |
+| P5-001 | 数据 | localStorage/DB schema 与迁移 | **DONE** |
 | P5-002 | 数据 | 状态一致性与恢复 | QUEUED |
 | P6-001 | 接口 | JS Bridge 方法契约盘点 | QUEUED |
 | P6-002 | 接口 | WebView 生命周期/PiP/全屏 | QUEUED |

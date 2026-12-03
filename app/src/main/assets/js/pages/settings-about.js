@@ -139,28 +139,47 @@
           showGithub(JSON.parse(t2));
         });
       }
-      Promise.resolve(Net.request('GET', 'https://cloud.lenv.top/pub/jiexi/version.json')).then(function (r) {
-        var txt = (r && (r.txt || r.text)) || '';
-        if (!txt) throw new Error('空响应');
-        var o = JSON.parse(txt);
+      function showChannel(o, label) {
         var cur = Number((App.info && App.info.versionCode) || 0);
         var nxt = Number(o.versionCode || 0);
-        if (!nxt || nxt <= cur) return checkGithub();
-        UI.sheet('<div class="sh-h">发现新版本</div><div class="st-note">' +
+        if (!nxt || nxt <= cur) return false;
+        UI.sheet('<div class="sh-h">发现新版本（' + label + '）</div><div class="st-note">' +
           esc(o.versionName || nxt) + '（#' + nxt + '）<br>' + esc(o.notes || '') + '</div>' +
           '<div class="btn-row">' + (o.url ? '<button class="btn" data-upd-install>下载并安装</button>' : '') + '<button class="btn ghost" data-copy-upd>复制地址</button></div>', {});
         var sheet = document.querySelector('.sheet') || document;
         var cp = $('[data-copy-upd]', sheet);
-        if (cp) cp.onclick = function () { UI.toast(o.url ? '下载地址：' + o.url : '发布通道未配置下载地址'); };
+        if (cp) cp.onclick = function () { UI.toast(o.url ? '下载地址：' + o.url : label + '未配置下载地址'); };
         var ins = $('[data-upd-install]', sheet);
         if (ins) ins.onclick = function () {
           if (!o.url || !window.Native || !Native.updateApk) { UI.toast('当前安装包不支持应用内安装'); return; }
           UI.toast('开始下载更新包…');
           try { Native.updateApk(o.url); } catch (e) { UI.toast('下载失败：' + (e.message || e)); }
         };
-      }).catch(function () {
-        checkGithub().catch(function () { updToast('检查失败：发布通道与 GitHub 均不可用'); });
-      });
+        return true;
+      }
+      function parseChannel(r) {
+        var txt = (r && (r.txt || r.text)) || '';
+        if (!txt) throw new Error('空响应');
+        return JSON.parse(txt);
+      }
+      function checkCloud() {
+        return Promise.resolve(Net.request('GET', 'https://cloud.lenv.top/pub/jiexi/version.json')).then(function (r) {
+          var o = parseChannel(r);
+          if (!showChannel(o, '发布通道')) return checkGithub();
+        }).catch(function () {
+          return checkGithub();
+        });
+      }
+      function checkPages() {
+        return Promise.resolve(Net.request('GET', 'https://qixidalao.github.io/World-Analysis/version.json')).then(function (r) {
+          var o = parseChannel(r);
+          if (!showChannel(o, 'GitHub Pages')) return checkCloud();
+        }).catch(function () {
+          return checkCloud();
+        });
+      }
+      checkPages();
+
     };
 
     if (webDebugRow) webDebugRow.onclick = function () {

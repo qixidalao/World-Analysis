@@ -1641,3 +1641,21 @@ data_status → isError=false，正常返回 1.10.97 / 153
 ✅ 权限边界符合预期
 ```
 
+## 1.46 MCP 完全权限写操作（2026-12-03）
+
+开启完全权限后：
+
+```text
+data_config op=read → ok=true，返回完整 cfg
+data_config op=set patch={theme:light} → ok=true，theme=light
+data_script op=read site=demo_site → ok=true
+data_files list → ok=true
+```
+
+注意：
+
+```text
+data_config 的写操作 op 必须是 set，不是 patch；
+op 传其他值只会返回当前配置。
+```
+

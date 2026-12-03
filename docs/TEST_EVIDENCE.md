@@ -2988,3 +2988,35 @@ fMP4 哈希修复
 加密 fMP4 断点续传
 ```
 
+## 1.104 lean 包实测（2026-12-04）
+
+安装：
+
+```text
+SourceVerse-1.10.111-lean.apk
+1,002,104 bytes
+primaryCpuAbi=null
+```
+
+启动：
+
+```text
+源界 v1.10.111
+首页、脚本、播放器、终端、文件系统入口正常
+```
+
+终端：
+
+```text
+源界终端 1.10.111 · Android shell (mksh)
+Python 未内置（安装 -WithPython 包后可用）。
+```
+
+结论：
+
+```text
+✅ lean 包可独立安装启动
+✅ 无 Python 时终端明确提示
+✅ 首页/站点/脚本功能不受影响
+```
+

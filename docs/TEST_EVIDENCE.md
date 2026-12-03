@@ -1719,3 +1719,23 @@ sha256 55C6D57511E057F2F980127D8D2F33044B34EE5B2546B9ACF41ED1B23CE5E9FE
 ✅ App 未崩溃，MCP 仍正常
 ```
 
+## 1.50 MCP 终端工具（2026-12-03）
+
+完全权限下：
+
+```text
+data_terminal echo mcp_ok && pwd
+→ code=0, out="mcp_ok\n/\n"
+
+data_terminal echo hi; exit 7
+→ code=7, out="hi\n"
+```
+
+结论：
+
+```text
+✅ MCP 能同步执行 shell
+✅ 返回 stdout
+✅ 返回真实退出码
+```
+

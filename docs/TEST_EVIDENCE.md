@@ -1257,3 +1257,32 @@ RELEASE PASS
 这是本地延迟服务的受控对比，不是公网测速
 ```
 
+## 1.29 HLS 同名文件（2026-12-03）
+
+同一标题连续下载两次：
+
+```text
+collision_test.ts
+collision_test (1).ts
+```
+
+实际：
+
+```text
+689,020 bytes   collision_test.ts
+689,020 bytes   collision_test (1).ts
+```
+
+结论：
+
+```text
+✅ MediaStore 自动生成 (1)，没有覆盖第一个文件
+✅ 两个文件大小一致
+```
+
+未验证：
+
+```text
+播放器下载记录在重复标题下是否出现两条
+```
+

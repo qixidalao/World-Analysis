@@ -2277,3 +2277,21 @@ JSON 数组 2 条记录
 termWrite 相对路径基于 App home，不是 files 根目录
 ```
 
+## 1.75 GitHub Release 1.10.104
+
+```text
+tag: v1.10.104
+arm64   27,645,455   sha256:a074c4ec...
+x86_64  27,858,365   sha256:e73c434e...
+lean     1,002,104   sha256:9807d0f3...
+RELEASE PASS
+```
+
+包含：
+
+```text
+下载记录导出 JSON
+下载记录复制路径
+HLS 断点续传
+```
+

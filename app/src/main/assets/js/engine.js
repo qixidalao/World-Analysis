@@ -105,7 +105,9 @@ const Engine = {
     const transformed = {};
     for (const name of names) {
       let src = String(files[name] == null ? '' : files[name]);
+      const codeFile = /\.(m?js|cjs)$/i.test(name);
       const exports = [];
+      if (codeFile) {
       src = src.replace(/^\s*import\s+([\s\S]*?)\s+from\s+['"]([^'"]+)['"];?\s*$/gm, (m, what, spec) => {
         what = what.trim();
         if (what.startsWith('*')) return 'const ' + what.split(/\s+as\s+/)[1] + ' = __req(\'' + spec + '\');';
@@ -128,6 +130,7 @@ const Engine = {
         return '';
       });
       if (exports.length) src += '\n' + exports.map(n => '__exports[' + JSON.stringify(n) + '] = ' + n + ';').join('\n');
+      }
       transformed[name] = src;
     }
     const code = 'var __files = ' + JSON.stringify(transformed) + ';\n' +

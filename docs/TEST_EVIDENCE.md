@@ -1622,3 +1622,22 @@ lean     1,002,104   sha256:36c89859...
 RELEASE PASS
 ```
 
+## 1.45 MCP 完全权限默认拒绝（2026-12-03）
+
+未开启“完全权限”时：
+
+```text
+data_files list → isError=true，需要开启“完全权限”才能操作文件
+data_config read → isError=true，需要开启“完全权限”才能修改配置
+data_script read → isError=true，需要开启“完全权限”才能读写脚本
+data_status → isError=false，正常返回 1.10.97 / 153
+```
+
+结论：
+
+```text
+✅ 文件/配置/脚本默认拒绝
+✅ 只读状态工具仍可用
+✅ 权限边界符合预期
+```
+

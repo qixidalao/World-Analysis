@@ -108,28 +108,57 @@ const Engine = {
       const codeFile = /\.(m?js|cjs)$/i.test(name);
       const exports = [];
       if (codeFile) {
+      let impN = 0;
       src = src.replace(/^\s*import\s+([\s\S]*?)\s+from\s+['"]([^'"]+)['"]\s*;?/gm, (m, what, spec) => {
         what = what.trim();
-        if (what.startsWith('*')) return 'const ' + what.split(/\s+as\s+/)[1] + ' = __req(\'' + spec + '\');';
-        if (what.startsWith('{')) return 'const ' + what + ' = __req(\'' + spec + '\');';
-        return 'const ' + what + ' = __req(\'' + spec + '\').default;';
+        const tmp = '__im' + (++impN);
+        const out = ['const ' + tmp + ' = __req(' + JSON.stringify(spec) + ');'];
+        if (what.startsWith('*')) {
+          const ns = what.split(/\s+as\s+/)[1];
+          out.push('const ' + ns + ' = ' + tmp + ';');
+          return out.join(' ');
+        }
+        let def = '';
+        let rest = what;
+        const comma = what.indexOf(',');
+        if (comma >= 0 && !what.startsWith('{')) {
+          def = what.slice(0, comma).trim();
+          rest = what.slice(comma + 1).trim();
+        }
+        if (def) out.push('const ' + def + ' = ' + tmp + '.default;');
+        if (rest.startsWith('*')) {
+          const ns = rest.split(/\s+as\s+/)[1];
+          out.push('const ' + ns + ' = ' + tmp + ';');
+        } else if (rest.startsWith('{')) {
+          const body = rest.slice(1, -1).trim();
+          if (body) {
+            const parts = body.split(',').map(s => s.trim()).filter(Boolean).map(p => {
+              const mm = p.split(/\s+as\s+/);
+              return mm.length > 1 ? mm[0] + ': ' + mm[1] : p;
+            });
+            out.push('const { ' + parts.join(', ') + ' } = ' + tmp + ';');
+          }
+        } else if (rest) {
+          out.push('const ' + rest + ' = ' + tmp + '.default;');
+        }
+        return out.join(' ');
       });
       src = src.replace(/^\s*import\s+['"]([^'"]+)['"]\s*;?/gm, (m, spec) => '__req(\'' + spec + '\');');
-      src = src.replace(/\bimport\s*\(/g, 'Promise.resolve(__req(');
-      src = src.replace(/\brequire\s*\(/g, '__req(');
+      src = src.replace(/\bimport\s*\(([^()]*)\)/g, (m, arg) => 'Promise.resolve(__req(' + arg + '))');
+      src = src.replace(/\brequire\s*\(/g, '__reqCjs(');
       src = src.replace(/\bmodule\.exports\s*=/g, '__exports.default =');
       src = src.replace(/\bexports\./g, '__exports.');
       src = src.replace(/(^|;)\s*export\s+default\s+/gm, '$1__exports.default = ');
-      src = src.replace(/^\s*export\s+(async\s+)?function\s+([A-Za-z_$][\w$]*)/gm, (m, a, n) => { exports.push(n); return (a || '') + 'function ' + n; });
-      src = src.replace(/^\s*export\s+(const|let|var)\s+([A-Za-z_$][\w$]*)/gm, (m, k, n) => { exports.push(n); return k + ' ' + n; });
-      src = src.replace(/^\s*export\s*\{([^}]+)\}\s*;?\s*$/gm, (m, list) => {
+      src = src.replace(/(^|;)\s*export\s+(async\s+)?function\s+([A-Za-z_$][\w$]*)/gm, (m, p, a, n) => { exports.push([n, n]); return p + (a || '') + 'function ' + n; });
+      src = src.replace(/(^|;)\s*export\s+(const|let|var)\s+([A-Za-z_$][\w$]*)/gm, (m, p, k, n) => { exports.push([n, n]); return p + k + ' ' + n; });
+      src = src.replace(/(^|;)\s*export\s*\{([^}]+)\}\s*;?/gm, (m, prefix, list) => {
         list.split(',').forEach(x => {
           const parts = x.trim().split(/\s+as\s+/);
-          if (parts[0]) exports.push(parts[0]);
+          if (parts[0]) exports.push([parts[0], parts[1] || parts[0]]);
         });
-        return '';
+        return prefix;
       });
-      if (exports.length) src += '\n' + exports.map(n => '__exports[' + JSON.stringify(n) + '] = ' + n + ';').join('\n');
+      if (exports.length) src += '\n' + exports.map(p => '__exports[' + JSON.stringify(p[1]) + '] = ' + p[0] + ';').join('\n');
       }
       transformed[name] = src;
     }
@@ -158,8 +187,10 @@ const Engine = {
       '  }\n' +
       '  if (!__files[name]) throw new Error("模块不存在: " + name + "（内置仅 fs/path）");\n' +
       '  var exports = {}; __cache[name] = exports;\n' +
-      '  var fn = new Function("__exports", "__req", __files[name]);\n' +
-      '  fn(exports, function (s) { return __load(__norm(name, s), name); });\n' +
+      '  var fn = new Function("__exports", "__req", "__reqCjs", __files[name]);\n' +
+      '  function __req(s) { return __load(__norm(name, s), name); }\n' +
+      '  function __reqCjs(s) { var m = __req(s); return m && m.default !== undefined ? m.default : m; }\n' +
+      '  fn(exports, __req, __reqCjs);\n' +
       '  return exports;\n' +
       '}\n' +
       'var __entry = __load(' + JSON.stringify(entry) + ');\n' +

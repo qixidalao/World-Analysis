@@ -170,17 +170,19 @@ public final class McpServer {
                 write(s, 404, "{\"ok\":false,\"error\":\"use POST /mcp\"}", "application/json; charset=utf-8");
                 return;
             }
-            if (!"POST".equals(method)) {
-                write(s, 405, "{\"ok\":false,\"error\":\"POST required\"}", "application/json; charset=utf-8");
-                return;
-            }
-            String supplied = auth.trim();
-            /* 兼容部分客户端把 OAuth token 填成 "Bearer xxx" 后又自动加一次 Bearer。 */
-            while (supplied.toLowerCase().startsWith("bearer ")) supplied = supplied.substring(7).trim();
-            if (supplied.isEmpty()) supplied = tokenHeader.trim();
-            if (token.isEmpty() || !constantTimeEquals(token, supplied)) {
+            if (!authorized(auth, tokenHeader)) {
                 write(s, 401, "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32001,\"message\":\"invalid MCP token\"},\"id\":null}",
                         "application/json; charset=utf-8");
+                return;
+            }
+            if ("GET".equals(method)) {
+                /* MCP Streamable HTTP 的可选 SSE 通道：没有服务端消息时只发心跳。
+                   保持短连接，客户端断线可重连，避免 405 让部分客户端直接放弃。 */
+                writeSse(s);
+                return;
+            }
+            if (!"POST".equals(method)) {
+                write(s, 405, "{\"ok\":false,\"error\":\"POST required\"}", "application/json; charset=utf-8");
                 return;
             }
             Handler h = handler;
@@ -207,6 +209,33 @@ public final class McpServer {
         } finally {
             try { s.close(); } catch (Throwable ignored) { }
         }
+    }
+
+    private boolean authorized(String auth, String tokenHeader) {
+        String supplied = auth == null ? "" : auth.trim();
+        while (supplied.toLowerCase().startsWith("bearer ")) supplied = supplied.substring(7).trim();
+        if (supplied.isEmpty()) supplied = tokenHeader == null ? "" : tokenHeader.trim();
+        return !token.isEmpty() && constantTimeEquals(token, supplied);
+    }
+
+    private static void writeSse(Socket s) {
+        try {
+            OutputStream out = s.getOutputStream();
+            String head = "HTTP/1.1 200 OK\r\n" +
+                    "Content-Type: text/event-stream; charset=utf-8\r\n" +
+                    "Cache-Control: no-cache\r\n" +
+                    "Connection: close\r\n" +
+                    "Access-Control-Allow-Origin: *\r\n" +
+                    "Access-Control-Allow-Headers: authorization, content-type, x-mcp-token, accept, mcp-protocol-version\r\n" +
+                    "Access-Control-Allow-Methods: POST, GET, OPTIONS\r\n\r\n";
+            out.write(head.getBytes(StandardCharsets.UTF_8));
+            out.flush();
+            for (int i = 0; i < 30; i++) {
+                out.write((": keepalive " + (i + 1) + "\n\n").getBytes(StandardCharsets.UTF_8));
+                out.flush();
+                try { Thread.sleep(1000); } catch (InterruptedException e) { return; }
+            }
+        } catch (Throwable ignored) { }
     }
 
     private static boolean constantTimeEquals(String a, String b) {

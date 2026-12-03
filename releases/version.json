@@ -1,7 +1,7 @@
 {
-  "versionName": "1.10.126",
-  "versionCode": 182,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v1.10.126/SourceVerse-1.10.126-arm64.apk",
-  "notes": "1.10.126：小窗增加“关闭小窗”动作，系统 PiP 关闭按钮可结束。",
+  "versionName": "1.10.128",
+  "versionCode": 184,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v1.10.128/SourceVerse-1.10.128-arm64.apk",
+  "notes": "1.10.128：播放时预置自动小窗，切后台自动进 PiP；900ms 未进再普通暂停。",
   "at": "2026-12-04"
 }

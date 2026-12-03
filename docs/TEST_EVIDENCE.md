@@ -4238,3 +4238,40 @@ RELEASE PASS
 ✅ 未把未验证功能留在发布版
 ```
 
+## 1.157 自动小窗通过（2026-12-04）
+
+1.10.128 播放 `sample.mp4` 后按 Home：
+
+```text
+mLastReportedMultiWindowMode=true
+mLastReportedPictureInPictureMode=true
+```
+
+桌面出现小窗，视频画面继续播放。
+
+实现要点：
+
+```text
+播放时 Native.pipAuto(true, w, h) + setAutoEnterEnabled(true)
+visibilitychange 不再立刻暂停，等 900ms
+900ms 未进 PiP 才普通暂停并关闭 auto
+```
+
+结论：
+
+```text
+✅ 播放中按 Home 自动进入小窗
+✅ 视频画面在小窗内继续
+✅ 系统未进时仍有普通后台暂停兜底
+```
+
+## 1.158 GitHub Release 1.10.128
+
+```text
+tag: v1.10.128
+arm64   sha256:9932bbd1...
+x86_64  sha256:8fd8dde5...
+lean    sha256:26b476c0...
+RELEASE PASS
+```
+

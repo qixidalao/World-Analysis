@@ -50,14 +50,19 @@ import { helper } from './helper.js'
 
 模块按包内路径解析，不需要加 `.js` 也可指向同名文件。
 
-## 4. 限制
+## 4. 支持边界
 
 ```text
-import/export 必须各自独占一行
-同一行写多条 import/export 不会被转换
+静态 import/export 支持行首或分号后；同一行写多条 import/export 已支持
+import { x as y } / import def, { x as y } / import * as ns 已支持
+export { x as y } 已支持
+动态 import('./m.js') 支持简单单参数
+module.exports / exports.x 已支持（require 返回默认导出或命名空间）
 单文件脚本不支持 require；请改用多文件
-不支持 node: 前缀、fs/promises、第三方 npm 包
+不支持 export * / export { x } from、node: 前缀、fs/promises、第三方 npm 包
 ```
+
+回归脚本：`node scripts/test-engine-bundle.js`（10 个用例）。
 
 ## 5. 报错含义
 

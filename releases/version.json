@@ -1,7 +1,7 @@
 {
-  "versionName": "1.10.128",
-  "versionCode": 184,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v1.10.128/SourceVerse-1.10.128-arm64.apk",
-  "notes": "1.10.128：播放时预置自动小窗，切后台自动进 PiP；900ms 未进再普通暂停。",
+  "versionName": "1.10.129",
+  "versionCode": 185,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v1.10.129/SourceVerse-1.10.129-arm64.apk",
+  "notes": "1.10.129：多文件 import/export 同行也能编译。",
   "at": "2026-12-04"
 }

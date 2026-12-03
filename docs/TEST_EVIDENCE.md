@@ -4275,3 +4275,25 @@ lean    sha256:26b476c0...
 RELEASE PASS
 ```
 
+## 1.159 暂停后 Home 不进小窗（2026-12-04）
+
+1.10.128 播放 `sample.mp4` 后先暂停：
+
+```text
+paused=true time=1.22
+```
+
+按 Home：
+
+```text
+没有 mLastReportedPictureInPictureMode=true
+桌面没有小窗
+```
+
+结论：
+
+```text
+✅ 暂停状态不会自动进小窗
+✅ 自动小窗只在播放中生效
+```
+

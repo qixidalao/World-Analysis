@@ -2320,3 +2320,22 @@ count=2
 ✅ JSON 可解析且记录数正确
 ```
 
+## 1.77 GitHub Release 1.10.105
+
+```text
+tag: v1.10.105
+arm64   27,645,455   sha256:9954617c...
+x86_64  27,858,365   sha256:96aa0f29...
+lean     1,002,104   sha256:35ec9244...
+RELEASE PASS
+```
+
+包含：
+
+```text
+导出记录到公共 Downloads
+导出记录 JSON
+复制路径
+HLS 断点续传
+```
+

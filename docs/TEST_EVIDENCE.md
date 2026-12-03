@@ -1807,3 +1807,27 @@ lean     1,002,104   sha256:1849bd3c...
 RELEASE PASS
 ```
 
+## 1.55 HLS 主列表变体选择（2026-12-03）
+
+同一 AES 内容：
+
+```text
+master.m3u8  → 选择 aes.m3u8 变体
+aes.m3u8     → 直接下载
+```
+
+结果：
+
+```text
+master_test.ts   28 B  sha256=2F67D971...
+variant_test.ts  28 B  sha256=2F67D971...
+```
+
+结论：
+
+```text
+✅ 主列表能解析到变体
+✅ 主列表下载与直接变体下载内容一致
+✅ AES 解密后字节一致
+```
+

@@ -8,27 +8,27 @@
 
 ## 刚完成
 
-**P7-001 JS 沙箱与作用域** — DONE
+**P7-002 Python 运行时生命周期** — DONE
 
 ```text
-确认没有真沙箱；站点脚本可直接调 Native
-withRestrictedNative 只覆盖扩展包且黑名单不完整
-新增 P10-005
+Python 启动/热更新正确
+pyDispatch/pyRun 同步无超时，死循环卡 UI（高）
+startError 粘性需重启（中）
 ```
 
-任务卡：[P7-001-js-sandbox.md](audit/P7-001-js-sandbox.md)  
-评分：93/100 = 9.3/10
+任务卡：[P7-002-python-lifecycle.md](audit/P7-002-python-lifecycle.md)  
+评分：94/100 = 9.4/10
 
 ## 下一任务
 
-**P7-002 Python 运行时生命周期** — QUEUED
+**P8-001 单文件编辑/保存/运行** — QUEUED
 
 预期：
 
 ```text
-Py.init / 多站点切换 / reset
-venv/单例/资源释放
-Python 错误与超时
+编辑、保存、测试运行、重载
+脏状态/退出保护
+失败回退
 不修改代码
 ```
 

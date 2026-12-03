@@ -105,6 +105,18 @@ public class MainActivity extends Activity {
         @Override public void onReceive(Context c, Intent i) {
             final String a = i == null ? "" : i.getStringExtra("action");
             Log.i(TAG, "PiP action: " + a);
+            if ("close".equals(a)) {
+                pipRequested = false;
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        try {
+                            if (Build.VERSION.SDK_INT >= 21) finishAndRemoveTask();
+                            else finish();
+                        } catch (Throwable ignored) { }
+                    }
+                });
+                return;
+            }
             final WebView w = web;
             if (w == null || a == null) return;
             w.post(() -> {
@@ -743,6 +755,9 @@ public class MainActivity extends Activity {
             if (ar != null) b.setAspectRatio(ar);
             List<RemoteAction> acts = pipActions();
             if (acts != null && !acts.isEmpty() && Build.VERSION.SDK_INT >= 26) b.setActions(acts);
+            try {
+                b.setCloseAction(pipAction(android.R.drawable.ic_menu_close_clear_cancel, "关闭小窗", "close", 4));
+            } catch (Throwable ignored) { }
             pipRequested = true;
             boolean ok = false;
             try {

@@ -8,28 +8,29 @@
 
 ## 刚完成
 
-**P1-003 原生类与 JS Bridge 清单** — DONE
+**P1-004 构建与发布脚本清单** — DONE
 
 ```text
-Bridge 106 / 被引用 82 / 无 JS 调用 24 / 缺口 0
-Java 9 类，JsBridge/TermBridge/MainActivity 均为大单类
-发现 F-P1-003-01..04
+build.ps1 六阶段 + 保护
+26 个脚本语法全部通过（9 PS / 18 PY）
+发现发布无单一自动化脚本，新增 P14-003
 ```
 
-任务卡：[P1-003-native-bridge.md](audit/P1-003-native-bridge.md)  
-评分：94/100 = 9.4/10
+任务卡：[P1-004-build-release.md](audit/P1-004-build-release.md)  
+评分：93/100 = 9.3/10
 
 ## 下一任务
 
-**P1-004 构建与发布脚本清单** — QUEUED
+**P2-001 Java ↔ JS ↔ WebView 依赖图** — QUEUED
 
 预期：
 
 ```text
-build.ps1 六阶段与输入输出
-scripts 审计/验证脚本分类
-交付目录与版本文件的关系
-不修改脚本
+Java 类之间的调用关系
+JS 通过 Native 调用的原生能力
+WebView 生命周期与页面生命周期
+标出跨层耦合点
+不修改代码
 ```
 
 ## 外部阻塞（不计入任务失败）

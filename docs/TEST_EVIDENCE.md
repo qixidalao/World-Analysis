@@ -3842,3 +3842,27 @@ downloads-1796329922715.json
 ✅ 路径提示完整
 ```
 
+## 1.141 1.10.125 ABI 库审计（2026-12-04）
+
+```text
+arm64  libs 10  abis ['arm64-v8a']  python libs 5
+x86_64 libs 10  abis ['x86_64']     python libs 5
+lean   libs 0   abis []             python libs 0
+```
+
+包含：
+
+```text
+libpython3.14.so
+libcrypto_python.so
+libpython3.so
+```
+
+结论：
+
+```text
+✅ arm64 包只含 arm64-v8a 原生库
+✅ x86_64 包只含 x86_64 原生库
+✅ lean 包没有 Python/原生库，符合预期
+```
+

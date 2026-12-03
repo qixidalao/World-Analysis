@@ -1771,3 +1771,29 @@ lean     1,002,104   sha256:b1c0c014...
 RELEASE PASS
 ```
 
+## 1.53 终端输出上限终止进程（2026-12-03）
+
+命令：
+
+```text
+data_terminal command="yes A" timeoutMs=5000
+```
+
+返回：
+
+```text
+code=143
+timedOut=false
+outputTruncated=true
+truncated=true
+out 长度=524288
+```
+
+结论：
+
+```text
+✅ 输出达到 512KB 上限后截断
+✅ 不再误标超时
+✅ 进程被终止（143），避免后台继续写管道
+```
+

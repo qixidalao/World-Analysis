@@ -4322,3 +4322,31 @@ lean   74377 pipAuto=True autoPipArmed=True
 ✅ 三包都带自动小窗脚本
 ```
 
+## 1.161 HLS 自动小窗（2026-12-04）
+
+1.10.128 打开 `real/test.m3u8`：
+
+```text
+paused=false
+time=2.15
+duration=20.02
+src=blob:...
+```
+
+按 Home：
+
+```text
+mLastReportedMultiWindowMode=true
+mLastReportedPictureInPictureMode=true
+```
+
+桌面小窗显示 HLS 视频画面。
+
+结论：
+
+```text
+✅ HLS 流可播放并解析 20 秒时长
+✅ HLS 播放中按 Home 自动进入小窗
+✅ 小窗内 HLS 画面继续
+```
+

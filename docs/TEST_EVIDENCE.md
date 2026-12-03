@@ -845,7 +845,7 @@ prerelease: false
 资产：
 
 ```text
-SourceVerse-1.10.87-arm64.apk   27,629,067 bytes   uploaded
+SourceVerse-1.10.87-arm64.apk   27,645,455 bytes   uploaded
 SourceVerse-1.10.87-x86_64.apk  27,841,981 bytes   uploaded
 SourceVerse-1.10.87-lean.apk       998,008 bytes   uploaded
 ```
@@ -860,7 +860,7 @@ SourceVerse-1.10.87-lean.apk       998,008 bytes   uploaded
 未完成：
 
 ```text
-cloud version.json 未确认更新
+cloud version.json 仍是 1.10.85 / 141
 ARM64 真机未安装
 ```
 

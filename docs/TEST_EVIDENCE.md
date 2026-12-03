@@ -5005,3 +5005,34 @@ utf8.html          UTF-8                     → 中文测试
 ⚠️ 站点 encoding 仍未透传到请求
 ```
 
+## 1.188 WebView 顶层导航隔离（2026-12-04）
+
+debug 包 + JS 注入：
+
+```text
+location.href='https://example.com/'
+```
+
+结果：
+
+```text
+topResumedActivity=com.android.chromium/...ChromeTabbedActivity
+截图：Chrome 打开 example.com
+源界 WebView 没有被导航到远程页
+```
+
+release 包 + `am start -e js`：
+
+```text
+logcat: 忽略调试 extra：当前不是 debug 构建
+截图：首页正常，没有被改成 HACKED
+```
+
+结论：
+
+```text
+✅ release 拒绝 intent JS 注入
+✅ 远程顶层导航交给外部浏览器
+⚠️ 该导航修复在 debug 包验证，尚未进 1.10.131 正式包
+```
+

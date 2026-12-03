@@ -69,6 +69,7 @@ APK 不打进 Git 工作树（`.gitignore` 排除 `*.apk`），文件在 **GitHu
 
 - [快速入门](docs/QUICKSTART.md)
 - [真机安装与云更新清单](docs/REAL_DEVICE.md)
+- [脚本模块与内置 fs/path](docs/SCRIPT_MODULES.md)
 - [零基础入门](docs/GETTING_STARTED.md)
 - [用户手册](docs/USER_GUIDE.md)
 - [示例索引](docs/EXAMPLES.md)

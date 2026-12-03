@@ -108,18 +108,18 @@ const Engine = {
       const codeFile = /\.(m?js|cjs)$/i.test(name);
       const exports = [];
       if (codeFile) {
-      src = src.replace(/^\s*import\s+([\s\S]*?)\s+from\s+['"]([^'"]+)['"];?\s*$/gm, (m, what, spec) => {
+      src = src.replace(/^\s*import\s+([\s\S]*?)\s+from\s+['"]([^'"]+)['"]\s*;?/gm, (m, what, spec) => {
         what = what.trim();
         if (what.startsWith('*')) return 'const ' + what.split(/\s+as\s+/)[1] + ' = __req(\'' + spec + '\');';
         if (what.startsWith('{')) return 'const ' + what + ' = __req(\'' + spec + '\');';
         return 'const ' + what + ' = __req(\'' + spec + '\').default;';
       });
-      src = src.replace(/^\s*import\s+['"]([^'"]+)['"];?\s*$/gm, (m, spec) => '__req(\'' + spec + '\');');
+      src = src.replace(/^\s*import\s+['"]([^'"]+)['"]\s*;?/gm, (m, spec) => '__req(\'' + spec + '\');');
       src = src.replace(/\bimport\s*\(/g, 'Promise.resolve(__req(');
       src = src.replace(/\brequire\s*\(/g, '__req(');
       src = src.replace(/\bmodule\.exports\s*=/g, '__exports.default =');
       src = src.replace(/\bexports\./g, '__exports.');
-      src = src.replace(/^\s*export\s+default\s+/gm, '__exports.default = ');
+      src = src.replace(/(^|;)\s*export\s+default\s+/gm, '$1__exports.default = ');
       src = src.replace(/^\s*export\s+(async\s+)?function\s+([A-Za-z_$][\w$]*)/gm, (m, a, n) => { exports.push(n); return (a || '') + 'function ' + n; });
       src = src.replace(/^\s*export\s+(const|let|var)\s+([A-Za-z_$][\w$]*)/gm, (m, k, n) => { exports.push(n); return k + ' ' + n; });
       src = src.replace(/^\s*export\s*\{([^}]+)\}\s*;?\s*$/gm, (m, list) => {

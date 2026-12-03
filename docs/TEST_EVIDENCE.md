@@ -4597,3 +4597,45 @@ import 必须独占一行；把 import 和 export 写在同一行的极简脚本
 会报 Cannot use import statement outside a module
 ```
 
+## 1.170 同行 import/export 修复（2026-12-04）
+
+修复前：
+
+```text
+import {title} from './sub/util.js'; export default {...}
+→ Cannot use import statement outside a module
+→ 修 import 后仍 Unexpected token 'export'
+```
+
+修复：
+
+```text
+import 正则不再要求独占整行
+export default 允许出现在 ; 之后
+```
+
+1.10.129 实测：
+
+```text
+✓ 抓取 761B · 解析 0ms · 总 19ms
+{ "type": "home", "title": "multi-oneline-ok" }
+```
+
+结论：
+
+```text
+✅ 同一行 import + export default 可编译
+✅ 子模块导出值正确
+✅ 多文件测试运行通过
+```
+
+## 1.171 GitHub Release 1.10.129
+
+```text
+tag: v1.10.129
+arm64   sha256:f85cde2a...
+x86_64  sha256:f4ec5daf...
+lean    sha256:3886975e...
+RELEASE PASS
+```
+

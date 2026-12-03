@@ -8,28 +8,28 @@
 
 ## 刚完成
 
-**P5-001 localStorage/DB schema 与迁移** — DONE
+**P5-002 状态一致性与恢复** — DONE
 
 ```text
-修复备份恢复未 sanitize、downloads 元素未校验
-新增 scripts/test-db-schema.js，8 个用例 PASS
-降级/多写事务列入 P5-002
+删除站点清理 progress/intro/last/default
+DB 回归扩到 11 个用例 PASS
+fav/hist 保留、无事务为已知边界
 ```
 
-任务卡：[P5-001-db-schema.md](audit/P5-001-db-schema.md)  
+任务卡：[P5-002-state-consistency.md](audit/P5-002-state-consistency.md)  
 评分：98/100 = 9.8/10
 
 ## 下一任务
 
-**P5-002 状态一致性与恢复** — QUEUED
+**P6-001 JS Bridge 方法契约盘点** — QUEUED
 
 预期：
 
 ```text
-多 key 状态（cfg/sites/progress/hist/downloads）是否互相一致
-异常退出后的恢复
-schema 降级/多写覆盖
-不先改代码，先列不一致场景
+按域分组 106 个桥方法
+参数/返回值契约
+错误码与空值行为
+不修改代码
 ```
 
 ## 外部阻塞（不计入任务失败）

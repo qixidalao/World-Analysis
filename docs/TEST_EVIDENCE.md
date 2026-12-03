@@ -2924,3 +2924,30 @@ HTTP 200 application/json
 ❌ App 内“检查更新”点击后的最终提示未稳定复现，未标通过
 ```
 
+## 1.101 检查更新端到端（2026-12-04）
+
+点击“检查更新”后：
+
+```text
+cloud {"versionName":"1.10.85","versionCode":141,...}
+cloud 版本低于当前 → 继续查 GitHub
+GitHub latest 返回 release 468121975
+```
+
+界面结果：
+
+```text
+已是最新 1.10.110（GitHub）
+```
+
+结论：
+
+```text
+✅ cloud 请求成功
+✅ cloud 过旧时自动回退 GitHub
+✅ GitHub 最新版本比较正确
+✅ 最终提示可见
+```
+
+之前未复现的原因是 Toast 只有 1.6 秒，截图间隔太长。
+

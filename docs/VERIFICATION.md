@@ -1,6 +1,6 @@
 # 验证矩阵
 
-当前正式版：**1.10.130 / 186**。  
+当前正式版：**1.10.131 / 187**。  
 测试证据总表：[TEST_EVIDENCE.md](TEST_EVIDENCE.md)。
 
 ## 已通过（有实际测试）
@@ -25,6 +25,7 @@
 | MCP data_status / sites / controls / page | 1.10.125 | 1.145–1.146 |
 | MCP ui_back / ui_click / ui_screenshot | 1.10.125 | 1.147 |
 | MCP data_files 写读删（完全权限） | 1.10.125 | 1.149 |
+| MCP data_files 路径边界（拒绝 ../、绝对路径、符号链接） | 1.10.131 | 1.182 |
 | MCP data_script / data_terminal | 1.10.125 | 1.150 |
 | MCP data_player 打开 HLS | 1.10.125 | 1.151 |
 | GitHub Pages 更新通道 | 1.10.130 | 1.172–1.176 |

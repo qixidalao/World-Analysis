@@ -4908,3 +4908,21 @@ lean    sha256:d69a9b8c...
 RELEASE PASS
 ```
 
+## 1.184 Pages 已发布 1.10.131（2026-12-04）
+
+```text
+pages  : 1.10.131 / 187  url=.../v1.10.131/SourceVerse-1.10.131-arm64.apk
+cloud  : 1.10.85 / 141  url=-
+github : v1.10.131 / 3  assets=3
+asset  : HTTP 200 .../SourceVerse-1.10.131-arm64.apk
+RESULT : PASS
+```
+
+结论：
+
+```text
+✅ Pages 已同步 1.10.131
+✅ 云端仍是 1.10.85，但更新链可用
+✅ arm64 下载地址 200
+```
+

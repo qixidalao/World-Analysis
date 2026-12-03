@@ -3159,3 +3159,53 @@ score / lines / best 显示 0
 ✅ 核心交互不依赖 CPython
 ```
 
+## 1.110 HTML 资源不被模块转换（2026-12-04）
+
+问题：
+
+```text
+compileBundle 对所有文件做 import/export/require 转换
+els.html 里如果有这些词也会被改写
+fs.readFileSync('./els.html') 读到的就不是原文
+```
+
+修复：
+
+```text
+只对 .js/.mjs/.cjs 做模块转换
+HTML/CSS/其他资源保持原样
+```
+
+App 内自检：
+
+```text
+HTML_RAW true 77
+```
+
+测试 HTML：
+
+```html
+<script>export default 1; import x from "y"; const a = require("z");</script>
+```
+
+读取结果与原文完全一致。
+
+## 1.111 GitHub Release 1.10.114
+
+```text
+tag: v1.10.114
+arm64   sha256:f25f4b8f...
+x86_64  sha256:ab81e56e...
+lean    sha256:d3cb0d0b...
+RELEASE PASS
+```
+
+包含：
+
+```text
+HTML 资源保持原样
+只转换 JS 文件
+脚本 fs/path 内置
+HLS 主列表故障回退
+```
+

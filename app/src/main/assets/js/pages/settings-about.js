@@ -107,13 +107,44 @@
     body.insertBefore(upd, foot);
     if (upd) upd.onclick = function () {
       UI.toast('正在检查更新…');
+      function showGithub(o2) {
+        var tag = String(o2.tag_name || '').replace(/^v/, '');
+        var curName = String((App.info && (App.info.versionName || App.info.version)) || VERSION || '').replace(/^v/, '');
+        if (!tag) { UI.toast('GitHub 发布信息为空'); return; }
+        if (curName && cmpVersion(tag, curName) <= 0) { UI.toast('已是最新 ' + curName + '（GitHub）'); return; }
+        var a = pickReleaseAsset(o2.assets || []);
+        var dl = a ? (a.browser_download_url || '') : '';
+        if (!a) { UI.toast('GitHub 发布没有适配当前 ABI/运行时的 APK'); return; }
+        UI.sheet('<div class="sheet-hd">发现新版本（GitHub）</div><div class="st-note">' +
+          esc(tag || '') + (dl ? '<br>' + esc(a.name) : '') + '</div>' +
+          '<div class="btn-row">' + (dl ? '<button class="btn" data-upd-install>下载并安装</button>' : '') +
+          '<button class="btn ghost" data-copy-gh>复制下载地址</button></div>', {});
+        var sheet = document.querySelector('.sheet') || document;
+        var ins2 = $('[data-upd-install]', sheet);
+        if (ins2) ins2.onclick = function () {
+          if (!dl || !window.Native || !Native.updateApk) { UI.toast('当前安装包不支持应用内安装'); return; }
+          UI.toast('开始下载更新包…');
+          try { Native.updateApk(dl); } catch (e2) { UI.toast('下载失败：' + (e2.message || e2)); }
+        };
+        var cp2 = $('[data-copy-gh]', sheet);
+        if (cp2) cp2.onclick = function () {
+          copyText(dl || 'https://github.com/qixidalao/World-Analysis/releases/latest', '已复制下载地址');
+        };
+      }
+      function checkGithub() {
+        var GH = 'https://api.github.com/repos/qixidalao/World-Analysis/releases/latest';
+        return Promise.resolve(Net.request('GET', GH)).then(function (r2) {
+          var t2 = (r2 && (r2.txt || r2.text)) || '';
+          showGithub(JSON.parse(t2));
+        });
+      }
       Promise.resolve(Net.request('GET', 'https://cloud.lenv.top/pub/jiexi/version.json')).then(function (r) {
         var txt = (r && (r.txt || r.text)) || '';
         if (!txt) throw new Error('空响应');
         var o = JSON.parse(txt);
         var cur = Number((App.info && App.info.versionCode) || 0);
         var nxt = Number(o.versionCode || 0);
-        if (!nxt || nxt <= cur) { UI.toast('已是最新 ' + VERSION); return; }
+        if (!nxt || nxt <= cur) return checkGithub();
         UI.sheet('<div class="sh-h">发现新版本</div><div class="st-note">' +
           esc(o.versionName || nxt) + '（#' + nxt + '）<br>' + esc(o.notes || '') + '</div>' +
           '<div class="btn-row">' + (o.url ? '<button class="btn" data-upd-install>下载并安装</button>' : '') + '<button class="btn ghost" data-copy-upd>复制地址</button></div>', {});
@@ -126,35 +157,8 @@
           UI.toast('开始下载更新包…');
           try { Native.updateApk(o.url); } catch (e) { UI.toast('下载失败：' + (e.message || e)); }
         };
-      }).catch(function (e) {
-        // 主通道（cloud.lenv.top）不可用时，回退 GitHub Releases API
-        var GH = 'https://api.github.com/repos/qixidalao/World-Analysis/releases/latest';
-        Promise.resolve(Net.request('GET', GH)).then(function (r2) {
-          var t2 = (r2 && (r2.txt || r2.text)) || '';
-          var o2 = JSON.parse(t2);
-          var tag = String(o2.tag_name || '').replace(/^v/, '');
-          var curName = String((App.info && (App.info.versionName || App.info.version)) || VERSION || '').replace(/^v/, '');
-          if (!tag) { UI.toast('GitHub 发布信息为空'); return; }
-          if (curName && cmpVersion(tag, curName) <= 0) { UI.toast('已是最新 ' + curName + '（GitHub）'); return; }
-          var a = pickReleaseAsset(o2.assets || []);
-          var dl = a ? (a.browser_download_url || '') : '';
-          if (!a) { UI.toast('GitHub 发布没有适配当前 ABI/运行时的 APK'); return; }
-          UI.sheet('<div class="sheet-hd">发现新版本（GitHub）</div><div class="st-note">' +
-            esc(tag || '') + (dl ? '<br>' + esc(a.name) : '') + '</div>' +
-            '<div class="btn-row">' + (dl ? '<button class="btn" data-upd-install>下载并安装</button>' : '') +
-            '<button class="btn ghost" data-copy-gh>复制下载地址</button></div>', {});
-          var sheet = document.querySelector('.sheet') || document;
-          var ins2 = $('[data-upd-install]', sheet);
-          if (ins2) ins2.onclick = function () {
-            if (!dl || !window.Native || !Native.updateApk) { UI.toast('当前安装包不支持应用内安装'); return; }
-            UI.toast('开始下载更新包…');
-            try { Native.updateApk(dl); } catch (e2) { UI.toast('下载失败：' + (e2.message || e2)); }
-          };
-          var cp2 = $('[data-copy-gh]', sheet);
-          if (cp2) cp2.onclick = function () {
-            copyText(dl || 'https://github.com/qixidalao/World-Analysis/releases/latest', '已复制下载地址');
-          };
-        }).catch(function () { UI.toast('检查失败：发布通道与 GitHub 均不可用'); });
+      }).catch(function () {
+        checkGithub().catch(function () { UI.toast('检查失败：发布通道与 GitHub 均不可用'); });
       });
     };
 

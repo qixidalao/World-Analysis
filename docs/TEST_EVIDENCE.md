@@ -4926,3 +4926,29 @@ RESULT : PASS
 ✅ arm64 下载地址 200
 ```
 
+## 1.185 1.10.131 三包审计（2026-12-04）
+
+aapt：
+
+```text
+arm64  versionCode=187 versionName=1.10.131
+x86_64 versionCode=187 versionName=1.10.131
+lean   versionCode=187 versionName=1.10.131
+```
+
+SHA256SUMS：
+
+```text
+9ED8D230... arm64
+D69A9B8C... lean
+9FA63B3B... x86_64
+```
+
+结论：
+
+```text
+✅ 三包版本一致
+✅ 交付目录哈希与发布文档一致
+✅ Pages 已同步 1.10.131
+```
+

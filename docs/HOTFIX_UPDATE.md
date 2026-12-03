@@ -52,13 +52,13 @@ RSA-SHA256。
 https://cloud.lenv.top/pub/jiexi/version.json
 ```
 
-当前示例（1.10.102，版本号必须与实际包一致）：
+当前示例（1.10.103，版本号必须与实际包一致）：
 
 ```json
 {
-  "versionName": "1.10.102",
+  "versionName": "1.10.103",
   "versionCode": 142,
-  "url": "https://cloud.lenv.top/pub/jiexi/SourceVerse-1.10.102-arm64.apk",
+  "url": "https://cloud.lenv.top/pub/jiexi/SourceVerse-1.10.103-arm64.apk",
   "notes": "..."
 }
 ```

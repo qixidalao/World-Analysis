@@ -10,7 +10,7 @@
   'use strict';
 
   var PROTOCOL = '2024-11-05';
-  var SERVER = { name: '源界 MCP', version: (window.App && App.info && App.info.version) || '1.10.105' };
+  var SERVER = { name: '源界 MCP', version: (window.App && App.info && App.info.version) || '1.10.106' };
 
   function clip(s, n) {
     s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim();

@@ -18,7 +18,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P1-002 | 源码扫描 | 页面与路由清单 | **DONE** |
 | P1-003 | 源码扫描 | 原生类与 JS Bridge 清单 | **DONE** |
 | P1-004 | 源码扫描 | 构建/发布脚本清单 | **DONE** |
-| P2-001 | 架构 | Java ↔ JS ↔ WebView 依赖图 | QUEUED |
+| P2-001 | 架构 | Java ↔ JS ↔ WebView 依赖图 | **DONE** |
 | P2-002 | 架构 | 生命周期与资源所有权 | QUEUED |
 | P2-003 | 架构 | 大类别拆分评估（只评估） | QUEUED |
 | P3-001 | 功能 | 文档功能矩阵 vs 实际实现 | QUEUED |
@@ -31,6 +31,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P6-001 | 接口 | JS Bridge 方法契约盘点 | QUEUED |
 | P6-002 | 接口 | WebView 生命周期/PiP/全屏 | QUEUED |
 | P6-003 | 接口 | Bridge 死方法与调用链审计 | QUEUED |
+| P6-004 | 接口 | 全局 JS 回调与销毁后回调审计 | QUEUED |
 | P7-001 | 引擎 | JS 沙箱与作用域 | QUEUED |
 | P7-002 | 引擎 | Python 运行时生命周期 | QUEUED |
 | P8-001 | 编辑器 | 单文件编辑/保存/运行 | QUEUED |
@@ -41,6 +42,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P10-003 | 安全 | Downloads/隐私/敏感数据 | QUEUED |
 | P11-001 | 性能 | 启动与页面渲染预算 | QUEUED |
 | P11-002 | 性能 | HLS 内存/IO/并发 | QUEUED |
+| P11-003 | 性能 | HLS 下载取消与退出清理 | QUEUED |
 | P12-001 | UI | 360×640dp/横屏/小窗布局 | QUEUED |
 | P12-002 | UI | 导航/返回/无障碍 | QUEUED |
 | P13-001 | 测试 | 自动化回归脚本 | QUEUED |

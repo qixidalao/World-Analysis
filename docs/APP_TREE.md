@@ -82,6 +82,7 @@ editor-test（可选，自测页；默认不加载）
 ```text
 terminal
 files（file-explorer）
+downloads（下载记录）
 modules
 module
 site-console

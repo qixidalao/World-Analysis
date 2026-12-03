@@ -31,7 +31,7 @@ HELPERS = {
 
 REQUIRED_APP_TREE = {
     "settings.editor", "settings.dev", "settings.logs",
-    "tryit", "packdocs", "player", "terminal", "files",
+    "tryit", "packdocs", "player", "terminal", "files", "downloads",
 }
 
 

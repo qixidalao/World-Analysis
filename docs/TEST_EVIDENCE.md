@@ -2969,3 +2969,22 @@ GitHub latest 返回 release 468121975
 ✅ 失败/无适配包提示同样延长
 ```
 
+## 1.103 GitHub Release 1.10.111
+
+```text
+tag: v1.10.111
+arm64   27,645,455   sha256:b0733a04...
+x86_64  27,858,365   sha256:7cfdbb5a...
+lean     1,002,104   sha256:360a2a58...
+RELEASE PASS
+```
+
+包含：
+
+```text
+检查更新结果提示 3.2 秒
+cloud 过旧回退 GitHub 并提示“已是最新”
+fMP4 哈希修复
+加密 fMP4 断点续传
+```
+

@@ -649,6 +649,7 @@
     let land = false;
     let portraitFull = false;
     let pipActive = false;
+    let hlsRecId = '';
     let barsTimer = 0;
     function nativeOrient(mode) {
       try {
@@ -1447,7 +1448,7 @@
         const r = JSON.parse(raw || '{}');
         if (r.progress) {
           try {
-            DB.updateDownload('hls-' + String(state.title || 'video'), {
+            DB.updateDownload(hlsRecId || ('hls-' + String(state.title || 'video')), {
               status: 'downloading', done: r.done || 0, total: r.total || 0, bytes: r.bytes || 0
             });
           } catch (e) { }
@@ -1459,7 +1460,7 @@
         }
         if (!r.ok) {
           try {
-            DB.updateDownload('hls-' + String(state.title || 'video'), {
+            DB.updateDownload(hlsRecId || ('hls-' + String(state.title || 'video')), {
               status: 'failed', error: r.error || '未知错误', at: Date.now()
             });
           } catch (e) { }
@@ -1469,7 +1470,7 @@
         }
         try {
           DB.addDownload({
-            id: 'hls-' + String(state.title || 'video'),
+            id: hlsRecId || ('hls-' + String(state.title || 'video')),
             name: r.name || 'video.ts', path: r.path || '', uri: r.uri || '',
             bytes: r.bytes || 0, kind: 'hls', status: 'complete',
             done: r.segments || 0, total: r.segments || 0, at: Date.now()
@@ -1518,8 +1519,9 @@
           const r = JSON.parse(Native.downloadHls(src, name, headers, 'hlsDl') || '{}');
           if (!r.ok) { UI.toast('HLS 下载失败：' + (r.error || '未知错误')); return; }
           try {
+            hlsRecId = 'hls-' + name + '-' + Date.now();
             DB.addDownload({
-              id: 'hls-' + String(state.title || 'video'), name: name, path: '', bytes: 0,
+              id: hlsRecId, name: name, path: '', bytes: 0,
               kind: 'hls', status: 'downloading', done: 0, total: 0, at: Date.now()
             });
           } catch (e) { }
@@ -1701,6 +1703,7 @@
       if (window.__playerExitFullscreen === exitFull) window.__playerExitFullscreen = null;
       if (window.__pipChanged) window.__pipChanged = null;
       window.__pipAction = null;
+      hlsRecId = '';
       window.__pipActive = false;
       document.body.classList.remove('pl-pip');
       if (window.__rouPlayerCleanup === cleanup) window.__rouPlayerCleanup = null;

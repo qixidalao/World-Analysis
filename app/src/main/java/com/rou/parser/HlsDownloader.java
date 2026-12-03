@@ -9,6 +9,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.net.URI;
+import java.security.MessageDigest;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -58,6 +59,7 @@ public final class HlsDownloader {
                 String mapUrl = null;
                 int count = 0;
                 long total = 0;
+                MessageDigest md = MessageDigest.getInstance("SHA-256");
                 String[] lines = playlist.split("\\r?\\n");
                 for (int i = 0; i < lines.length; i++) {
                     String line = lines[i].trim();
@@ -88,6 +90,7 @@ public final class HlsDownloader {
                     byte[] bytes = fetchBytes(segUrl, headersJson, MAX_SEGMENT);
                     if (key != null) bytes = decrypt(bytes, key, iv != null ? iv : ivFor(seq));
                     fos.write(bytes);
+                    md.update(bytes);
                     total += bytes.length;
                     seq++;
                     count++;
@@ -100,6 +103,9 @@ public final class HlsDownloader {
                 out.put("path", outFile.getAbsolutePath());
                 out.put("bytes", total);
                 out.put("segments", count);
+                StringBuilder hex = new StringBuilder();
+                for (byte b : md.digest()) hex.append(String.format("%02x", b));
+                out.put("sha256", hex.toString());
                 out.put("name", outFile.getName());
             } catch (Throwable e) {
                 try { out.put("ok", false); out.put("error", String.valueOf(e.getMessage())); } catch (Throwable ignored) { }

@@ -746,3 +746,54 @@ RikkaHub 未接模型，未做真实客户端 tool call
 测试 token 为临时 test-token
 ```
 
+## 1.13 GET /mcp SSE（2026-12-03）
+
+原来：
+
+```text
+GET /mcp → 405 POST required
+```
+
+现在：
+
+```http
+GET /mcp
+Authorization: Bearer test-token
+Accept: text/event-stream
+```
+
+返回：
+
+```http
+HTTP/1.1 200 OK
+Content-Type: text/event-stream; charset=utf-8
+Cache-Control: no-cache
+Connection: close
+
+: keepalive 1
+
+: keepalive 2
+...
+```
+
+同时 POST initialize 仍正常：
+
+```json
+{"serverInfo":{"name":"源界 MCP","version":"1.10.86"},"protocolVersion":"2024-11-05"}
+```
+
+结论：
+
+```text
+✅ GET /mcp 不再 405
+✅ 返回 SSE 心跳
+✅ POST 协议未受影响
+```
+
+说明：
+
+```text
+GET 只做可选 SSE 心跳，不发送服务端业务消息；
+未接 RikkaHub 真实客户端。
+```
+

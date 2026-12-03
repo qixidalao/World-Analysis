@@ -1364,3 +1364,25 @@ direct_collision-1.mp4      788,493 bytes
 内置回退同名使用 (1) 命名。
 ```
 
+## 1.33 DownloadManager 状态查询（2026-12-03）
+
+直链下载后调用：
+
+```text
+Native.downloadStatus(id)
+```
+
+返回：
+
+```json
+{"ok":true,"status":"complete","code":8,"bytes":788493,"total":788493,"reason":0}
+```
+
+结论：
+
+```text
+✅ 能查询 DownloadManager 任务 ID
+✅ 能读完成状态与字节数
+✅ 下载记录页可据此刷新直链记录
+```
+

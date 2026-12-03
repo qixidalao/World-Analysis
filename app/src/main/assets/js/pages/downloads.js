@@ -76,9 +76,23 @@
     };
   }
 
-  function page(root) {
+  function page(root, params, st) {
+    let timer = 0;
+    function hasActive() {
+      return DB.downloads().some(function (r) {
+        return r && (r.status === 'downloading' || r.status === 'started' || r.status === 'paused');
+      });
+    }
+    function stop() { if (timer) { clearInterval(timer); timer = 0; } }
+    function tick() {
+      if (!root || !root.isConnected) { stop(); return; }
+      try { render(root); } catch (e) { stop(); return; }
+      if (!hasActive()) stop();
+    }
     try { render(root); }
-    catch (e) { UI.state(root, 'error', { msg: e.message, retry: function () { App.go('downloads'); } }); }
+    catch (e) { UI.state(root, 'error', { msg: e.message, retry: function () { App.go('downloads'); } }); return; }
+    if (hasActive()) timer = setInterval(tick, 2000);
+    if (st) st.cleanup = stop;
   }
   App.pages['downloads'] = page;
   if (window.Kernel) Kernel.registerPage('downloads', page);

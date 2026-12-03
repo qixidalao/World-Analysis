@@ -183,6 +183,7 @@ const RULE_FORM = [
           };
           $('[data-t="entry"]', pb).onclick = function () {
             if (!files[treeSel]) { UI.toast('请先选择文件'); return }
+            if (!/\bparse\s*[:(]/.test(String(files[treeSel] || ''))) { UI.toast('入口文件必须有 parse(url, html)'); return }
             entry = treeSel; treeSel = ''; UI.closeSheet(); renderStrip(); setDirty(true); save(true); UI.toast('已设为入口');
           };
           $('[data-t="rename"]', pb).onclick = function () {

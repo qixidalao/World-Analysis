@@ -4850,3 +4850,29 @@ def parse(url, html):
 ⚠️ 仍是 x86 模拟器的 ARM 翻译环境，不是 ARM64 真机
 ```
 
+## 1.181 ARM64 HLS 原生下载（2026-12-04）
+
+arm64 debug 包在 MuMu x86 翻译环境调用：
+
+```text
+Native.downloadHls(test.m3u8, arm64_hls_test3, ...)
+```
+
+设备公共 Downloads：
+
+```text
+/sdcard/Download/SourceVerse/arm64_hls_test.ts    28 bytes
+/sdcard/Download/SourceVerse/arm64_hls_test2.ts   28 bytes
+/sdcard/Download/SourceVerse/arm64_hls_test3.ts   28 bytes
+```
+
+结论：
+
+```text
+✅ arm64 APK 的 HLS 原生下载链路可运行
+✅ 分片合并并写入公共 Downloads
+✅ 三次调用都生成了文件
+⚠️ JS 回调名字映射没对，界面没显示结果；以设备文件为准
+⚠️ 仍是翻译环境，不是 ARM64 真机
+```
+

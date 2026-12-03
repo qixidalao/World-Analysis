@@ -43,7 +43,7 @@
 
 | 项 | 原因 |
 |---|---|
-| ARM64 真机安装/启动 | 没有 ARM64 设备；arm64 包在 MuMu x86 翻译环境可安装/启动，Python parse 实际执行成功；真机仍未验证 |
+| ARM64 真机安装/启动 | 没有 ARM64 设备；arm64 包在 MuMu x86 翻译环境可安装/启动、Python parse 执行、HLS 下载写公共 Downloads；真机仍未验证 |
 | 三键导航真机视觉 | 同上 |
 | 云主机 `version.json` 写入 | 无 SSH 凭据，22 端口超时 |
 

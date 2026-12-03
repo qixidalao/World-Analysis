@@ -1458,6 +1458,11 @@
           return;
         }
         if (!r.ok) {
+          try {
+            DB.updateDownload('hls-' + String(state.title || 'video'), {
+              status: 'failed', error: r.error || '未知错误', at: Date.now()
+            });
+          } catch (e) { }
           if (dlProg) dlProg.classList.remove('on');
           UI.toast('HLS 下载失败：' + (r.error || '未知错误'));
           return;

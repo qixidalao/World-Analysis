@@ -8,28 +8,28 @@
 
 ## 刚完成
 
-**P4-001 解析引擎/模块打包算法** — DONE
+**P4-002 下载/HLS 断点与合并算法** — DONE
 
 ```text
-修复 6 个模块转换缺陷：alias/export alias/dynamic import/CJS/同行 export
-10 个 Node 回归用例通过
-新增 scripts/test-engine-bundle.js
+HLS 主链：主列表选择、3 线程预取、AES-128、MAP、断点、公共 Downloads
+发现 5 个可靠性缺陷：parts 命名/BYTERANGE/取消/并发/签名
+新增 P11-005/P11-006
 ```
 
-任务卡：[P4-001-engine-bundle.md](audit/P4-001-engine-bundle.md)  
-评分：100/100 = 10/10
+任务卡：[P4-002-hls-algorithm.md](audit/P4-002-hls-algorithm.md)  
+评分：93/100 = 9.3/10
 
 ## 下一任务
 
-**P4-002 下载/HLS 断点与合并算法** — QUEUED
+**P4-003 编码转换（GBK/非 UTF-8）** — QUEUED
 
 预期：
 
 ```text
-HLS 分片解析/重试/断点/合并/AES
-parts 缓存与原子落盘
-失败路径与取消
-不修改代码前先出算法审计
+请求响应编码识别（header/meta/BOM）
+GBK/GB18030 解码入口
+无法解码时的降级与提示
+不修改代码前先出方案
 ```
 
 ## 外部阻塞（不计入任务失败）

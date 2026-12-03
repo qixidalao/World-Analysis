@@ -25,7 +25,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P3-002 | 功能 | 缺失/半成品功能清单 | **DONE** |
 | P3-003 | 功能 | 结构审计 registered 口径（生产 33 + 可选 1） | **DONE** |
 | P4-001 | 逻辑 | 解析引擎/模块打包算法 | **DONE** |
-| P4-002 | 逻辑 | 下载/HLS 断点与合并算法 | QUEUED |
+| P4-002 | 逻辑 | 下载/HLS 断点与合并算法 | **DONE** |
 | P4-003 | 逻辑 | 编码转换（GBK/非 UTF-8） | QUEUED |
 | P5-001 | 数据 | localStorage/DB schema 与迁移 | QUEUED |
 | P5-002 | 数据 | 状态一致性与恢复 | QUEUED |
@@ -45,6 +45,8 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P11-002 | 性能 | HLS 内存/IO/并发 | QUEUED |
 | P11-003 | 性能 | HLS 下载取消与退出清理 | QUEUED |
 | P11-004 | 性能 | 封面/分片缓存落盘与统计 | QUEUED |
+| P11-005 | 性能 | HLS parts 命名空间/流签名 | QUEUED |
+| P11-006 | 性能 | HLS BYTERANGE 明确拒绝或支持 | QUEUED |
 | P12-001 | UI | 360×640dp/横屏/小窗布局 | QUEUED |
 | P12-002 | UI | 导航/返回/无障碍 | QUEUED |
 | P12-003 | UI | 书籍自绘分页 | QUEUED |

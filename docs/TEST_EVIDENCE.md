@@ -3886,3 +3886,37 @@ E3AA0A35... lean
 ✅ 下载页写的哈希就是实际资产哈希
 ```
 
+## 1.143 release 拒绝 intent 注入（2026-12-04）
+
+对 1.10.125 release 启动：
+
+```text
+am start -n com.rou.parser/.MainActivity -e js "document.title='PWNED'"
+```
+
+日志：
+
+```text
+忽略调试 extra：当前不是 debug 构建（release 拒绝 intent 注入）
+```
+
+同次任务栈信息：
+
+```text
+pictureInPictureParams=PictureInPictureParams(
+  aspectRatio=91/50,
+  hasSetActions=true,
+  hasSetCloseAction=false,
+  isAutoPipEnabled=false
+)
+```
+
+结论：
+
+```text
+✅ release 不接受 js/route/intent 注入
+✅ PiP 参数确认：没有自定义关闭动作、没有自动进入 PiP
+```
+
+这解释了 PiP 关闭按钮/系统菜单无法稳定测试的原因，不标为功能通过。
+

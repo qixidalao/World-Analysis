@@ -19,7 +19,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P1-003 | 源码扫描 | 原生类与 JS Bridge 清单 | **DONE** |
 | P1-004 | 源码扫描 | 构建/发布脚本清单 | **DONE** |
 | P2-001 | 架构 | Java ↔ JS ↔ WebView 依赖图 | **DONE** |
-| P2-002 | 架构 | 生命周期与资源所有权 | QUEUED |
+| P2-002 | 架构 | 生命周期与资源所有权 | **DONE** |
 | P2-003 | 架构 | 大类别拆分评估（只评估） | QUEUED |
 | P3-001 | 功能 | 文档功能矩阵 vs 实际实现 | QUEUED |
 | P3-002 | 功能 | 缺失/半成品功能清单 | QUEUED |

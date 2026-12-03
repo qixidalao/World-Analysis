@@ -1,3 +1,40 @@
+## 200 轮阶段对账（2026-12-04）
+
+```text
+当前版本：1.10.128 / 184
+Release：v1.10.128，3 个资产，RELEASE PASS
+测试证据：1.1 → 1.161
+```
+
+本阶段新增：
+
+```text
+小窗“关闭小窗”动作（1.10.126）
+播放中按 Home 自动进小窗（1.10.128，MP4 + HLS）
+暂停状态不进小窗（1.10.128）
+```
+
+已实测：
+
+```text
+HLS 公共 Downloads（1.10.123）
+MCP data_status/data_sites/ui_controls/data_page
+MCP ui_back/ui_click/ui_screenshot
+MCP data_files 写读删（完全权限）
+MCP data_script/data_terminal
+MCP data_player 打开 HLS
+手动/自动 PiP + 关闭按钮
+```
+
+仍未完成：
+
+```text
+cloud version.json 实际上传（无凭据）
+ARM64 真机启动
+系统三键导航真机视觉
+多文件“测试运行”按钮
+```
+
 ## 180 轮阶段对账（2026-12-04）
 
 ```text

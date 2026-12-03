@@ -1555,3 +1555,22 @@ GET /mcp → 200 text/event-stream
 ✅ GET SSE 200
 ```
 
+## 1.41 MCP 读工具与写操作（2026-12-03）
+
+```text
+tools/call data_sites → 4 个站点
+tools/call ui_screenshot → 返回 image/png base64
+tools/call ui_controls → 2 个控件及坐标
+tools/call ui_tab browse → ok=true，tab=browse
+tools/call ui_state → 路由/栈/滚动与 tab 状态
+```
+
+结论：
+
+```text
+✅ MCP 数据读工具正常
+✅ MCP 能返回真实 PNG 截图
+✅ MCP 能执行 UI 切换写入
+✅ ui_state 能读回切换后的状态
+```
+

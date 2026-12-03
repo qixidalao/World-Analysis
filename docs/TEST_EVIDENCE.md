@@ -1739,3 +1739,25 @@ data_terminal echo hi; exit 7
 ✅ 返回真实退出码
 ```
 
+## 1.51 终端超时与输出截断区分（2026-12-03）
+
+之前超时和输出过长都只返回 `truncated=true`，无法区分。
+
+修复后：
+
+```text
+sleep 3; echo done, timeoutMs=500
+→ code=-1, timedOut=true, outputTruncated=false
+
+echo ok, timeoutMs=2000
+→ code=0, timedOut=false, outputTruncated=false
+```
+
+结论：
+
+```text
+✅ 超时单独标记 timedOut
+✅ 输出截断单独标记 outputTruncated
+✅ 正常命令两者都是 false
+```
+

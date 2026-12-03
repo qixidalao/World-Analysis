@@ -1192,25 +1192,29 @@ public class JsBridge {
             int n;
             java.io.InputStream in = p.getInputStream();
             long end = System.currentTimeMillis() + Math.max(1000, Math.min(60000, timeoutMs <= 0 ? 15000 : timeoutMs));
-            boolean truncated = false;
+            boolean timedOut = false;
+            boolean outputTruncated = false;
             while (true) {
-                if (System.currentTimeMillis() > end) { p.destroyForcibly(); truncated = true; break; }
+                if (System.currentTimeMillis() > end) { p.destroyForcibly(); timedOut = true; break; }
                 if (in.available() > 0) {
                     n = in.read(chunk);
                     if (n > 0) {
-                        if (buf.size() + n > 512 * 1024) { truncated = true; break; }
+                        if (buf.size() + n > 512 * 1024) { outputTruncated = true; break; }
                         buf.write(chunk, 0, n);
                     }
                 } else {
                     try { if (p.waitFor(30, java.util.concurrent.TimeUnit.MILLISECONDS)) break; } catch (Throwable ignored) { }
                 }
             }
+            boolean truncated = timedOut || outputTruncated;
             if (!truncated) { try { p.waitFor(2, java.util.concurrent.TimeUnit.SECONDS); } catch (Throwable ignored) { } }
             String text = new String(buf.toByteArray(), StandardCharsets.UTF_8);
             out.put("ok", true);
             out.put("code", p.isAlive() ? -1 : p.exitValue());
             out.put("out", text);
             out.put("truncated", truncated);
+            out.put("timedOut", timedOut);
+            out.put("outputTruncated", outputTruncated);
             out.put("cwd", dir.getAbsolutePath());
             return out.toString();
         } catch (Throwable e) {

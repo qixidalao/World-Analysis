@@ -19,7 +19,7 @@
 | 1 | 后台/锁屏播放 | 缺失 | `media.js:495` “暂不支持”；`settings-play.js:73/90` 只记录 | 切后台暂停 |
 | 2 | 字幕源 | 占位 | `player.js:1144–1148` “暂无匹配，后续接入” | 不能挂字幕 |
 | 3 | 书籍自绘分页/句高亮 | 半成品 | `media.js:571–572` TODO；当前按屏高滚动 | 阅读体验简化 |
-| 4 | GBK/非 UTF-8 解码 | 缺失 | `newscript.js:187` “编码当前只记录，GBK 解码尚未实现” | 中文老站乱码 |
+| 4 | GBK/非 UTF-8 解码 | 已实现自动兜底；显式 encoding 仅记录 | `NetClient.decodeText` UTF-8 严格失败→GBK；`newscript.js:187` 旧提示 | 常见 GBK 正常，指定编码未透传 |
 | 5 | 封面图/视频分片缓存统计 | 缺失 | `script-detail.js:303` “尚未落盘” | 存储统计不完整 |
 | 6 | HLS 下载取消 | 缺失 | `P2-002` / `HlsDownloader.start` 无 cancel | 退出后仍下载 |
 | 7 | Native ExoPlayer 硬解/后台 | 记录项 | `settings-play.js:90` 明说 WebView 做不到 | 设置不生效 |
@@ -56,14 +56,15 @@ UI 有“字幕”按钮
 
 结论：半成品，有 TODO。
 
-### GBK 解码
+### GBK 解码（2026-12-04 更正）
 
 ```text
-站点配置可记录编码
-请求/解析没有转码实现
+NetClient.decodeText 已有 UTF-8 严格解码失败→GBK 兜底
+P4-003 又补了 meta charset 嗅探
+站点配置的 encoding 仍未透传到请求
 ```
 
-结论：缺失，影响老中文站；中优先级。
+结论：自动兜底已实现；显式 encoding 未透传，列入 P4-004。
 
 ### 封面/分片缓存
 

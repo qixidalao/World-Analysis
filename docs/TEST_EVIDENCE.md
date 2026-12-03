@@ -4984,3 +4984,24 @@ status=complete
 ✅ 播放器页仍使用自己的 __hlsDl，不被全局覆盖
 ```
 
+## 1.187 GBK/meta 编码实测（2026-12-04）
+
+debug 包 + 本机 HTTP：
+
+```text
+gbk-meta.html      无 charset，meta=gbk       → 中文测试
+gbk-header.html    HTTP charset=gbk          → 中文测试
+gbk-iso-meta.html  HTTP iso-8859-1 + meta=gbk → 中文测试
+utf8.html          UTF-8                     → 中文测试
+```
+
+结论：
+
+```text
+✅ HTTP charset 正确时按声明解码
+✅ 无 charset 时 meta 嗅探 + GBK 兜底
+✅ HTTP 只给 ISO-8859-1 时，meta=gbk 能覆盖
+✅ UTF-8 正常
+⚠️ 站点 encoding 仍未透传到请求
+```
+

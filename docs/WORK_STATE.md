@@ -8,28 +8,28 @@
 
 ## 刚完成
 
-**P4-002 下载/HLS 断点与合并算法** — DONE
+**P4-003 编码转换（GBK/非 UTF-8）** — DONE
 
 ```text
-HLS 主链：主列表选择、3 线程预取、AES-128、MAP、断点、公共 Downloads
-发现 5 个可靠性缺陷：parts 命名/BYTERANGE/取消/并发/签名
-新增 P11-005/P11-006
+实测 4 种编码：HTTP gbk/meta gbk/iso+meta/utf8 全部正确
+修复 meta 嗅探；自动 GBK 本就存在，P3-002 误判已更正
+站点 encoding 透传仍缺 → P4-004
 ```
 
-任务卡：[P4-002-hls-algorithm.md](audit/P4-002-hls-algorithm.md)  
-评分：93/100 = 9.3/10
+任务卡：[P4-003-encoding.md](audit/P4-003-encoding.md)  
+评分：98/100 = 9.8/10
 
 ## 下一任务
 
-**P4-003 编码转换（GBK/非 UTF-8）** — QUEUED
+**P5-001 localStorage/DB schema 与迁移** — QUEUED
 
 预期：
 
 ```text
-请求响应编码识别（header/meta/BOM）
-GBK/GB18030 解码入口
-无法解码时的降级与提示
-不修改代码前先出方案
+DB 键与数据结构
+schema 版本/迁移路径
+损坏/缺失字段的恢复
+不修改代码
 ```
 
 ## 外部阻塞（不计入任务失败）

@@ -63,6 +63,6 @@
     try { render(root); }
     catch (e) { UI.state(root, 'error', { msg: e.message, retry: function () { App.go('downloads'); } }); }
   }
-  App.pages.downloads = page;
+  App.pages['downloads'] = page;
   if (window.Kernel) Kernel.registerPage('downloads', page);
 })();

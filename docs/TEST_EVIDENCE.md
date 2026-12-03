@@ -4172,3 +4172,43 @@ fragParsingError: Found no media in main playlist
 ❌ 系统关闭按钮/菜单未验证
 ```
 
+## 1.154 小窗关闭动作（2026-12-05）
+
+1.10.126 播放 `sample.mp4`，进入小窗：
+
+```text
+paused=false time=0.97 duration=10.03
+mLastReportedPictureInPictureMode=true
+```
+
+小窗显示视频画面；点一下小窗出现系统控件：
+
+```text
+设置齿轮 / 关闭 X / 画中画缩放 / 播放暂停 / 快退 / 快进
+```
+
+点关闭 X 两次后：
+
+```text
+小窗消失
+mLastReportedPictureInPictureMode=true 不再匹配
+```
+
+结论：
+
+```text
+✅ MP4 在小窗内正常播放
+✅ 自定义“关闭小窗”动作出现系统关闭 X
+✅ 关闭后小窗消失
+```
+
+## 1.155 GitHub Release 1.10.126
+
+```text
+tag: v1.10.126
+arm64   sha256:bc046d94...
+x86_64  sha256:4b7e6df4...
+lean    sha256:99b00b10...
+RELEASE PASS
+```
+

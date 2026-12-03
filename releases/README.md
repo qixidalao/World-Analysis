@@ -1,19 +1,19 @@
 # 发布包
 
-## 1.10.125 / 181
+## 1.10.126 / 182
 
 | 文件 | 用途 | SHA-256 |
 |---|---|---|
-| [SourceVerse-1.10.125-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.125/SourceVerse-1.10.125-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `27E3BED110D14260E17A7EFA08DC4DD550297512C5B44226BD7B64E5C3F8140C` |
-| [SourceVerse-1.10.125-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.125/SourceVerse-1.10.125-x86_64.apk) | x86_64 模拟器/设备，含 Python | `ADC09C79A5FBA198AD5D3D21AD22A52B07D9EE639CBF1970EDB7CE8A31C7630F` |
-| [SourceVerse-1.10.125-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.125/SourceVerse-1.10.125-lean.apk) | 无 Python 运行时，体积小 | `E3AA0A3595D368E6436C1F065BB5F9E996FF1C8AB85951954B550AE3FF6C82FE` |
+| [SourceVerse-1.10.126-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.126/SourceVerse-1.10.126-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `BC046D94AA2D4748F5BCC6B57C8FD429EF42D957E1FEA5F01C68E4139BD71672` |
+| [SourceVerse-1.10.126-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.126/SourceVerse-1.10.126-x86_64.apk) | x86_64 模拟器/设备，含 Python | `4B7E6DF427F9A894B14656F8A3832A42962A688568CE6A4C47D0931ACCBBBF54` |
+| [SourceVerse-1.10.126-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.126/SourceVerse-1.10.126-lean.apk) | 无 Python 运行时，体积小 | `99B00B10481B088D0157B259034495FB5D54CB188079F633700C15C6E1A3D2EE` |
 
 APK 通过 GitHub Releases 分发，不放进 Git 工作树。
 
 ## 安装
 
 ```sh
-adb install -r SourceVerse-1.10.125-arm64.apk
+adb install -r SourceVerse-1.10.126-arm64.apk
 ```
 
 手机直接点 APK；需要允许“安装未知应用”。
@@ -25,4 +25,4 @@ adb install -r SourceVerse-1.10.125-arm64.apk
 - 开发签名 `apkdev`，不是商店正式签名
 - arm64/x86_64 包内置 CPython 3.14；lean 包没有 Python，JS/规则仍可用
 - 更新通道：`https://cloud.lenv.top/pub/jiexi/version.json`，云端过期时回退 GitHub Releases
-- 1.10.125：文件栏“+”打开统一站点文件面板
+- 1.10.126：小窗增加“关闭小窗”动作，系统 PiP 的关闭按钮可结束

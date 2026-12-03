@@ -1906,3 +1906,13 @@ PIP_ACTION_DONE rew paused=true t=4.963564
 ✅ 暂停状态保持不变
 ```
 
+## 1.59 GitHub Release 1.10.100
+
+```text
+tag: v1.10.100
+arm64   27,645,455   sha256:b01f120b...
+x86_64  27,858,365   sha256:30bc2238...
+lean     1,002,104   sha256:51bbed3f...
+RELEASE PASS
+```
+

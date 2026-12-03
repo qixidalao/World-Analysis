@@ -3977,3 +3977,25 @@ protocol mcp-http
 
 测试后已关闭 MCP 开关并移除转发。
 
+## 1.146 MCP data_sites/ui_controls/data_page（2026-12-04）
+
+最终版开启 MCP 后：
+
+```text
+data_sites → count=3
+  demo_site / runoob / tetris_demo
+ui_controls → count=18
+data_page → route=settings.dev, title=源界 v1.10.125
+```
+
+结论：
+
+```text
+✅ data_sites 返回站点列表
+✅ ui_controls 返回 18 个控件
+✅ data_page 返回当前路由与标题
+✅ 令牌鉴权正常
+```
+
+测试后关闭 MCP 并移除转发。
+

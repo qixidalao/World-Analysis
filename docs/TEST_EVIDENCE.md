@@ -4021,3 +4021,24 @@ ui_screenshot  → image 212,840 bytes + text
 
 测试后关闭 MCP 并移除转发。
 
+## 1.148 MCP 完全权限门禁（2026-12-04）
+
+MCP 已启用、完全权限关闭时调用：
+
+```text
+data_files list/write/read/delete
+→ 需要开启“完全权限”才能操作文件
+data_config get
+→ 需要开启“完全权限”才能修改配置
+```
+
+结论：
+
+```text
+✅ 仅开 MCP 不会放开私有文件
+✅ 完全权限是独立开关
+✅ 未授权操作被明确拒绝
+```
+
+本轮没有成功打开完全权限，因此 data_files 写入成功未标通过。
+

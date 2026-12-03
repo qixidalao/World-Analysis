@@ -1702,3 +1702,20 @@ sha256 55C6D57511E057F2F980127D8D2F33044B34EE5B2546B9ACF41ED1B23CE5E9FE
 ✅ SHA-256 完全一致
 ```
 
+## 1.49 HLS 失败半成品清理（2026-12-03）
+
+使用缺片播放列表 `real/bad.m3u8`（`missing.ts` 不存在）下载：
+
+```text
+私有 downloads 目录 entries=[]，count=0
+公共 Downloads 没有 bad_test*
+```
+
+结论：
+
+```text
+✅ 失败后不留下 .ts 半成品
+✅ 私有目录没有残留
+✅ App 未崩溃，MCP 仍正常
+```
+

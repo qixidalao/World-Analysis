@@ -347,3 +347,48 @@ MCP token 仍有效，siteCount=3
 ✅ 完全权限关闭后恢复默认
 ```
 
+## 1.5 RikkaHub 客户端配置（2026-12-03）
+
+### 环境
+
+```text
+MuMu Android 15 x86_64
+RikkaHub debug 3.3.1（me.rerere.rikkahub.debug）
+源界 MCP 服务运行中
+```
+
+### 配置
+
+```text
+设置 → MCP → + 
+名称：sourceverse
+传输类型：Streamable HTTP
+URL：http://127.0.0.1:8765/mcp
+自定义请求头：Authorization: Bearer <源界令牌>
+保存成功
+```
+
+重进 MCP 列表后：
+
+```text
+sourceverse 显示绿色连接标记
+流式 HTTP 标签
+```
+
+### 结论
+
+```text
+✅ RikkaHub 接受该配置并保存
+✅ 列表显示绿色连接状态
+✅ 传输类型/URL/请求头正确
+```
+
+### 未完成
+
+```text
+没有在 RikkaHub 对话中实际触发 tool call
+RikkaHub 工具页仍提示“添加后查看”，未展示工具清单
+```
+
+因此只证明“配置与连接状态”，不把实际工具调用标为通过。
+

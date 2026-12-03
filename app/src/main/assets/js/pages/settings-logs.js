@@ -224,5 +224,6 @@
     catch (e) { UI.state(root, 'error', { msg: e.message, retry: function () { App.go('logs'); } }); }
   };
   App.pages['logs'] = page;
+  App.pages['settings.logs'] = page;
   if (window.Kernel) Kernel.registerPage('logs', page);
 })();

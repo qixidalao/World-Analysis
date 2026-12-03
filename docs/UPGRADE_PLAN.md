@@ -53,7 +53,7 @@
 
 ## L1 Web 核心
 
-- [ ] `App` 路由表自动校验（页面文件/注册/入口一致）
+- [x] `App` 路由表自动校验（scripts/audit-structure.py，STRUCTURE PASS）
 - [ ] `UI.sheet/dialog` 的 querySelector 作用域审查
 - [ ] `UI.blocks` 未覆盖类型清单
 - [ ] `DB` 配置合并/迁移测试
@@ -66,8 +66,8 @@
 
 ## L2 页面与路由
 
-- [ ] `APP_TREE` 补齐 settings.editor/dev/logs/tryit
-- [ ] 统一 `settings.logs` vs `settings-logs` 命名
+- [x] `APP_TREE` 补齐 settings.editor/dev/logs/tryit
+- [x] 增加 `settings.logs` 路由别名（保留 `logs` 兼容）
 - [ ] `media.js` 自绘分页（TODO）
 - [ ] `editor-test.js` 可选加载策略文档化
 - [ ] `search` 与 `list` 复用边界

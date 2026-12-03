@@ -2684,3 +2684,22 @@ HLS_RESULT sha256=448ebbc9...c719
 ✅ 上报 SHA-256 与实际文件一致
 ```
 
+## 1.92 GitHub Release 1.10.109
+
+```text
+tag: v1.10.109
+arm64   27,645,455   sha256:47868c71...
+x86_64  27,858,365   sha256:f1e95371...
+lean     1,002,104   sha256:7dd09e14...
+RELEASE PASS
+```
+
+包含：
+
+```text
+EXT-X-MAP 哈希修复
+AES 加密断点续传
+HLS 双任务并发
+记录导入/导出
+```
+

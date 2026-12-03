@@ -1429,6 +1429,14 @@
     trackEl.addEventListener('pointerup', endDrag);
     trackEl.addEventListener('pointercancel', function () { dragging = false; pendingSeekUI = false; updateTime() });
 
+    window.__mediaDl = function (raw) {
+      try {
+        const r = JSON.parse(raw || '{}');
+        if (!r.ok) { UI.toast('下载失败：' + (r.error || '未知错误')); return; }
+        UI.toast('下载完成：' + (r.name || '视频') + (r.bytes ? ' · ' + r.bytes + ' B' : ''));
+      } catch (e) { UI.toast('下载完成'); }
+    };
+
     window.__hlsDl = function (cb, raw) {
       try {
         const r = JSON.parse(raw || '{}');
@@ -1466,7 +1474,7 @@
         const name = String(state.title || 'video').replace(/[\\/:*?"<>|]/g, '_').slice(0, 60) || 'video';
         const r = JSON.parse(Native.downloadMedia(src, name, headers) || '{}');
         if (!r.ok) { UI.toast('下载失败：' + (r.error || '未知错误')); return; }
-        UI.toast('已加入系统下载：' + (r.name || name));
+        UI.toast(r.fallback ? '系统下载不可用，正在用 App 下载' : ('已加入系统下载：' + (r.name || name)));
       } catch (e) {
         UI.toast('下载失败：' + (e.message || e));
       }

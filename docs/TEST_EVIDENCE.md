@@ -1676,3 +1676,29 @@ op 传其他值只会返回当前配置。
 ✅ 清空后空状态正常
 ```
 
+## 1.48 HLS 合并完整性（2026-12-03）
+
+按顺序拼接 seg1+seg2+seg3：
+
+```text
+tmp expected.ts
+size 961,432
+sha256 55C6D57511E057F2F980127D8D2F33044B34EE5B2546B9ACF41ED1B23CE5E9FE
+```
+
+从公共 Downloads 拉取：
+
+```text
+/sdcard/Download/SourceVerse/resume_test.ts
+size 961,432
+sha256 55C6D57511E057F2F980127D8D2F33044B34EE5B2546B9ACF41ED1B23CE5E9FE
+```
+
+结论：
+
+```text
+✅ 合并顺序正确
+✅ 字节数一致
+✅ SHA-256 完全一致
+```
+

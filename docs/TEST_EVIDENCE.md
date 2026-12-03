@@ -1593,3 +1593,22 @@ data_player play   → paused=false, time=5
 ✅ MCP 能暂停/跳转/继续
 ```
 
+## 1.43 MCP data_files 写入别名（2026-12-03）
+
+之前 `data_files({op:"write", content:"..."})` 因为只读 `text`，会静默写入 0 字节。
+
+修复后：
+
+```text
+write content="alias ok" → ok=true, bytes=8
+read → "alias ok", size=8
+```
+
+结论：
+
+```text
+✅ write 接受 text
+✅ write 也接受 content 别名
+✅ 读出内容一致
+```
+

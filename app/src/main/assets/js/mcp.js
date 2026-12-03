@@ -493,7 +493,10 @@
       try {
         if (op === 'list') raw = Native.termList(path, cwd);
         else if (op === 'read') raw = Native.termRead(path, cwd, Math.min(500000, Number(args.limit) || 200000));
-        else if (op === 'write') raw = Native.termWrite(path, String(args.text == null ? '' : args.text), cwd);
+        else if (op === 'write') {
+      var wtxt = args.text == null ? (args.content == null ? '' : args.content) : args.text;
+      raw = Native.termWrite(path, String(wtxt), cwd);
+    }
         else if (op === 'mkdir') raw = Native.termMkdir(path, cwd);
         else if (op === 'delete') raw = Native.termDelete(path, cwd);
         else if (op === 'rename') raw = Native.termRename(path, String(args.name || ''), cwd);

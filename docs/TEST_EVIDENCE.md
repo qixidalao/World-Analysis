@@ -3514,3 +3514,52 @@ sub/helper.js
 
 “测试运行”按钮本轮未点，不计入通过。
 
+## 1.124 文件树操作后立即保存（2026-12-04）
+
+问题：
+
+```text
+新建/设为入口/重命名/删除只 setDirty(true)
+是否自动保存取决于 script-edit 的 autoSave 配置
+文件栏显示“自动保存 开”与内部开关可能不一致
+重启后新文件/入口可能丢失
+```
+
+修复：
+
+```text
+文件树操作完成后直接 save(true)
+```
+
+实测：
+
+```text
+创建 sub/util.js
+不再输入任何字符
+force-stop
+重新打开编辑器
+```
+
+结果：
+
+```text
+index.js
+sub/util.js
+```
+
+```text
+✅ 文件创建后立即落库
+✅ 不依赖编辑器输入触发自动保存
+✅ 重启后子目录文件仍在
+```
+
+## 1.125 GitHub Release 1.10.120
+
+```text
+tag: v1.10.120
+arm64   sha256:70d9e25a...
+x86_64  sha256:d8032c2a...
+lean    sha256:5604cddc...
+RELEASE PASS
+```
+

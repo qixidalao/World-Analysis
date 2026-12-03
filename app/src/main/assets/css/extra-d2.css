@@ -692,3 +692,5 @@ body.code-editor-open #toast{z-index:1500}
 
 /* 解析器沙箱嵌入：本地 HTML 游戏/工具，不进 App DOM */
 .doc-embed-frame{display:block;width:100%;border:1px solid var(--line);border-radius:12px;background:#000;margin:8px 0}
+
+.dl-row{display:flex;gap:6px;align-items:center}.dl-row .t{flex:1;min-width:0}.dl-row .btn{flex:0 0 auto;padding:6px 9px;font-size:11px}

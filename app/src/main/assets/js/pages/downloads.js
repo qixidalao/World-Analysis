@@ -1,0 +1,68 @@
+/* downloads.js — 下载记录（只存元数据，文件本身在公共 Downloads 或 App 私有目录） */
+(function () {
+  function fmt(n) {
+    n = +n || 0;
+    if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB';
+    if (n >= 1024) return Math.round(n / 1024) + ' KB';
+    return n + ' B';
+  }
+  function ds(t) {
+    try {
+      const d = new Date(+t || 0);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') +
+        ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    } catch (e) { return ''; }
+  }
+
+  function render(root) {
+    root.innerHTML = '';
+    root.appendChild(Kit.topbar({ title: '下载记录' }));
+    const body = Kit.el('div', 'dl-page');
+    root.appendChild(body);
+    const list = DB.downloads();
+    if (!list.length) {
+      body.innerHTML = '<div class="st-note">还没有下载记录。播放器下载后会出现在这里。</div>';
+      return;
+    }
+    const total = list.reduce(function (a, x) { return a + (+x.bytes || 0); }, 0);
+    body.innerHTML = '<div class="st-note">' + list.length + ' 条 · ' + fmt(total) + '</div>' +
+      '<div class="rows" id="dlRows"></div>' +
+      '<div class="btn-row"><button class="btn ghost block" data-dl-clear>清空记录</button></div>';
+    const rows = body.querySelector('#dlRows');
+    list.forEach(function (r) {
+      const row = document.createElement('div');
+      row.className = 'row dl-row';
+      row.innerHTML = '<div class="t"><div class="nm">' + esc(r.name || '未命名') + '</div>' +
+        '<div class="ds mono">' + esc(r.path || '') + '</div>' +
+        '<div class="ds">' + ds(r.at) + ' · ' + fmt(r.bytes) + ' · ' + esc(r.kind || '') + '</div></div>' +
+        '<button class="btn ghost" data-dl-share>分享</button>' +
+        '<button class="btn ghost danger" data-dl-del>删除</button>';
+      row.querySelector('[data-dl-share]').onclick = function () {
+        try {
+          if (r.uri && Native.shareUri) Native.shareUri(r.uri);
+          else if (r.path && /^\//.test(r.path) && Native.shareFile) Native.shareFile(r.path);
+          else UI.toast('公共下载文件请到系统文件管理器打开');
+        } catch (e) { UI.toast('分享失败'); }
+      };
+      row.querySelector('[data-dl-del]').onclick = function () {
+        DB.removeDownload(r.id);
+        render(root);
+      };
+      rows.appendChild(row);
+    });
+    const clear = body.querySelector('[data-dl-clear]');
+    if (clear) clear.onclick = function () {
+      UI.dialog({
+        title: '清空下载记录', msg: '只清记录，不删除已下载文件。', danger: true,
+        okText: '清空', onOk: function () { DB.clearDownloads(); render(root); }
+      });
+    };
+  }
+
+  function page(root) {
+    try { render(root); }
+    catch (e) { UI.state(root, 'error', { msg: e.message, retry: function () { App.go('downloads'); } }); }
+  }
+  App.pages.downloads = page;
+  if (window.Kernel) Kernel.registerPage('downloads', page);
+})();

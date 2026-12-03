@@ -34,6 +34,7 @@
     var runtimeRows = Kit.el('div', 'rows');
     runtimeRows.appendChild(row('Python', '解释器 · 模块 · sys.path', pyOk ? pyVer : '未接入 · shell/JS 可用', function () { App.go('settings.py'); }));
     runtimeRows.appendChild(row('扩展包', '语法 · 组件 · 主题 · 解析器', (window.Packs ? Packs.list().filter(function (x) { return x.enabled; }).length : 0) + ' 个启用', function () { App.go('settings.packs'); }));
+    runtimeRows.appendChild(row('下载记录', '文件 · 大小 · 时间 · 分享', DB.downloads().length + ' 条', function () { App.go('downloads'); }));
     runtimeRows.appendChild(row('存储', '占用 · 清理 · 导出', K.fmtSize(t.total), function () { App.go('settings.storage'); }));
     runtimeRows.appendChild(row('开发者选项', '站点日志 · 控制台 · 悬浮入口', '设置', function () { App.go('settings.dev'); }));
     runtimeRows.appendChild(row('关于', '版本 · 引擎 · 开源许可', K.VERSION, function () { App.go('settings.about'); }));

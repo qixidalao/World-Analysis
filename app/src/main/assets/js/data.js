@@ -609,6 +609,28 @@ const DB = {
     this._set('hist', []);
   },
 
+  /* 下载记录：最多 100 条，只存元数据，不存文件内容 */
+  downloads() {
+    const list = this._get('downloads', []);
+    return Array.isArray(list) ? list : [];
+  },
+  addDownload(rec) {
+    if (!rec || typeof rec !== 'object') return;
+    const list = this.downloads();
+    const item = Object.assign({ at: now() }, rec, { id: rec.id || ('d' + now() + Math.random().toString(36).slice(2, 6)) });
+    const i = list.findIndex(x => x && x.id === item.id);
+    if (i >= 0) list.splice(i, 1);
+    list.unshift(item);
+    this._set('downloads', list.slice(0, 100));
+    return item;
+  },
+  removeDownload(id) {
+    this._set('downloads', this.downloads().filter(x => x && x.id !== id));
+  },
+  clearDownloads() {
+    this._set('downloads', []);
+  },
+
   /* 播放进度：key = site|contentId|ep */
   progress(site, id, ep = 0) {
     const m = this._get('progress', {});

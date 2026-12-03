@@ -14,7 +14,7 @@
 
 | 包 | 适用 |
 |---|---|
-| [SourceVerse-1.10.131-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.131/SourceVerse-1.10.131-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 · 27.4 MB |
+| [SourceVerse-1.10.131-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.131/SourceVerse-1.10.131-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 · 27.7 MB |
 | [SourceVerse-1.10.131-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.131/SourceVerse-1.10.131-x86_64.apk) | x86_64 模拟器/设备，含 Python |
 | [SourceVerse-1.10.131-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.131/SourceVerse-1.10.131-lean.apk) | 无 Python 运行时，体积小 |
 
@@ -98,24 +98,6 @@ APK 不打进 Git 工作树（`.gitignore` 排除 `*.apk`），文件在 **GitHu
 - [发布记录](docs/RELEASE.md)
 
 历史/内部文档不再从 README 直接列出，见 [文档地图](docs/DOCS_MAP.md)。
-
-App 内：**设置 → 关于 → 文档中心**（在线读取）。
-RELEASE.md)
-- [架构](docs/ARCHITECTURE.md)
-- [页面树](docs/APP_TREE.md)
-- [状态](docs/STATE.md)
-- [编辑器 SDK](docs/EDITOR.md)
-- [UI 组件](docs/UI.md)
-- [架构思维导图](docs/MINDMAP.md)
-- [信息同步审计](docs/AUDIT.md)
-- [代码模块与 API](docs/CODE_MODULES.md)
-- [模块 API 索引](docs/API_INDEX.md)
-- [模块化收尾状态](docs/MODULARIZATION_STATUS.md)
-- [架构 V2](docs/ARCHITECTURE_V2.md)
-- [自动循环余额检查](docs/BALANCE.md)
-- [模块清单 JSON](docs/modules.json)
-- [DSH Project Compass](docs/DSH_COMPASS.md)
-- 信息审计脚本：`scripts/audit-info.ps1`
 
 App 内：**设置 → 关于 → 文档中心**（在线读取；失败提示 QQ 群 452480715）。
 

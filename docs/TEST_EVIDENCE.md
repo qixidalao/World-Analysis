@@ -1831,3 +1831,33 @@ variant_test.ts  28 B  sha256=2F67D971...
 ✅ AES 解密后字节一致
 ```
 
+## 1.56 HLS 多码率选择最高带宽（2026-12-03）
+
+主列表：
+
+```text
+BANDWIDTH=100000 → test.m3u8（低码率）
+BANDWIDTH=900000 → real/test.m3u8（高码率）
+```
+
+实际输出：
+
+```text
+master2_test.ts  689,020 B
+sha256 D4F9251F341D36749AE556478F97E673E2A8954068A3DD233273B1B8F51EAF47
+```
+
+高码率期望值一致：
+
+```text
+expected D4F9251F...EAF47
+match=True
+```
+
+结论：
+
+```text
+✅ 主列表选择最高 BANDWIDTH
+✅ 实际内容与高码率变体一致
+```
+

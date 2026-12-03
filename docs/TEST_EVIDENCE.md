@@ -797,3 +797,38 @@ GET 只做可选 SSE 心跳，不发送服务端业务消息；
 未接 RikkaHub 真实客户端。
 ```
 
+## 1.14 HLS 失败重试/半成品清理（2026-12-03）
+
+测试列表：
+
+```text
+http://127.0.0.1:8766/real/bad.m3u8
+```
+
+内容：
+
+```text
+#EXTINF:2.0,
+missing.ts
+```
+
+实际返回：
+
+```json
+{"ok":false,"error":"请求失败：http://127.0.0.1:8766/real/missing.ts"}
+```
+
+文件列表：
+
+```json
+{"abs":"/data/user/0/com.rou.parser/files/downloads","count":0}
+```
+
+结论：
+
+```text
+✅ 缺失分片重试后失败
+✅ files/downloads 没有留下半成品 .ts
+✅ 错误信息包含失败 URL
+```
+

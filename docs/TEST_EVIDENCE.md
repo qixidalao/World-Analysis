@@ -1204,3 +1204,34 @@ sha256 d4f9251f341d36749ae556478f97e673e2a8954068a3dd233273b1b8f51eaf47
 加密/EXT-X-MAP 仍走顺序路径
 ```
 
+## 1.27 GitHub Release 1.10.92
+
+```text
+tag: v1.10.92
+name: SourceVerse 1.10.92
+draft: false
+prerelease: false
+```
+
+资产：
+
+```text
+arm64   27,645,455   sha256:dd3983b2...
+x86_64  27,841,981   sha256:4d47bf7f...
+lean       998,008   sha256:debc9269...
+```
+
+对账：
+
+```text
+release v1.10.92: 3 assets, local 3 entries
+RELEASE PASS
+```
+
+结论：
+
+```text
+✅ HLS 3 线程并发进入正式发布
+✅ 资产 digest 一致
+```
+

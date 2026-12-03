@@ -4435,3 +4435,27 @@ exit=0
 ✅ 能验证 arm64 下载地址 200
 ```
 
+## 1.165 debug route 直达编辑器（2026-12-04）
+
+构建 `SourceVerse-debug.apk`，使用 debug 专用 route：
+
+```text
+am start -n com.rou.parser/.MainActivity -e route "scriptEdit?id=tetris_demo"
+```
+
+结果：
+
+```text
+直接打开脚本编辑器
+当前文件 index.js
+文件栏 / 编辑区 / 底部工具栏正常
+```
+
+结论：
+
+```text
+✅ debug 构建可用 route 直达编辑器
+✅ 可作为“测试运行”按钮的稳定测试入口
+❌ 本轮仍未点开更多菜单，测试运行未验证
+```
+

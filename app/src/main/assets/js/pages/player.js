@@ -1654,6 +1654,7 @@
     };
     window.__pipAction = function (a) {
       if (!pipActive) return;
+      try { console.log('PIP_ACTION ' + a + ' paused=' + video.paused + ' t=' + (video.currentTime || 0)); } catch (e) { }
       try {
         if (a === 'playpause') {
           if (video.paused) { const p = video.play(); if (p && p.catch) p.catch(function () { }); }

@@ -690,17 +690,5 @@ body.code-editor-open #toast{z-index:1500}
 .ui-code-line:before{counter-increment:uicode;content:counter(uicode);position:absolute;left:-30px;width:22px;text-align:right;color:#43515e;font:10px/1.65 var(--mono);user-select:none}
 .ui-code-line:first-child:before{color:#7d8b98}
 
-/* 内置俄罗斯方块：纯本地 canvas，不依赖网络 */
-.tetris-page{padding:10px var(--pad) 24px;max-width:520px;margin:0 auto;touch-action:none}
-.tetris-head{display:flex;gap:8px;margin-bottom:8px}
-.tetris-head>div{flex:1;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:7px 10px;text-align:center}
-.tetris-head b{display:block;font:700 18px var(--mono);color:var(--accent)}
-.tetris-head span{font-size:10px;color:var(--txt3)}
-.tetris-stage{position:relative;width:min(300px,78vw);margin:0 auto;aspect-ratio:1/2;background:#0b1118;border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.25)}
-.tetris-stage canvas{display:block;width:100%;height:100%}
-.tetris-overlay{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(5,9,14,.82);text-align:center;padding:18px}
-.tetris-overlay.on{display:flex}
-.tetris-overlay b{font-size:20px;color:var(--accent)}
-.tetris-overlay span{font-size:11px;color:var(--txt2);line-height:1.6}
-.tetris-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:10px}
-.tetris-actions .btn{min-height:38px;font-size:12px}
+/* 解析器沙箱嵌入：本地 HTML 游戏/工具，不进 App DOM */
+.doc-embed-frame{display:block;width:100%;border:1px solid var(--line);border-radius:12px;background:#000;margin:8px 0}

@@ -20,6 +20,8 @@ MCP data_player open/state/pause/seek/play
 MCP 完全权限默认拒绝
 MCP 完全权限配置写
 MCP data_files write text/content
+MCP data_files mkdir/copy/rename/delete/read
+MCP data_files 大文件 limit/二进制识别
 MCP data_terminal stdout/exit code
 终端 timedOut / outputTruncated 区分
 终端输出上限终止进程

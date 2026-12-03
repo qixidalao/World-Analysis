@@ -5,6 +5,28 @@
 
 ## 1. 在哪里开启
 
+### data_files 参数
+
+```text
+write   path, text（也接受 content）
+read    path, limit（默认 200000，最大 500000）
+mkdir   path
+delete  path
+copy    path, dest（可带目录路径）
+move    path, dest（可带目录路径）
+rename  path, name（只能是新文件名，不能带 /）
+list    path
+```
+
+大文件读取：
+
+```text
+超过 limit 时 truncated=true
+二进制内容 binary=true / confidence=binary
+```
+
+
+
 ```text
 设置 → 开发者选项 → MCP 服务（外部 AI 调用）
 ```

@@ -4069,3 +4069,30 @@ delete mcp_test.txt
 
 测试后关闭完全权限与 MCP，移除端口转发。
 
+## 1.150 MCP data_script/data_terminal（2026-12-04）
+
+开启 MCP + 完全权限后：
+
+```text
+data_script get tetris_demo
+→ site=tetris_demo type=js script=""（站点使用 files）
+```
+
+```text
+data_terminal "pwd; echo mcp-ok"
+→ ok=true code=0
+→ out=/data/data/com.rou.parser/files
+      mcp-ok
+→ cwd=/data/user/0/com.rou.parser/files
+```
+
+结论：
+
+```text
+✅ data_script 可读站点脚本字段
+✅ data_terminal 可在 App 沙箱执行 sh
+✅ 返回 stdout/退出码/cwd
+```
+
+测试后关闭完全权限与 MCP，移除端口转发。
+

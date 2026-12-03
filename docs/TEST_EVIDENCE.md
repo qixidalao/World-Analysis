@@ -2247,3 +2247,33 @@ volume -1 → volume=0（下限）
 ✅ 超范围自动夹到 4 / 0
 ```
 
+## 1.74 下载记录导出 JSON（2026-12-04）
+
+点击“导出记录”：
+
+```text
+Toast：已导出：exports/downloads-1796315534214.json
+```
+
+实际文件：
+
+```text
+/data/user/0/com.rou.parser/files/home/exports/downloads-1796315534214.json
+size=470
+JSON 数组 2 条记录
+```
+
+结论：
+
+```text
+✅ 导出文件写入成功
+✅ JSON 可解析
+✅ 条数与记录页一致
+```
+
+注意：
+
+```text
+termWrite 相对路径基于 App home，不是 files 根目录
+```
+

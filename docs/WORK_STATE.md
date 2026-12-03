@@ -8,28 +8,27 @@
 
 ## 刚完成
 
-**P6-001 JS Bridge 方法契约盘点** — DONE
+**P6-002 WebView 生命周期/PiP/全屏** — DONE
 
 ```text
-106 桥方法：84 String / 20 void / 2 boolean
-域分布：term 23 / py 19 / pip 9 / mcp 5
-发现扩展包 restricted Native 黑名单不完整（高）
+PiP 状态机/竞态/closeAction 已核对
+自动 PiP 仅 API31+；900ms 兜底；双状态同步
+本轮未重跑设备，历史证据 1.10.126/1.10.130
 ```
 
-任务卡：[P6-001-bridge-contract.md](audit/P6-001-bridge-contract.md)  
-评分：93/100 = 9.3/10
+任务卡：[P6-002-webview-pip.md](audit/P6-002-webview-pip.md)  
+评分：92/100 = 9.2/10
 
 ## 下一任务
 
-**P6-002 WebView 生命周期/PiP/全屏** — QUEUED
+**P6-003 Bridge 死方法与调用链审计** — QUEUED
 
 预期：
 
 ```text
-WebView 创建/销毁与 PiP 切换
-全屏/横屏/返回键
-自动 PiP 与手动 PiP 的竞态
-不修改代码
+24 个无 JS 引用方法逐个查调用链
+区分 Java 内部使用/历史遗留/未来接口
+给出保留或删除建议
 ```
 
 ## 外部阻塞（不计入任务失败）

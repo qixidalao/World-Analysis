@@ -2463,3 +2463,22 @@ termRead 把 content:// 当作路径
 ✅ 重复导入不重复添加
 ```
 
+## 1.83 GitHub Release 1.10.107
+
+```text
+tag: v1.10.107
+arm64   27,645,455   sha256:1b6ce073...
+x86_64  27,858,365   sha256:3970b179...
+lean     1,002,104   sha256:370011c7...
+RELEASE PASS
+```
+
+包含：
+
+```text
+SAF JSON 导入记录
+readTextUri 读取 content://
+导出到公共 Downloads
+空状态保留操作
+```
+

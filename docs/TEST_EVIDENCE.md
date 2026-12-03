@@ -3866,3 +3866,23 @@ libpython3.so
 ✅ lean 包没有 Python/原生库，符合预期
 ```
 
+## 1.142 发布哈希表一致性（2026-12-04）
+
+对比 `SourceVerse-1.10.125-delivery/SHA256SUMS.txt` 与
+`releases/README.md`：
+
+```text
+27E3BED1... arm64
+ADC09C79... x86_64
+E3AA0A35... lean
+```
+
+三个哈希都能在 README 表中找到，无缺失/不一致。
+
+结论：
+
+```text
+✅ 交付目录哈希与发布文档一致
+✅ 下载页写的哈希就是实际资产哈希
+```
+

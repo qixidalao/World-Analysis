@@ -2107,3 +2107,29 @@ restart_resume.ts 961,432 B
 ✅ SHA-256 与完整拼接一致
 ```
 
+## 1.68 HLS 成功后 parts 清理（2026-12-04）
+
+断点续传成功后检查 App 私有下载目录：
+
+```text
+路径：/data/user/0/com.rou.parser/files/downloads
+entries=[]，count=0
+```
+
+同时 HLS 结果：
+
+```text
+ok=true
+clean_test.ts
+961,432 B
+sha256 55C6D575...E9FE
+```
+
+结论：
+
+```text
+✅ 成功后没有残留 .parts
+✅ 私有目录没有残留 .ts 半成品
+✅ 文件已发布到公共 Downloads
+```
+

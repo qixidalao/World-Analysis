@@ -4136,3 +4136,39 @@ isAutoPipEnabled=false
 ❌ 不标 PiP 自动进入通过
 ```
 
+## 1.153 手动进入小窗（2026-12-05）
+
+MCP 打开 `test.m3u8`，播放器状态：
+
+```text
+paused=false duration=4
+```
+
+`ui_click 小窗`：
+
+```text
+clicked=true selector=#pbpip
+```
+
+系统任务栈：
+
+```text
+mLastReportedMultiWindowMode=true
+mLastReportedPictureInPictureMode=true
+```
+
+桌面出现小窗窗口，窗口内显示播放失败：
+
+```text
+fragParsingError: Found no media in main playlist
+```
+
+结论：
+
+```text
+✅ “小窗”按钮能让 App 进入 PiP
+✅ 系统确实处于画中画模式
+⚠️ 该测试 HLS 流在小窗内播放失败，不能算播放通过
+❌ 系统关闭按钮/菜单未验证
+```
+

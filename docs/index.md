@@ -30,6 +30,7 @@ title: 源界 · SourceVerse 文档
 - [编辑器](EDITOR.md)
 - [小窗（画中画）](PIP.md)
 - [验证矩阵](VERIFICATION.md)
+- [代理错误台账](AGENT_ERROR_LEDGER.md)
 - [扩展包](PLUGINS.md)
 - [模块商店](MODULES.md)
 - [终端](TERMINAL.md)

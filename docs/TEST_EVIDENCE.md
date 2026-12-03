@@ -3753,3 +3753,21 @@ lean    sha256:3f9b67cf...
 RELEASE PASS
 ```
 
+## 1.136 1.10.124 三包脚本内容审计（2026-12-04）
+
+从三个 APK 内读取 `script-edit.js` 与 `engine.js`：
+
+```text
+arm64  script 62458  syncShell=True  parseGuard=True  engine 22513  builtin=True
+x86_64 script 62458  syncShell=True  parseGuard=True  engine 22513  builtin=True
+lean   script 62458  syncShell=True  parseGuard=True  engine 22513  builtin=True
+```
+
+结论：
+
+```text
+✅ 三包都包含 EditorShell 同步修复
+✅ 三包都包含入口 parse 校验
+✅ 三包都包含内置 fs/path
+```
+

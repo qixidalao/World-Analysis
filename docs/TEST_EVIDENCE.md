@@ -4639,3 +4639,45 @@ lean    sha256:3886975e...
 RELEASE PASS
 ```
 
+## 1.172 GitHub Pages 更新通道（2026-12-04）
+
+发布：
+
+```text
+docs/version.json
+https://qixidalao.github.io/World-Analysis/version.json
+```
+
+实测：
+
+```text
+HTTP 200
+versionName=1.10.130
+versionCode=186
+url=.../v1.10.130/SourceVerse-1.10.130-arm64.apk
+```
+
+更新检查顺序改为：
+
+```text
+GitHub Pages → cloud.lenv.top → GitHub Releases
+```
+
+结论：
+
+```text
+✅ Pages 版本文件可访问
+✅ 云端停留在 1.10.85 时仍有可用更新源
+✅ 代码语法检查通过
+```
+
+## 1.173 GitHub Release 1.10.130
+
+```text
+tag: v1.10.130
+arm64   sha256:146928c5...
+x86_64  sha256:64f6adc0...
+lean    sha256:b5450b3e...
+RELEASE PASS
+```
+

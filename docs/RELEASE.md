@@ -1,5 +1,11 @@
 # 发布记录
 
+## 1.10.130 / 186
+
+- 更新检查新增 GitHub Pages 通道：Pages → 云端 → GitHub Releases 依次回退。
+
+
+
 ## 1.10.129 / 185
 
 - 多文件 import 不再要求独占整行，`import ...; export ...` 同行也能编译。

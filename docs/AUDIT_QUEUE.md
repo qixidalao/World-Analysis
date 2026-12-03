@@ -14,7 +14,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | 编号 | 阶段 | 任务 | 状态 |
 |---|---|---|---|
 | P0-001 | 基线 | 源码/版本/三包/结构/更新通道基线 | **DONE** |
-| P1-001 | 源码扫描 | 仓库文件清单与入口点（Java/JS/构建） | QUEUED |
+| P1-001 | 源码扫描 | 仓库文件清单与入口点（Java/JS/构建） | **DONE** |
 | P1-002 | 源码扫描 | 页面与路由清单 | QUEUED |
 | P1-003 | 源码扫描 | 原生类与 JS Bridge 清单 | QUEUED |
 | P1-004 | 源码扫描 | 构建/发布脚本清单 | QUEUED |

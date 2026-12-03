@@ -75,7 +75,8 @@ APK 不打进 Git 工作树（`.gitignore` 排除 `*.apk`），文件在 **GitHu
 - [用户手册](docs/USER_GUIDE.md)
 - [脚本 API](docs/SCRIPT_API.md)
 - [通用 API 参考](docs/API_REFERENCE.md)
-- [MCP 服务](docs/MCP.md)
+- [MCP 快速接入](docs/MCP_QUICKSTART.md)
+- [MCP 完整说明](docs/MCP.md)
 - [规则 API](docs/RULE_API.md)
 - [Python API](docs/PYTHON_API.md)
 
@@ -93,6 +94,7 @@ APK 不打进 Git 工作树（`.gitignore` 排除 `*.apk`），文件在 **GitHu
 - [安全模型](docs/SECURITY.md)
 - [FAQ](docs/FAQ.md)
 - [构建](docs/BUILD.md)
+- [构建与交付检查清单](docs/RELEASE_CHECKLIST.md)
 - [发布记录](docs/RELEASE.md)
 - [架构](docs/ARCHITECTURE.md)
 - [页面树](docs/APP_TREE.md)

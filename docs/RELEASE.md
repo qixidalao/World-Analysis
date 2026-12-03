@@ -1,5 +1,12 @@
 # 发布记录
 
+## 1.10.98 / 154
+
+- MCP 终端结果区分 timedOut 与 outputTruncated。
+- 保留 1.10.97 的 MCP 写入别名。
+
+
+
 ## 1.10.97 / 153
 
 - MCP `data_files` 写入接受 `content` 别名，避免静默写 0 字节。

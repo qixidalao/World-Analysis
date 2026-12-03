@@ -23,6 +23,18 @@ README / docs/index / RELEASE / releases/README / MINDMAP
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/audit-info.ps1
 ```
 
+结构对账：
+
+```bash
+python scripts/audit-structure.py
+```
+
+必须：
+
+```text
+STRUCTURE PASS
+```
+
 必须：
 
 ```text

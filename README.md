@@ -63,41 +63,42 @@ APK 不打进 Git 工作树（`.gitignore` 排除 `*.apk`），文件在 **GitHu
 
 ## 文档
 
-完整目录见 [docs/index.md](docs/index.md)。
-
-在线文档站：**https://qixidalao.github.io/World-Analysis/**
+唯一入口：[文档地图](docs/DOCS_MAP.md)
 
 ### 入门
 
 - [快速入门](docs/QUICKSTART.md)
 - [零基础入门](docs/GETTING_STARTED.md)
-- [示例索引](docs/EXAMPLES.md)
 - [用户手册](docs/USER_GUIDE.md)
+- [示例索引](docs/EXAMPLES.md)
+- [下载服务](docs/DOWNLOAD.md)
+- [FAQ](docs/FAQ.md)
+
+### 开发
+
 - [脚本 API](docs/SCRIPT_API.md)
-- [通用 API 参考](docs/API_REFERENCE.md)
-- [MCP 快速接入](docs/MCP_QUICKSTART.md)
-- [MCP 完整说明](docs/MCP.md)
+- [通用 API](docs/API_REFERENCE.md)
+- [组件库](docs/COMPONENT_LIBRARY.md)
+- [自定义布局](docs/CUSTOM_LAYOUT.md)
 - [规则 API](docs/RULE_API.md)
 - [Python API](docs/PYTHON_API.md)
+- [MCP 快速接入](docs/MCP_QUICKSTART.md)
+- [MCP 完整说明](docs/MCP.md)
 
-### 进阶
+### 架构与维护
 
-- [高级用法](docs/ADVANCED.md)
-- [扩展包](docs/PLUGINS.md)
-- [界面自定义](docs/CUSTOMIZE.md)
-- [模块商店](docs/MODULES.md)
-- [终端](docs/TERMINAL.md)
-
-### 维护
-
-- [热修复与更新](docs/HOTFIX_UPDATE.md)
-- [安全模型](docs/SECURITY.md)
-- [FAQ](docs/FAQ.md)
-- [构建](docs/BUILD.md)
-- [升级工作大纲](docs/UPGRADE_PLAN.md)
+- [架构审查](docs/ARCHITECTURE_AUDIT.md)
+- [代码模块](docs/CODE_MODULES.md)
+- [升级大纲](docs/UPGRADE_PLAN.md)
 - [测试证据](docs/TEST_EVIDENCE.md)
-- [构建与交付检查清单](docs/RELEASE_CHECKLIST.md)
+- [构建与交付清单](docs/RELEASE_CHECKLIST.md)
+- [构建](docs/BUILD.md)
 - [发布记录](docs/RELEASE.md)
+
+历史/内部文档不再从 README 直接列出，见 [文档地图](docs/DOCS_MAP.md)。
+
+App 内：**设置 → 关于 → 文档中心**（在线读取）。
+RELEASE.md)
 - [架构](docs/ARCHITECTURE.md)
 - [页面树](docs/APP_TREE.md)
 - [状态](docs/STATE.md)

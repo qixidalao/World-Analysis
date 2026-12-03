@@ -537,3 +537,36 @@ Native.shareUri(r.uri)
 
 模拟器仍无分享目标，点“分享文件”提示“没有应用可执行此操作”；这是系统没有可接收应用，不是 URI 无效。
 
+## 1.7 禁用 DownloadManager 后的回退（2026-12-03）
+
+禁用：
+
+```text
+pm disable-user --user 0 com.android.providers.downloads
+```
+
+调用 `Native.downloadMedia`：
+
+```json
+{
+  "ok": true,
+  "started": true,
+  "fallback": true,
+  "name": "fallback_test.mp4"
+}
+```
+
+结论：
+
+```text
+✅ 没有系统下载服务时进入内置回退
+✅ 返回 fallback:true
+```
+
+未完成：
+
+```text
+连续两次回退的 (1)/(2) 文件名未在截图中完整确认
+回退文件大小/哈希未读取（App 私有目录）
+```
+

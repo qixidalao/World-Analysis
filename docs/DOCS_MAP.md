@@ -1,0 +1,88 @@
+# 文档地图（唯一入口）
+
+> 先看这里，再决定看哪篇。  
+> 状态：`canonical` 当前维护；`reference` 查阅；`history` 只做记录；`internal` 开发过程资料。
+
+## 1. 入门
+
+| 文档 | 状态 | 用途 |
+|---|---|---|
+| [QUICKSTART](QUICKSTART.md) | canonical | 安装、第一个站点、基本操作 |
+| [GETTING_STARTED](GETTING_STARTED.md) | canonical | 零基础写第一个解析器 |
+| [USER_GUIDE](USER_GUIDE.md) | canonical | 完整功能手册 |
+| [EXAMPLES](EXAMPLES.md) | canonical | 示例脚本索引 |
+
+## 2. 功能
+
+| 文档 | 状态 | 用途 |
+|---|---|---|
+| [DOWNLOAD](DOWNLOAD.md) | canonical | 直接下载/HLS/公共 Downloads/回退/分享 |
+| [MCP_QUICKSTART](MCP_QUICKSTART.md) | canonical | 5 分钟接 MCP |
+| [MCP](MCP.md) | canonical | MCP 工具、RikkaHub、认证、安全 |
+| [FAQ](FAQ.md) | canonical | 常见错误 |
+| [EDITOR](EDITOR.md) | reference | 编辑器 |
+| [TERMINAL](TERMINAL.md) | reference | 终端 |
+| [MODULES](MODULES.md) | reference | 模块商店 |
+| [PLUGINS](PLUGINS.md) | reference | 扩展包 |
+| [SECURITY](SECURITY.md) | reference | 安全边界 |
+
+## 3. 开发
+
+| 文档 | 状态 | 用途 |
+|---|---|---|
+| [SCRIPT_API](SCRIPT_API.md) | canonical | JS/规则/Python 脚本契约 |
+| [API_REFERENCE](API_REFERENCE.md) | canonical | 通用 API 字段 |
+| [RULE_API](RULE_API.md) | reference | 规则解析 |
+| [PYTHON_API](PYTHON_API.md) | reference | Python 运行时 |
+| [COMPONENT_LIBRARY](COMPONENT_LIBRARY.md) | canonical | UI.C 组件 |
+| [CUSTOM_LAYOUT](CUSTOM_LAYOUT.md) | canonical | 浏览页自定义 HTML/blocks |
+| [UI](UI.md) | reference | 页面/导航 |
+
+## 4. 架构
+
+| 文档 | 状态 | 用途 |
+|---|---|---|
+| [ARCHITECTURE_AUDIT](ARCHITECTURE_AUDIT.md) | canonical | 当前分层/交叉点/缺口 |
+| [CODE_MODULES](CODE_MODULES.md) | canonical | 模块/API/桥清单 |
+| [APP_TREE](APP_TREE.md) | reference | 页面树 |
+| [MINDMAP](MINDMAP.md) | reference | 思维导图 |
+| [STATE](STATE.md) | reference | 启动/状态 |
+| [BUILD](BUILD.md) | reference | 构建 |
+
+## 5. 维护
+
+| 文档 | 状态 | 用途 |
+|---|---|---|
+| [RELEASE_CHECKLIST](RELEASE_CHECKLIST.md) | canonical | 构建/交付检查 |
+| [TEST_EVIDENCE](TEST_EVIDENCE.md) | canonical | 实测证据 |
+| [UPGRADE_PLAN](UPGRADE_PLAN.md) | canonical | 分层升级计划 |
+| [HOTFIX_UPDATE](HOTFIX_UPDATE.md) | reference | 热修复/更新 |
+| [RELEASE](RELEASE.md) | history | 版本发布记录 |
+
+## 6. 历史与内部（不作为当前依据）
+
+| 文档 | 状态 | 说明 |
+|---|---|---|
+| `ARCHITECTURE.md` | history | 旧架构，当前看 ARCHITECTURE_AUDIT |
+| `ARCHITECTURE_V2.md` | history | 旧 V2 分层，当前看 ARCHITECTURE_AUDIT |
+| `API_INDEX.md` | history | 旧模块索引，当前看 API_REFERENCE/CODE_MODULES |
+| `KIT_COMPONENTS.md` | history | 旧 Kit 组件，当前看 COMPONENT_LIBRARY |
+| `AUDIT.md` | history | 1.10.42 历史审计快照 |
+| `QA_LOG.md` | history | 100 轮 QA 历史 |
+| `MODULARIZATION_STATUS.md` | history | 模块化收尾记录 |
+| `THINKING_LESSONS.md` | internal | 错误思维库 |
+| `AGENT_COORDINATION.md` | internal | 多智能体协作计划 |
+| `BALANCE.md` | internal | 自动循环余额检查 |
+| `DSH_COMPASS.md` | internal | DSH 项目工具说明 |
+
+## 7. 已知文档问题
+
+```text
+APP_TREE 缺 settings.editor/dev/logs/tryit
+API_INDEX 与 API_REFERENCE/CODE_MODULES 重叠
+KIT_COMPONENTS 与 COMPONENT_LIBRARY 重叠
+ARCHITECTURE/ARCHITECTURE_V2 与 ARCHITECTURE_AUDIT 重叠
+AUDIT/QA_LOG 是历史，不是当前状态
+```
+
+这些已用状态表隔离，不再放进首页入口。

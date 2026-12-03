@@ -1,5 +1,8 @@
 # 模块 API 索引
 
+> **状态：历史/内部。** 历史模块索引。当前请看 [通用 API](API_REFERENCE.md) 与 [代码模块](CODE_MODULES.md)。
+
+
 > 由 `scripts/module-inventory.py` + `scripts/module-api-index.py` 生成。
 
 ## `boot`

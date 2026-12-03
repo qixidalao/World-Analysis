@@ -1,5 +1,8 @@
 # DSH Project Compass
 
+> **状态：历史/内部。** 内部工具说明，不是用户文档。
+
+
 一个通用的 DSH 插件，不绑定“源界”或任何具体项目。
 
 - 源码：[tools/dsh-project-compass](../tools/dsh-project-compass)

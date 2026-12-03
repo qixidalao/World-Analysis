@@ -1,5 +1,8 @@
 # Kit 组件库
 
+> **状态：历史/内部。** 历史组件说明。当前请看 [组件库](COMPONENT_LIBRARY.md)。
+
+
 > 自绘 DOM 组件库，位于 `app/src/main/assets/js/ui/`。
 > 不引入第三方 UI 框架；复用现有 token/class，避免第二套视觉实现。
 

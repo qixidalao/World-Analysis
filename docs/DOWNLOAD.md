@@ -119,6 +119,15 @@ Native.shareUri(content://...)
 Native.shareFile(path)
 ```
 
+直链公共 Downloads 记录：
+
+```text
+应用内不直接持有 content:// URI
+点分享时提示到系统文件管理器打开
+```
+
+说明：曾尝试用 DownloadManager 查询 URI 分享，但未通过真实验收，未发布。
+
 模拟器没有可接收应用时会提示：
 
 ```text
@@ -134,8 +143,10 @@ DRM 不支持
 SAMPLE-AES 不支持
 fMP4 转 MP4 不支持
 按字节范围分片不支持
-HLS 并发/断点续传未实现
-下载记录/完成通知未实现
+HLS 并发已实现
+HLS 断点续传未实现
+下载记录/完成通知已实现
+直链公共 Downloads 分享需系统文件管理器
 ```
 
 ## 7. 代码位置

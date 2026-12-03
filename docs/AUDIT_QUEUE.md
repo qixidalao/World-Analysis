@@ -15,13 +15,14 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 |---|---|---|---|
 | P0-001 | 基线 | 源码/版本/三包/结构/更新通道基线 | **DONE** |
 | P1-001 | 源码扫描 | 仓库文件清单与入口点（Java/JS/构建） | **DONE** |
-| P1-002 | 源码扫描 | 页面与路由清单 | QUEUED |
+| P1-002 | 源码扫描 | 页面与路由清单 | **DONE** |
 | P1-003 | 源码扫描 | 原生类与 JS Bridge 清单 | QUEUED |
 | P1-004 | 源码扫描 | 构建/发布脚本清单 | QUEUED |
 | P2-001 | 架构 | Java ↔ JS ↔ WebView 依赖图 | QUEUED |
 | P2-002 | 架构 | 生命周期与资源所有权 | QUEUED |
 | P3-001 | 功能 | 文档功能矩阵 vs 实际实现 | QUEUED |
 | P3-002 | 功能 | 缺失/半成品功能清单 | QUEUED |
+| P3-003 | 功能 | 结构审计 registered 口径（生产 33 + 可选 1） | QUEUED |
 | P4-001 | 逻辑 | 解析引擎/模块打包算法 | QUEUED |
 | P4-002 | 逻辑 | 下载/HLS 断点与合并算法 | QUEUED |
 | P5-001 | 数据 | localStorage/DB schema 与迁移 | QUEUED |

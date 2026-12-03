@@ -8,28 +8,28 @@
 
 ## 刚完成
 
-**P1-001 仓库文件清单与入口点** — DONE
+**P1-002 页面与路由清单** — DONE
 
 ```text
-JAVA=9 JS=58 DOCS=56 SCRIPTS=26 ASSETS=71
-入口：MainActivity → index.html → boot.js → App.go
-原生：JsBridge → HlsDownloader / McpServer / TermBridge
+生产路由 33 / Tab 4 / 辅助 6 / 可选 1
+结构审计 registered=34（含 editortest）
+发现 F-P1-002-01（统计口径）
 structure PASS
 ```
 
-任务卡：[P1-001-inventory.md](audit/P1-001-inventory.md)  
-评分：93/100 = 9.3/10
+任务卡：[P1-002-pages-routes.md](audit/P1-002-pages-routes.md)  
+评分：95/100 = 9.5/10
 
 ## 下一任务
 
-**P1-002 页面与路由清单** — QUEUED
+**P1-003 原生类与 JS Bridge 清单** — QUEUED
 
 预期：
 
 ```text
-列出 App.pages 全部注册页面
-标出页面文件、路由名、入口参数
-核对结构审计的 34 个注册页面
+9 个 Java 类的职责
+JsBridge 暴露给 JS 的方法清单
+MainActivity/McpServer/HlsDownloader/TermBridge 边界
 不修改业务代码
 ```
 

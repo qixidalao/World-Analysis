@@ -1761,3 +1761,13 @@ echo ok, timeoutMs=2000
 ✅ 正常命令两者都是 false
 ```
 
+## 1.52 GitHub Release 1.10.98
+
+```text
+tag: v1.10.98
+arm64   27,645,455   sha256:0d171597...
+x86_64  27,858,365   sha256:99221ac8...
+lean     1,002,104   sha256:b1c0c014...
+RELEASE PASS
+```
+

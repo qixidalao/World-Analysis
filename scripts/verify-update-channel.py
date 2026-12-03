@@ -17,6 +17,7 @@ import sys
 import urllib.request
 
 DEFAULT_CLOUD = "https://cloud.lenv.top/pub/jiexi/version.json"
+DEFAULT_PAGES = "https://qixidalao.github.io/World-Analysis/version.json"
 REPO = "qixidalao/World-Analysis"
 
 
@@ -55,6 +56,12 @@ def main():
     args = ap.parse_args()
     op = opener()
     ok = True
+
+    pages = get_json(op, DEFAULT_PAGES)
+    print("pages  : %s / %s  url=%s" % (pages.get("versionName"), pages.get("versionCode"), pages.get("url") or "-"))
+    if int(pages.get("versionCode") or 0) <= 0:
+        print("FAIL pages versionCode <= 0")
+        ok = False
 
     cloud = get_json(op, args.cloud)
     print("cloud  : %s / %s  url=%s" % (cloud.get("versionName"), cloud.get("versionCode"), cloud.get("url") or "-"))

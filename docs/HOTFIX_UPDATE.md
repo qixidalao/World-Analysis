@@ -48,25 +48,30 @@ RSA-SHA256。
 
 ## APK 更新
 
+按顺序读三个通道，前一个不可用或版本不高于当前版本就继续：
+
 ```text
-https://cloud.lenv.top/pub/jiexi/version.json
+1. https://qixidalao.github.io/World-Analysis/version.json
+2. https://cloud.lenv.top/pub/jiexi/version.json
+3. GitHub Releases API
 ```
 
-当前示例（1.10.130，版本号必须与实际包一致）：
+当前示例（1.10.130）：
 
 ```json
 {
   "versionName": "1.10.130",
-  "versionCode": 142,
-  "url": "https://cloud.lenv.top/pub/jiexi/SourceVerse-1.10.130-arm64.apk",
-  "notes": "..."
+  "versionCode": 186,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v1.10.130/SourceVerse-1.10.130-arm64.apk",
+  "notes": "更新检查新增 GitHub Pages 通道"
 }
 ```
 
 App 内：设置 → 关于 → 检查更新 → 下载并安装。  
 安装需要“安装未知应用”权限。
 
-更新失败时回退 GitHub Releases API，并按当前 ABI/运行时选择资产。
+GitHub Pages 从仓库 `docs/version.json` 自动发布；云端过期时不再阻塞更新。
+最后仍会回退 GitHub Releases API，并按当前 ABI/运行时选择资产。
 
 ## 安全边界
 

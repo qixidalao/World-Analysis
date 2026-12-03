@@ -59,34 +59,40 @@ versionCode: 166
 [ ] 开启完全权限后 data_files 可写
 ```
 
-## 6. 云更新
+## 6. 更新通道
 
-当前 cloud 仍是旧版本：
+当前顺序：
 
 ```text
-https://cloud.lenv.top/pub/jiexi/version.json
-{"versionName":"1.10.85","versionCode":141,...}
+GitHub Pages -> cloud.lenv.top -> GitHub Releases
 ```
 
-要发布 1.10.110，需要把该文件改为：
+Pages 版本文件：
 
-```json
-{
-  "versionName": "1.10.110",
-  "versionCode": 166,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v1.10.110/SourceVerse-1.10.110-arm64.apk",
-  "notes": "删除记录二次确认 / fMP4 哈希修复 / 加密 fMP4 断点续传"
-}
+```text
+https://qixidalao.github.io/World-Analysis/version.json
 ```
 
-没有云主机写权限，这一步未执行；App 会在 cloud 版本不高于当前版本时回退 GitHub Releases。
+云端仍是旧版本（1.10.85 / 141），但 App 会继续读 Pages 或 GitHub，不再卡住。
+
+发布新版本时：
+
+```text
+更新 docs/version.json 并提交（Pages 自动发布）
+如有云面板权限，再更新 cloud version.json
+```
 
 ## 7. 仍未验证
 
 ```text
 ARM64 真机安装
-系统三键导航栏视觉内边距
-PiP 系统菜单按钮（当前镜像无此按钮）
-App 内检查更新的最终提示
-云 version.json 写入
+系统三键导航栏真机视觉
+```
+
+已补齐：
+
+```text
+Pages 更新通道运行时验证
+App 内检查更新提示
+多文件测试运行（含同行 import/export）
 ```

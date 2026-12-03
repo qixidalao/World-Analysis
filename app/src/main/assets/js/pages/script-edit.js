@@ -190,7 +190,8 @@ const RULE_FORM = [
             const nn = String(input.value || '').trim();
             if (!files[treeSel]) { UI.toast('请先选择文件'); return }
             if (!fileNameOk(nn)) { UI.toast('文件名不合法'); return }
-            if (nn !== treeSel && files[nn]) { UI.toast('文件已存在'); return }
+            if (nn === treeSel) { UI.toast('文件名未变'); return }
+            if (files[nn]) { UI.toast('文件已存在'); return }
             syncActive();
             files[nn] = files[treeSel]; delete files[treeSel];
             if (dirtyFiles[treeSel]) { dirtyFiles[nn] = true; delete dirtyFiles[treeSel]; }
@@ -224,7 +225,10 @@ const RULE_FORM = [
             el.onclick = function () {
               const m = el.dataset.m;
               UI.closeSheet();
-              if (m === 'entry') { entry = n; renderStrip(); setDirty(true); UI.toast('已设为入口'); return }
+              if (m === 'entry') {
+                if (!/\bparse\s*[:(]/.test(String(files[n] || ''))) { UI.toast('入口文件必须有 parse(url, html)'); return }
+                entry = n; renderStrip(); setDirty(true); UI.toast('已设为入口'); return;
+              }
               if (m === 'del') {
                 if (only) { UI.toast('至少保留一个文件'); return }
                 delete files[n]; delete dirtyFiles[n];
@@ -235,8 +239,11 @@ const RULE_FORM = [
                 return;
               }
               if (m === 'dup') {
-                let k = n.replace(/(\.[^.]+)$/, '_copy$1');
-                let i = 2; while (files[k]) k = n.replace(/(\.[^.]+)$/, '_copy' + (i++) + '$1');
+                const dot = n.lastIndexOf('.');
+                const stem = dot > 0 ? n.slice(0, dot) : n;
+                const ext = dot > 0 ? n.slice(dot) : '';
+                let k = stem + '_copy' + ext;
+                let i = 2; while (files[k]) k = stem + '_copy' + (i++) + ext;
                 files[k] = files[n]; activeFile = k; src = files[k]; dirtyFiles[k] = true;
                 renderStrip(); renderMode(); setDirty(true); return;
               }

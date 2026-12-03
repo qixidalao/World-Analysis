@@ -8,27 +8,27 @@
 
 ## 刚完成
 
-**P8-001 单文件编辑/保存/运行** — DONE
+**P8-002 多文件 import/export/入口** — DONE
 
 ```text
-修复单文件同行 export 不转换
-引擎回归扩到 13 个用例 PASS
-保存前语法/Py/Rule 校验路径已核对
+修复重命名同名删文件、复制无扩展名死循环、入口不校验 parse
+JS SYNTAX 60 文件 PASS，引擎 13 用例 PASS
+历史设备多文件测试 1.10.129/130
 ```
 
-任务卡：[P8-001-single-file-editor.md](audit/P8-001-single-file-editor.md)  
+任务卡：[P8-002-multi-file-editor.md](audit/P8-002-multi-file-editor.md)  
 评分：97/100 = 9.7/10
 
 ## 下一任务
 
-**P8-002 多文件 import/export/入口** — QUEUED
+**P9-001 扩展包/规则 schema 与加载** — QUEUED
 
 预期：
 
 ```text
-文件标签/入口/相对 import/动态 import/CommonJS
-切换文件不丢编辑
-多文件测试运行
+扩展包 manifest 字段
+规则模板/组件/主题/页面注册
+加载失败回滚与隔离
 不修改代码
 ```
 

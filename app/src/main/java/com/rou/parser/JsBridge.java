@@ -1179,7 +1179,42 @@ public class JsBridge {
                 n += ext;
             }
             DownloadManager dm = (DownloadManager) act.getSystemService(Context.DOWNLOAD_SERVICE);
-            if (dm == null) return jsonFail("no-dm", "系统下载服务不可用");
+            if (dm == null) {
+                /* 部分精简系统/模拟器没有 DownloadManager 服务：回退到 App 内置流式下载。 */
+                File dir = new File(act.getFilesDir(), "downloads");
+                if (!dir.exists() && !dir.mkdirs() && !dir.isDirectory()) return jsonFail("no-dir", "无法创建下载目录");
+                File out = new File(dir, n);
+                final String fu = u, fh = headersJson == null ? "{}" : headersJson, fn = n;
+                new Thread(new Runnable() {
+                    @Override public void run() {
+                        boolean ok = false;
+                        String err = "";
+                        try {
+                            ok = NetClient.get().downloadToFile(fu, fh, 60000, 4L * 1024 * 1024 * 1024, out, null);
+                            if (!ok) err = "下载失败";
+                        } catch (Throwable e) {
+                            err = String.valueOf(e.getMessage());
+                        }
+                        try {
+                            JSONObject r = new JSONObject();
+                            r.put("ok", ok);
+                            r.put("name", fn);
+                            r.put("path", out.getAbsolutePath());
+                            if (out.exists()) r.put("bytes", out.length());
+                            if (!ok) r.put("error", err);
+                            final String js = "window.__mediaDl&&window.__mediaDl(" + JSONObject.quote(r.toString()) + ")";
+                            if (web != null) web.post(new Runnable() { @Override public void run() { try { web.evaluateJavascript(js, null); } catch (Throwable ignored) { } } });
+                        } catch (Throwable ignored) { }
+                    }
+                }, "sourceverse-download").start();
+                JSONObject o = new JSONObject();
+                o.put("ok", true);
+                o.put("started", true);
+                o.put("fallback", true);
+                o.put("name", n);
+                o.put("path", "files/downloads/" + n);
+                return o.toString();
+            }
             DownloadManager.Request rq = new DownloadManager.Request(Uri.parse(u));
             rq.setTitle(n);
             rq.setDescription("源界视频下载");

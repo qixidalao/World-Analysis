@@ -8,28 +8,28 @@
 
 ## 刚完成
 
-**P3-003 结构审计 registered 口径** — DONE
+**P4-001 解析引擎/模块打包算法** — DONE
 
 ```text
-registered 34 (production 33 + optional 1)
-新增 production/optional 字段，旧字段兼容
-F-P1-002-01 修复
+修复 6 个模块转换缺陷：alias/export alias/dynamic import/CJS/同行 export
+10 个 Node 回归用例通过
+新增 scripts/test-engine-bundle.js
 ```
 
-任务卡：[P3-003-structure-metric.md](audit/P3-003-structure-metric.md)  
-评分：99/100 = 9.9/10
+任务卡：[P4-001-engine-bundle.md](audit/P4-001-engine-bundle.md)  
+评分：100/100 = 10/10
 
 ## 下一任务
 
-**P4-001 解析引擎/模块打包算法** — QUEUED
+**P4-002 下载/HLS 断点与合并算法** — QUEUED
 
 预期：
 
 ```text
-单文件编译 / 多文件打包 / import-export 转换
-模块缓存与循环依赖
-测试用例覆盖同行 import、动态 import、CommonJS
-不修改算法
+HLS 分片解析/重试/断点/合并/AES
+parts 缓存与原子落盘
+失败路径与取消
+不修改代码前先出算法审计
 ```
 
 ## 外部阻塞（不计入任务失败）

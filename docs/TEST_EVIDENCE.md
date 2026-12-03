@@ -2600,3 +2600,34 @@ HLS 记录带有 `content://` URI，点击“分享”：
 
 因此“分享成功交给目标应用”仍不能标通过，只能标“Intent 已发出”。
 
+## 1.89 HLS 双任务并发下载（2026-12-04）
+
+同时启动：
+
+```text
+conc_a ← plain.m3u8（3 片）
+conc_b ← short.m3u8（seg2+seg1，2 片）
+```
+
+结果：
+
+```text
+conc_a ok=true bytes=961432 sha256=55c6d575...e9fe
+conc_b ok=true bytes=689020 sha256=1ba1d575...390e
+```
+
+期望：
+
+```text
+plain 拼接：961432 / 55c6d575...e9fe
+short 拼接：689020 / 1ba1d575...390e
+```
+
+结论：
+
+```text
+✅ 两个下载并行完成
+✅ 文件大小与哈希各自正确
+✅ 没有串任务或串分片
+```
+

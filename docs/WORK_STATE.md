@@ -8,28 +8,28 @@
 
 ## 刚完成
 
-**P6-003 Bridge 死方法与调用链审计** — DONE
+**P6-004 全局 JS 回调与销毁后回调审计** — DONE
 
 ```text
-92 个桥方法在用；14 个仓内无调用
-10 个动态/别名调用已补扫；P1-003 的 24 死代码结论已更正
-14 个为文档化外部 API，保留不删
+34 个回调已分组
+HLS 无取消（高）/ HotFix 无 detach（中）/ NetClient 竞态（中）
+新增 P6-006
 ```
 
-任务卡：[P6-003-dead-bridge.md](audit/P6-003-dead-bridge.md)  
+任务卡：[P6-004-callback-lifecycle.md](audit/P6-004-callback-lifecycle.md)  
 评分：92/100 = 9.2/10
 
 ## 下一任务
 
-**P6-004 全局 JS 回调与销毁后回调审计** — QUEUED
+**P7-001 JS 沙箱与作用域** — QUEUED
 
 预期：
 
 ```text
-34 个 window.__* 回调的注册/注销
-WebView destroy 后仍可能回调的路径
-HLS/HotFix/MCP/Net 的异步回调
-不修改代码，先列清单
+脚本 Engine 执行环境
+window/document/Native 可见性
+扩展包 withRestrictedNative
+不修改代码
 ```
 
 ## 外部阻塞（不计入任务失败）

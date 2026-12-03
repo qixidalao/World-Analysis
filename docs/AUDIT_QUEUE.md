@@ -16,10 +16,11 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P0-001 | 基线 | 源码/版本/三包/结构/更新通道基线 | **DONE** |
 | P1-001 | 源码扫描 | 仓库文件清单与入口点（Java/JS/构建） | **DONE** |
 | P1-002 | 源码扫描 | 页面与路由清单 | **DONE** |
-| P1-003 | 源码扫描 | 原生类与 JS Bridge 清单 | QUEUED |
+| P1-003 | 源码扫描 | 原生类与 JS Bridge 清单 | **DONE** |
 | P1-004 | 源码扫描 | 构建/发布脚本清单 | QUEUED |
 | P2-001 | 架构 | Java ↔ JS ↔ WebView 依赖图 | QUEUED |
 | P2-002 | 架构 | 生命周期与资源所有权 | QUEUED |
+| P2-003 | 架构 | 大类别拆分评估（只评估） | QUEUED |
 | P3-001 | 功能 | 文档功能矩阵 vs 实际实现 | QUEUED |
 | P3-002 | 功能 | 缺失/半成品功能清单 | QUEUED |
 | P3-003 | 功能 | 结构审计 registered 口径（生产 33 + 可选 1） | QUEUED |
@@ -29,6 +30,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P5-002 | 数据 | 状态一致性与恢复 | QUEUED |
 | P6-001 | 接口 | JS Bridge 方法契约盘点 | QUEUED |
 | P6-002 | 接口 | WebView 生命周期/PiP/全屏 | QUEUED |
+| P6-003 | 接口 | Bridge 死方法与调用链审计 | QUEUED |
 | P7-001 | 引擎 | JS 沙箱与作用域 | QUEUED |
 | P7-002 | 引擎 | Python 运行时生命周期 | QUEUED |
 | P8-001 | 编辑器 | 单文件编辑/保存/运行 | QUEUED |

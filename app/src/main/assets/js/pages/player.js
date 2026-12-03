@@ -1435,6 +1435,9 @@
       try {
         const r = JSON.parse(raw || '{}');
         if (!r.ok) { UI.toast('下载失败：' + (r.error || '未知错误')); return; }
+        try {
+          DB.addDownload({ name: r.name || '视频', path: r.path || '', bytes: r.bytes || 0, kind: 'fallback', at: Date.now() });
+        } catch (e) { }
         UI.toast('下载完成：' + (r.name || '视频') + (r.bytes ? ' · ' + r.bytes + ' B' : ''));
       } catch (e) { UI.toast('下载完成'); }
     };
@@ -1454,6 +1457,13 @@
           UI.toast('HLS 下载失败：' + (r.error || '未知错误'));
           return;
         }
+        try {
+          DB.addDownload({
+            id: r.sha256 ? ('hls-' + r.sha256) : undefined,
+            name: r.name || 'video.ts', path: r.path || '', uri: r.uri || '',
+            bytes: r.bytes || 0, kind: 'hls', at: Date.now()
+          });
+        } catch (e) { }
         if (dlProg) {
           dlProg.classList.add('on');
           dlProg.textContent = '已合并：' + (r.name || 'video.ts');
@@ -1504,6 +1514,13 @@
         const name = String(state.title || 'video').replace(/[\\/:*?"<>|]/g, '_').slice(0, 60) || 'video';
         const r = JSON.parse(Native.downloadMedia(src, name, headers) || '{}');
         if (!r.ok) { UI.toast('下载失败：' + (r.error || '未知错误')); return; }
+        try {
+          DB.addDownload({
+            id: r.id ? ('dm-' + r.id) : undefined,
+            name: r.name || name, path: r.path || '', bytes: 0,
+            kind: r.fallback ? 'fallback' : 'direct', at: Date.now()
+          });
+        } catch (e) { }
         UI.toast(r.fallback ? '系统下载不可用，正在用 App 下载' : ('已加入系统下载：' + (r.name || name)));
       } catch (e) {
         UI.toast('下载失败：' + (e.message || e));

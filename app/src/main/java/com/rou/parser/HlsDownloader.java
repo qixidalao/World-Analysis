@@ -255,7 +255,8 @@ public final class HlsDownloader {
     }
 
     private static String safeName(String s) {
-        String n = s == null ? "" : s.replaceAll("[^A-Za-z0-9._-]", "_");
+        String n = s == null ? "" : s.trim().replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_");
+        n = n.replaceAll("\\s+", " ").trim();
         if (n.isEmpty()) n = "video_" + System.currentTimeMillis();
         return n.length() > 80 ? n.substring(0, 80) : n;
     }

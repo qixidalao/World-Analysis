@@ -36,12 +36,8 @@
         if (changed) list = DB.downloads();
       }
     } catch (e) { }
-    if (!list.length) {
-      body.innerHTML = '<div class="st-note">还没有下载记录。播放器下载后会出现在这里。</div>';
-      return;
-    }
     const total = list.reduce(function (a, x) { return a + (+x.bytes || 0); }, 0);
-    body.innerHTML = '<div class="st-note">' + list.length + ' 条 · ' + fmt(total) + '</div>' +
+    body.innerHTML = '<div class="st-note">' + (list.length ? (list.length + ' 条 · ' + fmt(total)) : '还没有下载记录。可以从导出文件导入。') + '</div>' +
       '<div class="rows" id="dlRows"></div>' +
       '<div class="btn-row"><button class="btn ghost" data-dl-export>导出记录</button>' +
       '<button class="btn ghost block" data-dl-clear>清空记录</button></div>';

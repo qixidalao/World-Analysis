@@ -4415,3 +4415,23 @@ Connection timed out
 ✅ App 会因云端版本过旧回退 GitHub Releases（1.10.123 已实测“已是最新”）
 ```
 
+## 1.164 更新通道检查脚本（2026-12-04）
+
+```text
+python scripts/verify-update-channel.py
+
+cloud  : 1.10.85 / 141  url=-
+github : v1.10.128 / 3  assets=3
+asset  : HTTP 200 .../SourceVerse-1.10.128-arm64.apk
+RESULT : PASS
+exit=0
+```
+
+结论：
+
+```text
+✅ 脚本能读出云端 stale 版本
+✅ 能确认 GitHub 最新 release 与 3 个资产
+✅ 能验证 arm64 下载地址 200
+```
+

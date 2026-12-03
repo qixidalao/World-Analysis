@@ -4826,3 +4826,27 @@ python true
 ❌ 真机启动仍未验证
 ```
 
+## 1.180 ARM64 Python 解释器实测（2026-12-04）
+
+arm64 debug 包，在 MuMu x86 翻译环境执行：
+
+```python
+def parse(url, html):
+    return {'ok': True, 'title': 'arm-py-ok'}
+```
+
+`Py.run` 返回：
+
+```json
+{"ok":true,"data":{"ok":true,"title":"arm-py-ok"}}
+```
+
+结论：
+
+```text
+✅ arm64 APK 内的 CPython 原生库可加载
+✅ Python parse 实际执行并返回 Python 字典
+✅ 不是只报告“可用”，而是真的跑通解释器
+⚠️ 仍是 x86 模拟器的 ARM 翻译环境，不是 ARM64 真机
+```
+

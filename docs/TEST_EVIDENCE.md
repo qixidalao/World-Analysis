@@ -4350,3 +4350,40 @@ mLastReportedPictureInPictureMode=true
 ✅ 小窗内 HLS 画面继续
 ```
 
+## 1.162 三键导航模式（2026-12-04）
+
+系统 overlay：
+
+```text
+[x] com.android.internal.systemui.navbar.threebutton
+[ ] com.android.internal.systemui.navbar.gestural
+```
+
+1.10.128 首页：
+
+```text
+内容完整显示到 900x1600
+底部应用导航（主页/浏览/收藏/个人中心）可点
+```
+
+从设置页按系统返回：
+
+```text
+回到首页
+```
+
+限制：
+
+```text
+系统三键导航条被沉浸式隐藏
+从底部上滑未在截图里显示三键
+```
+
+结论：
+
+```text
+✅ 三键模式下 App 布局完整
+✅ 系统返回键路由正常
+⚠️ 系统导航条本身被沉浸式隐藏，需要真机确认可用的呼出手势
+```
+

@@ -167,7 +167,7 @@ public final class HlsDownloader {
                     String segUrl = resolve(base, line);
                     if (mapUrl != null) {
                         byte[] init = fetchBytes(mapUrl, headersJson, MAX_SEGMENT);
-                        fos.write(init); total += init.length; mapUrl = null;
+                        fos.write(init); md.update(init); total += init.length; mapUrl = null;
                     }
                     byte[] bytes;
                     if (partsDir != null) bytes = loadPart(segUrl, new File(partsDir, "s" + (segIndex++) + ".bin"), headersJson);

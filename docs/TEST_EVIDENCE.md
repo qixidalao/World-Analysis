@@ -4212,3 +4212,29 @@ lean    sha256:99b00b10...
 RELEASE PASS
 ```
 
+## 1.156 自动小窗实验（回退，2026-12-04）
+
+尝试 native `pipAuto(true, w, h)` + `setAutoEnterEnabled(true)`：
+
+```text
+日志：pipAuto on=true aspect=320x176
+按 Home 后：mLastReportedPictureInPictureMode=true 未出现
+桌面没有小窗
+```
+
+原因判断：页面 `visibilitychange` 先暂停视频，触发 `pipAuto(false)`，系统自动进入被取消。
+
+处理：
+
+```text
+代码已回退，1.10.127 未发布
+最新正式版仍是 1.10.126（手动小窗 + 关闭动作）
+```
+
+结论：
+
+```text
+❌ 自动小窗未通过
+✅ 未把未验证功能留在发布版
+```
+

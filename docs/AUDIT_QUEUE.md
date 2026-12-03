@@ -37,7 +37,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P6-005 | 接口 | Bridge 同步阻塞方法审计 | QUEUED |
 | P6-006 | 接口 | HotFix detach / removeCallbacks | QUEUED |
 | P7-001 | 引擎 | JS 沙箱与作用域 | **DONE** |
-| P7-002 | 引擎 | Python 运行时生命周期 | QUEUED |
+| P7-002 | 引擎 | Python 运行时生命周期 | **DONE** |
 | P8-001 | 编辑器 | 单文件编辑/保存/运行 | QUEUED |
 | P8-002 | 编辑器 | 多文件 import/export/入口 | QUEUED |
 | P9-001 | 扩展 | 扩展包/规则 schema 与加载 | QUEUED |
@@ -52,6 +52,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P11-004 | 性能 | 封面/分片缓存落盘与统计 | QUEUED |
 | P11-005 | 性能 | HLS parts 命名空间/流签名 | QUEUED |
 | P11-006 | 性能 | HLS BYTERANGE 明确拒绝或支持 | QUEUED |
+| P11-007 | 性能 | Python 执行超时/隔离 | QUEUED |
 | P12-001 | UI | 360×640dp/横屏/小窗布局 | QUEUED |
 | P12-002 | UI | 导航/返回/无障碍 | QUEUED |
 | P12-003 | UI | 书籍自绘分页 | QUEUED |

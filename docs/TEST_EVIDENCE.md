@@ -1404,3 +1404,34 @@ Downloads/直链状态验收.mp4
 ✅ status 由 DownloadManager 查询刷新
 ```
 
+## 1.35 GitHub Release 1.10.94
+
+```text
+tag: v1.10.94
+name: SourceVerse 1.10.94
+draft: false
+prerelease: false
+```
+
+资产：
+
+```text
+arm64   27,645,455   sha256:d3e8fd6d...
+x86_64  27,858,365   sha256:9418ef3d...
+lean     1,002,104   sha256:c4b201e3...
+```
+
+对账：
+
+```text
+release v1.10.94: 3 assets, local 3 entries
+RELEASE PASS
+```
+
+结论：
+
+```text
+✅ 直链状态刷新进入发布
+✅ 直链中文文件名进入发布
+```
+

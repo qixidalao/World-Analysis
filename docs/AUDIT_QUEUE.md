@@ -32,7 +32,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P5-002 | 数据 | 状态一致性与恢复 | **DONE** |
 | P6-001 | 接口 | JS Bridge 方法契约盘点 | **DONE** |
 | P6-002 | 接口 | WebView 生命周期/PiP/全屏 | **DONE** |
-| P6-003 | 接口 | Bridge 死方法与调用链审计 | QUEUED |
+| P6-003 | 接口 | Bridge 死方法与调用链审计 | **DONE** |
 | P6-004 | 接口 | 全局 JS 回调与销毁后回调审计 | QUEUED |
 | P6-005 | 接口 | Bridge 同步阻塞方法审计 | QUEUED |
 | P7-001 | 引擎 | JS 沙箱与作用域 | QUEUED |

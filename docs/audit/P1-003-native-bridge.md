@@ -35,7 +35,7 @@
 JS 直接 Native.xxx() 调用：65 个方法
 Py._raw('pyXxx') 动态调用：18 个方法
 合计被引用：82 个方法
-无任何 JS 引用：24 个方法
+静态直扫无引用：24；动态/别名调用 10；仓内无调用 14
 JS 调用但未暴露：0
 ```
 
@@ -47,9 +47,9 @@ pyHome pyList pyPut pyPutFiles pyRead pyRepl pyReset pyRun
 pySetConfig pySysPath pyVars
 ```
 
-这些通过 `pyr.js` 的 `_raw(name)` 以字符串调用；只扫 `Native.xxx` 会误判。
+这些通过 `pyr.js` 的 `_raw(name)`、`call/callJSON/Native[var]` 以字符串/别名调用；只扫 `Native.xxx` 会误判。
 
-### 3.2 无 JS 引用（24）
+### 3.2 静态无直接引用（24，其中 14 个仓内无调用）
 
 ```text
 clipWrite
@@ -74,7 +74,7 @@ termComplete termCopy termMove
 
 | 编号 | 发现 | 级别 |
 |---|---|---|
-| F-P1-003-01 | 24 个暴露方法无 JS 调用，存在维护/攻击面 | 中 |
+| F-P1-003-01 | 14 个方法无仓内 JS 调用，均为文档化外部 API；静态扫描曾误报 24 | 低 |
 | F-P1-003-02 | Py 18 个方法为动态调用，静态扫描会误判 | 方法论 |
 | F-P1-003-03 | JsBridge/TermBridge/MainActivity 均为 50–80 KB 单类 | 维护风险 |
 | F-P1-003-04 | 当前没有“JS 调用但未暴露”的缺口 | 正常 |
@@ -122,6 +122,6 @@ Java 文件 9 个，均存在
 
 ```text
 P1-003 DONE
-Bridge 106 方法 / 82 被引用 / 24 无 JS 调用 / 0 缺口
+Bridge 106 方法 / 92 被引用 / 14 仓内无调用 / 0 缺口
 下一任务：P1-004 构建与发布脚本清单
 ```

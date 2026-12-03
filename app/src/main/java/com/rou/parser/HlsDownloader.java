@@ -44,6 +44,7 @@ public final class HlsDownloader {
     public static void start(Context ctx, WebView web, String url, String name, String headersJson, String cb) {
         new Thread(() -> {
             JSONObject out = new JSONObject();
+            File outFile = null;
             try {
                 String media = selectMediaPlaylist(url, headersJson);
                 if (media == null) throw new IllegalStateException("没有找到 HLS 媒体列表");
@@ -53,7 +54,7 @@ public final class HlsDownloader {
                 File dir = new File(ctx.getFilesDir(), "downloads");
                 if (!dir.exists() && !dir.mkdirs() && !dir.isDirectory()) throw new IllegalStateException("无法创建下载目录");
                 String safe = safeName(name);
-                File outFile = new File(dir, safe.endsWith(".ts") ? safe : safe + ".ts");
+                outFile = new File(dir, safe.endsWith(".ts") ? safe : safe + ".ts");
                 FileOutputStream fos = new FileOutputStream(outFile);
 
                 int seq = 0;
@@ -135,6 +136,7 @@ public final class HlsDownloader {
                 out.put("sha256", hex.toString());
                 out.put("name", outFile.getName());
             } catch (Throwable e) {
+                try { if (outFile != null) outFile.delete(); } catch (Throwable ignored) { }
                 try { out.put("ok", false); out.put("error", String.valueOf(e.getMessage())); } catch (Throwable ignored) { }
             }
             final String json = out.toString();
@@ -215,9 +217,18 @@ public final class HlsDownloader {
     }
 
     private static byte[] fetchBytes(String url, String headers, int max) throws Exception {
-        NetClient.Fetched f = NetClient.get().fetchSync(url, headers, TIMEOUT, max);
-        if (f == null || f.bytes == null) throw new IllegalStateException("请求失败：" + url);
-        return f.bytes;
+        Exception last = null;
+        for (int attempt = 0; attempt < 3; attempt++) {
+            try {
+                NetClient.Fetched f = NetClient.get().fetchSync(url, headers, TIMEOUT, max);
+                if (f != null && f.bytes != null) return f.bytes;
+                last = new IllegalStateException("请求失败：" + url);
+            } catch (Exception e) {
+                last = e;
+            }
+            try { Thread.sleep(350L * (attempt + 1)); } catch (InterruptedException e) { throw e; }
+        }
+        throw last == null ? new IllegalStateException("请求失败：" + url) : last;
     }
 
     private static String resolve(String base, String ref) {

@@ -698,3 +698,51 @@ Download/SourceVerse/进度持久化验收.ts
 
 未截到下载中的“1/2 片”状态；进度更新代码已接。
 
+## 1.12 MCP POST 协议实测（2026-12-03）
+
+用 `Native.mcpStart(8765,false,'test-token')` 启动测试服务，`adb forward tcp:18765 tcp:8765` 后请求：
+
+### initialize
+
+```http
+HTTP/1.1 200 OK
+```
+
+```json
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"源界 MCP","version":"1.10.86"}}}
+```
+
+### tools/list
+
+```text
+28 个工具
+data_status
+data_sites
+data_parse
+data_search
+data_logs
+...
+```
+
+### tools/call data_status
+
+```json
+{"version":"1.10.86","versionCode":142,"package":"com.rou.parser","activeSite":{"id":"mcp_test"},"siteCount":4,"python":false,"mcp":{"running":true,"port":8765}}
+```
+
+结论：
+
+```text
+✅ initialize 返回 200
+✅ tools/list 返回 28 个工具
+✅ tools/call 实际执行 data_status
+```
+
+未完成：
+
+```text
+GET /mcp 仍是 405，未改
+RikkaHub 未接模型，未做真实客户端 tool call
+测试 token 为临时 test-token
+```
+

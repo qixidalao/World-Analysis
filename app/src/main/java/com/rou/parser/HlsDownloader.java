@@ -62,6 +62,7 @@ public final class HlsDownloader {
                 String safe = safeName(name);
                 outFile = new File(dir, safe.endsWith(".ts") ? safe : safe + ".ts");
                 FileOutputStream fos = new FileOutputStream(outFile);
+                File partsDir = null;
 
                 int seq = 0;
                 Matcher ms = Pattern.compile("#EXT-X-MEDIA-SEQUENCE:(\\d+)").matcher(playlist);
@@ -87,13 +88,18 @@ public final class HlsDownloader {
                         String t = ln.trim();
                         if (!t.isEmpty() && !t.startsWith("#")) segUrls.add(resolve(base, t));
                     }
+                    File pd = new File(dir, safe + ".parts");
+                    if (!pd.exists() && !pd.mkdirs() && !pd.isDirectory()) throw new IllegalStateException("无法创建断点目录");
+                    partsDir = pd;
                     ExecutorService pool = Executors.newFixedThreadPool(3);
                     List<Future<byte[]>> pending = new ArrayList<>();
                     int next = 0;
                     try {
                         while (next < segUrls.size() && pending.size() < 3) {
-                            final String su = segUrls.get(next++);
-                            pending.add(pool.submit(() -> fetchBytes(su, headersJson, MAX_SEGMENT)));
+                            final String su = segUrls.get(next);
+                            final File pf = new File(pd, "p" + next);
+                            next++;
+                            pending.add(pool.submit(() -> loadPart(su, pf, headersJson)));
                         }
                         for (int i = 0; i < segUrls.size(); i++) {
                             Future<byte[]> f = pending.remove(0);
@@ -108,8 +114,10 @@ public final class HlsDownloader {
                                 throw new IllegalStateException("分片失败：" + c.getMessage(), c);
                             }
                             if (next < segUrls.size()) {
-                                final String su = segUrls.get(next++);
-                                pending.add(pool.submit(() -> fetchBytes(su, headersJson, MAX_SEGMENT)));
+                                final String su = segUrls.get(next);
+                                final File pf = new File(pd, "p" + next);
+                                next++;
+                                pending.add(pool.submit(() -> loadPart(su, pf, headersJson)));
                             }
                             fos.write(bytes);
                             md.update(bytes);
@@ -179,6 +187,7 @@ public final class HlsDownloader {
                 }
                 fos.flush();
                 fos.close();
+                if (partsDir != null) deleteParts(partsDir);
                 out.put("ok", true);
                 String pubUri = publish(ctx, outFile);
                 if (pubUri != null) {
@@ -356,5 +365,36 @@ public final class HlsDownloader {
         n = n.replaceAll("\\s+", " ").trim();
         if (n.isEmpty()) n = "video_" + System.currentTimeMillis();
         return n.length() > 80 ? n.substring(0, 80) : n;
+    }
+
+    private static byte[] loadPart(String url, File part, String headersJson) throws Exception {
+        if (part.isFile() && part.length() > 0) {
+            android.util.Log.d("HlsDownloader", "reuse part " + part.getName() + " " + part.length());
+            java.io.FileInputStream in = new java.io.FileInputStream(part);
+            try {
+                byte[] b = new byte[(int) part.length()];
+                int off = 0;
+                while (off < b.length) {
+                    int n = in.read(b, off, b.length - off);
+                    if (n < 0) break;
+                    off += n;
+                }
+                if (off == b.length) return b;
+            } finally { in.close(); }
+        }
+        byte[] b = fetchBytes(url, headersJson, MAX_SEGMENT);
+        File tmp = new File(part.getAbsolutePath() + ".tmp");
+        java.io.FileOutputStream out = new java.io.FileOutputStream(tmp);
+        try { out.write(b); } finally { out.close(); }
+        if (!tmp.renameTo(part)) { tmp.delete(); }
+        return b;
+    }
+
+    private static void deleteParts(File dir) {
+        try {
+            File[] fs = dir.listFiles();
+            if (fs != null) for (File f : fs) f.delete();
+            dir.delete();
+        } catch (Throwable ignored) { }
     }
 }

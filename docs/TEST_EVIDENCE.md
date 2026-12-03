@@ -2011,3 +2011,49 @@ RELEASE PASS
 ✅ 重新启动后记录页自动恢复
 ```
 
+## 1.65 HLS 断点续传成功（2026-12-03）
+
+服务端策略：前两片正常，seg2 连续失败 3 次，随后 /heal 恢复。
+
+服务日志：
+
+```text
+SERVE /seg3.ts #1
+SERVE /seg1.ts #2
+FAIL /seg2.ts #3
+FAIL /seg2.ts #4
+FAIL /seg2.ts #5
+HEAL
+SERVE /seg2.ts #6
+```
+
+App 日志：
+
+```text
+reuse part p0 272412
+reuse part p2 272412
+```
+
+第二次下载只补取 seg2，最终：
+
+```text
+resume_test (6).ts
+961,432 B
+sha256 55C6D57511E057F2F980127D8D2F33044B34EE5B2546B9ACF41ED1B23CE5E9FE
+```
+
+期望拼接：
+
+```text
+55C6D57511E057F2F980127D8D2F33044B34EE5B2546B9ACF41ED1B23CE5E9FE
+```
+
+结论：
+
+```text
+✅ 第一次失败保留 p0/p2
+✅ 第二次复用两片
+✅ 只重新拉取失败分片
+✅ 合并文件 SHA-256 一致
+```
+

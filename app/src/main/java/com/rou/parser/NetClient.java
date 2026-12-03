@@ -16,6 +16,7 @@ import java.net.InetSocketAddress;
 import java.net.Proxy;
 import java.net.UnknownHostException;
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -26,6 +27,8 @@ import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import okhttp3.Authenticator;
 import okhttp3.Call;
@@ -465,15 +468,20 @@ public final class NetClient {
         return false;
     }
 
-    /** 按 Content-Type charset 解码（默认 UTF-8；gbk/gb2312 → GBK；无 charset 时试探）。 */
+    /** 按 Content-Type charset 解码；通用/缺失 charset 时嗅探 meta，最后 UTF-8→GBK 兜底。 */
     private static String decodeText(byte[] b, MediaType mt) {
         if (b == null || b.length == 0) return "";
-        Charset cs = null;
+        Charset declared = null;
         if (mt != null) {
             try {
-                cs = mt.charset(null);
+                declared = mt.charset(null);
             } catch (Throwable ignore) { }
         }
+        Charset meta = sniffMetaCharset(b);
+        Charset cs = null;
+        if (declared != null && !isGenericCharset(declared)) cs = declared;
+        else if (meta != null) cs = meta;
+        else if (declared != null) cs = declared;
         if (cs != null) {
             try { return new String(b, cs); } catch (Throwable ignore) { }
         }
@@ -488,6 +496,25 @@ public final class NetClient {
         } catch (Throwable ignore) {
             return new String(b, Charset.forName("UTF-8"));
         }
+    }
+
+    /** ISO-8859-1 / US-ASCII / windows-1252 等“等于没声明”的默认编码。 */
+    private static boolean isGenericCharset(Charset cs) {
+        String n = cs == null ? "" : cs.name().toLowerCase(Locale.US);
+        return n.equals("iso-8859-1") || n.equals("us-ascii") || n.equals("windows-1252") || n.equals("iso8859-1");
+    }
+
+    /** 从 HTML 前 8KB 的 meta 嗅探 charset（HTTP 头缺失或只给默认编码时用）。 */
+    private static Charset sniffMetaCharset(byte[] b) {
+        try {
+            int n = Math.min(b.length, 8192);
+            String head = new String(b, 0, n, StandardCharsets.ISO_8859_1);
+            Matcher m = Pattern.compile("(?i)<meta[^>]+charset\\s*=\\s*['\"]?\\s*([a-z0-9._-]+)").matcher(head);
+            if (m.find()) {
+                try { return Charset.forName(m.group(1)); } catch (Throwable ignore) { }
+            }
+        } catch (Throwable ignore) { }
+        return null;
     }
 
     /** UTF-8 严格解码是否会出替换符（用于 charset 缺失时的兜底判断）。 */

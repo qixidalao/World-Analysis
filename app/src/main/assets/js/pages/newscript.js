@@ -184,7 +184,7 @@
       uaRows.appendChild(encField);
       scroll.appendChild(uaRows);
       scroll.appendChild(Kit.el('div', 'd1-note', {
-        text: 'UA / Referer 会写入站点配置并在请求时带上；编码当前只记录，GBK 解码转换尚未实现。'
+        text: 'UA / Referer 会写入站点配置并在请求时带上；编码会写入站点配置，网络层按 HTTP charset / meta / UTF-8→GBK 自动兜底。'
       }));
       bindStep2();
     }

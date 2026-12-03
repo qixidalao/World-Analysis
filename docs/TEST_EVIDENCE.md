@@ -2900,3 +2900,27 @@ compileSdk=35
 lean 包不含 native-code 属预期
 ```
 
+## 1.100 更新通道状态探测（2026-12-04）
+
+cloud：
+
+```text
+HTTP 200
+{"versionName":"1.10.85","versionCode":141,"url":"","notes":"..."}
+```
+
+GitHub：
+
+```text
+HTTP 200 application/json
+最新 release 可读
+```
+
+结论：
+
+```text
+⚠ cloud version.json 仍停留在 1.10.85 / 141
+✅ GitHub Releases API 可访问
+❌ App 内“检查更新”点击后的最终提示未稳定复现，未标通过
+```
+

@@ -19,6 +19,8 @@ import android.app.PendingIntent;
 import android.app.RemoteAction;
 import android.util.Rational;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.view.HapticFeedbackConstants;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -162,6 +164,30 @@ public class MainActivity extends Activity {
         /* 全屏播放的窗口不参与系统栏避让：视口始终是整块屏幕，系统栏只覆盖画面。 */
         web.setFitsSystemWindows(false);
 
+        /* targetSdk 35 在 Android 15 上强制 edge-to-edge：WebView 会画到系统导航栏下面，
+           页面底部按钮和底部 Tab 栏会被三键导航盖住；WebView 里拿不到可靠的
+           env(safe-area-inset-bottom)。这里给 WebView 外包一层，用系统栏 insets 预留
+           导航栏高度；播放器全屏隐藏系统栏时 inset 变 0，自动恢复整屏，不影响播放器。 */
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(BG);
+        root.addView(web, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                int top = 0, bottom = 0;
+                if (Build.VERSION.SDK_INT >= 30) {
+                    if (insets.isVisible(WindowInsets.Type.statusBars()))
+                        top = insets.getInsets(WindowInsets.Type.statusBars()).top;
+                    if (insets.isVisible(WindowInsets.Type.navigationBars()))
+                        bottom = insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
+                }
+                if (v.getPaddingTop() != top || v.getPaddingBottom() != bottom)
+                    v.setPadding(0, top, 0, bottom);
+                return insets;
+            }
+        });
+
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -221,7 +247,7 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(bridge, "Native");
         hotfix = new HotFix(this, web);
 
-        setContentView(web);
+        setContentView(root);
         readDebugExtras(getIntent());
         web.loadUrl("file:///android_asset/index.html");
     }

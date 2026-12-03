@@ -2,7 +2,7 @@
 
 > 目标文件：`https://cloud.lenv.top/pub/jiexi/version.json`  
 > 当前状态：1.10.85 / 141  
-> 目标状态：1.10.91 / 147
+> 目标状态：1.10.95 / 151
 
 ## 1. 现场事实
 
@@ -53,9 +53,9 @@ TCP connect failed
 
 ```json
 {
-  "versionName": "1.10.91",
-  "versionCode": 147,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v1.10.91/SourceVerse-1.10.91-arm64.apk",
+  "versionName": "1.10.95",
+  "versionCode": 151,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v1.10.95/SourceVerse-1.10.95-arm64.apk",
   "notes": "按需通知权限；PiP 接收器修复"
 }
 ```
@@ -71,13 +71,13 @@ curl -sS https://cloud.lenv.top/pub/jiexi/version.json
 必须看到：
 
 ```text
-1.10.91 / 147
+1.10.95 / 151
 ```
 
 再跑：
 
 ```bash
-GITHUB_TOKEN=... python scripts/verify-release.py v1.10.91 --dir <delivery>
+GITHUB_TOKEN=... python scripts/verify-release.py v1.10.95 --dir <delivery>
 ```
 
 ## 5. 当前结论

@@ -1,19 +1,19 @@
 # 发布包
 
-## 1.10.94 / 150
+## 1.10.95 / 151
 
 | 文件 | 用途 | SHA-256 |
 |---|---|---|
-| [SourceVerse-1.10.94-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.94/SourceVerse-1.10.94-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `D3E8FD6DC6EA602BC6D79C2CB8ECA33ECE6F7D959BB50475BA665A91E2F64E5E` |
-| [SourceVerse-1.10.94-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.94/SourceVerse-1.10.94-x86_64.apk) | x86_64 模拟器/设备，含 Python | `9418EF3D4AE8D91517CB1F8F7EF72B8958A7CEC19C5142871C679BB0143550C6` |
-| [SourceVerse-1.10.94-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.94/SourceVerse-1.10.94-lean.apk) | 无 Python 运行时，体积小 | `C4B201E3AF0E0AD293046098EDAE09CF7955C3E6FDFB35B9B83C20E9E502F61E` |
+| [SourceVerse-1.10.95-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.95/SourceVerse-1.10.95-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `9B7B77E256AE7120AD06775A96C96508944A490DC03AAC954A88C695D6BD2465` |
+| [SourceVerse-1.10.95-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.95/SourceVerse-1.10.95-x86_64.apk) | x86_64 模拟器/设备，含 Python | `118871F9AA55AAE38CDEFDB81D421A98561FC42B470DD6C7E04F813C2E1E16DF` |
+| [SourceVerse-1.10.95-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.95/SourceVerse-1.10.95-lean.apk) | 无 Python 运行时，体积小 | `2EDD2181C16485F741D13FC68C8621368EF74EAFCA2D6D1AA08BEFFD67AF564D` |
 
 APK 通过 GitHub Releases 分发，不放进 Git 工作树。
 
 ## 安装
 
 ```sh
-adb install -r SourceVerse-1.10.94-arm64.apk
+adb install -r SourceVerse-1.10.95-arm64.apk
 ```
 
 手机直接点 APK；需要允许“安装未知应用”。
@@ -25,4 +25,4 @@ adb install -r SourceVerse-1.10.94-arm64.apk
 - 开发签名 `apkdev`，不是商店正式签名
 - arm64/x86_64 包内置 CPython 3.14；lean 包没有 Python，JS/规则仍可用
 - 更新通道：`https://cloud.lenv.top/pub/jiexi/version.json`，失败回退 GitHub Releases
-- 1.10.94：直链记录状态刷新 + 直链中文文件名
+- 1.10.95：修复底部 Tab 栏/系统导航遮挡页面；云端版本过期时回退 GitHub 检查更新

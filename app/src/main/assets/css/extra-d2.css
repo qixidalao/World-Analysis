@@ -691,6 +691,10 @@ body.code-editor-open #toast{z-index:1500}
 .ui-code-line:first-child:before{color:#7d8b98}
 
 /* 解析器沙箱嵌入：本地 HTML 游戏/工具，不进 App DOM */
-.doc-embed-frame{display:block;width:100%;border:1px solid var(--line);border-radius:12px;background:#000;margin:8px 0}
+.doc-embed-frame{display:block;width:100%;border:1px solid var(--line);border-radius:12px;background:#000;margin:8px 0;
+  /* 脚本返回的 embed 高度是固定 vh（86vh/82vh）；小屏上会伸到 Tab 栏/系统导航栏下面。
+     这里按可视高度夹紧，iframe 内部由脚本自己的 flex 布局压缩，按钮仍完整可见。 */
+  max-height:calc(100vh - var(--tabbar-h) - var(--topbar-h) - var(--s4));
+  max-height:calc(100dvh - var(--tabbar-h) - var(--topbar-h) - var(--s4))}
 
 .dl-row{display:flex;gap:6px;align-items:center}.dl-row .t{flex:1;min-width:0}.dl-row .btn{flex:0 0 auto;padding:6px 9px;font-size:11px}

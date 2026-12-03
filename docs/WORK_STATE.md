@@ -8,28 +8,28 @@
 
 ## 刚完成
 
-**P1-004 构建与发布脚本清单** — DONE
+**P2-001 Java ↔ JS ↔ WebView 依赖图** — DONE
 
 ```text
-build.ps1 六阶段 + 保护
-26 个脚本语法全部通过（9 PS / 18 PY）
-发现发布无单一自动化脚本，新增 P14-003
+Java 9 类依赖图，3 处环
+生命周期：onResume/onPause/onDestroy 清理链
+34 个全局 JS 回调
+发现 3 个跨层风险：环/回调无注册/HLS 无取消
 ```
 
-任务卡：[P1-004-build-release.md](audit/P1-004-build-release.md)  
-评分：93/100 = 9.3/10
+任务卡：[P2-001-dependency-graph.md](audit/P2-001-dependency-graph.md)  
+评分：92/100 = 9.2/10
 
 ## 下一任务
 
-**P2-001 Java ↔ JS ↔ WebView 依赖图** — QUEUED
+**P2-002 生命周期与资源所有权** — QUEUED
 
 预期：
 
 ```text
-Java 类之间的调用关系
-JS 通过 Native 调用的原生能力
-WebView 生命周期与页面生命周期
-标出跨层耦合点
+Activity / WebView / Bridge / MCP / 终端 / HLS 的创建与释放
+哪些资源在 onDestroy 没清理
+哪些回调可能打到已销毁 WebView
 不修改代码
 ```
 

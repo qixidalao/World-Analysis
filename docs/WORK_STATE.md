@@ -8,27 +8,28 @@
 
 ## 刚完成
 
-**P6-002 WebView 生命周期/PiP/全屏** — DONE
+**P6-003 Bridge 死方法与调用链审计** — DONE
 
 ```text
-PiP 状态机/竞态/closeAction 已核对
-自动 PiP 仅 API31+；900ms 兜底；双状态同步
-本轮未重跑设备，历史证据 1.10.126/1.10.130
+92 个桥方法在用；14 个仓内无调用
+10 个动态/别名调用已补扫；P1-003 的 24 死代码结论已更正
+14 个为文档化外部 API，保留不删
 ```
 
-任务卡：[P6-002-webview-pip.md](audit/P6-002-webview-pip.md)  
+任务卡：[P6-003-dead-bridge.md](audit/P6-003-dead-bridge.md)  
 评分：92/100 = 9.2/10
 
 ## 下一任务
 
-**P6-003 Bridge 死方法与调用链审计** — QUEUED
+**P6-004 全局 JS 回调与销毁后回调审计** — QUEUED
 
 预期：
 
 ```text
-24 个无 JS 引用方法逐个查调用链
-区分 Java 内部使用/历史遗留/未来接口
-给出保留或删除建议
+34 个 window.__* 回调的注册/注销
+WebView destroy 后仍可能回调的路径
+HLS/HotFix/MCP/Net 的异步回调
+不修改代码，先列清单
 ```
 
 ## 外部阻塞（不计入任务失败）

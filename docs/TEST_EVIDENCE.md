@@ -190,3 +190,61 @@ MCP 客户端（RikkaHub）实连
 ```
 
 这些仍未标记为通过。
+
+## 1.3 MCP 客户端实连（2026-12-03）
+
+### 环境
+
+```text
+MuMu Android 15 x86_64
+设置 → 开发者选项 → 启用 MCP 服务
+adb forward tcp:18765 tcp:8765
+```
+
+### 请求
+
+```bash
+POST http://127.0.0.1:18765/mcp
+Authorization: Bearer <token>
+```
+
+### 实际结果
+
+```text
+initialize                     200
+notifications/initialized      202，空 body
+tools/list                     200
+data_status                    200，content[0].text 有版本/站点/MCP
+data_sites                     200，content[0].text 有 3 个站点
+ui_state                       200，content[0].text 有 route/stack/controls
+```
+
+示例：
+
+```json
+{
+  "version": "1.10.86",
+  "versionCode": 142,
+  "package": "com.rou.parser",
+  "activeSite": { "id": "demo_site", "name": "示例站点" }
+}
+```
+
+结论：
+
+```text
+✅ Streamable HTTP 初始化
+✅ 通知 202 空 body
+✅ tools/list
+✅ data_* 返回 CallToolResult content 包装
+✅ ui_* 返回当前页面状态
+```
+
+### 未完成
+
+```text
+RikkaHub Kotlin 客户端实连
+局域网/公网 MCP
+完全权限工具（data_files/data_terminal）
+```
+

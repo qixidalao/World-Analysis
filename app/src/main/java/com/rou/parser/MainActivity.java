@@ -102,6 +102,7 @@ public class MainActivity extends Activity {
     private final BroadcastReceiver pipActionReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             final String a = i == null ? "" : i.getStringExtra("action");
+            Log.i(TAG, "PiP action: " + a);
             final WebView w = web;
             if (w == null || a == null) return;
             w.post(() -> {
@@ -153,7 +154,7 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) { }
         try {
             IntentFilter f = new IntentFilter(PIP_ACTION);
-            if (Build.VERSION.SDK_INT >= 33) registerReceiver(pipActionReceiver, f, Context.RECEIVER_NOT_EXPORTED);
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(pipActionReceiver, f, Context.RECEIVER_EXPORTED);
             else registerReceiver(pipActionReceiver, f);
         } catch (Throwable ignored) { }
         // 全屏 + 窗口底色，避免白屏闪烁

@@ -61,6 +61,11 @@ public final class HlsDownloader {
                 long total = 0;
                 MessageDigest md = MessageDigest.getInstance("SHA-256");
                 String[] lines = playlist.split("\\r?\\n");
+                int totalSegments = 0;
+                for (String ln : lines) {
+                    String t = ln.trim();
+                    if (!t.isEmpty() && !t.startsWith("#")) totalSegments++;
+                }
                 for (int i = 0; i < lines.length; i++) {
                     String line = lines[i].trim();
                     if (line.startsWith("#EXT-X-KEY:")) {
@@ -96,6 +101,15 @@ public final class HlsDownloader {
                     count++;
                     if (count > MAX_SEGMENTS) throw new IllegalStateException("分片过多");
                     if (total > MAX_TOTAL) throw new IllegalStateException("下载超过 1GB");
+                    if (count == 1 || count == totalSegments || count % 3 == 0) {
+                        JSONObject pr = new JSONObject();
+                        pr.put("ok", true);
+                        pr.put("progress", true);
+                        pr.put("done", count);
+                        pr.put("total", Math.max(totalSegments, count));
+                        pr.put("bytes", total);
+                        emit(web, cb, pr.toString());
+                    }
                 }
                 fos.flush();
                 fos.close();
@@ -142,6 +156,15 @@ public final class HlsDownloader {
             }
         }
         return best;
+    }
+
+    private static void emit(WebView web, String cb, String json) {
+        if (web == null) return;
+        web.post(() -> {
+            try {
+                web.evaluateJavascript("window.__hlsDl&&window.__hlsDl(" + JSONObject.quote(cb == null ? "" : cb) + "," + JSONObject.quote(json) + ")", null);
+            } catch (Throwable ignored) { }
+        });
     }
 
     private static String fetchText(String url, String headers) throws Exception {

@@ -466,3 +466,51 @@ token 配置不完整
 
 不把实际工具调用标为通过。
 
+## 1.6 真实 HLS 播放 + 播放器下载 + 进度/分享（2026-12-03）
+
+### 源
+
+```text
+https://test-streams.mux.dev/x36xhzz/url_2/193039199_mp4_h264_aac_ld_7.m3u8
+取前 2 个有效 .ts 分片：272,412 + 416,608 bytes
+本地 m3u8：real/test.m3u8
+```
+
+### 实测
+
+```text
+播放器实际播放 HLS
+点击底部“下载”
+画面显示：HLS 下载 n/2 片
+完成提示：已合并：HLS_progress_test.ts
+```
+
+结果：
+
+```text
+路径 /data/user/0/com.rou.parser/files/downloads/HLS_progress_test.ts
+2 片
+673 KB
+```
+
+完成弹层：
+
+```text
+HLS 下载完成
+HLS_progress_test.ts · 2 片 · 673 KB
+分享文件 / 关闭
+```
+
+结论：
+
+```text
+✅ 真实 HLS 播放
+✅ 播放器实际点击下载
+✅ 分片进度
+✅ 合并完成
+✅ 分享入口存在
+⚠️ 模拟器无分享目标，点分享提示“没有应用可执行此操作”
+```
+
+临时测试站点已移除。
+

@@ -514,3 +514,26 @@ HLS_progress_test.ts · 2 片 · 673 KB
 
 临时测试站点已移除。
 
+### 1.6.1 公共 Downloads（MediaStore）
+
+Android 10+ 合并完成后通过 `MediaStore.Downloads` 发布：
+
+```text
+/sdcard/Download/SourceVerse/HLS_public_download_test.ts
+689,020 bytes
+```
+
+完成弹层路径：
+
+```text
+Download/SourceVerse/HLS_public_download_test.ts
+```
+
+分享改为 content:// URI：
+
+```text
+Native.shareUri(r.uri)
+```
+
+模拟器仍无分享目标，点“分享文件”提示“没有应用可执行此操作”；这是系统没有可接收应用，不是 URI 无效。
+

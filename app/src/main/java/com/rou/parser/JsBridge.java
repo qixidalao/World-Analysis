@@ -565,6 +565,21 @@ public class JsBridge {
     @JavascriptInterface
     public String termMime(String path, String cwd) { return term.mimeJson(path, cwd); }
 
+    /** 分享 MediaStore 返回的 content:// URI（HLS 已发布到公共 Downloads）。 */
+    @JavascriptInterface
+    public String shareUri(String uri) {
+        try {
+            Intent it = new Intent(Intent.ACTION_SEND);
+            it.setType("video/mp2t");
+            it.putExtra(Intent.EXTRA_STREAM, Uri.parse(uri));
+            it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            act.startActivity(Intent.createChooser(it, "分享文件").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return "{\"ok\":true}";
+        } catch (Throwable e) {
+            return jsonFail("share", String.valueOf(e.getMessage()));
+        }
+    }
+
     @JavascriptInterface
     public String shareFile(String path) { return shareFileTyped(path); }
 

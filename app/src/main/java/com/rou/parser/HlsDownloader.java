@@ -1,13 +1,20 @@
 package com.rou.parser;
 
+import android.content.ContentValues;
 import android.content.Context;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.webkit.WebView;
 
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.OutputStream;
 import java.net.URI;
 import java.security.MessageDigest;
 import java.nio.charset.StandardCharsets;
@@ -114,7 +121,13 @@ public final class HlsDownloader {
                 fos.flush();
                 fos.close();
                 out.put("ok", true);
-                out.put("path", outFile.getAbsolutePath());
+                String pubUri = publish(ctx, outFile);
+                if (pubUri != null) {
+                    out.put("path", "Download/SourceVerse/" + outFile.getName());
+                    out.put("uri", pubUri);
+                } else {
+                    out.put("path", outFile.getAbsolutePath());
+                }
                 out.put("bytes", total);
                 out.put("segments", count);
                 StringBuilder hex = new StringBuilder();
@@ -156,6 +169,35 @@ public final class HlsDownloader {
             }
         }
         return best;
+    }
+
+    /** 把合并结果发布到公共 Downloads（Android 10+ MediaStore）；失败则保留 App 私有文件。 */
+    private static String publish(Context ctx, File src) {
+        if (Build.VERSION.SDK_INT < 29) return null;
+        OutputStream os = null;
+        FileInputStream in = null;
+        try {
+            ContentValues cv = new ContentValues();
+            cv.put(MediaStore.MediaColumns.DISPLAY_NAME, src.getName());
+            cv.put(MediaStore.MediaColumns.MIME_TYPE, "video/mp2t");
+            cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/SourceVerse");
+            Uri uri = ctx.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+            if (uri == null) return null;
+            os = ctx.getContentResolver().openOutputStream(uri);
+            if (os == null) return null;
+            in = new FileInputStream(src);
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+            os.flush();
+            try { src.delete(); } catch (Throwable ignored) { }
+            return uri.toString();
+        } catch (Throwable e) {
+            return null;
+        } finally {
+            try { if (in != null) in.close(); } catch (Throwable ignored) { }
+            try { if (os != null) os.close(); } catch (Throwable ignored) { }
+        }
     }
 
     private static void emit(WebView web, String cb, String json) {

@@ -1465,9 +1465,9 @@
           '<div class="btn-row"><button class="btn pri" data-hls-share>分享文件</button>' +
           '<button class="btn ghost" data-hls-close>关闭</button></div>', {
           onOpen: function (pb) {
-            const sh = document.querySelector('[data-hls-share]', pb);
-            const cl = document.querySelector('[data-hls-close]', pb);
-            if (sh) sh.onclick = function () { try { Native.shareFile(r.path); } catch (e) { UI.toast('分享失败'); } };
+            const sh = pb.querySelector('[data-hls-share]');
+            const cl = pb.querySelector('[data-hls-close]');
+            if (sh) sh.onclick = function () { try { if (r.uri && Native.shareUri) Native.shareUri(r.uri); else Native.shareFile(r.path); } catch (e) { UI.toast('分享失败'); } };
             if (cl) cl.onclick = function () { UI.closeSheet(); };
           }
         });

@@ -89,6 +89,65 @@ Native.downloadHls(
 
 测试站点和临时解析器已从正式包移除，不在交付 APK 中。
 
+
+## 1.1 AES-128 + master playlist（2026-12-03）
+
+### 夹具
+
+```text
+master.m3u8
+  BANDWIDTH=100000 -> aes.m3u8
+  BANDWIDTH=500000 -> aes.m3u8
+aes.m3u8
+  #EXT-X-KEY:METHOD=AES-128,URI="key.bin",IV=0x616263...
+ae0.ts / ae1.ts（AES-CBC/PKCS5 加密）
+key.bin（16 bytes）
+```
+
+明文：
+
+```text
+AAAA-SEGMENT-A
+BBBB-SEGMENT-B
+```
+
+预期：
+
+```text
+bytes  = 28
+sha256 = 2f67d971614ccc1f076261da79210f5665125bb423e143b3f8f011e15d43328f
+```
+
+### 实际回调
+
+```json
+{
+  "ok": true,
+  "path": "/data/user/0/com.rou.parser/files/downloads/hls_aes.ts",
+  "bytes": 28,
+  "segments": 2,
+  "sha256": "2f67d971614ccc1f076261da79210f5665125bb423e143b3f8f011e15d43328f",
+  "name": "hls_aes.ts"
+}
+```
+
+### 结论
+
+```text
+✅ master playlist 选择媒体列表
+✅ AES-128 解密
+✅ 分片合并
+✅ 合并文件 sha256 与明文一致
+```
+
+未测试：
+
+```text
+不同 IV 每片变化
+密钥轮换
+SAMPLE-AES
+```
+
 ## 2. 内置俄罗斯方块脚本站点
 
 ### 环境

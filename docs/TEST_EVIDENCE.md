@@ -3255,3 +3255,37 @@ lean    sha256:4603fd7a...
 RELEASE PASS
 ```
 
+## 1.114 相对模块省略扩展名（2026-12-04）
+
+测试：
+
+```js
+require('./helper')       // helper.js
+require('./sub/index')    // sub/index.js
+import { named } from './h'  // h.js
+```
+
+结果：
+
+```text
+EXT_OK {"type":"home","title":"1|2|3"}
+```
+
+结论：
+
+```text
+✅ 省略 .js/.mjs/.cjs 可解析
+✅ 目录 index.js 可解析
+✅ ESM 命名导入同步生效
+```
+
+## 1.115 GitHub Release 1.10.116
+
+```text
+tag: v1.10.116
+arm64   sha256:f8fee475...
+x86_64  sha256:f4c5ffc2...
+lean    sha256:0334cad2...
+RELEASE PASS
+```
+

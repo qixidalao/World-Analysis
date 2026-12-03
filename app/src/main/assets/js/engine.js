@@ -152,6 +152,10 @@ const Engine = {
       'function __load(name, from) {\n' +
       '  var b = __builtin(name, from); if (b) { if (!b.default) b.default = b; return b; }\n' +
       '  if (__cache[name]) return __cache[name];\n' +
+      '  if (!__files[name]) {\n' +
+      '    var cands = [name + ".js", name + ".mjs", name + ".cjs", name + "/index.js", name + "/index.mjs"];\n' +
+      '    for (var ci = 0; ci < cands.length; ci++) { if (__files[cands[ci]]) { name = cands[ci]; break; } }\n' +
+      '  }\n' +
       '  if (!__files[name]) throw new Error("模块不存在: " + name + "（内置仅 fs/path）");\n' +
       '  var exports = {}; __cache[name] = exports;\n' +
       '  var fn = new Function("__exports", "__req", __files[name]);\n' +

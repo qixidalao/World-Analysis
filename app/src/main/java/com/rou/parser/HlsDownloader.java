@@ -52,11 +52,18 @@ public final class HlsDownloader {
             JSONObject out = new JSONObject();
             File outFile = null;
             try {
-                String media = selectMediaPlaylist(url, headersJson);
-                if (media == null) throw new IllegalStateException("没有找到 HLS 媒体列表");
+                List<String> medias = selectMediaPlaylists(url, headersJson);
+                String media = null;
+                String playlist = null;
+                Throwable lastErr = null;
+                for (String cand : medias) {
+                    try {
+                        String txt = fetchText(cand, headersJson);
+                        if (txt.contains("#EXTINF")) { media = cand; playlist = txt; break; }
+                    } catch (Throwable e) { lastErr = e; }
+                }
+                if (playlist == null) throw new IllegalStateException("没有可用媒体列表", lastErr);
                 String base = media;
-                String playlist = fetchText(media, headersJson);
-                if (!playlist.contains("#EXTINF")) throw new IllegalStateException("m3u8 没有分片");
                 File dir = new File(ctx.getFilesDir(), "downloads");
                 if (!dir.exists() && !dir.mkdirs() && !dir.isDirectory()) throw new IllegalStateException("无法创建下载目录");
                 String safe = safeName(name);
@@ -224,12 +231,11 @@ public final class HlsDownloader {
         }, "sourceverse-hls").start();
     }
 
-    private static String selectMediaPlaylist(String url, String headers) throws Exception {
+    private static List<String> selectMediaPlaylists(String url, String headers) throws Exception {
         String text = fetchText(url, headers);
-        if (!text.contains("#EXT-X-STREAM-INF")) return url;
-        String[] lines = text.split("\\r?\\n");
-        String best = null;
-        long bestBw = -1;
+        if (!text.contains("#EXT-X-STREAM-INF")) return java.util.Collections.singletonList(url);
+        String[] lines = text.split("\r?\n");
+        java.util.List<Object[]> vars = new java.util.ArrayList<>();
         for (int i = 0; i < lines.length; i++) {
             String line = lines[i].trim();
             if (!line.startsWith("#EXT-X-STREAM-INF:")) continue;
@@ -239,12 +245,16 @@ public final class HlsDownloader {
             for (int j = i + 1; j < lines.length; j++) {
                 String u = lines[j].trim();
                 if (u.isEmpty() || u.startsWith("#")) continue;
-                if (bw > bestBw) { bestBw = bw; best = resolve(url, u); }
+                vars.add(new Object[]{bw, resolve(url, u)});
                 i = j;
                 break;
             }
         }
-        return best;
+        vars.sort((a, b) -> Long.compare((Long) b[0], (Long) a[0]));
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (Object[] v : vars) out.add((String) v[1]);
+        if (out.isEmpty()) return java.util.Collections.singletonList(url);
+        return out;
     }
 
     /** 下载完成通知；没有 POST_NOTIFICATIONS 权限时系统会静默丢弃。 */

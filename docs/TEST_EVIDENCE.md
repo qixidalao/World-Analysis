@@ -2759,3 +2759,34 @@ HLS_RESULT {"ok":true,"bytes":160,"segments":2,"sha256":"448ebbc9...c719"}
 ✅ 最终 SHA-256 与期望一致
 ```
 
+## 1.95 MCP data_player 全屏（2026-12-04）
+
+调用：
+
+```text
+data_player action=fullscreen
+```
+
+返回：
+
+```text
+action=fullscreen
+paused=false
+time=0.476571
+```
+
+画面：
+
+```text
+横屏全屏视频
+底部控制条：退出全屏 / 竖屏 / 小窗 / 下载 / 倍速 / 字幕 / 选源 / 设片头 / 设片尾
+```
+
+结论：
+
+```text
+✅ 全屏动作生效
+✅ 播放不中断
+✅ 退出全屏入口可见
+```
+

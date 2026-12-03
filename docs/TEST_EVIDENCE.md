@@ -4297,3 +4297,28 @@ paused=true time=1.22
 ✅ 自动小窗只在播放中生效
 ```
 
+## 1.160 1.10.128 三包版本与自动小窗脚本（2026-12-04）
+
+aapt：
+
+```text
+arm64  versionCode=184 versionName=1.10.128 native-code=arm64-v8a
+x86_64 versionCode=184 versionName=1.10.128
+lean   versionCode=184 versionName=1.10.128
+```
+
+APK 内 player.js：
+
+```text
+arm64 74377  pipAuto=True autoPipArmed=True
+x86_64 74377 pipAuto=True autoPipArmed=True
+lean   74377 pipAuto=True autoPipArmed=True
+```
+
+结论：
+
+```text
+✅ 三包版本都是 1.10.128 / 184
+✅ 三包都带自动小窗脚本
+```
+

@@ -2198,3 +2198,32 @@ rename 使用 name（只能是新文件名，不能带 /）
 ✅ 列表反映真实结果
 ```
 
+## 1.72 MCP 大文件与二进制读取边界（2026-12-04）
+
+创建 1 MiB 零字节文件：
+
+```text
+dd if=/dev/zero of=.../big.bin bs=1024 count=1024
+1048576 bytes
+```
+
+data_files read limit=500000：
+
+```text
+ok=true
+size=1048576
+read=500000
+limit=500000
+truncated=true
+binary=true
+confidence=binary
+```
+
+结论：
+
+```text
+✅ 大文件按 limit 截断
+✅ 二进制被识别
+✅ 返回真实文件大小与已读长度
+```
+

@@ -2151,3 +2151,21 @@ Toast：已复制路径
 ✅ 有成功提示
 ```
 
+## 1.70 GitHub Release 1.10.103
+
+```text
+tag: v1.10.103
+arm64   27,645,455   sha256:ff69b2dd...
+x86_64  27,858,365   sha256:2288d99c...
+lean     1,002,104   sha256:b9fd34b4...
+RELEASE PASS
+```
+
+包含：
+
+```text
+下载记录复制路径
+HLS 断点续传
+HLS 成功清理 parts
+```
+

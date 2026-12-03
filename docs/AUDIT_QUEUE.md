@@ -17,7 +17,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P1-001 | 源码扫描 | 仓库文件清单与入口点（Java/JS/构建） | **DONE** |
 | P1-002 | 源码扫描 | 页面与路由清单 | **DONE** |
 | P1-003 | 源码扫描 | 原生类与 JS Bridge 清单 | **DONE** |
-| P1-004 | 源码扫描 | 构建/发布脚本清单 | QUEUED |
+| P1-004 | 源码扫描 | 构建/发布脚本清单 | **DONE** |
 | P2-001 | 架构 | Java ↔ JS ↔ WebView 依赖图 | QUEUED |
 | P2-002 | 架构 | 生命周期与资源所有权 | QUEUED |
 | P2-003 | 架构 | 大类别拆分评估（只评估） | QUEUED |
@@ -47,6 +47,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P13-002 | 测试 | 真机矩阵 | EXTERNAL BLOCK（无真机） |
 | P14-001 | 发布 | 文档/版本/链接一致性 | QUEUED |
 | P14-002 | 发布 | Release 资产/哈希/更新通道 | QUEUED |
+| P14-003 | 发布 | 发布自动化与校验串联 | QUEUED |
 | P15-001 | 回归 | 全量回归 | QUEUED |
 | P15-002 | 评估 | 项目健康度与下一周期 | QUEUED |
 

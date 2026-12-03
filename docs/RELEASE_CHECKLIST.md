@@ -220,3 +220,16 @@ DRM/SAMPLE-AES 不支持
 完全权限只限 App 沙箱
 小窗不再主动显示操作条
 ```
+
+
+Release 资产对账：
+
+```bash
+GITHUB_TOKEN=... python scripts/verify-release.py v1.10.90 --dir <delivery-dir>
+```
+
+必须：
+
+```text
+RELEASE PASS
+```

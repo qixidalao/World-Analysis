@@ -1044,3 +1044,26 @@ SourceVerse-1.10.90-lean.apk       998,008 bytes   sha256:ed7dd342...
 ✅ 包含 PiP 接收器导出修复
 ```
 
+## 1.22 Release 资产对账（2026-12-03）
+
+新增：
+
+```text
+scripts/verify-release.py
+```
+
+实跑：
+
+```text
+release v1.10.90: 3 assets, local 3 entries
+RELEASE PASS
+```
+
+比对：
+
+```text
+GitHub asset digest
+GitHub asset size
+本地 SHA256SUMS.txt
+```
+

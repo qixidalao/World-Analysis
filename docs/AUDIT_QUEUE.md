@@ -22,10 +22,11 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P2-002 | 架构 | 生命周期与资源所有权 | **DONE** |
 | P2-003 | 架构 | 大类别拆分评估（只评估） | QUEUED |
 | P3-001 | 功能 | 文档功能矩阵 vs 实际实现 | **DONE** |
-| P3-002 | 功能 | 缺失/半成品功能清单 | QUEUED |
+| P3-002 | 功能 | 缺失/半成品功能清单 | **DONE** |
 | P3-003 | 功能 | 结构审计 registered 口径（生产 33 + 可选 1） | QUEUED |
 | P4-001 | 逻辑 | 解析引擎/模块打包算法 | QUEUED |
 | P4-002 | 逻辑 | 下载/HLS 断点与合并算法 | QUEUED |
+| P4-003 | 逻辑 | 编码转换（GBK/非 UTF-8） | QUEUED |
 | P5-001 | 数据 | localStorage/DB schema 与迁移 | QUEUED |
 | P5-002 | 数据 | 状态一致性与恢复 | QUEUED |
 | P6-001 | 接口 | JS Bridge 方法契约盘点 | QUEUED |
@@ -43,8 +44,11 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P11-001 | 性能 | 启动与页面渲染预算 | QUEUED |
 | P11-002 | 性能 | HLS 内存/IO/并发 | QUEUED |
 | P11-003 | 性能 | HLS 下载取消与退出清理 | QUEUED |
+| P11-004 | 性能 | 封面/分片缓存落盘与统计 | QUEUED |
 | P12-001 | UI | 360×640dp/横屏/小窗布局 | QUEUED |
 | P12-002 | UI | 导航/返回/无障碍 | QUEUED |
+| P12-003 | UI | 书籍自绘分页 | QUEUED |
+| P12-004 | UI | 字幕与后台播放能力（低优先） | QUEUED |
 | P13-001 | 测试 | 自动化回归脚本 | QUEUED |
 | P13-002 | 测试 | 真机矩阵 | EXTERNAL BLOCK（无真机） |
 | P14-001 | 发布 | 文档/版本/链接一致性 | QUEUED |

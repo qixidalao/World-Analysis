@@ -86,7 +86,7 @@ const RULE_FORM = [
 
     function switchFile(n) {
       if (!files[n] || n === activeFile) return;
-      if (ceEd) files[activeFile] = ceEd.getValue();
+      syncActive();
       activeFile = n; src = files[n]; renderStrip(); renderMode();
     }
     function fileNameOk(n) {

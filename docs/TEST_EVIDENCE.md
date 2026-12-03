@@ -3728,3 +3728,28 @@ sha256=2f67d971...
 ✅ 分片合并与哈希正常
 ```
 
+## 1.134 切换文件保留编辑（2026-12-04）
+
+在 index.js 插入字符 `x`，切到 sub/util.js，再切回 index.js：
+
+```text
+仍看到 */x
+```
+
+结论：
+
+```text
+✅ 切换前会从 EditorShell 同步当前文件
+✅ 切换回来内容不丢
+```
+
+## 1.135 GitHub Release 1.10.124
+
+```text
+tag: v1.10.124
+arm64   sha256:cfb7d5bc...
+x86_64  sha256:bce09e88...
+lean    sha256:3f9b67cf...
+RELEASE PASS
+```
+

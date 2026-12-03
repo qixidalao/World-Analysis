@@ -3020,3 +3020,38 @@ Python 未内置（安装 -WithPython 包后可用）。
 ✅ 首页/站点/脚本功能不受影响
 ```
 
+## 1.105 HLS 主列表故障回退（2026-12-04）
+
+测试主列表：
+
+```text
+BANDWIDTH=2000000 → bad/high.m3u8（404）
+BANDWIDTH=800000 → delay/plain.m3u8（有效）
+```
+
+服务日志：
+
+```text
+GET /master_fallback.m3u8 200
+GET /bad/high.m3u8 404 ×3
+GET /delay/plain.m3u8 200
+GET seg2 / seg3 / seg1 200
+```
+
+App：
+
+```text
+ok=true
+bytes=961432
+segments=3
+sha256=55c6d575...e9fe
+```
+
+结论：
+
+```text
+✅ 最高码率变体失败后自动尝试下一档
+✅ 低码率列表下载成功
+✅ 输出哈希与 plain 一致
+```
+

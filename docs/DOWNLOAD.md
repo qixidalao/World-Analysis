@@ -144,7 +144,7 @@ SAMPLE-AES 不支持
 fMP4 转 MP4 不支持
 按字节范围分片不支持
 HLS 并发已实现
-HLS 断点续传未实现
+HLS 断点续传已实现（分片缓存，失败后重试只补失败分片）
 下载记录/完成通知已实现
 直链公共 Downloads 分享需系统文件管理器
 ```
@@ -162,3 +162,20 @@ player.js downloadCurrent / __hlsDl
 ```text
 docs/TEST_EVIDENCE.md
 ```
+
+## 8. 断点续传
+
+```text
+失败后已下载分片保存在 <name>.parts/
+再次下载同名任务时复用已有分片
+成功后删除 parts 目录
+```
+
+已实测：
+
+```text
+同一进程重试：复用 p0/p2
+杀进程重启后：仍复用 p0/p2
+只补失败分片，合并 SHA-256 与完整拼接一致
+```
+

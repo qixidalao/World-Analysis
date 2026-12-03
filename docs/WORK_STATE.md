@@ -8,27 +8,27 @@
 
 ## 刚完成
 
-**P6-004 全局 JS 回调与销毁后回调审计** — DONE
+**P7-001 JS 沙箱与作用域** — DONE
 
 ```text
-34 个回调已分组
-HLS 无取消（高）/ HotFix 无 detach（中）/ NetClient 竞态（中）
-新增 P6-006
+确认没有真沙箱；站点脚本可直接调 Native
+withRestrictedNative 只覆盖扩展包且黑名单不完整
+新增 P10-005
 ```
 
-任务卡：[P6-004-callback-lifecycle.md](audit/P6-004-callback-lifecycle.md)  
-评分：92/100 = 9.2/10
+任务卡：[P7-001-js-sandbox.md](audit/P7-001-js-sandbox.md)  
+评分：93/100 = 9.3/10
 
 ## 下一任务
 
-**P7-001 JS 沙箱与作用域** — QUEUED
+**P7-002 Python 运行时生命周期** — QUEUED
 
 预期：
 
 ```text
-脚本 Engine 执行环境
-window/document/Native 可见性
-扩展包 withRestrictedNative
+Py.init / 多站点切换 / reset
+venv/单例/资源释放
+Python 错误与超时
 不修改代码
 ```
 

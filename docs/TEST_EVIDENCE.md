@@ -4545,3 +4545,55 @@ debug route 直达编辑器，JS 写入测试脚本并点击
 ✅ 走的是未保存的当前编辑器内容
 ```
 
+## 1.169 多文件测试运行通过（2026-12-04）
+
+站点 files：
+
+```text
+index.js
+sub/util.js
+```
+
+index.js：
+
+```js
+import { title } from './sub/util.js';
+export default {
+  site: 'http://127.0.0.1:8766/',
+  home: function () { return this.site },
+  parse: function () { return { type: 'home', title: title } }
+};
+```
+
+sub/util.js：
+
+```js
+export var title = 'multi-ok';
+```
+
+“测试运行”结果：
+
+```text
+✓ 抓取 761B · 解析 0ms · 总 47ms
+
+{
+  "type": "home",
+  "title": "multi-ok"
+}
+```
+
+结论：
+
+```text
+✅ 多文件入口 index.js 可 import 子目录模块
+✅ 未保存内容直接测试运行
+✅ 结果拿到子模块导出值 multi-ok
+```
+
+边界：
+
+```text
+import 必须独占一行；把 import 和 export 写在同一行的极简脚本
+会报 Cannot use import statement outside a module
+```
+

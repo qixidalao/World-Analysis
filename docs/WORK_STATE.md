@@ -8,31 +8,28 @@
 
 ## 刚完成
 
-**P0-001 项目基线** — DONE
+**P1-001 仓库文件清单与入口点** — DONE
 
 ```text
-HEAD 16f48c2
-1.10.131 / 187
+JAVA=9 JS=58 DOCS=56 SCRIPTS=26 ASSETS=71
+入口：MainActivity → index.html → boot.js → App.go
+原生：JsBridge → HlsDownloader / McpServer / TermBridge
 structure PASS
-release PASS
-update channel PASS（Pages 1.10.131）
-未跟踪：pyruntime/_fetch_bom.ps1（本地辅助，不进包）
 ```
 
-任务卡：[P0-001-baseline.md](audit/P0-001-baseline.md)  
-评分：92/100 = 9.2/10  
-项目健康度：7.5/10
+任务卡：[P1-001-inventory.md](audit/P1-001-inventory.md)  
+评分：93/100 = 9.3/10
 
 ## 下一任务
 
-**P1-001 仓库文件清单与入口点** — QUEUED
+**P1-002 页面与路由清单** — QUEUED
 
 预期：
 
 ```text
-列出 Java/JS/构建脚本文件
-标出应用入口、页面入口、引擎入口、下载入口
-标出生成文件与发布输入
+列出 App.pages 全部注册页面
+标出页面文件、路由名、入口参数
+核对结构审计的 34 个注册页面
 不修改业务代码
 ```
 

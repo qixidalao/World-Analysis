@@ -139,7 +139,7 @@ const RULE_FORM = [
             if (files[n]) { UI.toast('文件已存在'); return }
             files[n] = newFileTemplate(n);
             activeFile = n; src = files[n]; dirtyFiles[n] = true;
-            UI.closeSheet(); renderStrip(); renderMode(); setDirty(true);
+            UI.closeSheet(); renderStrip(); renderMode(); setDirty(true); save(true);
           };
         }
       });
@@ -179,11 +179,11 @@ const RULE_FORM = [
             if (ceEd && activeFile) files[activeFile] = ceEd.getValue();
             files[n] = newFileTemplate(n);
             activeFile = n; src = files[n]; treeSel = n; dirtyFiles[n] = true;
-            UI.closeSheet(); renderStrip(); renderMode(); setDirty(true);
+            UI.closeSheet(); renderStrip(); renderMode(); setDirty(true); save(true);
           };
           $('[data-t="entry"]', pb).onclick = function () {
             if (!files[treeSel]) { UI.toast('请先选择文件'); return }
-            entry = treeSel; treeSel = ''; UI.closeSheet(); renderStrip(); UI.toast('已设为入口');
+            entry = treeSel; treeSel = ''; UI.closeSheet(); renderStrip(); setDirty(true); save(true); UI.toast('已设为入口');
           };
           $('[data-t="rename"]', pb).onclick = function () {
             const nn = String(input.value || '').trim();
@@ -195,7 +195,7 @@ const RULE_FORM = [
             if (dirtyFiles[treeSel]) { dirtyFiles[nn] = true; delete dirtyFiles[treeSel]; }
             if (entry === treeSel) entry = nn;
             if (activeFile === treeSel) { activeFile = nn; src = files[nn]; }
-            treeSel = nn; UI.closeSheet(); renderStrip(); renderMode(); setDirty(true);
+            treeSel = nn; UI.closeSheet(); renderStrip(); renderMode(); setDirty(true); save(true);
           };
           $('[data-t="del"]', pb).onclick = function () {
             if (!files[treeSel]) { UI.toast('请先选择文件'); return }
@@ -204,7 +204,7 @@ const RULE_FORM = [
             if (entry === treeSel) entry = Object.keys(files)[0];
             if (activeFile === treeSel) activeFile = entry;
             src = files[activeFile] || ''; treeSel = activeFile;
-            UI.closeSheet(); renderStrip(); renderMode(); setDirty(true);
+            UI.closeSheet(); renderStrip(); renderMode(); setDirty(true); save(true);
           };
         }
       });
@@ -223,7 +223,7 @@ const RULE_FORM = [
             el.onclick = function () {
               const m = el.dataset.m;
               UI.closeSheet();
-              if (m === 'entry') { entry = n; renderStrip(); UI.toast('已设为入口'); return }
+              if (m === 'entry') { entry = n; renderStrip(); setDirty(true); UI.toast('已设为入口'); return }
               if (m === 'del') {
                 if (only) { UI.toast('至少保留一个文件'); return }
                 delete files[n]; delete dirtyFiles[n];

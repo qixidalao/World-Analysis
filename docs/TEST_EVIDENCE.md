@@ -4459,3 +4459,28 @@ am start -n com.rou.parser/.MainActivity -e route "scriptEdit?id=tetris_demo"
 ❌ 本轮仍未点开更多菜单，测试运行未验证
 ```
 
+## 1.166 debug js 通道（2026-12-04）
+
+debug 包首次启动带：
+
+```text
+-e route "scriptEdit?id=tetris_demo"
+-e js "eval(atob('...'))"
+```
+
+执行：
+
+```text
+document.body.innerHTML='<h1>JSOK</h1>'
+```
+
+结果：页面被替换为 `JSOK`。
+
+结论：
+
+```text
+✅ debug 构建的 js extra 可执行
+✅ base64 + eval 可绕过 ADB 引号问题
+❌ 菜单/测试运行的后续注入未稳定生效，仍未验证
+```
+

@@ -5,7 +5,11 @@
     root.appendChild(Kit.topbar({ title: '文档中心' }));
     var tabs = document.createElement('div');
     tabs.className = 'doc-tools';
-    tabs.innerHTML = '<button class="btn ghost" data-doc="QUICKSTART">快速上手</button>' +
+    tabs.innerHTML = '<button class="btn ghost" data-doc="QUICKSTART">快速入门</button>' +
+      '<button class="btn ghost" data-doc="GETTING_STARTED">零基础</button>' +
+      '<button class="btn ghost" data-doc="USER_GUIDE">用户手册</button>' +
+      '<button class="btn ghost" data-doc="EXAMPLES">示例</button>' +
+      '<button class="btn ghost" data-doc="MCP_QUICKSTART">MCP 接入</button>' +
       '<button class="btn ghost" data-doc="ADVANCED">高级用法</button>' +
       '<button class="btn ghost" data-doc="PLUGINS">扩展包</button>' +
       '<button class="btn ghost" data-doc="SCRIPT_API">脚本 API</button>' +
@@ -22,7 +26,7 @@
 
     var alive = true;
     var seq = 0;          /* 只接受最后一次请求的回包，避免旧文档覆盖新标签 */
-    var current = 'PLUGINS';
+    var current = 'QUICKSTART';
 
     function md(txt) {
       var out = [], code = false;
@@ -85,7 +89,7 @@
       catch (e) { }
     }
 
-    load('PLUGINS');
+    load('QUICKSTART');
   };
 
 })();

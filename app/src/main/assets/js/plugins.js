@@ -618,10 +618,12 @@
     if (code != null && typeof code !== 'string') return { ok: false, err: 'code 必须是字符串' };
     var ins = installed();
     var upgraded = false;
+    var oldRec = null;
     if (ins[id]) {
       var oldV = parseVer((ins[id].manifest || {}).version);
       var newV = parseVer(manifest.version);
       if (cmpVer(newV, oldV) <= 0) return { ok: false, err: '同 id 版本未升高' };
+      oldRec = ins[id];
       deactivate(id);
       delete ins[id];
       upgraded = true;
@@ -629,12 +631,20 @@
     ins[id] = { manifest: manifest, code: code || '', enabled: true };
     if (!save(ins)) {
       delete ins[id];
+      if (oldRec) { ins[id] = oldRec; save(ins); }
       return { ok: false, err: '扩展包清单写入失败（存储不可用）' };
     }
     var ok = activateRecord(id, ins[id], false);
     if (!ok) {
-      ins[id].enabled = false;
-      save(ins);
+      if (oldRec) {
+        /* 升级失败：恢复旧版本，避免一次坏升级把可用包变成禁用状态 */
+        ins[id] = oldRec;
+        save(ins);
+        activateRecord(id, oldRec, false);
+      } else {
+        ins[id].enabled = false;
+        save(ins);
+      }
       return { ok: false, err: '激活失败：' + (errors[id] || '未知错误') };
     }
     reconcileTheme();

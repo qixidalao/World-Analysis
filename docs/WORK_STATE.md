@@ -8,27 +8,27 @@
 
 ## 刚完成
 
-**P8-002 多文件 import/export/入口** — DONE
+**P9-001 扩展包/规则 schema 与加载** — DONE
 
 ```text
-修复重命名同名删文件、复制无扩展名死循环、入口不校验 parse
-JS SYNTAX 60 文件 PASS，引擎 13 用例 PASS
-历史设备多文件测试 1.10.129/130
+修复升级失败丢旧包
+新增 scripts/test-pack-rollback.js，7 用例 PASS
+semver 范围语义不完整 → P9-002
 ```
 
-任务卡：[P8-002-multi-file-editor.md](audit/P8-002-multi-file-editor.md)  
-评分：97/100 = 9.7/10
+任务卡：[P9-001-pack-schema.md](audit/P9-001-pack-schema.md)  
+评分：98/100 = 9.8/10
 
 ## 下一任务
 
-**P9-001 扩展包/规则 schema 与加载** — QUEUED
+**P10-001 intent/JS 注入边界** — QUEUED
 
 预期：
 
 ```text
-扩展包 manifest 字段
-规则模板/组件/主题/页面注册
-加载失败回滚与隔离
+am start -e js 只在 debug 包生效？
+WebView 远程页面能否拿到 Native
+shouldInterceptRequest/自定义 scheme
 不修改代码
 ```
 

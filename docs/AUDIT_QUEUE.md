@@ -40,12 +40,13 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P7-002 | 引擎 | Python 运行时生命周期 | **DONE** |
 | P8-001 | 编辑器 | 单文件编辑/保存/运行 | **DONE** |
 | P8-002 | 编辑器 | 多文件 import/export/入口 | **DONE** |
-| P9-001 | 扩展 | 扩展包/规则 schema 与加载 | QUEUED |
+| P9-001 | 扩展 | 扩展包/规则 schema 与加载 | **DONE** |
 | P10-001 | 安全 | intent/JS 注入边界 | QUEUED |
 | P10-002 | 安全 | MCP 鉴权与路径边界 | QUEUED |
 | P10-003 | 安全 | Downloads/隐私/敏感数据 | QUEUED |
 | P10-004 | 安全 | 扩展包 restricted Native 黑名单收紧 | QUEUED |
 | P10-005 | 安全 | 站点脚本 Native 能力边界 | QUEUED |
+| P9-002 | 扩展 | manifest 版本范围语义 | QUEUED |
 | P11-001 | 性能 | 启动与页面渲染预算 | QUEUED |
 | P11-002 | 性能 | HLS 内存/IO/并发 | QUEUED |
 | P11-003 | 性能 | HLS 下载取消与退出清理 | QUEUED |

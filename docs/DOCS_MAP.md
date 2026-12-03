@@ -58,6 +58,7 @@
 | [UPGRADE_PLAN](UPGRADE_PLAN.md) | canonical | 分层升级计划 |
 | [HOTFIX_UPDATE](HOTFIX_UPDATE.md) | reference | 热修复/更新 |
 | [RELEASE](RELEASE.md) | history | 版本发布记录 |
+| [CLOUD_UPDATE](CLOUD_UPDATE.md) | reference | 云端 version.json 更新步骤与现状 |
 
 ## 6. 历史与内部（不作为当前依据）
 

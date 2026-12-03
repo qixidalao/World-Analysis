@@ -52,8 +52,12 @@
         '<div class="ds mono">' + esc(r.path || '') + '</div>' +
         '<div class="ds">' + ds(r.at) + ' · ' + fmt(r.bytes) + ' · ' + esc(r.kind || '') + ' · ' +
         (r.status === 'downloading' ? ('下载中 ' + (r.done || 0) + '/' + (r.total || '?') + ' 片') : (r.status === 'complete' ? '已完成' : esc(r.status || '已开始'))) + '</div></div>' +
+        '<button class="btn ghost" data-dl-copy>复制路径</button>' +
         '<button class="btn ghost" data-dl-share>分享</button>' +
         '<button class="btn ghost danger" data-dl-del>删除</button>';
+      row.querySelector('[data-dl-copy]').onclick = function () {
+        UI.copyText(r.path || r.name || '', '已复制路径');
+      };
       row.querySelector('[data-dl-share]').onclick = function () {
         try {
           if (r.uri && Native.shareUri) Native.shareUri(r.uri);

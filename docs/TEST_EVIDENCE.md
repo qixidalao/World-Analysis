@@ -3406,3 +3406,58 @@ tab 仍为 sub/util.js
 ✅ 多文件自动保存不是只留在编辑器内存
 ```
 
+## 1.121 文件树四项操作（2026-12-04）
+
+用 MCP `ui_click` 按元素点击，配合 ADB 输入路径：
+
+```text
+☰ → 站点文件
+```
+
+### 新建
+
+```text
+输入 sub/util.js
+点“新建”
+→ 标签出现 ● sub/util.js
+```
+
+### 设为入口
+
+```text
+选中 sub/util.js
+点“设为入口”
+→ 标签变为 ★ sub/util.js
+→ index.js 失去 ★
+→ toast：已设为入口
+```
+
+### 重命名
+
+```text
+选中 ★ sub/util.js
+输入 sub/helper.js
+点“重命名”
+→ 标签变为 ★ sub/helper.js
+→ 入口标记保留
+```
+
+### 删除
+
+```text
+选中 sub/helper.js
+点“删除”
+→ 子目录文件消失
+→ index.js 恢复 ★ 入口
+```
+
+结论：
+
+```text
+✅ 新建
+✅ 设为入口
+✅ 重命名
+✅ 删除
+✅ 入口标记随操作正确转移
+```
+

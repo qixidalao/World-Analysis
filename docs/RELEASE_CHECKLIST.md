@@ -14,7 +14,7 @@ README / docs/index / RELEASE / releases/README / MINDMAP
 当前：
 
 ```text
-1.10.86 / 142
+1.10.87 / 143
 ```
 
 运行：
@@ -176,9 +176,9 @@ curl -s http://127.0.0.1:8765/mcp \
 ## 9. 交付目录
 
 ```text
-SourceVerse-1.10.86-arm64.apk
-SourceVerse-1.10.86-x86_64.apk
-SourceVerse-1.10.86-lean.apk
+SourceVerse-1.10.87-arm64.apk
+SourceVerse-1.10.87-x86_64.apk
+SourceVerse-1.10.87-lean.apk
 SHA256SUMS.txt
 示例 parser 文件
 ```

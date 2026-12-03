@@ -2076,3 +2076,34 @@ PiP 动作后日志
 终端超时/截断标记
 ```
 
+## 1.67 HLS 跨进程断点续传（2026-12-04）
+
+第一次启动下载失败：
+
+```text
+HLS_RESULT {"ok":false,"error":"分片失败：...seg2.ts"}
+```
+
+`am force-stop` 后 `/heal`，再次启动：
+
+```text
+reuse part p0 272412
+reuse part p2 272412
+HLS_RESULT {"ok":true,"bytes":961432,"sha256":"55c6d575...e9fe"}
+```
+
+公共文件：
+
+```text
+restart_resume.ts 961,432 B
+```
+
+结论：
+
+```text
+✅ 分片缓存跨进程保留
+✅ 重启后复用 p0/p2
+✅ 只补失败分片
+✅ SHA-256 与完整拼接一致
+```
+

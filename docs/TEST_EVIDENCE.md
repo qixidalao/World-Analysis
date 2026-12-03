@@ -1518,3 +1518,40 @@ Download/SourceVerse/下载进度页验收.ts
 · hls · 下载中 0/? 片
 ```
 
+## 1.40 MCP 标准客户端端到端（2026-12-03）
+
+在 App 内开启 MCP（端口 8899，本机模式），用标准 JSON-RPC 请求：
+
+```text
+initialize → 200，serverInfo 源界 MCP 1.10.96
+tools/list → 28 个工具
+tools/call data_status → version 1.10.96 / 152 / running true
+GET /mcp → 200 text/event-stream
+```
+
+关键返回：
+
+```json
+{
+  "protocolVersion": "2024-11-05",
+  "serverInfo": { "name": "源界 MCP", "version": "1.10.96" }
+}
+```
+
+```json
+{
+  "version": "1.10.96",
+  "versionCode": 152,
+  "mcp": { "running": true, "port": 8899, "protocol": "mcp-http" }
+}
+```
+
+结论：
+
+```text
+✅ MCP initialize 正常
+✅ 工具列表 28 个
+✅ tools/call 正常
+✅ GET SSE 200
+```
+

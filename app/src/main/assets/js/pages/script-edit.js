@@ -448,7 +448,7 @@ const RULE_FORM = [
             entry: function () { return entry; },
             dirty: function () { return dirtyFiles; },
             onSelect: function (n) { switchFile(n); },
-            onAdd: function () { newFile(); },
+            onAdd: function () { openFileTree(); },
             onTree: function () { openFileTree(); },
             onLongPress: function (n) { openFileMenu(n); }
           },

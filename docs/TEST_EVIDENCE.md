@@ -3771,3 +3771,31 @@ lean   script 62458  syncShell=True  parseGuard=True  engine 22513  builtin=True
 ✅ 三包都包含内置 fs/path
 ```
 
+## 1.137 文件栏加号打开统一面板（2026-12-04）
+
+点击文件栏 “+”，不再打开嵌套新建 sheet，而是打开：
+
+```text
+站点文件
+站点根目录 / · 入口 index.js
+index.js
+新建 / 设为入口 / 重命名 / 删除 / 关闭
+```
+
+结论：
+
+```text
+✅ + 入口与站点文件面板统一
+✅ 不再依赖已失效的嵌套 newFile sheet
+```
+
+## 1.138 GitHub Release 1.10.125
+
+```text
+tag: v1.10.125
+arm64   sha256:27e3bed1...
+x86_64  sha256:adc09c79...
+lean    sha256:e3aa0a35...
+RELEASE PASS
+```
+

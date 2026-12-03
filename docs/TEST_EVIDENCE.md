@@ -1310,3 +1310,34 @@ Download/SourceVerse/重复记录验收.ts
 ✅ 同名公共文件仍由 MediaStore 自动 (1)
 ```
 
+## 1.31 GitHub Release 1.10.93
+
+```text
+tag: v1.10.93
+name: SourceVerse 1.10.93
+draft: false
+prerelease: false
+```
+
+资产：
+
+```text
+arm64   27,645,455   sha256:d69adfb3...
+x86_64  27,841,981   sha256:dea5aee3...
+lean       998,008   sha256:b6d96c3f...
+```
+
+对账：
+
+```text
+release v1.10.93: 3 assets, local 3 entries
+RELEASE PASS
+```
+
+结论：
+
+```text
+✅ 重复标题唯一记录进入正式发布
+✅ 资产 digest 一致
+```
+

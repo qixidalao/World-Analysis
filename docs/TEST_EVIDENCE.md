@@ -959,3 +959,28 @@ window.__pipAction('playpause'|'rew'|'fwd')
 没有在真实视频小窗里逐一点击验证播放/暂停/±10 秒效果
 ```
 
+## 1.19 GitHub Release 1.10.89
+
+```text
+tag: v1.10.89
+name: SourceVerse 1.10.89
+draft: false
+prerelease: false
+```
+
+资产：
+
+```text
+SourceVerse-1.10.89-arm64.apk   27,645,455 bytes   sha256:ece1eef4...
+SourceVerse-1.10.89-x86_64.apk  27,841,981 bytes   sha256:70f75e33...
+SourceVerse-1.10.89-lean.apk       998,008 bytes   sha256:18872d41...
+```
+
+结论：
+
+```text
+✅ 三个 APK 已上传
+✅ digest 与本地一致
+✅ 含 PiP 播放/后退/前进动作
+```
+

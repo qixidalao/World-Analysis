@@ -4773,3 +4773,27 @@ wm density 320
 
 测试后已 `wm size reset` / `wm density reset`。
 
+## 1.178 三键导航条在模拟器系统层就不可见（2026-12-04）
+
+系统 overlay：
+
+```text
+[x] com.android.internal.systemui.navbar.threebutton
+```
+
+按 Home 回到 MuMu 桌面：
+
+```text
+只有桌面 Dock（设置/图库/文件/浏览器/应用/Chrome）
+没有系统三键（返回/主页/最近）
+```
+
+结论：
+
+```text
+✅ 三键模式在系统层已启用
+❌ MuMu 桌面本身就不绘制系统导航条
+→ 源界无法在该模拟器上“显示三键导航条”
+→ 这是模拟器限制，不是 App 裁切
+```
+

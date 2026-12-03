@@ -2512,3 +2512,27 @@ sha256=2f67d971614ccc1f076261da79210f5665125bb423e143b3f8f011e15d43328f
 ✅ 合并结果与本地期望完全一致
 ```
 
+## 1.85 AES-128 HLS 断点续传（2026-12-04）
+
+第一次启动：
+
+```text
+HLS_RESULT {"ok":false,"error":"请求失败：.../ae1.ts"}
+```
+
+杀进程、/heal、再次启动：
+
+```text
+reuse part s0.bin 16
+HLS_RESULT {"ok":true,"bytes":28,"segments":2,"sha256":"2f67d971...328f"}
+```
+
+结论：
+
+```text
+✅ 加密分片缓存 s0.bin
+✅ 重启后复用第一片
+✅ 只补失败分片
+✅ 解密合并 SHA-256 与期望一致
+```
+

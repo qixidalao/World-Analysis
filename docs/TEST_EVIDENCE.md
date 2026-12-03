@@ -1128,3 +1128,41 @@ RELEASE PASS
 ✅ 含按需通知权限修复
 ```
 
+## 1.25 PiP 控制链路（2026-12-03）
+
+真实视频进入小窗后，直接发送：
+
+```bash
+am broadcast -a com.rou.parser.PIP_ACTION --es action playpause -p com.rou.parser
+```
+
+第一次：
+
+```text
+I rou.parser: PiP action: playpause
+CONSOLE LOG: PIP_ACTION playpause paused=false t=5.542261
+```
+
+第二次：
+
+```text
+I rou.parser: PiP action: playpause
+CONSOLE LOG: PIP_ACTION playpause paused=true t=5.542665
+```
+
+结论：
+
+```text
+✅ 广播进入接收器
+✅ JS __pipAction 执行
+✅ 第一次从播放变暂停
+✅ 第二次从暂停变播放
+```
+
+说明：
+
+```text
+系统小窗菜单按钮仍没在点击测试中稳定命中；
+但按钮使用的是同一个 PendingIntent/action，控制链路本身已验证。
+```
+

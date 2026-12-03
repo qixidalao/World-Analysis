@@ -1574,3 +1574,22 @@ tools/call ui_state → 路由/栈/滚动与 tab 状态
 ✅ ui_state 能读回切换后的状态
 ```
 
+## 1.42 MCP 播放器工具（2026-12-03）
+
+```text
+data_player open   → opened sample.mp4
+data_player state  → paused=false, time=0.68, duration=10.03
+data_player pause  → paused=true
+data_player seek 5 → time=5
+data_player state  → paused=true, time=5
+data_player play   → paused=false, time=5
+```
+
+结论：
+
+```text
+✅ MCP 能打开视频
+✅ MCP 能读播放状态
+✅ MCP 能暂停/跳转/继续
+```
+

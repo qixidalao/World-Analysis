@@ -163,7 +163,7 @@ player.js downloadCurrent / __hlsDl
 docs/TEST_EVIDENCE.md
 ```
 
-## 8. 断点续传
+## 9. 断点续传
 
 ```text
 失败后已下载分片保存在 <name>.parts/
@@ -177,5 +177,36 @@ docs/TEST_EVIDENCE.md
 同一进程重试：复用 p0/p2
 杀进程重启后：仍复用 p0/p2
 只补失败分片，合并 SHA-256 与完整拼接一致
+```
+
+## 10. 导出 / 导入记录
+
+下载记录页支持：
+
+```text
+复制路径  分享  删除
+导入记录  导出记录  清空记录
+```
+
+导出：
+
+```text
+写入公共 Downloads/SourceVerse/downloads-<时间>.json
+空记录也导出 []
+```
+
+导入：
+
+```text
+系统文件选择器选 JSON
+Native.readTextUri 读取 content://
+按记录 id 去重
+```
+
+实测限制：
+
+```text
+本测试镜像没有可处理 content:// 的分享目标
+分享弹层会提示“没有应用可执行此操作”
 ```
 

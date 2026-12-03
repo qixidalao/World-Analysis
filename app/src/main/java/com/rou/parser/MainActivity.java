@@ -740,6 +740,31 @@ public class MainActivity extends Activity {
         return new RemoteAction(icon, title, title, pi);
     }
 
+    /**
+     * 播放器播放时预置自动小窗：按 Home/切后台时系统直接进 PiP（Android 12+）。
+     * 暂停/结束/离开播放器时关掉，避免普通页面被误进小窗。
+     */
+    void pipAuto(boolean on, int w, int h) {
+        if (Build.VERSION.SDK_INT < 31) return;
+        try {
+            PictureInPictureParams.Builder b = new PictureInPictureParams.Builder();
+            b.setAutoEnterEnabled(on);
+            if (on) {
+                Rational ar = pipAspectRatio(w, h);
+                if (ar != null) b.setAspectRatio(ar);
+                List<RemoteAction> acts = pipActions();
+                if (acts != null && !acts.isEmpty()) b.setActions(acts);
+                try {
+                    b.setCloseAction(pipAction(android.R.drawable.ic_menu_close_clear_cancel, "关闭小窗", "close", 4));
+                } catch (Throwable ignored) { }
+            }
+            setPictureInPictureParams(b.build());
+            Log.i(TAG, "pipAuto on=" + on + " aspect=" + (w + "x" + h));
+        } catch (Throwable e) {
+            Log.w(TAG, "pipAuto 失败: " + e);
+        }
+    }
+
     String enterPip(int w, int h) {
         JSONObject o = new JSONObject();
         try {

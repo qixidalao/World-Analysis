@@ -916,6 +916,11 @@ public class JsBridge {
         try { return act.enterPip(w, h); } catch (Throwable e) { return "{\"ok\":false,\"err\":\"" + String.valueOf(e.getMessage()).replace("\"", "'") + "\"}"; }
     }
 
+    @JavascriptInterface
+    public void pipAuto(boolean on, int w, int h) {
+        try { act.pipAuto(on, w, h); } catch (Throwable e) { Log.w(TAG, "pipAuto: " + e); }
+    }
+
     /**
      * WebView 调试（chrome://inspect / CDP）开关。
      *

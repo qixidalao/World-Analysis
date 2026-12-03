@@ -649,6 +649,7 @@
     let land = false;
     let portraitFull = false;
     let pipActive = false;
+    let autoPipArmed = false;
     let hlsRecId = '';
     let barsTimer = 0;
     function nativeOrient(mode) {
@@ -1612,15 +1613,25 @@
     });
     video.addEventListener('progress', updateBuffer);
     video.addEventListener('waiting', function () { if (!errEl.classList.contains('on')) setLoading('缓冲中…') });
-    video.addEventListener('playing', function () { hideLoading(); hideBigPlay(); showCtl(); hideError(); updatePipUI() });
+    video.addEventListener('playing', function () {
+      hideLoading(); hideBigPlay(); showCtl(); hideError(); updatePipUI();
+      autoPipArmed = true;
+      try { if (window.Native && Native.pipAuto) Native.pipAuto(true, video.videoWidth || 0, video.videoHeight || 0); } catch (e) { }
+    });
     video.addEventListener('pause', function () {
       saveProgress();
       showBigPlay();
       showCtl();
       updatePipUI();
+      autoPipArmed = false;
+      try { if (window.Native && Native.pipAuto) Native.pipAuto(false, 0, 0); } catch (e) { }
     });
     video.addEventListener('play', function () { hideBigPlay(); showCtl() });
-    video.addEventListener('ended', function () { saveProgress(); showBigPlay() });
+    video.addEventListener('ended', function () {
+      saveProgress(); showBigPlay();
+      autoPipArmed = false;
+      try { if (window.Native && Native.pipAuto) Native.pipAuto(false, 0, 0); } catch (e) { }
+    });
     video.addEventListener('error', function () {
       /* 只处理本地 Blob（TS/bin）解码失败；HLS 的错误统一走 hls 的 ERROR 事件 */
       if (cleaned) return;
@@ -1631,7 +1642,21 @@
     function onVis() {
       if (document.hidden) {
         saveProgress();
-        if (DB.cfg().play.bgPlay !== true && !pipActive) { try { video.pause() } catch (e) { } }
+        if (DB.cfg().play.bgPlay !== true && !pipActive) {
+          if (autoPipArmed) {
+            /* 自动小窗已就绪：先不暂停，给系统 900ms 进 PiP；
+               系统没进（如不支持/被系统设置关掉）再恢复普通后台暂停。 */
+            setTimeout(function () {
+              if (document.hidden && !pipActive) {
+                autoPipArmed = false;
+                try { if (window.Native && Native.pipAuto) Native.pipAuto(false, 0, 0); } catch (e) { }
+                try { video.pause() } catch (e) { }
+              }
+            }, 900);
+          } else {
+            try { video.pause() } catch (e) { }
+          }
+        }
       }
     }
     document.addEventListener('visibilitychange', onVis);

@@ -3289,3 +3289,42 @@ lean    sha256:0334cad2...
 RELEASE PASS
 ```
 
+## 1.116 多文件检查/运行与站点文件树（2026-12-04）
+
+修复：
+
+```text
+语法检查、运行、home 统一走 compileCurrent
+多文件时使用 compileBundle(files, entry)
+文件名校验允许子目录
+编辑器新增“站点文件 / 工作目录”入口
+```
+
+文件树实测：
+
+```text
+标题：站点文件
+站点根目录 / · 入口 index.js
+index.js
+站点根目录 / 当前文件
+```
+
+结论：
+
+```text
+✅ 文件树入口可见
+✅ 根目录、入口、当前文件显示正确
+✅ 多文件编译走完整文件包
+❌ 子目录新建文件的 UI 流程本轮未完成
+```
+
+## 1.117 GitHub Release 1.10.117
+
+```text
+tag: v1.10.117
+arm64   sha256:a425fc5a...
+x86_64  sha256:e888cf34...
+lean    sha256:b2eb06f5...
+RELEASE PASS
+```
+

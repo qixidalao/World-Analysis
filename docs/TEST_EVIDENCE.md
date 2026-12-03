@@ -891,3 +891,35 @@ notify_test.ts · Download/SourceVerse/notify_test.ts
 ✅ Android 13+ POST_NOTIFICATIONS 已申请
 ```
 
+## 1.17 GitHub Release 1.10.88
+
+```text
+release id: 467233116
+tag: v1.10.88
+name: SourceVerse 1.10.88
+draft: false
+prerelease: false
+```
+
+资产：
+
+```text
+SourceVerse-1.10.88-arm64.apk   27,645,455 bytes   sha256:7a950ba4...
+SourceVerse-1.10.88-x86_64.apk  27,841,981 bytes   sha256:49da498b...
+SourceVerse-1.10.88-lean.apk       998,008 bytes   sha256:419a2e64...
+```
+
+结论：
+
+```text
+✅ 三个 APK 已上传
+✅ digest 与本地 SHA256SUMS 一致
+```
+
+未完成：
+
+```text
+cloud version.json 仍是 1.10.85 / 141
+ARM64 真机未安装
+```
+

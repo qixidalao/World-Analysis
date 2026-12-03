@@ -2647,3 +2647,40 @@ short 拼接：689020 / 1ba1d575...390e
 ✅ 无白屏或崩溃
 ```
 
+## 1.91 EXT-X-MAP 输出哈希修复（2026-12-04）
+
+fMP4 测试：
+
+```text
+#EXT-X-MAP:URI="init.mp4"
+2 个分片
+期望文件：160 B / 448EBBC9...C719
+```
+
+修复前：
+
+```text
+文件 160 B / 448EBBC9...C719（正确）
+HLS_RESULT sha256=84c505a3...6656（漏算 init）
+```
+
+修复：
+
+```text
+写入 init 时同步 md.update(init)
+```
+
+修复后：
+
+```text
+文件 160 B / 448EBBC9...C719
+HLS_RESULT sha256=448ebbc9...c719
+```
+
+结论：
+
+```text
+✅ fMP4 init 被合并
+✅ 上报 SHA-256 与实际文件一致
+```
+

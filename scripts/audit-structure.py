@@ -54,6 +54,16 @@ def main():
         for name in re.findall(r"App\.pages\[['\"]([^'\"]+)['\"]\]\s*=", text):
             registrations.setdefault(name, []).append(f)
 
+    # 生产路由 = 至少有一个来源文件不是可选自测页；可选路由单独计数。
+    production_routes = {
+        name: files for name, files in registrations.items()
+        if any(f not in OPTIONAL_PAGES for f in files)
+    }
+    optional_routes = {
+        name: files for name, files in registrations.items()
+        if name not in production_routes
+    }
+
     missing_files = sorted(included - set(page_files))
     not_included = sorted(set(page_files) - included - OPTIONAL_PAGES)
     no_registration = sorted(
@@ -68,7 +78,11 @@ def main():
     report = {
         "page_files": len(page_files),
         "included": len(included),
+        # 兼容旧字段：包含可选自测页
         "registered_routes": len(registrations),
+        "registered_production_routes": len(production_routes),
+        "registered_optional_routes": len(optional_routes),
+        "registered_optional_names": sorted(optional_routes),
         "optional_pages": sorted(OPTIONAL_PAGES),
         "missing_files": missing_files,
         "not_included": not_included,
@@ -86,7 +100,10 @@ def main():
     else:
         print("page_files      ", report["page_files"])
         print("included        ", report["included"])
-        print("registered      ", report["registered_routes"])
+        print("registered      ", report["registered_routes"],
+              "(production %d + optional %d)" % (
+                  report["registered_production_routes"],
+                  report["registered_optional_routes"]))
         print("optional        ", ", ".join(report["optional_pages"]))
         print("missing_files   ", report["missing_files"])
         print("not_included    ", report["not_included"])

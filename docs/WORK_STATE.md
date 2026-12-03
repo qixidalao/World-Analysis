@@ -8,27 +8,28 @@
 
 ## 刚完成
 
-**P3-002 缺失/半成品功能清单** — DONE
+**P3-003 结构审计 registered 口径** — DONE
 
 ```text
-确认 8 项半成品/缺失：后台播放/字幕/书籍分页/GBK/缓存/HLS取消/Native设置/快捷键
-未发现 README 虚假承诺
-新增 P4-003/P11-004/P12-003/P12-004
+registered 34 (production 33 + optional 1)
+新增 production/optional 字段，旧字段兼容
+F-P1-002-01 修复
 ```
 
-任务卡：[P3-002-gaps.md](audit/P3-002-gaps.md)  
-评分：93/100 = 9.3/10
+任务卡：[P3-003-structure-metric.md](audit/P3-003-structure-metric.md)  
+评分：99/100 = 9.9/10
 
 ## 下一任务
 
-**P3-003 结构审计 registered 口径** — QUEUED
+**P4-001 解析引擎/模块打包算法** — QUEUED
 
 预期：
 
 ```text
-确认 34 是否含 editortest
-修正 audit-structure 输出为生产 33 + 可选 1
-不改变页面注册
+单文件编译 / 多文件打包 / import-export 转换
+模块缓存与循环依赖
+测试用例覆盖同行 import、动态 import、CommonJS
+不修改算法
 ```
 
 ## 外部阻塞（不计入任务失败）

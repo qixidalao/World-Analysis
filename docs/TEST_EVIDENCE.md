@@ -3103,3 +3103,22 @@ import { x } from './h.js'
 ✅ 相对模块与 ESM 导入仍可用
 ```
 
+## 1.107 GitHub Release 1.10.113
+
+```text
+tag: v1.10.113
+arm64   27,645,455   sha256:6c71eed5...
+x86_64  27,858,365   sha256:660949ee...
+lean     1,002,104   sha256:b97c9b4c...
+RELEASE PASS
+```
+
+包含：
+
+```text
+多文件脚本 require('fs') 保存修复
+内置 fs/path
+单文件 require 明确提示
+HLS 主列表故障回退
+```
+

@@ -4484,3 +4484,37 @@ document.body.innerHTML='<h1>JSOK</h1>'
 ❌ 菜单/测试运行的后续注入未稳定生效，仍未验证
 ```
 
+## 1.167 debug 注入脚本并打开测试运行菜单（2026-12-04）
+
+debug route + `b64:` JS：
+
+```text
+host = document.querySelector('.editor-shell-host')
+host.__codeEditor.setValue(本地服务器测试脚本)
+document.querySelector('[data-e="more"]').click()
+```
+
+结果：
+
+```text
+编辑器内容替换为测试脚本
+“编辑操作”菜单打开
+可见：语法检查 / 测试运行 / 组件库 / 站点参数 / 在终端里跑 / 关闭编辑器
+```
+
+尝试点“测试运行”行：
+
+```text
+菜单关闭
+没有结果面板
+没有抓取/编译日志
+```
+
+结论：
+
+```text
+✅ debug JS 可写入 CodeEditor 内容
+✅ 可打开含“测试运行”的菜单
+❌ 测试运行行未真正触发，仍未验证
+```
+

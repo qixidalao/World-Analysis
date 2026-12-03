@@ -361,6 +361,10 @@ Authorization: Bearer <OAuth access token>
 值：Bearer <源界访问令牌>
 ```
 
+> 实测坑：自定义请求头值必须一次性保存完整的 `Bearer <token>`。  
+> 某些输入法/粘贴流程只写入了 `Bearer`，RikkaHub 会发出 `Authorization: Bearer`，源界返回 401。  
+> 如果自定义头反复失败，改用“OAuth access token”，只填裸令牌，让 RikkaHub 自己补 Bearer。
+
 #### 方式 B：OAuth access token
 
 ```text
@@ -418,6 +422,14 @@ MCP 工具在当前 WebView 内执行，不直接暴露文件系统任意路径
 ### 401 invalid MCP token
 
 复制“访问令牌”重新填入客户端；重置令牌后旧客户端立即失效。
+
+RikkaHub 自定义头要检查实际值是否为完整：
+
+```http
+Authorization: Bearer <token>
+```
+
+如果只有 `Bearer`，会稳定 401。
 
 ### 连接失败
 

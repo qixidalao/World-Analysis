@@ -1669,6 +1669,7 @@
           video.currentTime = Math.min(video.duration || 0, (video.currentTime || 0) + 10);
         }
         updatePipUI();
+        try { console.log('PIP_ACTION_DONE ' + a + ' paused=' + video.paused + ' t=' + (video.currentTime || 0)); } catch (e2) { }
       } catch (e) { }
     };
     window.__playerExitFullscreen = exitFull;

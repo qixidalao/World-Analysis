@@ -1886,3 +1886,23 @@ PIP_ACTION fwd paused=false t=0.84977
 系统 PiP 菜单按钮的物理点击仍未验证。
 ```
 
+## 1.58 PiP ±10 秒精确验证（2026-12-03）
+
+60 秒 HLS 视频，暂停后发广播：
+
+```text
+PIP_ACTION fwd paused=true t=4.963565
+PIP_ACTION_DONE fwd paused=true t=14.963565
+
+PIP_ACTION rew paused=true t=14.963565
+PIP_ACTION_DONE rew paused=true t=4.963564
+```
+
+结论：
+
+```text
+✅ 快进精确 +10 秒
+✅ 快退精确 -10 秒
+✅ 暂停状态保持不变
+```
+

@@ -2833,3 +2833,42 @@ fMP4 哈希修复
 记录导入/导出
 ```
 
+## 1.98 1.10.110 APK 签名与权限审计（2026-12-04）
+
+```text
+package: com.rou.parser
+versionCode=166
+versionName=1.10.110
+minSdk=24
+targetSdk=34
+compileSdk=35
+```
+
+权限：
+
+```text
+INTERNET
+VIBRATE
+POST_NOTIFICATIONS
+ACCESS_NETWORK_STATE
+REQUEST_INSTALL_PACKAGES
+MANAGE_EXTERNAL_STORAGE
+READ_EXTERNAL_STORAGE（maxSdk 32）
+WRITE_EXTERNAL_STORAGE（maxSdk 29）
+```
+
+签名：
+
+```text
+CN=apkdev, OU=research, O=apkdev, C=CN
+SHA-256 f7317a9c...b2bc
+```
+
+结论：
+
+```text
+✅ 包名/版本正确
+✅ 权限与文件管理器/更新器定位一致
+✅ 开发签名 apkdev 与发布说明一致
+```
+

@@ -192,7 +192,7 @@ App.tabs['browse'] = function (root) {
     const secs = d.sections || [];
     h += secs.map((s, i) => `<div class="sec" data-sec="${i}">
         <div class="sec-h"><h3>${esc(s.title)}</h3>${s.more ? `<s class="more" data-more="${esc(s.more)}">更多 ›</s>` : ''}</div>
-        ${UI.grid(s.cards)}
+        ${(s.cards && s.cards.length) ? UI.grid(s.cards) : '<div class="st-note">暂无内容</div>'}
       </div>`).join('');
     if (!secs.length && !(d.heroes || []).length) {
       h = UI.stateHTML('empty', { msg: '这个站点今天没内容', retry: () => load(true) });

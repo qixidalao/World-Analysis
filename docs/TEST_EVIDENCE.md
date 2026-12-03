@@ -3635,3 +3635,28 @@ lean    sha256:d2e8a195...
 RELEASE PASS
 ```
 
+## 1.130 入口切换重启持久化（2026-12-04）
+
+1.10.123 中：
+
+```text
+创建 sub/util.js
+写入合法脚本 export default { parse:function(){...} }
+设为入口 → ★ sub/util.js
+状态：已保存
+force-stop → 重启
+```
+
+重启后：
+
+```text
+index.js
+★ sub/util.js
+```
+
+```text
+✅ 入口切换写入数据库
+✅ 重启后入口仍是 sub/util.js
+✅ 编辑器内容保留
+```
+

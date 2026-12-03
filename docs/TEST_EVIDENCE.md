@@ -3700,3 +3700,31 @@ SourceVerse-1.10.123-lean.apk
 ✅ 无 CPython 不影响 JS 站点
 ```
 
+## 1.133 HLS 公共 Downloads 1.10.123（2026-12-04）
+
+对 `test.m3u8` 下载：
+
+```text
+ok=true
+path=Download/SourceVerse/final_hls_123.ts
+uri=content://media/external/downloads/1000000908
+bytes=28
+segments=2
+sha256=2f67d971...
+```
+
+设备文件：
+
+```text
+-rwxrwxrwx 1 root root 28 2026-12-04 04:17
+/sdcard/Download/SourceVerse/final_hls_123.ts
+```
+
+结论：
+
+```text
+✅ 1.10.123 仍写入公共 Downloads
+✅ MediaStore URI 返回
+✅ 分片合并与哈希正常
+```
+

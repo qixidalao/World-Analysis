@@ -4952,3 +4952,35 @@ D69A9B8C... lean
 ✅ Pages 已同步 1.10.131
 ```
 
+## 1.186 HLS 全局回调与下载记录（2026-12-04）
+
+1.10.131 debug，直接调用：
+
+```text
+Native.downloadHls('test.m3u8','hls_rec_test','{}','armHls')
+```
+
+回调：
+
+```json
+{"ok":true,"path":"Download/SourceVerse/hls_rec_test.ts",...}
+```
+
+DB：
+
+```text
+name=hls_rec_test.ts
+path=Download/SourceVerse/hls_rec_test.ts
+kind=hls
+status=complete
+```
+
+结论：
+
+```text
+✅ 不经播放器页也能收到 HLS 回调
+✅ 成功后自动写入下载记录
+✅ 记录路径与公共 Downloads 文件一致
+✅ 播放器页仍使用自己的 __hlsDl，不被全局覆盖
+```
+

@@ -3816,3 +3816,29 @@ RELEASE PASS
 ✅ 清空数据后页面不异常
 ```
 
+## 1.140 下载记录导出空列表（2026-12-04）
+
+下载记录页点“导出记录”：
+
+```text
+已导出：
+Download/SourceVerse/downloads-1796329922715.json
+```
+
+设备文件：
+
+```text
+-rwxrwxrwx 1 root root 2 2026-12-04 04:32
+downloads-1796329922715.json
+```
+
+内容为 `[]`。
+
+结论：
+
+```text
+✅ 空列表也能导出
+✅ 文件落在公共 Download/SourceVerse
+✅ 路径提示完整
+```
+

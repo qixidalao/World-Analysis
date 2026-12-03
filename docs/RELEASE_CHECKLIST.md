@@ -14,7 +14,7 @@ README / docs/index / RELEASE / releases/README / MINDMAP
 当前：
 
 ```text
-1.10.92 / 148
+1.10.93 / 149
 ```
 
 运行：
@@ -176,9 +176,9 @@ curl -s http://127.0.0.1:8765/mcp \
 ## 9. 交付目录
 
 ```text
-SourceVerse-1.10.92-arm64.apk
-SourceVerse-1.10.92-x86_64.apk
-SourceVerse-1.10.92-lean.apk
+SourceVerse-1.10.93-arm64.apk
+SourceVerse-1.10.93-x86_64.apk
+SourceVerse-1.10.93-lean.apk
 SHA256SUMS.txt
 示例 parser 文件
 ```
@@ -225,7 +225,7 @@ DRM/SAMPLE-AES 不支持
 Release 资产对账：
 
 ```bash
-GITHUB_TOKEN=... python scripts/verify-release.py v1.10.92 --dir <delivery-dir>
+GITHUB_TOKEN=... python scripts/verify-release.py v1.10.93 --dir <delivery-dir>
 ```
 
 必须：

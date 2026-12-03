@@ -832,3 +832,35 @@ missing.ts
 ✅ 错误信息包含失败 URL
 ```
 
+## 1.15 GitHub Release 1.10.87
+
+```text
+release id: 465866163
+tag: v1.10.87
+name: SourceVerse 1.10.87
+draft: false
+prerelease: false
+```
+
+资产：
+
+```text
+SourceVerse-1.10.87-arm64.apk   27,629,067 bytes   uploaded
+SourceVerse-1.10.87-x86_64.apk  27,841,981 bytes   uploaded
+SourceVerse-1.10.87-lean.apk       998,008 bytes   uploaded
+```
+
+结论：
+
+```text
+✅ 三个 APK 已上传 GitHub Release
+✅ state=uploaded
+```
+
+未完成：
+
+```text
+cloud version.json 未确认更新
+ARM64 真机未安装
+```
+

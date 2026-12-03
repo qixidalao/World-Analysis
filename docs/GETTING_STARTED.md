@@ -289,6 +289,10 @@ lean 包没有 Python
 
 ## 8. 示例脚本
 
+![俄罗斯方块脚本站点](images/tetris-parser.png)
+
+> 截图：`tetris.parser.js` 作为脚本站点运行，不是 App 功能页。
+
 ```text
 docs/examples/showcase.parser.js
 docs/examples/showcase.parser.py

@@ -2169,3 +2169,32 @@ HLS 断点续传
 HLS 成功清理 parts
 ```
 
+## 1.71 MCP data_files 完整文件操作（2026-12-04）
+
+```text
+mkdir  opdir                       → ok
+copy   op.txt → opdir/copy.txt     → ok, bytes=3
+rename opdir/copy.txt name=moved.txt → ok
+read   opdir/moved.txt             → text="ops", size=3
+delete opdir/moved.txt             → ok
+list   opdir                       → entries=[]
+```
+
+参数语义：
+
+```text
+copy/move 使用 dest（可带路径）
+rename 使用 name（只能是新文件名，不能带 /）
+```
+
+结论：
+
+```text
+✅ 建目录正常
+✅ 复制正常
+✅ 重命名正常
+✅ 读取内容正常
+✅ 删除正常
+✅ 列表反映真实结果
+```
+

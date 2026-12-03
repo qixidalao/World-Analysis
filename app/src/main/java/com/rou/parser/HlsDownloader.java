@@ -1,7 +1,12 @@
 package com.rou.parser;
 
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
@@ -135,6 +140,7 @@ public final class HlsDownloader {
                 for (byte b : md.digest()) hex.append(String.format("%02x", b));
                 out.put("sha256", hex.toString());
                 out.put("name", outFile.getName());
+                try { notifyDone(ctx, outFile.getName(), out.getString("path")); } catch (Throwable ignored) { }
             } catch (Throwable e) {
                 try { if (outFile != null) outFile.delete(); } catch (Throwable ignored) { }
                 try { out.put("ok", false); out.put("error", String.valueOf(e.getMessage())); } catch (Throwable ignored) { }
@@ -171,6 +177,33 @@ public final class HlsDownloader {
             }
         }
         return best;
+    }
+
+    /** 下载完成通知；没有 POST_NOTIFICATIONS 权限时系统会静默丢弃。 */
+    private static void notifyDone(Context ctx, String name, String path) {
+        try {
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            String ch = "sourceverse_downloads";
+            if (Build.VERSION.SDK_INT >= 26) {
+                NotificationChannel c = new NotificationChannel(ch, "下载", NotificationManager.IMPORTANCE_DEFAULT);
+                c.setDescription("HLS/文件下载完成");
+                nm.createNotificationChannel(c);
+            }
+            Intent it = new Intent(ctx, MainActivity.class);
+            it.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
+            PendingIntent pi = PendingIntent.getActivity(ctx, 0, it, flags);
+            Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, ch) : new Notification.Builder(ctx);
+            b.setSmallIcon(android.R.drawable.stat_sys_download_done)
+             .setContentTitle("HLS 下载完成")
+             .setContentText(name + (path == null || path.isEmpty() ? "" : " · " + path))
+             .setContentIntent(pi)
+             .setAutoCancel(true);
+            if (Build.VERSION.SDK_INT >= 21) b.setCategory(Notification.CATEGORY_STATUS);
+            nm.notify((int) (System.currentTimeMillis() & 0x7fffffff), b.build());
+        } catch (Throwable ignored) { }
     }
 
     /** 把合并结果发布到公共 Downloads（Android 10+ MediaStore）；失败则保留 App 私有文件。 */

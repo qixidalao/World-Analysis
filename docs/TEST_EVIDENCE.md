@@ -864,3 +864,30 @@ cloud version.json 仍是 1.10.85 / 141
 ARM64 真机未安装
 ```
 
+## 1.16 下载完成通知（2026-12-03）
+
+HLS 下载后 `dumpsys notification`：
+
+```text
+pkg=com.rou.parser
+channel=sourceverse_downloads
+android.title=HLS 下载完成
+android.text=notify_test.ts · Download/SourceVerse/notify_test.ts
+```
+
+通知栏截图：
+
+```text
+源界 · 现在
+HLS 下载完成
+notify_test.ts · Download/SourceVerse/notify_test.ts
+```
+
+结论：
+
+```text
+✅ 下载完成发送系统通知
+✅ 通知带文件名和公共 Downloads 路径
+✅ Android 13+ POST_NOTIFICATIONS 已申请
+```
+

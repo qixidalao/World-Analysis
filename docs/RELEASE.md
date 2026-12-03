@@ -1,5 +1,13 @@
 # 发布记录
 
+## 1.10.88 / 144
+
+- HLS 下载完成后发送系统通知，显示文件名与公共 Downloads 路径。
+- 通知渠道 `sourceverse_downloads`，Android 13+ 请求 POST_NOTIFICATIONS。
+- 保留 1.10.87 的公共 Downloads、下载记录、MCP SSE。
+
+
+
 ## 1.10.87 / 143
 
 - HLS 合并文件发布到公共 Downloads（MediaStore），保留中文文件名。

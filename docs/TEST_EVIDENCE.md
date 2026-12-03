@@ -2227,3 +2227,23 @@ confidence=binary
 ✅ 返回真实文件大小与已读长度
 ```
 
+## 1.73 MCP 播放器速率与音量边界（2026-12-04）
+
+```text
+rate 1.5  → rate=1.5
+volume 0.5 → volume=0.5
+state     → rate=1.5, volume=0.5
+
+rate 99   → rate=4（上限）
+volume -1 → volume=0（下限）
+```
+
+结论：
+
+```text
+✅ 速率可设置
+✅ 音量可设置
+✅ 状态能读回
+✅ 超范围自动夹到 4 / 0
+```
+

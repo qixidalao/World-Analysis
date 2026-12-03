@@ -1166,3 +1166,41 @@ CONSOLE LOG: PIP_ACTION playpause paused=true t=5.542665
 但按钮使用的是同一个 PendingIntent/action，控制链路本身已验证。
 ```
 
+## 1.26 HLS 并发分片（2026-12-03）
+
+实现对无 KEY/MAP 的 HLS 使用 3 线程预取、按序写盘。
+
+实测真实流：
+
+```text
+http://127.0.0.1:8766/real/test.m3u8
+```
+
+结果：
+
+```json
+{"ok":true,"path":"Download/SourceVerse/parallel_test.ts"}
+```
+
+文件：
+
+```text
+689,020 bytes
+sha256 d4f9251f341d36749ae556478f97e673e2a8954068a3dd233273b1b8f51eaf47
+```
+
+结论：
+
+```text
+✅ 并发路径能完成合并
+✅ 输出大小与顺序下载一致
+✅ 公共 Downloads 发布成功
+```
+
+未做：
+
+```text
+并发 vs 顺序的实际耗时对比
+加密/EXT-X-MAP 仍走顺序路径
+```
+

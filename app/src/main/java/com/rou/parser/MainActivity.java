@@ -249,6 +249,36 @@ public class MainActivity extends Activity {
                 Log.w(TAG, "加载错误 " + code + " " + desc + " " + failingUrl);
             }
 
+            /** 顶层只允许 App 自己的 asset/about/blob/data；远程页一律交给外部浏览器，
+                避免远程页面在同一个 WebView 里拿到 Native 接口。 */
+            private boolean handleTopNav(String url) {
+                String u = url == null ? "" : url.trim();
+                if (u.isEmpty() || u.startsWith("about:blank") || u.startsWith("file:///android_asset/")
+                        || u.startsWith("blob:") || u.startsWith("data:")) return false;
+                if (u.startsWith("http://") || u.startsWith("https://")) {
+                    try {
+                        Intent it = new Intent(Intent.ACTION_VIEW, Uri.parse(u));
+                        it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(it);
+                    } catch (Throwable e) {
+                        Log.w(TAG, "外部链接打开失败: " + e);
+                    }
+                    return true;
+                }
+                /* javascript:/intent:/自定义 scheme 也不让主 WebView 导航 */
+                return true;
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                return handleTopNav(req == null || req.getUrl() == null ? "" : req.getUrl().toString());
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, String url) {
+                return handleTopNav(url);
+            }
+
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
                 return intercept(req);

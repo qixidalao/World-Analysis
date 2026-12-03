@@ -8,27 +8,27 @@
 
 ## 刚完成
 
-**P9-001 扩展包/规则 schema 与加载** — DONE
+**P10-001 intent/JS 注入边界** — DONE
 
 ```text
-修复升级失败丢旧包
-新增 scripts/test-pack-rollback.js，7 用例 PASS
-semver 范围语义不完整 → P9-002
+release 拒绝 -e js（实测日志）
+新增 shouldOverrideUrlLoading：远程顶层交外部浏览器（debug 实测 Chrome）
+1.10.131 正式包尚未包含导航修复
 ```
 
-任务卡：[P9-001-pack-schema.md](audit/P9-001-pack-schema.md)  
-评分：98/100 = 9.8/10
+任务卡：[P10-001-intent-injection.md](audit/P10-001-intent-injection.md)  
+评分：99/100 = 9.9/10
 
 ## 下一任务
 
-**P10-001 intent/JS 注入边界** — QUEUED
+**P10-002 MCP 鉴权与路径边界** — QUEUED
 
 预期：
 
 ```text
-am start -e js 只在 debug 包生效？
-WebView 远程页面能否拿到 Native
-shouldInterceptRequest/自定义 scheme
+Bearer 校验/时序安全
+局域网开关
+ data_files canonical 边界回归
 不修改代码
 ```
 

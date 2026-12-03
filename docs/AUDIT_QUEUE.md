@@ -41,7 +41,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P8-001 | 编辑器 | 单文件编辑/保存/运行 | **DONE** |
 | P8-002 | 编辑器 | 多文件 import/export/入口 | **DONE** |
 | P9-001 | 扩展 | 扩展包/规则 schema 与加载 | **DONE** |
-| P10-001 | 安全 | intent/JS 注入边界 | QUEUED |
+| P10-001 | 安全 | intent/JS 注入边界 | **DONE** |
 | P10-002 | 安全 | MCP 鉴权与路径边界 | QUEUED |
 | P10-003 | 安全 | Downloads/隐私/敏感数据 | QUEUED |
 | P10-004 | 安全 | 扩展包 restricted Native 黑名单收紧 | QUEUED |

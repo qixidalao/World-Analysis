@@ -43,7 +43,8 @@
     const total = list.reduce(function (a, x) { return a + (+x.bytes || 0); }, 0);
     body.innerHTML = '<div class="st-note">' + list.length + ' 条 · ' + fmt(total) + '</div>' +
       '<div class="rows" id="dlRows"></div>' +
-      '<div class="btn-row"><button class="btn ghost block" data-dl-clear>清空记录</button></div>';
+      '<div class="btn-row"><button class="btn ghost" data-dl-export>导出记录</button>' +
+      '<button class="btn ghost block" data-dl-clear>清空记录</button></div>';
     const rows = body.querySelector('#dlRows');
     list.forEach(function (r) {
       const row = document.createElement('div');
@@ -71,6 +72,18 @@
       };
       rows.appendChild(row);
     });
+    const exp = body.querySelector('[data-dl-export]');
+    if (exp) exp.onclick = function () {
+      try {
+        const json = JSON.stringify(DB.downloads(), null, 2);
+        const name = 'downloads-' + Date.now() + '.json';
+        Native.termMkdir('exports', '');
+        const raw = Native.termWrite('exports/' + name, json, '');
+        const r = JSON.parse(raw || '{}');
+        if (r.ok) UI.toast('已导出：' + (r.path || r.abs || ('exports/' + name)));
+        else UI.toast('导出失败：' + (r.err || '未知错误'));
+      } catch (e) { UI.toast('导出失败'); }
+    };
     const clear = body.querySelector('[data-dl-clear]');
     if (clear) clear.onclick = function () {
       UI.dialog({

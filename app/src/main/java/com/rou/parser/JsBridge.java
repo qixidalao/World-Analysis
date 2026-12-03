@@ -1207,6 +1207,7 @@ public class JsBridge {
                 }
             }
             boolean truncated = timedOut || outputTruncated;
+            if (outputTruncated) { try { p.destroyForcibly(); } catch (Throwable ignored) { } }
             if (!truncated) { try { p.waitFor(2, java.util.concurrent.TimeUnit.SECONDS); } catch (Throwable ignored) { } }
             String text = new String(buf.toByteArray(), StandardCharsets.UTF_8);
             out.put("ok", true);

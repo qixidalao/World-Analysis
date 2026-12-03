@@ -25,6 +25,7 @@ import java.security.MessageDigest;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -79,6 +80,57 @@ public final class HlsDownloader {
                     String t = ln.trim();
                     if (!t.isEmpty() && !t.startsWith("#")) totalSegments++;
                 }
+                boolean simple = !playlist.contains("#EXT-X-KEY:") && !playlist.contains("#EXT-X-MAP:");
+                if (simple) {
+                    List<String> segUrls = new ArrayList<>();
+                    for (String ln : lines) {
+                        String t = ln.trim();
+                        if (!t.isEmpty() && !t.startsWith("#")) segUrls.add(resolve(base, t));
+                    }
+                    ExecutorService pool = Executors.newFixedThreadPool(3);
+                    List<Future<byte[]>> pending = new ArrayList<>();
+                    int next = 0;
+                    try {
+                        while (next < segUrls.size() && pending.size() < 3) {
+                            final String su = segUrls.get(next++);
+                            pending.add(pool.submit(() -> fetchBytes(su, headersJson, MAX_SEGMENT)));
+                        }
+                        for (int i = 0; i < segUrls.size(); i++) {
+                            Future<byte[]> f = pending.remove(0);
+                            byte[] bytes;
+                            try {
+                                bytes = f.get();
+                            } catch (InterruptedException ie) {
+                                Thread.currentThread().interrupt();
+                                throw new IllegalStateException("下载被中断", ie);
+                            } catch (ExecutionException ee) {
+                                Throwable c = ee.getCause() == null ? ee : ee.getCause();
+                                throw new IllegalStateException("分片失败：" + c.getMessage(), c);
+                            }
+                            if (next < segUrls.size()) {
+                                final String su = segUrls.get(next++);
+                                pending.add(pool.submit(() -> fetchBytes(su, headersJson, MAX_SEGMENT)));
+                            }
+                            fos.write(bytes);
+                            md.update(bytes);
+                            total += bytes.length;
+                            count++;
+                            if (count > MAX_SEGMENTS) throw new IllegalStateException("分片过多");
+                            if (total > MAX_TOTAL) throw new IllegalStateException("下载超过 1GB");
+                            if (count == 1 || count == totalSegments || count % 3 == 0) {
+                                JSONObject pr = new JSONObject();
+                                pr.put("ok", true);
+                                pr.put("progress", true);
+                                pr.put("done", count);
+                                pr.put("total", Math.max(totalSegments, count));
+                                pr.put("bytes", total);
+                                emit(web, cb, pr.toString());
+                            }
+                        }
+                    } finally {
+                        pool.shutdownNow();
+                    }
+                } else {
                 for (int i = 0; i < lines.length; i++) {
                     String line = lines[i].trim();
                     if (line.startsWith("#EXT-X-KEY:")) {
@@ -123,6 +175,7 @@ public final class HlsDownloader {
                         pr.put("bytes", total);
                         emit(web, cb, pr.toString());
                     }
+                }
                 }
                 fos.flush();
                 fos.close();

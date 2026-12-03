@@ -30,10 +30,11 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P4-004 | 逻辑 | 站点 encoding 透传到请求 | QUEUED |
 | P5-001 | 数据 | localStorage/DB schema 与迁移 | **DONE** |
 | P5-002 | 数据 | 状态一致性与恢复 | **DONE** |
-| P6-001 | 接口 | JS Bridge 方法契约盘点 | QUEUED |
+| P6-001 | 接口 | JS Bridge 方法契约盘点 | **DONE** |
 | P6-002 | 接口 | WebView 生命周期/PiP/全屏 | QUEUED |
 | P6-003 | 接口 | Bridge 死方法与调用链审计 | QUEUED |
 | P6-004 | 接口 | 全局 JS 回调与销毁后回调审计 | QUEUED |
+| P6-005 | 接口 | Bridge 同步阻塞方法审计 | QUEUED |
 | P7-001 | 引擎 | JS 沙箱与作用域 | QUEUED |
 | P7-002 | 引擎 | Python 运行时生命周期 | QUEUED |
 | P8-001 | 编辑器 | 单文件编辑/保存/运行 | QUEUED |
@@ -42,6 +43,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P10-001 | 安全 | intent/JS 注入边界 | QUEUED |
 | P10-002 | 安全 | MCP 鉴权与路径边界 | QUEUED |
 | P10-003 | 安全 | Downloads/隐私/敏感数据 | QUEUED |
+| P10-004 | 安全 | 扩展包 restricted Native 黑名单收紧 | QUEUED |
 | P11-001 | 性能 | 启动与页面渲染预算 | QUEUED |
 | P11-002 | 性能 | HLS 内存/IO/并发 | QUEUED |
 | P11-003 | 性能 | HLS 下载取消与退出清理 | QUEUED |

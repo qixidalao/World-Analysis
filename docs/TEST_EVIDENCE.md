@@ -984,3 +984,38 @@ SourceVerse-1.10.89-lean.apk       998,008 bytes   sha256:18872d41...
 ✅ 含 PiP 播放/后退/前进动作
 ```
 
+## 1.20 PiP 广播根因与 1.10.90（2026-12-03）
+
+根因：
+
+```text
+Context.RECEIVER_NOT_EXPORTED
+```
+
+改为：
+
+```text
+Context.RECEIVER_EXPORTED
+```
+
+adb 直发：
+
+```text
+am broadcast -a com.rou.parser.PIP_ACTION --es action playpause -p com.rou.parser
+```
+
+logcat：
+
+```text
+I rou.parser: PiP action: playpause
+```
+
+结论：
+
+```text
+✅ 广播接收器已能收到 PIP_ACTION
+❌ 点系统小窗菜单按钮，仍未在 logcat 确认
+```
+
+1.10.90 / 146 本地构建已包含此修复。
+

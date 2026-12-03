@@ -33,8 +33,9 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P6-001 | 接口 | JS Bridge 方法契约盘点 | **DONE** |
 | P6-002 | 接口 | WebView 生命周期/PiP/全屏 | **DONE** |
 | P6-003 | 接口 | Bridge 死方法与调用链审计 | **DONE** |
-| P6-004 | 接口 | 全局 JS 回调与销毁后回调审计 | QUEUED |
+| P6-004 | 接口 | 全局 JS 回调与销毁后回调审计 | **DONE** |
 | P6-005 | 接口 | Bridge 同步阻塞方法审计 | QUEUED |
+| P6-006 | 接口 | HotFix detach / removeCallbacks | QUEUED |
 | P7-001 | 引擎 | JS 沙箱与作用域 | QUEUED |
 | P7-002 | 引擎 | Python 运行时生命周期 | QUEUED |
 | P8-001 | 编辑器 | 单文件编辑/保存/运行 | QUEUED |

@@ -2872,3 +2872,31 @@ SHA-256 f7317a9c...b2bc
 ✅ 开发签名 apkdev 与发布说明一致
 ```
 
+## 1.99 1.10.110 三 ABI 一致性审计（2026-12-04）
+
+```text
+arm64  native-code=arm64-v8a
+x86_64 native-code=x86_64
+lean   native-code 无（无 Python 运行时）
+```
+
+三者：
+
+```text
+package=com.rou.parser
+versionCode=166
+versionName=1.10.110
+compileSdk=35
+签名 CN=apkdev
+签名 SHA-256 f7317a9c...b2bc
+```
+
+结论：
+
+```text
+✅ 三包版本一致
+✅ 三包签名一致
+✅ ABI 与包用途一致
+lean 包不含 native-code 属预期
+```
+

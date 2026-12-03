@@ -1019,3 +1019,28 @@ I rou.parser: PiP action: playpause
 
 1.10.90 / 146 本地构建已包含此修复。
 
+## 1.21 GitHub Release 1.10.90
+
+```text
+tag: v1.10.90
+name: SourceVerse 1.10.90
+draft: false
+prerelease: false
+```
+
+资产：
+
+```text
+SourceVerse-1.10.90-arm64.apk   27,645,455 bytes   sha256:8b2d9a29...
+SourceVerse-1.10.90-x86_64.apk  27,841,981 bytes   sha256:5fcee5c2...
+SourceVerse-1.10.90-lean.apk       998,008 bytes   sha256:ed7dd342...
+```
+
+结论：
+
+```text
+✅ 三个 APK 已上传
+✅ digest 与本地一致
+✅ 包含 PiP 接收器导出修复
+```
+

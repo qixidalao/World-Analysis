@@ -4096,3 +4096,43 @@ data_terminal "pwd; echo mcp-ok"
 
 测试后关闭完全权限与 MCP，移除端口转发。
 
+## 1.151 MCP data_player HLS 播放（2026-12-04）
+
+```text
+data_player open http://127.0.0.1:8766/test.m3u8
+→ ok=true opened=...
+
+data_player state
+→ paused=false
+→ time=0 duration=4
+→ rate=1 volume=1
+→ src=blob:file:///...
+```
+
+结论：
+
+```text
+✅ MCP 可打开 HLS 播放地址
+✅ 播放器进入播放状态并解析出 4 秒时长
+✅ state 返回 blob 源
+```
+
+## 1.152 自动小窗（未通过）
+
+播放中按 Home：
+
+```text
+mLastReportedPictureInPictureMode=false
+supportsEnterPipOnTaskSwitch: true
+isAutoPipEnabled=false
+```
+
+桌面截图没有小窗。
+
+结论：
+
+```text
+❌ 按 Home 不会自动进入小窗
+❌ 不标 PiP 自动进入通过
+```
+

@@ -1,6 +1,6 @@
 # MCP 快速接入（5 分钟）
 
-> 适用：源界 1.10.111+。完整工具表见 [MCP 服务](MCP.md)。
+> 适用：源界 1.10.113+。完整工具表见 [MCP 服务](MCP.md)。
 
 ## 1. 打开服务
 
@@ -65,7 +65,7 @@ curl -s http://127.0.0.1:8765/mcp \
 期望：
 
 ```json
-{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"源界 MCP","version":"1.10.111"}}}
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"源界 MCP","version":"1.10.113"}}}
 ```
 
 初始化后客户端会发：
@@ -148,7 +148,7 @@ curl -s http://127.0.0.1:8765/mcp \
 }
 ```
 
-如果看到 `Cannot determine RequestResult type`，说明服务端把裸对象当成了 `result`；升级到 1.10.111+。
+如果看到 `Cannot determine RequestResult type`，说明服务端把裸对象当成了 `result`；升级到 1.10.113+。
 
 ## 7. PC 通过 USB 连接手机
 

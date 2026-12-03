@@ -1032,6 +1032,32 @@ public class JsBridge {
 
     /* ---------------- 内置 MCP 服务 ---------------- */
 
+    /** 读取 SAF content:// 文本文件（导入 JSON 等）。 */
+    @JavascriptInterface
+    public String readTextUri(String uri) {
+        try {
+            java.io.InputStream in = act.getContentResolver().openInputStream(Uri.parse(String.valueOf(uri)));
+            if (in == null) return jsonFail("open", "无法打开文件");
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[65536];
+            int n, total = 0;
+            try {
+                while ((n = in.read(buf)) > 0) {
+                    if (total + n > 500000) { n = 500000 - total; if (n <= 0) break; }
+                    bo.write(buf, 0, n); total += n;
+                    if (total >= 500000) break;
+                }
+            } finally { in.close(); }
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("bytes", total);
+            o.put("text", bo.toString("UTF-8"));
+            return o.toString();
+        } catch (Throwable e) {
+            return jsonFail("read-uri", String.valueOf(e.getMessage()));
+        }
+    }
+
     /** 写文本到公共 Downloads/SourceVerse（Android 10+ MediaStore）。 */
     @JavascriptInterface
     public String writePublicText(String name, String text) {

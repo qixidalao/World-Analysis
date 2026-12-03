@@ -2424,3 +2424,42 @@ versionName=1.10.106
 ✅ 文件位于公共 Downloads
 ```
 
+## 1.82 下载记录导入 JSON（2026-12-04）
+
+根因：
+
+```text
+termRead 把 content:// 当作路径
+错误：files/home/content://... E_NOTFOUND
+```
+
+修复：
+
+```text
+新增 Native.readTextUri(uri)
+用 ContentResolver 读取 SAF 文件
+```
+
+导入公共导出文件后：
+
+```text
+2 条 · 3 KB
+记录A.ts
+记录B.ts
+```
+
+重复导入同一文件：
+
+```text
+仍为 2 条
+按 id 去重，不重复添加
+```
+
+结论：
+
+```text
+✅ SAF JSON 可读取
+✅ 记录成功导入
+✅ 重复导入不重复添加
+```
+

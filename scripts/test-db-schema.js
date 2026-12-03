@@ -100,5 +100,21 @@ function ok(name, cond, extra) {
   ok('schema-keeps-keys', ls.getItem('rouparser.foo') === JSON.stringify({ a: 1 }));
 }
 
+
+/* 9. 删除站点清理进度/片头尾/默认站点 */
+{
+  const { DB, ls } = load();
+  ls.setItem('rouparser.sites', JSON.stringify([{ id: 's1', name: 'a' }, { id: 's2', name: 'b' }]));
+  ls.setItem('rouparser.progress', JSON.stringify({ 's1|1|0': { pos: 1 }, 's2|1|0': { pos: 2 } }));
+  ls.setItem('rouparser.intro', JSON.stringify({ 's1|x|0': { a: 1 }, 's2|x|0': { a: 2 } }));
+  ls.setItem('rouparser.lastSite', JSON.stringify('s1'));
+  ls.setItem('rouparser.defaultSite', JSON.stringify('s1'));
+  DB.delSite('s1');
+  const pr = DB._get('progress', {}), it = DB._get('intro', {});
+  ok('site-purge-progress', !pr['s1|1|0'] && !!pr['s2|1|0'], JSON.stringify(pr));
+  ok('site-purge-intro', !it['s1|x|0'] && !!it['s2|x|0'], JSON.stringify(it));
+  ok('site-purge-last-default', DB._get('lastSite', '') === '' && DB._get('defaultSite', '') === '', DB._get('lastSite', '') + '/' + DB._get('defaultSite', ''));
+}
+
 console.log(fail ? 'DB SCHEMA FAIL' : 'DB SCHEMA PASS');
 process.exit(fail ? 1 : 0);

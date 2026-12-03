@@ -522,6 +522,22 @@ const DB = {
     if (s) this._pushTrash(s);
     this._set('sites', this.sites().filter(x => x && x.id !== sid));
     this._purgeSiteCache(sid);
+    this._purgeSiteState(sid);
+  },
+  _purgeSiteState(sid) {
+    /* 站点删除后：进度/片头尾按 "site|..." 清理；默认/上次站点指向它时置空。
+       收藏与历史保留（属于用户内容），只清站点专属缓存和播放状态。 */
+    ['progress', 'intro'].forEach(key => {
+      const m = this._get(key, {});
+      let changed = false;
+      for (const k in m) {
+        if (k.indexOf(sid + '|') === 0) { delete m[k]; changed = true }
+      }
+      if (changed) this._set(key, m);
+    });
+    ['lastSite', 'defaultSite'].forEach(key => {
+      if (String(this._get(key, '') || '') === sid) this._set(key, '');
+    });
   },
   toggleSite(id) {
     const s = this.site(id); if (!s) return;

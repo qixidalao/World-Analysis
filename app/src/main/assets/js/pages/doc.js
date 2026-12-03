@@ -288,6 +288,22 @@
     const article = document.createElement('div');
     article.className = 'doc-article';
     body.appendChild(article);
+    /* 通用沙箱嵌入：脚本可返回 detail.embed.html，用 iframe 跑本地 HTML/JS。
+       例如“俄罗斯方块脚本站点示例”；不把脚本注入 App 自己的 WebView 上下文。 */
+    const embed = d.embed || d.sandbox || null;
+    const hasEmbed = !!(embed && (embed.html || embed.srcdoc));
+    let embedFrame = null;
+    if (hasEmbed) {
+      if (meta) meta.style.display = 'none';
+      if (outline) outline.style.display = 'none';
+      embedFrame = document.createElement('iframe');
+      embedFrame.className = 'doc-embed-frame';
+      embedFrame.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals allow-popups');
+      embedFrame.setAttribute('referrerpolicy', 'no-referrer');
+      embedFrame.style.height = String(embed.height || '80vh');
+      embedFrame.srcdoc = String(embed.html || embed.srcdoc);
+      article.appendChild(embedFrame);
+    }
     const botnav = document.createElement('div');
     botnav.className = 'doc-botnav';
     body.appendChild(botnav);
@@ -612,7 +628,9 @@
       if (chapters.some(function (c) { return c.url === abs })) openChapter(abs);
       else App.go('detail', { url: abs, site: siteId });
     });
-    if (String(current || '').trim()) paint(current);
+    if (hasEmbed) {
+      /* 沙箱内容自己运行，不参与正文章节/paint。 */
+    } else if (String(current || '').trim()) paint(current);
     else showDocError('没有解析到正文', '');
   };
 })();

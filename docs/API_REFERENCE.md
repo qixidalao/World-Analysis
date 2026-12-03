@@ -173,6 +173,7 @@ export default {
 | `terminal` | object | 终端入口：`{langs:['py','js'],default:'py'}` |
 | `tryit` | object | 通用“尝试一下”协议，见第 11 节 |
 | `devtools` | object/bool | 站点调试悬浮入口，见第 12 节 |
+| `embed` | `{html,height}` | 沙箱 iframe 本地页面（游戏/工具示例）；不注入 App 上下文 |
 | `tags` / `related` | array | 详情元数据 |
 | `play` / `eps` | string/array | 播放器 |
 

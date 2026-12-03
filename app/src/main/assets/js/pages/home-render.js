@@ -274,7 +274,6 @@
       { k: 'settings', i: '⚙️', n: '设置' },
       { k: 'cache', i: '🧹', n: '缓存', c: cacheN },
       { k: 'log', i: '📋', n: '日志' },
-      { k: 'game', i: '🎮', n: '游戏' }
     ];
     const box = el('div', 'tiles' + cls);
     tiles.forEach(function (t) {
@@ -298,7 +297,6 @@
         if (k === 'settings') return App.go('settings');
         if (k === 'log') return App.go('logs');
         if (k === 'cache') return clearCache(node);
-        if (k === 'game') return App.go('tetris');
       };
     });
   }

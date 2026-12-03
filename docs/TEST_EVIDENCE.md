@@ -2536,3 +2536,21 @@ HLS_RESULT {"ok":true,"bytes":28,"segments":2,"sha256":"2f67d971...328f"}
 ✅ 解密合并 SHA-256 与期望一致
 ```
 
+## 1.86 GitHub Release 1.10.108
+
+```text
+tag: v1.10.108
+arm64   27,645,455   sha256:969bbe45...
+x86_64  27,858,365   sha256:cd5ab241...
+lean     1,002,104   sha256:877c5f6f...
+RELEASE PASS
+```
+
+包含：
+
+```text
+AES-128 加密 HLS 断点续传
+SAF JSON 导入记录
+公共 Downloads 导出
+```
+

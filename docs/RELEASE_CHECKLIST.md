@@ -233,3 +233,10 @@ GITHUB_TOKEN=... python scripts/verify-release.py v1.10.125 --dir <delivery-dir>
 ```text
 RELEASE PASS
 ```
+
+## 云版本文件
+
+- 模板：`releases/version.json`
+- 内容：versionName / versionCode / url / notes
+- 发布后把该文件上传到 `https://cloud.lenv.top/pub/jiexi/version.json`
+- 未上传前，App 会因云端版本过旧回退 GitHub Releases

@@ -8,27 +8,26 @@
 
 ## 刚完成
 
-**P2-002 生命周期与资源所有权** — DONE
+**P3-001 文档功能矩阵 vs 实际实现** — DONE
 
 ```text
-资源矩阵 11 项
-WebView/JsBridge/Term/MCP/Receiver 释放完整
-HLS 无取消（高）HotFix 无 detach（中）NetClient 池常驻（低）
+18 项 README 功能全部有源码实现
+修复 README 残留块 + arm64 体积 27.4→27.7 MB
+功能表与测试证据未逐项映射 → P14-001
 ```
 
-任务卡：[P2-002-lifecycle-ownership.md](audit/P2-002-lifecycle-ownership.md)  
-评分：93/100 = 9.3/10
+任务卡：[P3-001-feature-matrix.md](audit/P3-001-feature-matrix.md)  
+评分：96/100 = 9.6/10
 
 ## 下一任务
 
-**P3-001 文档功能矩阵 vs 实际实现** — QUEUED
+**P3-002 缺失/半成品功能清单** — QUEUED
 
 预期：
 
 ```text
-从 README/文档提取功能声明
-对照页面/原生入口
-标出已实现/部分/未实现/文档过期
+找文档/页面入口存在但没有完整闭环的功能
+区分未实现、半成品、仅 UI 占位
 不修改代码
 ```
 

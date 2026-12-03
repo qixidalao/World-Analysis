@@ -21,7 +21,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P2-001 | 架构 | Java ↔ JS ↔ WebView 依赖图 | **DONE** |
 | P2-002 | 架构 | 生命周期与资源所有权 | **DONE** |
 | P2-003 | 架构 | 大类别拆分评估（只评估） | QUEUED |
-| P3-001 | 功能 | 文档功能矩阵 vs 实际实现 | QUEUED |
+| P3-001 | 功能 | 文档功能矩阵 vs 实际实现 | **DONE** |
 | P3-002 | 功能 | 缺失/半成品功能清单 | QUEUED |
 | P3-003 | 功能 | 结构审计 registered 口径（生产 33 + 可选 1） | QUEUED |
 | P4-001 | 逻辑 | 解析引擎/模块打包算法 | QUEUED |

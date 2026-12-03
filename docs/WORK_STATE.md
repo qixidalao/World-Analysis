@@ -8,28 +8,28 @@
 
 ## 刚完成
 
-**P4-003 编码转换（GBK/非 UTF-8）** — DONE
+**P5-001 localStorage/DB schema 与迁移** — DONE
 
 ```text
-实测 4 种编码：HTTP gbk/meta gbk/iso+meta/utf8 全部正确
-修复 meta 嗅探；自动 GBK 本就存在，P3-002 误判已更正
-站点 encoding 透传仍缺 → P4-004
+修复备份恢复未 sanitize、downloads 元素未校验
+新增 scripts/test-db-schema.js，8 个用例 PASS
+降级/多写事务列入 P5-002
 ```
 
-任务卡：[P4-003-encoding.md](audit/P4-003-encoding.md)  
+任务卡：[P5-001-db-schema.md](audit/P5-001-db-schema.md)  
 评分：98/100 = 9.8/10
 
 ## 下一任务
 
-**P5-001 localStorage/DB schema 与迁移** — QUEUED
+**P5-002 状态一致性与恢复** — QUEUED
 
 预期：
 
 ```text
-DB 键与数据结构
-schema 版本/迁移路径
-损坏/缺失字段的恢复
-不修改代码
+多 key 状态（cfg/sites/progress/hist/downloads）是否互相一致
+异常退出后的恢复
+schema 降级/多写覆盖
+不先改代码，先列不一致场景
 ```
 
 ## 外部阻塞（不计入任务失败）

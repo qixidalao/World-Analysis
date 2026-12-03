@@ -232,13 +232,17 @@ const DB = {
         this._quarantine(k, raw, why);
         const rec = this.recoverFromBackup(k, dflt);
         if (rec !== undefined) {
-          v = rec;
-          this._cache[k] = v;
-          let json = null;
-          try { json = JSON.stringify(rec) } catch (e) { }
-          if (json != null && this._writeRaw(k, json)) delete this._corrupt[k];
-          this._warn(k + ' ' + why + '，已从备份恢复', '本地数据损坏，已从备份恢复');
-          return v;
+          const norm = this._sanitize(k, rec);
+          if (!norm.invalid) {
+            v = norm.value;
+            if (norm.changed) this._quarantine(k, JSON.stringify(rec), '备份结构已规范化', false);
+            this._cache[k] = v;
+            let json = null;
+            try { json = JSON.stringify(v) } catch (e) { }
+            if (json != null && this._writeRaw(k, json)) delete this._corrupt[k];
+            this._warn(k + ' ' + why + '，已从备份恢复', '本地数据损坏，已从备份恢复');
+            return v;
+          }
         }
         v = dflt;
         this._warn(k + ' ' + why + '，原值已备份到 ' + this.NS + 'bak.bad.' + k,
@@ -260,7 +264,7 @@ const DB = {
       for (let i = 0; i < v.length; i++) {
         let x = v[i];
         if (x === null || x === undefined) { changed = true; continue }
-        if ((k === 'sites' || k === 'fav' || k === 'hist' || k === 'installed' || k === 'logs') && !this._plain(x)) {
+        if ((k === 'sites' || k === 'fav' || k === 'hist' || k === 'installed' || k === 'logs' || k === 'downloads') && !this._plain(x)) {
           changed = true; continue;
         }
         if (k === 'searchHist' && typeof x !== 'string') { changed = true; continue }

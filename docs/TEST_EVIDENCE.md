@@ -1096,3 +1096,35 @@ MainActivity 不再在 onCreate 请求
 ✅ 下载时才请求
 ```
 
+## 1.24 GitHub Release 1.10.91
+
+```text
+tag: v1.10.91
+name: SourceVerse 1.10.91
+draft: false
+prerelease: false
+```
+
+资产：
+
+```text
+SourceVerse-1.10.91-arm64.apk   27,645,455   sha256:8ae4c939...
+SourceVerse-1.10.91-x86_64.apk  27,841,981   sha256:04a74052...
+SourceVerse-1.10.91-lean.apk       998,008   sha256:e4e584a3...
+```
+
+对账：
+
+```text
+release v1.10.91: 3 assets, local 3 entries
+RELEASE PASS
+```
+
+结论：
+
+```text
+✅ 三资产上传
+✅ 自动对账通过
+✅ 含按需通知权限修复
+```
+

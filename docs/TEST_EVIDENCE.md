@@ -3122,3 +3122,21 @@ RELEASE PASS
 HLS 主列表故障回退
 ```
 
+## 1.108 1.10.113 三包 engine 内容审计（2026-12-04）
+
+从三个 APK 内直接读取 `assets/js/engine.js`：
+
+```text
+arm64  21616 bytes  builtin=True  readFileSync=True  single_hint=True
+x86_64 21616 bytes  builtin=True  readFileSync=True  single_hint=True
+lean   21616 bytes  builtin=True  readFileSync=True  single_hint=True
+```
+
+结论：
+
+```text
+✅ 三包都包含内置 fs/path
+✅ 三包都包含单文件 require 明确提示
+✅ 发布资产确实带上修复
+```
+

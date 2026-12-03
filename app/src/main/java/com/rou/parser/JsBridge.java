@@ -1194,42 +1194,7 @@ public class JsBridge {
                 n += ext;
             }
             DownloadManager dm = (DownloadManager) act.getSystemService(Context.DOWNLOAD_SERVICE);
-            if (dm == null) {
-                /* 部分精简系统/模拟器没有 DownloadManager 服务：回退到 App 内置流式下载。 */
-                File dir = new File(act.getFilesDir(), "downloads");
-                if (!dir.exists() && !dir.mkdirs() && !dir.isDirectory()) return jsonFail("no-dir", "无法创建下载目录");
-                File out = new File(dir, n);
-                final String fu = u, fh = headersJson == null ? "{}" : headersJson, fn = n;
-                new Thread(new Runnable() {
-                    @Override public void run() {
-                        boolean ok = false;
-                        String err = "";
-                        try {
-                            ok = NetClient.get().downloadToFile(fu, fh, 60000, 4L * 1024 * 1024 * 1024, out, null);
-                            if (!ok) err = "下载失败";
-                        } catch (Throwable e) {
-                            err = String.valueOf(e.getMessage());
-                        }
-                        try {
-                            JSONObject r = new JSONObject();
-                            r.put("ok", ok);
-                            r.put("name", fn);
-                            r.put("path", out.getAbsolutePath());
-                            if (out.exists()) r.put("bytes", out.length());
-                            if (!ok) r.put("error", err);
-                            final String js = "window.__mediaDl&&window.__mediaDl(" + JSONObject.quote(r.toString()) + ")";
-                            if (web != null) web.post(new Runnable() { @Override public void run() { try { web.evaluateJavascript(js, null); } catch (Throwable ignored) { } } });
-                        } catch (Throwable ignored) { }
-                    }
-                }, "sourceverse-download").start();
-                JSONObject o = new JSONObject();
-                o.put("ok", true);
-                o.put("started", true);
-                o.put("fallback", true);
-                o.put("name", n);
-                o.put("path", "files/downloads/" + n);
-                return o.toString();
-            }
+            if (dm == null) return mediaFallback(u, n, headersJson);
             DownloadManager.Request rq = new DownloadManager.Request(Uri.parse(u));
             rq.setTitle(n);
             rq.setDescription("源界视频下载");
@@ -1250,7 +1215,12 @@ public class JsBridge {
             else if (low.contains(".webm")) rq.setMimeType("video/webm");
             else if (low.contains(".mkv")) rq.setMimeType("video/x-matroska");
             rq.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, n);
-            long id = dm.enqueue(rq);
+            long id;
+            try {
+                id = dm.enqueue(rq);
+            } catch (Throwable e) {
+                return mediaFallback(u, n, headersJson);
+            }
             JSONObject o = new JSONObject();
             o.put("ok", true);
             o.put("id", id);
@@ -1260,6 +1230,62 @@ public class JsBridge {
         } catch (Throwable e) {
             return jsonFail("download", String.valueOf(e.getMessage()));
         }
+    }
+
+    /** 没有 DownloadManager 或 enqueue 失败时的内置流式下载。 */
+    private String mediaFallback(String u, String name, String headersJson) {
+        try {
+            File dir = new File(act.getFilesDir(), "downloads");
+            if (!dir.exists() && !dir.mkdirs() && !dir.isDirectory()) return jsonFail("no-dir", "无法创建下载目录");
+            File out = uniqueFile(dir, name);
+            final String fu = u, fh = headersJson == null ? "{}" : headersJson, fn = out.getName();
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    boolean ok = false;
+                    String err = "";
+                    try {
+                        ok = NetClient.get().downloadToFile(fu, fh, 60000, 4L * 1024 * 1024 * 1024, out, null);
+                        if (!ok) err = "下载失败";
+                    } catch (Throwable e) {
+                        err = String.valueOf(e.getMessage());
+                    }
+                    if (!ok) { try { out.delete(); } catch (Throwable ignored) { } }
+                    try {
+                        JSONObject r = new JSONObject();
+                        r.put("ok", ok);
+                        r.put("name", fn);
+                        r.put("path", out.getAbsolutePath());
+                        if (out.exists()) r.put("bytes", out.length());
+                        if (!ok) r.put("error", err);
+                        final String js = "window.__mediaDl&&window.__mediaDl(" + JSONObject.quote(r.toString()) + ")";
+                        if (web != null) web.post(new Runnable() { @Override public void run() { try { web.evaluateJavascript(js, null); } catch (Throwable ignored) { } } });
+                    } catch (Throwable ignored) { }
+                }
+            }, "sourceverse-download").start();
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("started", true);
+            o.put("fallback", true);
+            o.put("name", fn);
+            o.put("path", "files/downloads/" + fn);
+            return o.toString();
+        } catch (Throwable e) {
+            return jsonFail("download", String.valueOf(e.getMessage()));
+        }
+    }
+
+    /** 同名文件自动加 (1)、(2)…，避免内置下载覆盖。 */
+    private File uniqueFile(File dir, String name) {
+        File f = new File(dir, name);
+        if (!f.exists()) return f;
+        int dot = name.lastIndexOf('.');
+        String base = dot > 0 ? name.substring(0, dot) : name;
+        String ext = dot > 0 ? name.substring(dot) : "";
+        for (int i = 1; i < 1000; i++) {
+            f = new File(dir, base + " (" + i + ")" + ext);
+            if (!f.exists()) return f;
+        }
+        return new File(dir, base + "-" + System.currentTimeMillis() + ext);
     }
 
     /** HLS 伪下载：后台拉 m3u8/分片、AES-128 解密、合并 .ts，完成后回调 window.__hlsDl(cb,json)。 */

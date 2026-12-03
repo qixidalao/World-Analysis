@@ -563,10 +563,26 @@ pm disable-user --user 0 com.android.providers.downloads
 ✅ 返回 fallback:true
 ```
 
-未完成：
+### 连续两次回退
+
+禁用下载服务后连续调用两次：
 
 ```text
-连续两次回退的 (1)/(2) 文件名未在截图中完整确认
-回退文件大小/哈希未读取（App 私有目录）
+NAMES
+unique_test.mp4
+unique_test (1).mp4
+
+LIST
+/data/user/0/com.rou.parser/files/downloads/unique_test.mp4...
 ```
+
+结论：
+
+```text
+✅ 两次回退都没有覆盖
+✅ 第二次自动 (1)
+✅ files/downloads 列表可读到文件
+```
+
+仍未读取文件大小/哈希（App 私有目录，未开 run-as）。
 

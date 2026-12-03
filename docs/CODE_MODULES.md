@@ -59,10 +59,10 @@ Python
 | `settings-packs` | `js/pages/settings-packs.js` | 扩展包 | `App.pages['settings.packs']` |
 | `settings-py` | `js/pages/settings-py.js` | Python 设置 | `App.pages['settings.py']` |
 | `settings-storage` | `js/pages/settings-storage.js` | 存储占用/清理/导出 | `App.pages['settings.storage']` |
-| `settings-ui` | `js/pages/settings-ui.js` | 外观与语法配色入口 | `App.pages['settings.ui']` |
+| `settings-ui` | `js/pages/settings-ui.js` | 外观：主题/强调色/布局/CSS | `App.pages['settings.ui']` |
 | `settings-network` | `js/pages/settings-network.js` | 网络/DoH/代理 | `App.pages['settings.net']` |
 | `settings-play` | `js/pages/settings-play.js` | 播放设置 | `App.pages['settings.play']` |
-| `settings-editor` | `js/pages/settings-editor.js` | 编辑器设置 | `App.pages['settings.editor']` |
+| `settings-editor` | `js/pages/settings-editor.js` | 编辑器设置与自定义语法 | `App.pages['settings.editor']` |
 | `settings-about` | `js/pages/settings-about.js` | 关于/许可证/更新 | `App.pages['settings.about']` |
 | `home-presets` | `js/home-presets.js` | 二次元区块预设数据 | `HOME_PRESETS` |
 

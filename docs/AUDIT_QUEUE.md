@@ -24,7 +24,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P3-001 | 功能 | 文档功能矩阵 vs 实际实现 | **DONE** |
 | P3-002 | 功能 | 缺失/半成品功能清单 | **DONE** |
 | P3-003 | 功能 | 结构审计 registered 口径（生产 33 + 可选 1） | **DONE** |
-| P4-001 | 逻辑 | 解析引擎/模块打包算法 | QUEUED |
+| P4-001 | 逻辑 | 解析引擎/模块打包算法 | **DONE** |
 | P4-002 | 逻辑 | 下载/HLS 断点与合并算法 | QUEUED |
 | P4-003 | 逻辑 | 编码转换（GBK/非 UTF-8） | QUEUED |
 | P5-001 | 数据 | localStorage/DB schema 与迁移 | QUEUED |

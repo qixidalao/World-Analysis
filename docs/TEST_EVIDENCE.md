@@ -2703,3 +2703,35 @@ HLS 双任务并发
 记录导入/导出
 ```
 
+## 1.93 EXT-X-MAP + AES-128 组合（2026-12-04）
+
+```text
+#EXT-X-MAP:URI="init.mp4"
+#EXT-X-KEY:METHOD=AES-128,URI="../key.bin"
+2 个加密分片
+```
+
+期望：
+
+```text
+160 B
+sha256 448EBBC9...C719
+```
+
+App 结果：
+
+```text
+ok=true
+bytes=160
+segments=2
+sha256=448ebbc9...c719
+```
+
+结论：
+
+```text
+✅ init.mp4 原样写入
+✅ 加密分片逐个解密
+✅ 合并与上报哈希正确
+```
+

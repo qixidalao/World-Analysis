@@ -1032,6 +1032,31 @@ public class JsBridge {
 
     /* ---------------- 内置 MCP 服务 ---------------- */
 
+    /** 写文本到公共 Downloads/SourceVerse（Android 10+ MediaStore）。 */
+    @JavascriptInterface
+    public String writePublicText(String name, String text) {
+        try {
+            String safe = safeName(name);
+            if (!safe.toLowerCase(java.util.Locale.ROOT).endsWith(".json")) safe += ".json";
+            android.content.ContentValues cv = new android.content.ContentValues();
+            cv.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, safe);
+            cv.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/json");
+            cv.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/SourceVerse");
+            Uri uri = act.getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+            if (uri == null) return jsonFail("insert", "无法创建公共文件");
+            OutputStream os = act.getContentResolver().openOutputStream(uri);
+            if (os == null) { try { act.getContentResolver().delete(uri, null, null); } catch (Throwable ignored) { } return jsonFail("open", "无法写入公共文件"); }
+            try { os.write(String.valueOf(text).getBytes(StandardCharsets.UTF_8)); } finally { os.close(); }
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("path", "Download/SourceVerse/" + safe);
+            o.put("uri", uri.toString());
+            return o.toString();
+        } catch (Throwable e) {
+            return jsonFail("public-write", String.valueOf(e.getMessage()));
+        }
+    }
+
     /** 查询 DownloadManager 任务状态；id 来自 downloadMedia 返回。 */
     @JavascriptInterface
     public String downloadStatus(long id) {

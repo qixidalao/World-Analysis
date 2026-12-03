@@ -77,11 +77,12 @@
       try {
         const json = JSON.stringify(DB.downloads(), null, 2);
         const name = 'downloads-' + Date.now() + '.json';
-        Native.termMkdir('exports', '');
-        const raw = Native.termWrite('exports/' + name, json, '');
+        let raw = '';
+        if (window.Native && Native.writePublicText) raw = Native.writePublicText(name, json);
+        else { Native.termMkdir('exports', ''); raw = Native.termWrite('exports/' + name, json, ''); }
         const r = JSON.parse(raw || '{}');
         if (r.ok) UI.toast('已导出：' + (r.path || r.abs || ('exports/' + name)));
-        else UI.toast('导出失败：' + (r.err || '未知错误'));
+        else UI.toast('导出失败：' + (r.err || r.error || '未知错误'));
       } catch (e) { UI.toast('导出失败'); }
     };
     const clear = body.querySelector('[data-dl-clear]');

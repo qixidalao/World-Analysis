@@ -8,27 +8,28 @@
 
 ## 刚完成
 
-**P10-001 intent/JS 注入边界** — DONE
+**P10-002 MCP 鉴权与路径边界** — DONE
 
 ```text
-release 拒绝 -e js（实测日志）
-新增 shouldOverrideUrlLoading：远程顶层交外部浏览器（debug 实测 Chrome）
-1.10.131 正式包尚未包含导航修复
+无 token/错 token 均 401，正确 token 200
+/health 无鉴权（低）
+data_files /etc/hosts 被拒绝
+无速率限制（中）
 ```
 
-任务卡：[P10-001-intent-injection.md](audit/P10-001-intent-injection.md)  
-评分：99/100 = 9.9/10
+任务卡：[P10-002-mcp-auth.md](audit/P10-002-mcp-auth.md)  
+评分：96/100 = 9.6/10
 
 ## 下一任务
 
-**P10-002 MCP 鉴权与路径边界** — QUEUED
+**P10-003 Downloads/隐私/敏感数据** — QUEUED
 
 预期：
 
 ```text
-Bearer 校验/时序安全
-局域网开关
- data_files canonical 边界回归
+公共 Downloads 写入/分享
+隐私图片/URL 是否落日志
+敏感数据清理与导出
 不修改代码
 ```
 

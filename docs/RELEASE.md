@@ -1,5 +1,16 @@
 # 发布记录
 
+## 1.10.87 / 143
+
+- HLS 合并文件发布到公共 Downloads（MediaStore），保留中文文件名。
+- 播放器下载完成弹层、content:// 分享、下载进度状态持久化。
+- 新增下载记录页：查看、删除、清空，只清记录不删文件。
+- DownloadManager 失败回退内置流式下载，同名自动加 `(1)`。
+- HLS 分片重试，失败删除半成品文件。
+- MCP GET /mcp 返回 SSE 心跳，POST initialize/tools/list/tools/call 实测通过。
+
+
+
 ## 1.10.86 / 134
 
 - `UI.copyText` 统一复制降级，media/terminal 不再各自实现；

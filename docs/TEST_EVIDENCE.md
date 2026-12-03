@@ -4797,3 +4797,32 @@ wm density 320
 → 这是模拟器限制，不是 App 裁切
 ```
 
+## 1.179 ARM64 包在 x86 翻译环境运行（2026-12-04）
+
+在 MuMu x86_64 上安装 arm64 包：
+
+```text
+SourceVerse-1.10.130-arm64.apk
+安装成功，进程运行
+首页正常显示 1.10.130
+```
+
+MCP `data_status`：
+
+```text
+version 1.10.130
+versionCode 186
+siteCount 3
+python true
+```
+
+结论：
+
+```text
+✅ arm64 APK 可安装并启动
+✅ 首页 UI 正常
+✅ data_status 报告 python=true
+⚠️ 这是 x86 模拟器的 ARM 翻译环境，不是真 ARM64 手机
+❌ 真机启动仍未验证
+```
+

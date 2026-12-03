@@ -5036,3 +5036,24 @@ logcat: 忽略调试 extra：当前不是 debug 构建
 ⚠️ 该导航修复在 debug 包验证，尚未进 1.10.131 正式包
 ```
 
+## 1.189 MCP 鉴权与路径边界（2026-12-04）
+
+1.10.131 release，ADB forward 18765：
+
+```text
+GET /health 无 token              → 200 endpoint/port/lan
+POST /mcp 无 token                → 401 invalid MCP token
+POST /mcp 错误 token              → 401
+POST /mcp 正确 token data_status  → 200 1.10.131/187
+data_files read /etc/hosts        → isError 路径超出 App 文件目录
+```
+
+结论：
+
+```text
+✅ /mcp 必须 token
+✅ data_files 仍限制 files/home
+⚠️ /health 无鉴权，LAN 下暴露 endpoint
+⚠️ 无速率限制
+```
+

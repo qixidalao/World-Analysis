@@ -4518,3 +4518,30 @@ document.querySelector('[data-e="more"]').click()
 ❌ 测试运行行未真正触发，仍未验证
 ```
 
+## 1.168 测试运行按钮最终验证（2026-12-04）
+
+debug route 直达编辑器，JS 写入测试脚本并点击
+`EditorShell` 的 `[data-extra]` “测试运行”：
+
+```text
+测试结果
+✓ 抓取 761B · 解析 0ms · 总 21ms
+
+{
+  "type": "home",
+  "title": "run-ok",
+  "items": [
+    { "title": "ok" }
+  ]
+}
+```
+
+结论：
+
+```text
+✅ “测试运行”按钮能抓取首页
+✅ 能执行当前脚本的 parse
+✅ 结果 JSON 正确显示
+✅ 走的是未保存的当前编辑器内容
+```
+

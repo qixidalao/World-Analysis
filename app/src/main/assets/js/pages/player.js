@@ -470,6 +470,7 @@
       <div class="pl-main" id="plmain">
         <div class="pl-stage" id="plstage">
           <video class="pl-video" id="pv" playsinline webkit-playsinline preload="metadata"></video>
+          <div class="pl-dlprog" id="pdlprog"></div>
           <div class="pl-gest" id="pgest"></div>
           <div class="pl-osd" id="posd"></div>
           <button class="pl-bigplay" id="pbigplay" aria-label="播放">▶</button>
@@ -561,6 +562,7 @@
     const fullBtn = document.getElementById('pbfull');
     const wideBtn = document.getElementById('pbfullwide');
     const pipBtn = document.getElementById('pbpip');
+    const dlProg = document.getElementById('pdlprog');
     const pipBar = document.getElementById('ppipbar');
     const pipPlay = document.getElementById('ppipplay');
     const pipSeek = document.getElementById('ppipseek');
@@ -1440,8 +1442,35 @@
     window.__hlsDl = function (cb, raw) {
       try {
         const r = JSON.parse(raw || '{}');
-        if (!r.ok) { UI.toast('HLS 下载失败：' + (r.error || '未知错误')); return; }
-        UI.toast('HLS 已合并：' + (r.name || 'video.ts') + ' · ' + (r.segments || 0) + ' 片');
+        if (r.progress) {
+          if (dlProg) {
+            dlProg.classList.add('on');
+            dlProg.textContent = 'HLS 下载 ' + (r.done || 0) + '/' + (r.total || '?') + ' 片 · ' + Math.round((r.bytes || 0) / 1024) + ' KB';
+          }
+          return;
+        }
+        if (!r.ok) {
+          if (dlProg) dlProg.classList.remove('on');
+          UI.toast('HLS 下载失败：' + (r.error || '未知错误'));
+          return;
+        }
+        if (dlProg) {
+          dlProg.classList.add('on');
+          dlProg.textContent = '已合并：' + (r.name || 'video.ts');
+          setTimeout(function () { dlProg.classList.remove('on'); }, 4000);
+        }
+        UI.sheet('<div class="sheet-hd">HLS 下载完成</div>' +
+          '<div class="st-note">' + esc(r.name || 'video.ts') + ' · ' + (r.segments || 0) + ' 片 · ' + Math.round((r.bytes || 0) / 1024) + ' KB</div>' +
+          '<div class="st-note mono" style="word-break:break-all">' + esc(r.path || '') + '</div>' +
+          '<div class="btn-row"><button class="btn pri" data-hls-share>分享文件</button>' +
+          '<button class="btn ghost" data-hls-close>关闭</button></div>', {
+          onOpen: function (pb) {
+            const sh = document.querySelector('[data-hls-share]', pb);
+            const cl = document.querySelector('[data-hls-close]', pb);
+            if (sh) sh.onclick = function () { try { Native.shareFile(r.path); } catch (e) { UI.toast('分享失败'); } };
+            if (cl) cl.onclick = function () { UI.closeSheet(); };
+          }
+        });
       } catch (e) { UI.toast('HLS 下载完成'); }
     };
 
@@ -1466,6 +1495,7 @@
         try {
           const r = JSON.parse(Native.downloadHls(src, name, headers, 'hlsDl') || '{}');
           if (!r.ok) { UI.toast('HLS 下载失败：' + (r.error || '未知错误')); return; }
+          if (dlProg) { dlProg.classList.add('on'); dlProg.textContent = 'HLS 下载中…'; }
           UI.toast('HLS 分片下载中，完成后会合并为 .ts');
         } catch (e) { UI.toast('HLS 下载失败：' + (e.message || e)); }
         return;

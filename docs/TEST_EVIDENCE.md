@@ -1976,3 +1976,13 @@ sha256 55C6D575...E9FE
 ✅ 不再只剩一个空标题
 ```
 
+## 1.63 GitHub Release 1.10.101
+
+```text
+tag: v1.10.101
+arm64   27,645,455   sha256:fa29eda9...
+x86_64  27,858,365   sha256:7647c67b...
+lean     1,002,104   sha256:bab91d05...
+RELEASE PASS
+```
+

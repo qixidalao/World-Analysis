@@ -23,7 +23,8 @@ title: 源界 · SourceVerse 文档
 - [组件库](COMPONENT_LIBRARY.md)
 - [规则 API](RULE_API.md)
 - [Python API](PYTHON_API.md)
-- [MCP 服务](MCP.md)
+- [MCP 快速接入](MCP_QUICKSTART.md)
+- [MCP 完整说明](MCP.md)
 - [高级用法](ADVANCED.md)
 - [编辑器](EDITOR.md)
 - [界面自定义](CUSTOMIZE.md)
@@ -38,6 +39,7 @@ title: 源界 · SourceVerse 文档
 - [热修复与更新](HOTFIX_UPDATE.md)
 - [安全模型](SECURITY.md)
 - [构建](BUILD.md)
+- [构建与交付检查清单](RELEASE_CHECKLIST.md)
 - [发布记录](RELEASE.md)
 
 ## 架构与维护

@@ -71,11 +71,7 @@ export default {
   parse(url) {
     if (String(url || '').replace(/\/+$/, '') === SITE) return {
       type: 'home',
-      blocks: [
-        { type: 'banner', kicker: 'PARSER DEMO', title: '俄罗斯方块', desc: '脚本站点示例，不是 App 内置功能' },
-        { type: 'callout', kind: 'info', text: '详情页通过通用 detail.embed 在 sandbox iframe 中运行本地游戏。' },
-        { type: 'button', text: '开始游戏', url: SITE + '/play', style: 'pri' }
-      ]
+      embed: { html: GAME_HTML, height: '86vh' }
     };
     return {
       type: 'detail',

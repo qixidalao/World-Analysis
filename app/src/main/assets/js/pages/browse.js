@@ -160,6 +160,19 @@ App.tabs['browse'] = function (root) {
   }
 
   function renderHome(d) {
+    /* 通用首页沙箱：detail 同款 embed，用于本地游戏/工具示例。 */
+    if (d && d.embed && (d.embed.html || d.embed.srcdoc)) {
+      if (UI.injectStyles) { try { UI.clearStyles('site-' + siteId); UI.injectStyles(d.styles, 'site-' + siteId); } catch (e) { } }
+      body.innerHTML = '';
+      const f = document.createElement('iframe');
+      f.className = 'doc-embed-frame';
+      f.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals allow-popups');
+      f.setAttribute('referrerpolicy', 'no-referrer');
+      f.style.height = String(d.embed.height || '82vh');
+      f.srcdoc = String(d.embed.html || d.embed.srcdoc);
+      body.appendChild(f);
+      return;
+    }
     /* 脚本返回 html 时，整页 HTML 由脚本完全接管。 */
     if (d && d.html) return renderCustomHtml(d);
     /* 脚本返回 blocks 时，使用通用组件布局；不再为某个站点写死模板。 */

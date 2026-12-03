@@ -39,6 +39,19 @@
       try { Log.info('已加入菜鸟教程示例站点'); } catch (e) { }
     } catch (e) { }
   })();
+  /* 内置“俄罗斯方块”脚本站点示例：源码在 index.html 的 text/plain 区块。
+     这是解析器示例，不是 App 功能页。 */
+  (function seedTetrisDemo() {
+    try {
+      if (DB.site('tetris_demo')) return;
+      DB.saveSite({
+        id: 'tetris_demo', name: '俄罗斯方块示例', icon: '🧩', site: 'https://tetris-demo.invalid',
+        group: '示例', type: 'js', enabled: true, script: '', scriptVer: 1,
+        referer: 'https://tetris-demo.invalid/'
+      });
+      try { Log.info('已加入俄罗斯方块脚本站点示例'); } catch (e) { }
+    } catch (e) { }
+  })();
   const enabledSites = sites.filter(function (x) { return x.enabled !== false; });
   const lastSite = DB._get('lastSite', null);
   const defaultSite = DB._get('defaultSite', null);

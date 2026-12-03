@@ -34,7 +34,8 @@
       row.className = 'row dl-row';
       row.innerHTML = '<div class="t"><div class="nm">' + esc(r.name || '未命名') + '</div>' +
         '<div class="ds mono">' + esc(r.path || '') + '</div>' +
-        '<div class="ds">' + ds(r.at) + ' · ' + fmt(r.bytes) + ' · ' + esc(r.kind || '') + '</div></div>' +
+        '<div class="ds">' + ds(r.at) + ' · ' + fmt(r.bytes) + ' · ' + esc(r.kind || '') + ' · ' +
+        (r.status === 'downloading' ? ('下载中 ' + (r.done || 0) + '/' + (r.total || '?') + ' 片') : (r.status === 'complete' ? '已完成' : esc(r.status || '已开始'))) + '</div></div>' +
         '<button class="btn ghost" data-dl-share>分享</button>' +
         '<button class="btn ghost danger" data-dl-del>删除</button>';
       row.querySelector('[data-dl-share]').onclick = function () {

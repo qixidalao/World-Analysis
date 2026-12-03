@@ -624,6 +624,15 @@ const DB = {
     this._set('downloads', list.slice(0, 100));
     return item;
   },
+  updateDownload(id, patch) {
+    if (!id || !patch || typeof patch !== 'object') return;
+    const list = this.downloads();
+    const i = list.findIndex(x => x && x.id === id);
+    if (i < 0) return false;
+    list[i] = Object.assign({}, list[i], patch);
+    this._set('downloads', list);
+    return true;
+  },
   removeDownload(id) {
     this._set('downloads', this.downloads().filter(x => x && x.id !== id));
   },

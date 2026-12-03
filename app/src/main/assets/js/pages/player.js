@@ -1436,7 +1436,7 @@
         const r = JSON.parse(raw || '{}');
         if (!r.ok) { UI.toast('下载失败：' + (r.error || '未知错误')); return; }
         try {
-          DB.addDownload({ name: r.name || '视频', path: r.path || '', bytes: r.bytes || 0, kind: 'fallback', at: Date.now() });
+          DB.addDownload({ name: r.name || '视频', path: r.path || '', bytes: r.bytes || 0, kind: 'fallback', status: 'complete', at: Date.now() });
         } catch (e) { }
         UI.toast('下载完成：' + (r.name || '视频') + (r.bytes ? ' · ' + r.bytes + ' B' : ''));
       } catch (e) { UI.toast('下载完成'); }
@@ -1446,6 +1446,11 @@
       try {
         const r = JSON.parse(raw || '{}');
         if (r.progress) {
+          try {
+            DB.updateDownload('hls-' + String(state.title || 'video'), {
+              status: 'downloading', done: r.done || 0, total: r.total || 0, bytes: r.bytes || 0
+            });
+          } catch (e) { }
           if (dlProg) {
             dlProg.classList.add('on');
             dlProg.textContent = 'HLS 下载 ' + (r.done || 0) + '/' + (r.total || '?') + ' 片 · ' + Math.round((r.bytes || 0) / 1024) + ' KB';
@@ -1459,9 +1464,10 @@
         }
         try {
           DB.addDownload({
-            id: r.sha256 ? ('hls-' + r.sha256) : undefined,
+            id: 'hls-' + String(state.title || 'video'),
             name: r.name || 'video.ts', path: r.path || '', uri: r.uri || '',
-            bytes: r.bytes || 0, kind: 'hls', at: Date.now()
+            bytes: r.bytes || 0, kind: 'hls', status: 'complete',
+            done: r.segments || 0, total: r.segments || 0, at: Date.now()
           });
         } catch (e) { }
         if (dlProg) {
@@ -1505,6 +1511,12 @@
         try {
           const r = JSON.parse(Native.downloadHls(src, name, headers, 'hlsDl') || '{}');
           if (!r.ok) { UI.toast('HLS 下载失败：' + (r.error || '未知错误')); return; }
+          try {
+            DB.addDownload({
+              id: 'hls-' + String(state.title || 'video'), name: name, path: '', bytes: 0,
+              kind: 'hls', status: 'downloading', done: 0, total: 0, at: Date.now()
+            });
+          } catch (e) { }
           if (dlProg) { dlProg.classList.add('on'); dlProg.textContent = 'HLS 下载中…'; }
           UI.toast('HLS 分片下载中，完成后会合并为 .ts');
         } catch (e) { UI.toast('HLS 下载失败：' + (e.message || e)); }
@@ -1518,7 +1530,7 @@
           DB.addDownload({
             id: r.id ? ('dm-' + r.id) : undefined,
             name: r.name || name, path: r.path || '', bytes: 0,
-            kind: r.fallback ? 'fallback' : 'direct', at: Date.now()
+            kind: r.fallback ? 'fallback' : 'direct', status: r.fallback ? 'downloading' : 'started', at: Date.now()
           });
         } catch (e) { }
         UI.toast(r.fallback ? '系统下载不可用，正在用 App 下载' : ('已加入系统下载：' + (r.name || name)));

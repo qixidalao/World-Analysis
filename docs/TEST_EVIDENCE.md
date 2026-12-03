@@ -3592,3 +3592,46 @@ lean    sha256:cf1e4660...
 RELEASE PASS
 ```
 
+## 1.128 EditorShell 同步保存（2026-12-04）
+
+问题：
+
+```text
+syncActive 只在 ceEd 存在时回写文件
+textarea 回退时 files[activeFile] 还是旧内容
+保存编译旧内容，报 Unexpected token export
+```
+
+修复：
+
+```text
+优先从 ceShell.getValue() 同步
+再回退到 ceEd
+```
+
+实测：
+
+```text
+sub/util.js 输入合法 export default {...parse...}
+状态：已自动保存
+底部不再报 Unexpected token export
+```
+
+结论：
+
+```text
+✅ 保存前会同步编辑器当前内容
+✅ 旧内容不再覆盖新编辑
+❌ 入口切换后重启持久化仍未确认
+```
+
+## 1.129 GitHub Release 1.10.123
+
+```text
+tag: v1.10.123
+arm64   sha256:525170fb...
+x86_64  sha256:54d24572...
+lean    sha256:d2e8a195...
+RELEASE PASS
+```
+

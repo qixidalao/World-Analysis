@@ -176,7 +176,7 @@ const RULE_FORM = [
             const n = String(input.value || '').trim();
             if (!fileNameOk(n)) { UI.toast('文件名不合法'); return }
             if (files[n]) { UI.toast('文件已存在'); return }
-            if (ceEd && activeFile) files[activeFile] = ceEd.getValue();
+            syncActive();
             files[n] = newFileTemplate(n);
             activeFile = n; src = files[n]; treeSel = n; dirtyFiles[n] = true;
             UI.closeSheet(); renderStrip(); renderMode(); setDirty(true); save(true);
@@ -191,7 +191,7 @@ const RULE_FORM = [
             if (!files[treeSel]) { UI.toast('请先选择文件'); return }
             if (!fileNameOk(nn)) { UI.toast('文件名不合法'); return }
             if (nn !== treeSel && files[nn]) { UI.toast('文件已存在'); return }
-            if (ceEd && activeFile === treeSel) files[treeSel] = ceEd.getValue();
+            syncActive();
             files[nn] = files[treeSel]; delete files[treeSel];
             if (dirtyFiles[treeSel]) { dirtyFiles[nn] = true; delete dirtyFiles[treeSel]; }
             if (entry === treeSel) entry = nn;
@@ -1102,7 +1102,11 @@ const RULE_FORM = [
     }
 
     function syncActive() {
-      if (ceEd && type !== 'rule' && activeFile) { files[activeFile] = ceEd.getValue(); src = files[activeFile]; }
+      if (type === 'rule' || !activeFile) return;
+      var v = null;
+      try { if (ceShell && ceShell.getValue) v = ceShell.getValue(); } catch (e) { }
+      if (v == null && ceEd && ceEd.getValue) { try { v = ceEd.getValue(); } catch (e) { } }
+      if (v != null) { files[activeFile] = v; src = v; }
     }
     function compileCurrent() {
       syncActive();

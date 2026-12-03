@@ -1,5 +1,11 @@
 # 发布记录
 
+## 1.10.123 / 179
+
+- 保存/检查/运行前从 EditorShell 同步当前文件内容，修复 textarea 回退路径读到旧内容。
+
+
+
 ## 1.10.122 / 178
 
 - 入口校验同时接受 parse(url, html) 和 parse: function 写法。

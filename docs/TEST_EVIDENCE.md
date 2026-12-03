@@ -4876,3 +4876,35 @@ Native.downloadHls(test.m3u8, arm64_hls_test3, ...)
 ⚠️ 仍是翻译环境，不是 ARM64 真机
 ```
 
+## 1.182 data_files 路径边界修复（2026-12-04）
+
+1.10.131 完全权限下：
+
+```text
+write ../escape131.txt        → 路径超出 App 文件目录
+write ../../escape131.txt     → 路径超出 App 文件目录
+read  /etc/hosts              → 路径超出 App 文件目录
+read  etclink/hosts（symlink→/etc）→ 路径超出 App 文件目录
+write ok131.txt               → ok=true /data/data/.../files/home/ok131.txt
+read  ok131.txt               → text="ok"
+```
+
+结论：
+
+```text
+✅ ../ 逃逸被拒绝
+✅ 绝对路径逃逸被拒绝
+✅ files/home 内符号链接逃逸被拒绝
+✅ 正常 files/home 写入/读取仍可用
+```
+
+## 1.183 GitHub Release 1.10.131
+
+```text
+tag: v1.10.131
+arm64   sha256:9ed8d230...
+x86_64  sha256:9fa63b3b...
+lean    sha256:d69a9b8c...
+RELEASE PASS
+```
+

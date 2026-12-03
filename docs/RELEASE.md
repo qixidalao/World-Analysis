@@ -1,5 +1,11 @@
 # 发布记录
 
+## 1.10.131 / 187
+
+- MCP data_files 强制 canonical 路径边界，只允许 files/home 及其子目录。
+
+
+
 ## 1.10.130 / 186
 
 - 更新检查新增 GitHub Pages 通道：Pages → 云端 → GitHub Releases 依次回退。

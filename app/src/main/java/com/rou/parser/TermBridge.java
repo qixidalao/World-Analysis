@@ -114,9 +114,33 @@ public class TermBridge {
 
     /* ================= 会话信息 ================= */
 
+    /** MCP data_files 边界：返回 home 的 canonical 路径。 */
+    public String homeCanonical() {
+        try {
+            return homeDir().getCanonicalPath();
+        } catch (Throwable t) {
+            return homeDir().getAbsolutePath();
+        }
+    }
+
+    /** MCP data_files 边界：把用户给的 path/cwd 解析成 canonical 绝对路径。 */
+    public String canonicalJson(String path, String cwd) {
+        JSONObject o = new JSONObject();
+        try {
+            File f = resolve(path, cwd);
+            String can;
+            try { can = f.getCanonicalPath(); }
+            catch (Throwable t) { can = normalizePath(f.getAbsolutePath()); }
+            o.put("ok", true);
+            o.put("path", can);
+        } catch (Throwable t) {
+            return err("canonical", t);
+        }
+        return o.toString();
+    }
+
     /** 文件名 / 目录 / PATH / sh 路径 / ABI 等。 */
-    public String infoJson() {
-        JSONObject out = new JSONObject();
+    public String infoJson() {        JSONObject out = new JSONObject();
         try {
             File home = homeDir();
             File bin = new File(app.getFilesDir(), "bin");

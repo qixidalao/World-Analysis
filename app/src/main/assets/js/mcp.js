@@ -10,7 +10,7 @@
   'use strict';
 
   var PROTOCOL = '2024-11-05';
-  var SERVER = { name: '源界 MCP', version: (window.App && App.info && App.info.version) || '1.10.130' };
+  var SERVER = { name: '源界 MCP', version: (window.App && App.info && App.info.version) || '1.10.131' };
 
   function clip(s, n) {
     s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
@@ -489,6 +489,31 @@
       var op = String(args.op || '');
       var path = String(args.path || '');
       var cwd = String(args.cwd || '');
+      /* 边界：只允许 <filesDir>/home 及其子目录；canonical 化后再比较，
+         防止 ../、绝对路径和已存在的符号链接逃逸。 */
+      function safePath(p) {
+        try {
+          if (!Native.termHome || !Native.termCanonical) return null;
+          var home = String(Native.termHome() || '');
+          var j = JSON.parse(Native.termCanonical(p, cwd) || '{}');
+          var abs = String(j.path || '');
+          if (!home || !abs) return null;
+          if (abs === home || abs.indexOf(home + '/') === 0) return abs;
+        } catch (e) { }
+        return null;
+      }
+      var absPath = safePath(path);
+      if (!absPath) return fail('路径超出 App 文件目录（只允许 files/home 下）');
+      path = absPath;
+      if (op === 'copy' || op === 'move') {
+        var absDest = safePath(String(args.dest || ''));
+        if (!absDest) return fail('目标路径超出 App 文件目录');
+        args.dest = absDest;
+      }
+      if (op === 'rename') {
+        var nn = String(args.name || '');
+        if (!nn || nn === '.' || nn === '..' || /[\\/]/.test(nn)) return fail('重命名只允许文件名，不允许路径');
+      }
       var raw = '';
       try {
         if (op === 'list') raw = Native.termList(path, cwd);

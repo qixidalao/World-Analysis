@@ -502,6 +502,16 @@ public class JsBridge {
         return term.listJson(path, cwd);
     }
 
+    @JavascriptInterface
+    public String termHome() {
+        return term.homeCanonical();
+    }
+
+    @JavascriptInterface
+    public String termCanonical(String path, String cwd) {
+        return term.canonicalJson(path, cwd);
+    }
+
     /** 重命名。 */
     @JavascriptInterface
     public String termRename(String path, String newName, String cwd) {

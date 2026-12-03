@@ -40,6 +40,7 @@ title: 源界 · SourceVerse 文档
 - [安全模型](SECURITY.md)
 - [构建](BUILD.md)
 - [构建与交付检查清单](RELEASE_CHECKLIST.md)
+- [测试证据](TEST_EVIDENCE.md)
 - [发布记录](RELEASE.md)
 
 ## 架构与维护

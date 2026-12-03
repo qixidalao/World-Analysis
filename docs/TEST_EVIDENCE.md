@@ -3945,3 +3945,35 @@ pictureInPictureParams=PictureInPictureParams(
 ✅ 关闭时没有可用 MCP 会话
 ```
 
+## 1.145 MCP 最终版启用与 data_status（2026-12-04）
+
+1.10.125 开发者选项开启 MCP（仅本机）：
+
+```text
+MCP 已启动
+端口 8765
+```
+
+`data_status` 返回：
+
+```text
+version 1.10.125
+versionCode 181
+package com.rou.parser
+siteCount 3
+python true
+mcp ok=true running=true lan=false
+endpoint http://127.0.0.1:8765/mcp
+protocol mcp-http
+```
+
+结论：
+
+```text
+✅ 最终版 MCP 可启用
+✅ Bearer 令牌鉴权生效
+✅ data_status 返回版本/站点/Python/MCP 状态
+```
+
+测试后已关闭 MCP 开关并移除转发。
+

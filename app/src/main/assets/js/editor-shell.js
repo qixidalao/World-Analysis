@@ -45,6 +45,12 @@
           if (typeof bindLongPress === 'function' && tabs.onLongPress) bindLongPress(tab, function () { tabs.onLongPress(n); });
           filebar.appendChild(tab);
         });
+        if (tabs.onTree) {
+          const tree = document.createElement('button');
+          tree.type = 'button'; tree.className = 'ed-fileadd'; tree.title = '站点文件 / 工作目录'; tree.textContent = '☰';
+          tree.addEventListener('click', function () { tabs.onTree(); });
+          filebar.appendChild(tree);
+        }
         const add = document.createElement('button');
         add.type = 'button'; add.className = 'ed-fileadd'; add.title = '新建文件'; add.textContent = '+';
         add.addEventListener('click', function () { if (tabs.onAdd) tabs.onAdd(); });

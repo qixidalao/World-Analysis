@@ -90,8 +90,13 @@ const RULE_FORM = [
       activeFile = n; src = files[n]; renderStrip(); renderMode();
     }
     function fileNameOk(n) {
-      if (!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,48}$/.test(n)) return false;
-      const ext = n.split('.').pop().toLowerCase();
+      n = String(n || '');
+      if (n.length > 96 || n.charAt(0) === '/' || n.slice(-1) === '/' || n.indexOf('//') >= 0) return false;
+      const segs = n.split('/');
+      if (segs.some(function (x) { return !x || x === '.' || x === '..'; })) return false;
+      const base = segs[segs.length - 1];
+      if (!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,48}$/.test(base)) return false;
+      const ext = base.split('.').pop().toLowerCase();
       if (/^(js|py|json|mjs|md|html|css|txt)$/.test(ext)) return true;
       return !!(window.Packs && Packs.languages && Packs.languages().indexOf(ext) >= 0);
     }
@@ -122,7 +127,7 @@ const RULE_FORM = [
     }
     function newFile() {
       UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">新建文件</div>' +
-        '<div class="d1-note">文件名带扩展名：.js / .py / .json。入口文件必须有 parse(url, html)。</div>' +
+        '<div class="d1-note">文件名可带目录：sub/util.js。入口文件必须有 parse(url, html)。</div>' +
         '<input class="input" data-fn placeholder="例如 util.js">' +
         '<div class="d1-steprow"><button class="btn ghost" data-c>取消</button><button class="btn pri" data-ok>创建</button></div></div>', {
         onOpen: function (pb) {
@@ -136,6 +141,34 @@ const RULE_FORM = [
             activeFile = n; src = files[n]; dirtyFiles[n] = true;
             UI.closeSheet(); renderStrip(); renderMode(); setDirty(true);
           };
+        }
+      });
+    }
+    function openFileTree() {
+      const names = Object.keys(files).sort();
+      const rows = names.map(function (n) {
+        const depth = n.split('/').length - 1;
+        const base = n.split('/').pop();
+        const dir = n.indexOf('/') >= 0 ? n.slice(0, n.lastIndexOf('/')) : '';
+        return '<div class="row tap" data-f="' + esc(n) + '"><div class="t">' +
+          '<div class="nm" style="padding-left:' + (depth * 14) + 'px">' + (n === entry ? '★ ' : '') + esc(base) + '</div>' +
+          '<div class="ds">' + (dir ? esc(dir) + ' / ' : '站点根目录 / ') + (n === activeFile ? '当前文件' : '') + '</div>' +
+          '</div><div class="arw">›</div></div>';
+      }).join('');
+      UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">站点文件</div>' +
+        '<div class="d1-note">站点根目录 / · 入口 ' + esc(entry) + '</div>' +
+        '<div class="rows">' + rows + '</div>' +
+        '<div class="d1-steprow"><button class="btn ghost" data-new>+ 新建文件</button><button class="btn pri" data-close>关闭</button></div></div>', {
+        onOpen: function (pb) {
+          $('[data-close]', pb).onclick = function () { UI.closeSheet() };
+          $('[data-new]', pb).onclick = function () { UI.closeSheet(); setTimeout(newFile, 180) };
+          $$('[data-f]', pb).forEach(function (el) {
+            el.onclick = function () {
+              const n = el.dataset.f;
+              UI.closeSheet();
+              switchFile(n);
+            };
+          });
         }
       });
     }
@@ -378,6 +411,7 @@ const RULE_FORM = [
             dirty: function () { return dirtyFiles; },
             onSelect: function (n) { switchFile(n); },
             onAdd: function () { newFile(); },
+            onTree: function () { openFileTree(); },
             onLongPress: function (n) { openFileMenu(n); }
           },
           onBack: function () {
@@ -1021,7 +1055,7 @@ const RULE_FORM = [
         return;
       }
       try {
-        Engine.compile(src);
+        compileCurrent();
         showErr('');
         UI.toast('语法通过');
       } catch (e) {
@@ -1029,16 +1063,22 @@ const RULE_FORM = [
       }
     }
 
+    function syncActive() {
+      if (ceEd && type !== 'rule' && activeFile) { files[activeFile] = ceEd.getValue(); src = files[activeFile]; }
+    }
+    function compileCurrent() {
+      syncActive();
+      if (type !== 'js') return Engine.compile(src);
+      if (files && Object.keys(files).length > 1) return Engine.compileBundle(files, entry);
+      return Engine.compile(files[entry] || src);
+    }
     function save(silent) {
-      if (ceEd && type !== 'rule') { files[activeFile] = ceEd.getValue(); src = files[activeFile]; }
+      syncActive();
       let text = (type === 'rule') ? src : (files[entry] || '');
       if (type === 'rule' && mode === 'form') text = JSON.stringify(buildRuleJSON(), null, 2);
       if (!String(text || '').trim()) { showErr('脚本为空，无法保存'); return }
       if (type === 'js') {
-        try {
-          if (files && Object.keys(files).length > 1) Engine.compileBundle(files, entry);
-          else Engine.compile(text);
-        } catch (e) { showErr('保存失败：' + e.message); return }
+        try { compileCurrent(); } catch (e) { showErr('保存失败：' + e.message); return }
       }
       if (type === 'py' && !/def\s+parse\s*\(/.test(text)) {
         showErr('保存失败：入口文件缺少 parse(url, html) 函数');
@@ -1094,7 +1134,7 @@ const RULE_FORM = [
       let h = '';
       if (type === 'js') {
         try {
-          const mod = Engine.compile(src);
+          const mod = compileCurrent();
           if (mod && typeof mod.home === 'function') h = mod.home();
         } catch (e) { }
       }
@@ -1164,7 +1204,7 @@ const RULE_FORM = [
 
       /* js：当前脚本（未保存也行）→ 真实抓取 → parse */
       let mod;
-      try { mod = Engine.compile(src) } catch (e) { showErr('编译失败：' + e.message); return }
+      try { mod = compileCurrent() } catch (e) { showErr('编译失败：' + e.message); return }
       if (!Net.native() || navigator.onLine === false) {
         setResult('<div class="d1-note">' +
           (navigator.onLine === false ? '网络不可用' : '当前没有 Java 网络桥（桌面预览）') +

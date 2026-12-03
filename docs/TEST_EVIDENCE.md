@@ -3140,3 +3140,22 @@ lean   21616 bytes  builtin=True  readFileSync=True  single_hint=True
 ✅ 发布资产确实带上修复
 ```
 
+## 1.109 lean 包离线 JS 站点（2026-12-04）
+
+安装 lean 包后打开“俄罗斯方块示例”：
+
+```text
+页面正常渲染
+score / lines / best 显示 0
+点击“开始游戏”后方块出现并可操作
+方向、落下、暂停按钮可用
+```
+
+结论：
+
+```text
+✅ 无 Python 的 lean 包仍能运行离线 JS 站点
+✅ 脚本站点的 embed 页面正常
+✅ 核心交互不依赖 CPython
+```
+

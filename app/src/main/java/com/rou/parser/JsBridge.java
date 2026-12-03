@@ -1032,6 +1032,40 @@ public class JsBridge {
 
     /* ---------------- 内置 MCP 服务 ---------------- */
 
+    /** 查询 DownloadManager 任务状态；id 来自 downloadMedia 返回。 */
+    @JavascriptInterface
+    public String downloadStatus(long id) {
+        try {
+            DownloadManager dm = (DownloadManager) act.getSystemService(Context.DOWNLOAD_SERVICE);
+            if (dm == null) return jsonFail("no-dm", "系统下载服务不可用");
+            DownloadManager.Query q = new DownloadManager.Query().setFilterById(id);
+            Cursor c = dm.query(q);
+            if (c == null) return jsonFail("query", "无法查询下载状态");
+            try {
+                if (!c.moveToFirst()) return jsonFail("not-found", "下载任务不存在");
+                int code = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                long bytes = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
+                long total = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
+                int reason = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON));
+                String status = "started";
+                if (code == DownloadManager.STATUS_SUCCESSFUL) status = "complete";
+                else if (code == DownloadManager.STATUS_FAILED) status = "failed";
+                else if (code == DownloadManager.STATUS_RUNNING) status = "downloading";
+                else if (code == DownloadManager.STATUS_PAUSED) status = "paused";
+                JSONObject o = new JSONObject();
+                o.put("ok", true);
+                o.put("status", status);
+                o.put("code", code);
+                o.put("bytes", bytes);
+                o.put("total", total);
+                o.put("reason", reason);
+                return o.toString();
+            } finally { c.close(); }
+        } catch (Throwable e) {
+            return jsonFail("download-status", String.valueOf(e.getMessage()));
+        }
+    }
+
     @JavascriptInterface
     public void requestNotificationPermission() {
         try { act.requestNotificationPermission(); } catch (Throwable ignored) { }

@@ -19,7 +19,23 @@
     root.appendChild(Kit.topbar({ title: '下载记录' }));
     const body = Kit.el('div', 'dl-page');
     root.appendChild(body);
-    const list = DB.downloads();
+    let list = DB.downloads();
+    try {
+      let changed = false;
+      if (window.Native && Native.downloadStatus) {
+        list.forEach(function (r) {
+          if (!r || !r.dmId) return;
+          const st = JSON.parse(Native.downloadStatus(r.dmId) || '{}');
+          if (!st.ok) return;
+          const next = { status: st.status, bytes: (+st.bytes || 0) || r.bytes };
+          if (st.total) next.total = +st.total;
+          if (r.status !== next.status || (+r.bytes || 0) !== (+next.bytes || 0)) {
+            DB.updateDownload(r.id, next); changed = true;
+          }
+        });
+        if (changed) list = DB.downloads();
+      }
+    } catch (e) { }
     if (!list.length) {
       body.innerHTML = '<div class="st-note">还没有下载记录。播放器下载后会出现在这里。</div>';
       return;

@@ -1536,7 +1536,7 @@
         if (!r.ok) { UI.toast('下载失败：' + (r.error || '未知错误')); return; }
         try {
           DB.addDownload({
-            id: r.id ? ('dm-' + r.id) : undefined,
+            id: r.id ? ('dm-' + r.id) : undefined, dmId: r.id || 0,
             name: r.name || name, path: r.path || '', bytes: 0,
             kind: r.fallback ? 'fallback' : 'direct', status: r.fallback ? 'downloading' : 'started', at: Date.now()
           });

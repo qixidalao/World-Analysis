@@ -3563,3 +3563,32 @@ lean    sha256:5604cddc...
 RELEASE PASS
 ```
 
+## 1.126 入口文件校验（2026-12-04）
+
+把没有 parse 的 `// 新建文件` 设为入口：
+
+```text
+入口文件必须有 parse(url, html)
+```
+
+设为入口被拦下，文件树保持打开。
+
+修正校验后，`parse: function ()` 与 `parse(url, html)` 两种写法都接受。
+
+结论：
+
+```text
+✅ 无 parse 文件不能被设为入口
+✅ 不再出现“已设为入口”但保存失败的假成功
+```
+
+## 1.127 GitHub Release 1.10.122
+
+```text
+tag: v1.10.122
+arm64   sha256:08ff7161...
+x86_64  sha256:8f6f31d3...
+lean    sha256:cf1e4660...
+RELEASE PASS
+```
+

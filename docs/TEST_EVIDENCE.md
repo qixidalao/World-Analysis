@@ -1612,3 +1612,13 @@ read → "alias ok", size=8
 ✅ 读出内容一致
 ```
 
+## 1.44 GitHub Release 1.10.97
+
+```text
+tag: v1.10.97
+arm64   27,645,455   sha256:a5aaa808...
+x86_64  27,858,365   sha256:85acaa20...
+lean     1,002,104   sha256:36c89859...
+RELEASE PASS
+```
+

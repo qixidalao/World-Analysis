@@ -139,6 +139,10 @@ public final class HlsDownloader {
                         pool.shutdownNow();
                     }
                 } else {
+                File pd2 = new File(dir, safe + ".parts");
+                if (!pd2.exists() && !pd2.mkdirs() && !pd2.isDirectory()) throw new IllegalStateException("无法创建断点目录");
+                partsDir = pd2;
+                int segIndex = 0;
                 for (int i = 0; i < lines.length; i++) {
                     String line = lines[i].trim();
                     if (line.startsWith("#EXT-X-KEY:")) {
@@ -165,7 +169,9 @@ public final class HlsDownloader {
                         byte[] init = fetchBytes(mapUrl, headersJson, MAX_SEGMENT);
                         fos.write(init); total += init.length; mapUrl = null;
                     }
-                    byte[] bytes = fetchBytes(segUrl, headersJson, MAX_SEGMENT);
+                    byte[] bytes;
+                    if (partsDir != null) bytes = loadPart(segUrl, new File(partsDir, "s" + (segIndex++) + ".bin"), headersJson);
+                    else { segIndex++; bytes = fetchBytes(segUrl, headersJson, MAX_SEGMENT); }
                     if (key != null) bytes = decrypt(bytes, key, iv != null ? iv : ivFor(seq));
                     fos.write(bytes);
                     md.update(bytes);

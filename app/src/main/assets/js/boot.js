@@ -1,6 +1,38 @@
 /* boot.js — 启动：种子站点 / 主题 / Tab 接线 / 返回键 / 深度同步 */
 (function () {
   Engine.init();
+
+  /* HLS 原生回调统一入口：HlsDownloader 固定调用 window.__hlsDl(cb,json)。
+     player.js 会用自己的实现覆盖；这里兜底直接 Native.downloadHls 的调用，
+     并把成功结果写入下载记录，避免“文件进了公共 Downloads，记录页却没有”。 */
+  if (!window.__hlsDl) {
+    window.__hlsDl = function (cb, raw) {
+      var o = {};
+      try { o = JSON.parse(raw || '{}') || {}; } catch (e) { }
+      var fn = null;
+      try { if (cb) fn = window[cb] || window['__' + cb]; } catch (e) { }
+      if (typeof fn === 'function' && fn !== window.__hlsDl) {
+        try { fn(cb, raw); } catch (e) { }
+      }
+      if (!o.ok || o.progress) return;
+      try {
+        var name = String(o.name || 'video');
+        var list = DB.downloads() || [];
+        var old = list.filter(function (x) {
+          return x && x.kind === 'hls' && x.status === 'downloading' && x.name === name;
+        })[0];
+        var patch = {
+          name: name, path: o.path || '', bytes: Number(o.bytes || 0), uri: o.uri || '',
+          kind: 'hls', status: 'complete', done: Number(o.bytes || 0), total: Number(o.bytes || 0),
+          at: Date.now()
+        };
+        if (old) DB.updateDownload(old.id, patch);
+        else DB.addDownload(patch);
+        if (window.UI && UI.toast) UI.toast('已保存到 ' + (o.path || 'Downloads'));
+      } catch (e) { }
+    };
+  }
+
   /* 默认只保留本次启动日志；永久保留开关关闭时清掉上次落盘日志。 */
   try { if (DB.cfg().logPersist !== true) DB.clearLogs(); } catch (e) { }
 

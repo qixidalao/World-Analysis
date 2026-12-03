@@ -94,6 +94,7 @@ APK 不打进 Git 工作树（`.gitignore` 排除 `*.apk`），文件在 **GitHu
 - [安全模型](docs/SECURITY.md)
 - [FAQ](docs/FAQ.md)
 - [构建](docs/BUILD.md)
+- [升级工作大纲](docs/UPGRADE_PLAN.md)
 - [测试证据](docs/TEST_EVIDENCE.md)
 - [构建与交付检查清单](docs/RELEASE_CHECKLIST.md)
 - [发布记录](docs/RELEASE.md)

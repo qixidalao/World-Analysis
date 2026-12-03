@@ -8,28 +8,27 @@
 
 ## 刚完成
 
-**P2-001 Java ↔ JS ↔ WebView 依赖图** — DONE
+**P2-002 生命周期与资源所有权** — DONE
 
 ```text
-Java 9 类依赖图，3 处环
-生命周期：onResume/onPause/onDestroy 清理链
-34 个全局 JS 回调
-发现 3 个跨层风险：环/回调无注册/HLS 无取消
+资源矩阵 11 项
+WebView/JsBridge/Term/MCP/Receiver 释放完整
+HLS 无取消（高）HotFix 无 detach（中）NetClient 池常驻（低）
 ```
 
-任务卡：[P2-001-dependency-graph.md](audit/P2-001-dependency-graph.md)  
-评分：92/100 = 9.2/10
+任务卡：[P2-002-lifecycle-ownership.md](audit/P2-002-lifecycle-ownership.md)  
+评分：93/100 = 9.3/10
 
 ## 下一任务
 
-**P2-002 生命周期与资源所有权** — QUEUED
+**P3-001 文档功能矩阵 vs 实际实现** — QUEUED
 
 预期：
 
 ```text
-Activity / WebView / Bridge / MCP / 终端 / HLS 的创建与释放
-哪些资源在 onDestroy 没清理
-哪些回调可能打到已销毁 WebView
+从 README/文档提取功能声明
+对照页面/原生入口
+标出已实现/部分/未实现/文档过期
 不修改代码
 ```
 

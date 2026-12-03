@@ -306,3 +306,44 @@ MCP token 仍有效，siteCount=3
 
 临时 141 构建已删除，构建目录恢复 1.10.86 / 142。
 
+### 1.3.1 完全权限工具（2026-12-03）
+
+开启：
+
+```text
+设置 → 开发者选项 → 完全权限（危险）→ 确定
+```
+
+`data_files` 绝对路径：
+
+```json
+{
+  "abs": "/data/user/0/com.rou.parser/files",
+  "home": "/data/user/0/com.rou.parser/files/home",
+  "ok": true,
+  "entries": [
+    { "n": "py", "d": true },
+    { "n": "home", "d": true }
+  ]
+}
+```
+
+`data_terminal`：
+
+```json
+{
+  "ok": true,
+  "code": 0,
+  "out": "full_perm_ok\n/data/data/com.rou.parser/files\n",
+  "cwd": "/data/user/0/com.rou.parser/files"
+}
+```
+
+结论：
+
+```text
+✅ data_files 可读 App 私有目录
+✅ data_terminal 可执行 sh 命令并返回 stdout/退出码
+✅ 完全权限关闭后恢复默认
+```
+

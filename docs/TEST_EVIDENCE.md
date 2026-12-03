@@ -4720,3 +4720,23 @@ url=.../v1.10.130/SourceVerse-1.10.130-arm64.apk
 ✅ Pages 与正式发布版本一致
 ```
 
+## 1.176 更新通道检查脚本纳入 Pages（2026-12-04）
+
+```text
+python scripts/verify-update-channel.py
+
+pages  : 1.10.130 / 186  url=https://github.com/.../v1.10.130/SourceVerse-1.10.130-arm64.apk
+cloud  : 1.10.85 / 141  url=-
+github : v1.10.130 / 3  assets=3
+asset  : HTTP 200 .../SourceVerse-1.10.130-arm64.apk
+RESULT : PASS
+exit=0
+```
+
+结论：
+
+```text
+✅ 脚本同时检查 Pages / 云端 / GitHub
+✅ 云端 stale 时仍 PASS，因为 Pages 已是新版本
+```
+

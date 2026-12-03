@@ -3055,3 +3055,51 @@ sha256=55c6d575...e9fe
 ✅ 输出哈希与 plain 一致
 ```
 
+## 1.106 脚本 require(fs) 保存失败修复（2026-12-04）
+
+复现错误：
+
+```text
+保存失败: 脚本语法错误: 模块不存在: fs
+```
+
+根因：
+
+```text
+compileBundle 把 require('fs') 转成 __req('fs')
+__load 只查包内文件，没有内置模块
+```
+
+修复：
+
+```text
+内置 fs：readFileSync / existsSync / readdirSync
+内置 path：join / resolve / basename / dirname / extname
+支持 default / 命名导入
+单文件脚本 require 时给出明确提示
+```
+
+App 内 compileBundle 自检：
+
+```text
+BUNDLE_TEST <h1>ok</h1>|c.html|b.html
+```
+
+覆盖：
+
+```text
+require('fs').readFileSync('./els.html')
+require('path').basename
+require('./helper.js') 相对模块
+import fs from 'fs'
+import { x } from './h.js'
+```
+
+结论：
+
+```text
+✅ fs/path 不再报“模块不存在”
+✅ 同包 HTML 可读取
+✅ 相对模块与 ESM 导入仍可用
+```
+

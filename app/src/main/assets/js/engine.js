@@ -86,7 +86,8 @@ const Engine = {
     let obj;
     try {
       s += '\n;if(!__rouDefault)__rouDefault={};if(!__rouDefault.config&&typeof CONFIG!==\'undefined\')__rouDefault.config=CONFIG;return __rouDefault;';
-      obj = (new Function('"use strict";\n' + s + '\n'))();
+      var reqHelp = 'const require = function (name) { throw new Error("单文件脚本不支持 require（模块 " + name + "）；请拆成多文件脚本"); };\n';
+      obj = (new Function('"use strict";\n' + reqHelp + s + '\n'))();
     } catch (e) {
       throw this._tag(new Error('脚本语法错误: ' + e.message), 'script');
     }
@@ -140,12 +141,18 @@ const Engine = {
       '  for (var i = 0; i < segs.length; i++) { var s = segs[i]; if (!s || s === ".") continue; if (s === "..") out.pop(); else out.push(s); }\n' +
       '  return out.join("/");\n' +
       '}\n' +
-      'function __load(name) {\n' +
+      'function __builtin(name, from) {\n' +
+      '  if (name === "fs") return { readFileSync: function (p) { var n = __norm(from || "index.js", String(p)); if (!__files[n]) throw new Error("文件不存在: " + n); return __files[n]; }, existsSync: function (p) { return !!__files[__norm(from || "index.js", String(p))]; }, readdirSync: function (p) { var n = __norm(from || "index.js", String(p)); var pre = n ? n.replace(/\\/$/, "") + "/" : ""; var out = []; for (var k in __files) { if (k.indexOf(pre) === 0) { var rest = k.slice(pre.length); if (rest && rest.indexOf("/") < 0) out.push(rest); } } return out; } };\n' +
+      '  if (name === "path") return { join: function () { var a = []; for (var i = 0; i < arguments.length; i++) a.push(String(arguments[i])); return a.join("/").replace(/\\/+/g, "/"); }, resolve: function () { return this.join.apply(this, arguments); }, basename: function (p) { return String(p).split("/").pop(); }, dirname: function (p) { var a = String(p).split("/"); a.pop(); return a.join("/"); }, extname: function (p) { var b = String(p).split("/").pop(); var i = b.lastIndexOf("."); return i > 0 ? b.slice(i) : ""; } };\n' +
+      '  return null;\n' +
+      '}\n' +
+      'function __load(name, from) {\n' +
+      '  var b = __builtin(name, from); if (b) { if (!b.default) b.default = b; return b; }\n' +
       '  if (__cache[name]) return __cache[name];\n' +
-      '  if (!__files[name]) throw new Error("模块不存在: " + name);\n' +
+      '  if (!__files[name]) throw new Error("模块不存在: " + name + "（内置仅 fs/path）");\n' +
       '  var exports = {}; __cache[name] = exports;\n' +
       '  var fn = new Function("__exports", "__req", __files[name]);\n' +
-      '  fn(exports, function (s) { return __load(__norm(name, s)); });\n' +
+      '  fn(exports, function (s) { return __load(__norm(name, s), name); });\n' +
       '  return exports;\n' +
       '}\n' +
       'var __entry = __load(' + JSON.stringify(entry) + ');\n' +

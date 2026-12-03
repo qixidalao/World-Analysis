@@ -148,6 +148,39 @@ sha256 = 2f67d971614ccc1f076261da79210f5665125bb423e143b3f8f011e15d43328f
 SAMPLE-AES
 ```
 
+
+### 1.5.1 完整 token 后的 RikkaHub 握手（2026-12-03）
+
+修正请求头为完整 `Bearer <token>` 后，重开 RikkaHub，代理抓到：
+
+```text
+POST server/discover  -> 200 method not found（可选方法）
+POST initialize       -> 200
+POST notifications/initialized -> 202 空 body
+POST tools/list       -> 200，返回 data_*/ui_* 工具数组
+GET  /mcp             -> 405 POST required
+```
+
+initialize 响应：
+
+```json
+{
+  "protocolVersion": "2025-11-25",
+  "capabilities": { "tools": { "listChanged": false } },
+  "serverInfo": { "name": "源界 MCP", "version": "1.10.86" }
+}
+```
+
+结论：
+
+```text
+✅ RikkaHub 用完整 token 初始化成功
+✅ notifications/initialized 202
+✅ tools/list 成功，工具数组已返回
+⚠️ GET /mcp 返回 405；RikkaHub 仍继续使用 POST，不影响 tools/list
+❌ 没有模型，未实际触发 tool call
+```
+
 ## 2. 内置俄罗斯方块脚本站点
 
 ### 环境

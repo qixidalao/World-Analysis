@@ -1,3 +1,42 @@
+## 140 轮阶段对账（2026-12-04）
+
+```text
+当前版本：1.10.116 / 172
+Release：v1.10.116，3 个资产，RELEASE PASS
+测试证据：1.1 → 1.115
+```
+
+脚本引擎新增已验证：
+
+```text
+多文件 require('fs') / require('path')
+fs.readFileSync 读取同包 HTML
+HTML/CSS/JSON 资源保持原样
+path.join 归一化 ..
+省略 .js/.mjs/.cjs 的模块解析
+目录 index.js 入口
+单文件 require 明确提示
+```
+
+发布回归：
+
+```text
+lean 包可运行离线 JS 站点
+三包 engine.js 都含修复
+HLS 主列表故障回退
+检查更新 cloud → GitHub
+```
+
+仍未完成：
+
+```text
+cloud version.json 写入（无凭据）
+ARM64 真机安装
+系统三键导航栏真机视觉
+PiP 系统菜单/关闭按钮
+多文件脚本编辑器保存按钮的 UI 点击回归
+```
+
 ## 130 轮阶段对账（2026-12-04）
 
 ```text

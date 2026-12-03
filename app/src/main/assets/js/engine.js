@@ -81,8 +81,8 @@ const Engine = {
   compile(src, id) {
     let s = String(src || '').trim();
     if (!s) throw this._tag(new Error('脚本为空'), 'script');
-    s = s.replace(/^\s*export\s+default\s+/m, 'var __rouDefault = ');
-    s = s.replace(/^\s*export\s+(?=(?:async\s+)?function|const|let|var|class)/gm, '');
+    s = s.replace(/(^|;)\s*export\s+default\s+/m, '$1var __rouDefault = ');
+    s = s.replace(/(^|;)\s*export\s+(?=(?:async\s+)?function|const|let|var|class)/gm, '$1');
     let obj;
     try {
       s += '\n;if(!__rouDefault)__rouDefault={};if(!__rouDefault.config&&typeof CONFIG!==\'undefined\')__rouDefault.config=CONFIG;return __rouDefault;';

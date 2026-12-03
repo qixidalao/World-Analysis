@@ -38,7 +38,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P6-006 | 接口 | HotFix detach / removeCallbacks | QUEUED |
 | P7-001 | 引擎 | JS 沙箱与作用域 | **DONE** |
 | P7-002 | 引擎 | Python 运行时生命周期 | **DONE** |
-| P8-001 | 编辑器 | 单文件编辑/保存/运行 | QUEUED |
+| P8-001 | 编辑器 | 单文件编辑/保存/运行 | **DONE** |
 | P8-002 | 编辑器 | 多文件 import/export/入口 | QUEUED |
 | P9-001 | 扩展 | 扩展包/规则 schema 与加载 | QUEUED |
 | P10-001 | 安全 | intent/JS 注入边界 | QUEUED |

@@ -39,7 +39,8 @@
     const total = list.reduce(function (a, x) { return a + (+x.bytes || 0); }, 0);
     body.innerHTML = '<div class="st-note">' + (list.length ? (list.length + ' 条 · ' + fmt(total)) : '还没有下载记录。可以从导出文件导入。') + '</div>' +
       '<div class="rows" id="dlRows"></div>' +
-      '<div class="btn-row"><button class="btn ghost" data-dl-export>导出记录</button>' +
+      '<div class="btn-row"><button class="btn ghost" data-dl-import>导入记录</button>' +
+      '<button class="btn ghost" data-dl-export>导出记录</button>' +
       '<button class="btn ghost block" data-dl-clear>清空记录</button></div>';
     const rows = body.querySelector('#dlRows');
     list.forEach(function (r) {
@@ -68,6 +69,29 @@
       };
       rows.appendChild(row);
     });
+    const imp = body.querySelector('[data-dl-import]');
+    if (imp) imp.onclick = function () {
+      window.__docPicked = function (uri, req) {
+        if (req !== 1002 || !uri) return;
+        try {
+          const st = JSON.parse(Native.readTextUri(uri) || '{}');
+          if (!st.ok) { UI.toast('读取失败：' + (st.err || '未知错误')); return; }
+          const arr = JSON.parse(st.text || '[]');
+          if (!Array.isArray(arr)) { UI.toast('格式不是记录数组'); return; }
+          const seen = {};
+          DB.downloads().forEach(function (x) { if (x && x.id) seen[x.id] = 1; });
+          let n = 0;
+          arr.forEach(function (x) {
+            if (!x || !x.name) return;
+            if (x.id && seen[x.id]) return;
+            DB.addDownload(x); if (x.id) seen[x.id] = 1; n++;
+          });
+          UI.toast('已导入 ' + n + ' 条');
+          render(root);
+        } catch (e) { UI.toast('导入失败'); }
+      };
+      try { Native.pickFile(); } catch (e) { UI.toast('无法打开文件选择器'); }
+    };
     const exp = body.querySelector('[data-dl-export]');
     if (exp) exp.onclick = function () {
       try {

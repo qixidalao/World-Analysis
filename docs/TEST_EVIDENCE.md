@@ -2482,3 +2482,33 @@ readTextUri 读取 content://
 空状态保留操作
 ```
 
+## 1.84 AES-128 HLS 下载（2026-12-04）
+
+```text
+#EXT-X-KEY:METHOD=AES-128,URI="key.bin"
+2 个分片
+```
+
+本地解密期望：
+
+```text
+28 B
+sha256 2F67D971614CCC1F076261DA79210F5665125BB423E143B3F8F011E15D43328F
+```
+
+App 下载结果：
+
+```text
+ok=true
+bytes=28
+segments=2
+sha256=2f67d971614ccc1f076261da79210f5665125bb423e143b3f8f011e15d43328f
+```
+
+结论：
+
+```text
+✅ AES-128 分片正确解密
+✅ 合并结果与本地期望完全一致
+```
+

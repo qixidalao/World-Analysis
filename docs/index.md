@@ -28,6 +28,7 @@ title: 源界 · SourceVerse 文档
 - [MCP 快速接入](MCP_QUICKSTART.md)
 - [MCP 完整说明](MCP.md)
 - [编辑器](EDITOR.md)
+- [小窗（画中画）](PIP.md)
 - [扩展包](PLUGINS.md)
 - [模块商店](MODULES.md)
 - [终端](TERMINAL.md)

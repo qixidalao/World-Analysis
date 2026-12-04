@@ -252,6 +252,21 @@ def config_of(script):
     except Exception as e:
         return json.dumps({'ok': False, 'error': str(e)}, ensure_ascii=False)
 
+
+def meta(script):
+    """脚本元数据：NAME / SITE / ICON / GROUP，保存时同步到站点配置。"""
+    try:
+        m = _load(script)
+        out = {}
+        for key in ('NAME', 'SITE', 'ICON', 'GROUP'):
+            if hasattr(m, key):
+                v = getattr(m, key)
+                if v is not None:
+                    out[key.lower()] = str(v)
+        return json.dumps({'ok': True, 'meta': out}, ensure_ascii=False)
+    except Exception as e:
+        return json.dumps({'ok': False, 'error': str(e)}, ensure_ascii=False)
+
 def parse(script, url, html):
     """纯解析：Java/JS 抓页面后把 html 传进来（便于接管 UA/Referer/代理）"""
     try:

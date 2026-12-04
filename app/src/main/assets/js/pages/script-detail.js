@@ -238,11 +238,40 @@
       body.appendChild(acts);
 
       body.appendChild(Kit.section('基本信息'));
+      function editSiteField(field, label, value, allowEmpty) {
+        Kit.ask({
+          title: '修改' + label,
+          value: String(value || ''),
+          placeholder: label,
+          onOk: function (v) {
+            v = String(v == null ? '' : v).trim();
+            if (!v && !allowEmpty) { UI.toast(label + '不能为空'); return; }
+            try {
+              DB.saveSite({ id: id, [field]: v });
+              site[field] = v;
+              App.invalidateHome();
+              UI.closeSheet();
+              UI.toast('已更新' + label);
+              render();
+            } catch (e) { UI.toast('保存失败：' + e.message); }
+          }
+        });
+      }
       var basicRows = Kit.el('div', 'rows');
-      basicRows.appendChild(Kit.row({ title: '名称', right: site.name || '' }));
+      basicRows.appendChild(Kit.row({
+        title: '名称', right: site.name || '', arrow: true,
+        onClick: function () { editSiteField('name', '名称', site.name, false); }
+      }));
       basicRows.appendChild(Kit.row({ title: 'ID（只读）', right: id }));
       basicRows.appendChild(Kit.row({ title: '类型', right: TYPE_FULL[type] }));
-      basicRows.appendChild(Kit.row({ title: '域名', right: site.site || '' }));
+      basicRows.appendChild(Kit.row({
+        title: '域名', right: site.site || '', arrow: true,
+        onClick: function () { editSiteField('site', '域名', site.site, true); }
+      }));
+      basicRows.appendChild(Kit.row({
+        title: '图标', right: site.icon || '🌐', arrow: true,
+        onClick: function () { editSiteField('icon', '图标', site.icon, true); }
+      }));
       basicRows.appendChild(Kit.row({ title: '脚本行数', right: lines + ' 行' }));
       basicRows.appendChild(Kit.row({ title: '创建时间', right: site.createdAt ? ago(site.createdAt) : '未知' }));
       body.appendChild(basicRows);

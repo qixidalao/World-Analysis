@@ -1,7 +1,7 @@
 {
-  "versionName": "2.0.5",
-  "versionCode": 205,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v2.0.5/SourceVerse-2.0.5-arm64.apk",
-  "notes": "2.0.5：应用内更新改用内置下载器，不经过系统下载器；带进度与失败提示。",
+  "versionName": "2.0.6",
+  "versionCode": 206,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v2.0.6/SourceVerse-2.0.6-arm64.apk",
+  "notes": "2.0.6：站点名称/图标/域名可编辑；脚本元数据保存同步站点配置（JS/Python）；工作目录改为当前站点工作区。",
   "at": "2026-12-04"
 }

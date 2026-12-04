@@ -220,14 +220,19 @@ const RULE_FORM = [
         '<div class="rows">' + rows + '</div>' +
         '<div class="d1-steprow"><button class="btn ghost" data-t="newfile">新建文件</button>' +
         '<button class="btn ghost" data-t="newfolder">新建文件夹</button></div>' +
-        '<div class="d1-steprow"><button class="btn ghost" data-t="workdir">打开工作目录</button>' +
+        '<div class="d1-steprow"><button class="btn ghost" data-t="workdir">打开站点工作目录</button>' +
         '<button class="btn pri" data-t="close">关闭</button></div></div>', {
         onOpen: function (pb) {
           $('[data-t="close"]', pb).onclick = function () { UI.closeSheet() };
           $('[data-t="newfile"]', pb).onclick = function () { UI.closeSheet(); newFile(); };
           $('[data-t="newfolder"]', pb).onclick = function () { UI.closeSheet(); newFolder(); };
           $('[data-t="workdir"]', pb).onclick = function () {
-            save(true); UI.closeSheet(); App.go('files');
+            save(true);
+            var ws = {};
+            try { ws = JSON.parse((window.Native && Native.siteWorkspace ? Native.siteWorkspace(id, type) : '') || '{}') } catch (e) { }
+            UI.closeSheet();
+            if (ws && ws.ok && ws.path) App.go('files', { path: ws.path });
+            else { UI.toast('当前安装包不支持站点工作目录'); App.go('files'); }
           };
           $$('[data-up]', pb).forEach(function (el) {
             el.onclick = function () { treeDir = parentOf(cur); UI.closeSheet(); openFileTree(); };
@@ -1174,31 +1179,66 @@ const RULE_FORM = [
         } catch (e) { }
       }
       const recBase = (type === 'rule') ? { script: text } : { script: text, files: files, entry: entry, folders: folders };
-      /* 脚本里的 icon 是站点图标来源：保存时同步到 site.icon。
-         emoji / https / data:image 都支持；脚本没写 icon 时保留旧图标。 */
-      let iconPatch = {};
+      /* 代码元数据 → 站点配置：name / icon / site / group。
+         只在代码里显式写了该字段时覆盖；站点详情里的手动编辑仍可改，最后保存者生效。 */
+      let metaPatch = {};
+      function metaField(k, v, allowEmpty) {
+        if (typeof v !== 'string') return;
+        v = v.trim();
+        if (!v && !allowEmpty) return;
+        metaPatch[k] = v;
+      }
       if (type === 'js') {
         try {
           const mod = compileCurrent();
-          if (mod && Object.prototype.hasOwnProperty.call(mod, 'icon')) {
-            iconPatch.icon = String(mod.icon == null ? '' : mod.icon).trim();
+          if (mod) {
+            if (Object.prototype.hasOwnProperty.call(mod, 'name')) metaField('name', mod.name, false);
+            if (Object.prototype.hasOwnProperty.call(mod, 'icon')) metaField('icon', mod.icon, true);
+            if (Object.prototype.hasOwnProperty.call(mod, 'site')) metaField('site', mod.site, true);
+            if (Object.prototype.hasOwnProperty.call(mod, 'group')) metaField('group', mod.group, true);
           }
         } catch (e) { }
       } else if (type === 'rule') {
         try {
           const rr = ruleFromScript(text);
-          if (rr && !rr.error && Object.prototype.hasOwnProperty.call(rr, 'icon')) {
-            iconPatch.icon = String(rr.icon == null ? '' : rr.icon).trim();
+          if (rr && !rr.error) {
+            if (Object.prototype.hasOwnProperty.call(rr, 'name')) metaField('name', rr.name, false);
+            if (Object.prototype.hasOwnProperty.call(rr, 'icon')) metaField('icon', rr.icon, true);
+            if (Object.prototype.hasOwnProperty.call(rr, 'site')) metaField('site', rr.site, true);
+            if (Object.prototype.hasOwnProperty.call(rr, 'group')) metaField('group', rr.group, true);
           }
         } catch (e) { }
       }
-      try { DB.saveSite(Object.assign({ id: id }, recBase, iconPatch)) } catch (e) { showErr('保存失败：' + e.message); return }
+      function syncPyMeta() {
+        if (type !== 'py' || !window.Py || !Py.available() || typeof Py.meta !== 'function') return;
+        Py.meta(id).then(function (j) {
+          if (!j || !j.ok || !j.meta) return;
+          var p = {};
+          ['name', 'icon', 'site', 'group'].forEach(function (k) {
+            var v = j.meta[k];
+            if (typeof v !== 'string' || !v.trim()) return;
+            p[k] = v.trim();
+          });
+          if (!Object.keys(p).length) return;
+          try {
+            DB.saveSite(Object.assign({ id: id }, p));
+            if (p.name) site.name = p.name;
+            App.invalidateHome();
+            UI.toast('已同步站点配置：' + (p.name || p.site || p.icon || p.group));
+          } catch (e) { }
+        }).catch(function () { });
+      }
+      try { DB.saveSite(Object.assign({ id: id }, recBase, metaPatch)) } catch (e) { showErr('保存失败：' + e.message); return }
+      if (Object.keys(metaPatch).length) {
+        if (metaPatch.name) site.name = metaPatch.name;
+        App.invalidateHome();
+      }
       if (draftSite) {
-        const rec = Object.assign({}, draftSite, recBase, iconPatch, { enabled: true });
+        const rec = Object.assign({}, draftSite, recBase, metaPatch, { enabled: true });
         try { DB.saveSite(rec) } catch (e) { showErr('保存失败：' + e.message); return }
         if (type === 'py' && window.Py && window.Py.available()) {
-          if (window.Py.putFiles) window.Py.putFiles(id, files, entry).catch(function () { });
-          else window.Py.put(id, text).catch(function () { });
+          if (window.Py.putFiles) window.Py.putFiles(id, files, entry).then(syncPyMeta).catch(function () { });
+          else window.Py.put(id, text).then(syncPyMeta).catch(function () { });
         }
         Engine.invalidate(id);
         App.siteId = id;
@@ -1210,8 +1250,8 @@ const RULE_FORM = [
       }
       /* py 站点：把源码落盘到 filesDir/py，引擎执行时用最新版 */
       if (type === 'py' && window.Py && window.Py.available()) {
-        if (window.Py.putFiles) window.Py.putFiles(id, files, entry).then(function (w) { if (w && !w.ok) showErr('保存到 Python 目录失败：' + (w.err || '')) });
-        else window.Py.put(id, text).then(function (w) { if (!w.ok) showErr('保存到 Python 目录失败：' + (w.err || '')) });
+        if (window.Py.putFiles) window.Py.putFiles(id, files, entry).then(function (w) { if (w && !w.ok) showErr('保存到 Python 目录失败：' + (w.err || '')); syncPyMeta(); });
+        else window.Py.put(id, text).then(function (w) { if (!w.ok) showErr('保存到 Python 目录失败：' + (w.err || '')); syncPyMeta(); });
       }
       Engine.invalidate(id);
       src = text;

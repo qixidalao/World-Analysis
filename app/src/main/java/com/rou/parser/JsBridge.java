@@ -1057,6 +1057,33 @@ public class JsBridge {
     }
 
     @JavascriptInterface
+    public String pyMeta(String site) {
+        return pyInvoke("metaJson",
+                new Class<?>[]{String.class},
+                new Object[]{site});
+    }
+
+    /** 当前站点自己的工作目录：py 站点在 filesDir/py/<id>，JS 站点在 filesDir/site-workspaces/<id>。 */
+    @JavascriptInterface
+    public String siteWorkspace(String id, String type) {
+        JSONObject o = new JSONObject();
+        try {
+            String safe = String.valueOf(id == null ? "" : id).replaceAll("[^A-Za-z0-9._-]", "_");
+            if (safe.isEmpty()) return jsonFail("id", "站点 ID 为空");
+            File d = "py".equals(type)
+                    ? new File(new File(act.getFilesDir(), "py"), safe)
+                    : new File(new File(act.getFilesDir(), "site-workspaces"), safe);
+            if (!d.exists() && !d.mkdirs() && !d.isDirectory()) return jsonFail("dir", "无法创建工作目录");
+            o.put("ok", true);
+            o.put("path", d.getAbsolutePath());
+            o.put("kind", "py".equals(type) ? "py" : "js");
+            return o.toString();
+        } catch (Throwable e) {
+            return jsonFail("unknown", String.valueOf(e.getMessage()));
+        }
+    }
+
+    @JavascriptInterface
     public String pyHome(String site) {
         return pyInvoke("homeJson",
                 new Class<?>[]{String.class},

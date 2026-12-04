@@ -84,6 +84,12 @@ const Py = {
     return Promise.resolve(j);
   },
 
+  /* 脚本元数据：NAME / SITE / ICON / GROUP（保存后同步站点配置） */
+  meta(id) {
+    const j = this._raw('pyMeta', [String(id)]);
+    return Promise.resolve(j);
+  },
+
   list() {
     const j = this._raw('pyList', []);
     return Promise.resolve(j);

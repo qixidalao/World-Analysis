@@ -1198,6 +1198,15 @@ const RULE_FORM = [
             if (Object.prototype.hasOwnProperty.call(mod, 'group')) metaField('group', mod.group, true);
           }
         } catch (e) { }
+      } else if (type === 'py') {
+        /* Python 元数据直接读入口源码：比启动解释器再 import 更稳，
+           也不会因为 _load 缓存/语法错误导致站点名称完全不更新。 */
+        var pyKeys = ['NAME', 'SITE', 'ICON', 'GROUP'];
+        pyKeys.forEach(function (k) {
+          var re = new RegExp('^\\s*' + k + '\\s*=\\s*([\'"])([\\s\\S]*?)\\1', 'm');
+          var mm = re.exec(String(text || ''));
+          if (mm) metaField(k.toLowerCase(), mm[2], k !== 'NAME');
+        });
       } else if (type === 'rule') {
         try {
           const rr = ruleFromScript(text);

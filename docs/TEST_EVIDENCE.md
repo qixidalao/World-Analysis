@@ -5700,3 +5700,13 @@ AUDIT PASSED: 2.0.7 / 207
 设备：ADB 无设备，未安装
 ```
 
+## 1.245 2.0.8 Python 元数据（2026-12-05）
+
+```text
+Python NAME/SITE/ICON/GROUP 直接从入口源码读取
+JS SYNTAX PASS: 62 files
+REGRESSION PASS: 15 checks
+AUDIT PASSED: 2.0.8 / 208
+设备：ADB 无设备，未安装
+```
+

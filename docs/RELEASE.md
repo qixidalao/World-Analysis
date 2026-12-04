@@ -1,3 +1,9 @@
+## 2.0.8 / 208
+
+- Python 元数据直接从入口源码读取 NAME/SITE/ICON/GROUP，不再依赖解释器 import 成功。
+- JS 元数据同步保持。
+- 规则 JSON 同步保持。
+
 ## 2.0.7 / 207
 
 - 元数据唯一真源改为脚本：name/icon/site/group 由代码定义，保存时同步站点配置。

@@ -25,6 +25,7 @@ CHECKS = [
     ("log-redact", [NODE, "scripts/test-log-redact.js"]),
     ("restricted-native", [NODE, "scripts/test-restricted-native.js"]),
     ("clear-hls", [NODE, "scripts/test-clear-hls.js"]),
+    ("hls-stats", [NODE, "scripts/test-hls-stats.js"]),
     ("pack-rollback", [NODE, "scripts/test-pack-rollback.js"]),
 ]
 

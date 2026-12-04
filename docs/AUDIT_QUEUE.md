@@ -62,7 +62,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P11-012 | 性能 | 磁盘空间检查与 parts 清理 | **DONE** |
 | P11-013 | 性能 | 最终文件 fsync/原子落盘 | **DONE** |
 | P11-014 | 性能 | 取消时清理 parts / 按 id 取消 | **DONE** |
-| P11-015 | 性能 | 存储页 IndexedDB 分片统计 | QUEUED |
+| P11-015 | 性能 | 存储页 IndexedDB 分片统计 | **DONE** |
 | P11-016 | 性能 | 清视频同时清 HLS 分片 | **DONE** |
 | P11-017 | 性能 | filesDir 各目录大小统计 | **DONE** |
 | P11-018 | 性能 | 封面缓存策略（可选） | QUEUED |

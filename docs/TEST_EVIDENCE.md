@@ -5391,3 +5391,13 @@ DBG start / DBG cancel
 files/downloads 无 cancelparts.parts / .ts
 ```
 
+## 1.215 IndexedDB HLS 统计（2026-12-04）
+
+```text
+hlsCacheStats() cursor 统计 seg 数量/字节
+node scripts/test-hls-stats.js → HLS STATS PASS
+REGRESSION PASS: 12 checks (6.6s)
+```
+
+fake 2 条记录 100+200 → count=2 bytes=300。
+

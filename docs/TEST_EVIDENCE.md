@@ -5290,3 +5290,13 @@ prefetch 3 → 2
 
 注意：30MB 本地下载在取消前已完成，写入中断路径未触发。
 
+## 1.206 清视频清 HLS 分片（2026-12-04）
+
+```text
+clearHlsSegments(): rou_hls_v1/seg clear
+node scripts/test-clear-hls.js → CLEAR HLS PASS
+REGRESSION PASS: 11 checks (6.4s)
+```
+
+清视频确认框会同时清 localStorage 视频缓存与 IndexedDB 分片。
+

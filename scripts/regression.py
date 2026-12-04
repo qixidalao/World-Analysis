@@ -24,6 +24,7 @@ CHECKS = [
     ("db-schema", [NODE, "scripts/test-db-schema.js"]),
     ("log-redact", [NODE, "scripts/test-log-redact.js"]),
     ("restricted-native", [NODE, "scripts/test-restricted-native.js"]),
+    ("clear-hls", [NODE, "scripts/test-clear-hls.js"]),
     ("pack-rollback", [NODE, "scripts/test-pack-rollback.js"]),
 ]
 

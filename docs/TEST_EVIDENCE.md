@@ -5253,3 +5253,17 @@ health-auth   (200, full status)
 
 结论：未鉴权不暴露 endpoint；并发上限 16 生效。
 
+## 1.203 HLS 全局并发上限（2026-12-04）
+
+```text
+ACTIVE = Semaphore(2)
+prefetch 3 → 2
+
+3 次连续 downloadHls:
+{"ok":true,"started":true}
+{"ok":true,"started":true}
+{"ok":false,"err":"同时下载任务已达上限（2）"}
+```
+
+单下载内存峰值约 192MB；2 并发约 384MB。
+

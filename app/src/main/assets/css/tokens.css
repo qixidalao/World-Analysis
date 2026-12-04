@@ -5,6 +5,13 @@
   --bg:#0B1116; --surface:#141B22; --surface2:#1D2831; --line:#1E2831;
   --txt:#E6EDF3; --txt2:#A9B6BF; --txt3:#8A8F98;
   --accent:#FF5A3C; --ok:#4CAF50; --warn:#FFB300; --err:#FF5252; --info:#7DD3FC;
+  /* 2.0 语义层：主题/组件只消费这些，不直接写颜色 */
+  --bg-deep:var(--bg); --surface-glass:color-mix(in srgb,var(--surface) 76%,transparent);
+  --line-strong:color-mix(in srgb,var(--line) 55%,var(--txt2));
+  --on-accent:#fff; --accent-soft:color-mix(in srgb,var(--accent) 13%,transparent);
+  --shadow-1:0 10px 28px rgba(0,0,0,.18); --shadow-2:0 22px 54px rgba(0,0,0,.30);
+  --grad-page:radial-gradient(900px 500px at 90% -8%,var(--accent-soft),transparent 64%);
+  --font-display:var(--font);
   /* 字号/行高 */
   --h1:800 20px/26px var(--font); --h2:700 17px/23px var(--font);
   --body:400 14px/20px var(--font); --body-b:700 14px/20px var(--font);

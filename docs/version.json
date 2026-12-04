@@ -1,7 +1,7 @@
 {
-  "versionName": "1.10.134",
-  "versionCode": 190,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v1.10.134/SourceVerse-1.10.134-arm64.apk",
-  "notes": "1.10.134：肉视频 PNG(roUd) 封装 HLS 离线下载；HLS 下载识别 /api/hls/；TS 合并。",
+  "versionName": "2.0.0",
+  "versionCode": 200,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v2.0.0/SourceVerse-2.0.0-arm64.apk",
+  "notes": "2.0.0 万象：5 套主题（玄夜/青瓷山海/樱雾/星夜/赛博），明暗双模式，主题画廊。",
   "at": "2026-12-04"
 }

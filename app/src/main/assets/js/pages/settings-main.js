@@ -14,6 +14,7 @@
     var t = K.storageTotals();
     var decName = ({ auto: '自动', hw: '硬解', sw: '软解' })[c.play.decoder] || '自动';
     var themeName = c.theme === 'light' ? '浅色' : (c.theme === 'auto' ? '跟随系统' : '深色');
+    try { if (window.Themes && Themes.current) themeName = Themes.current().name + ' · ' + themeName; } catch (e) { }
 
     root.innerHTML = '';
     root.appendChild(Kit.topbar({ title: '设置' }));

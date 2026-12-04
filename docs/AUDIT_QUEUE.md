@@ -50,7 +50,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P9-002 | 扩展 | manifest 版本范围语义 | QUEUED |
 | P11-001 | 性能 | 启动与页面渲染预算 | **DONE** |
 | P11-002 | 性能 | HLS 内存/IO/并发 | **DONE** |
-| P11-003 | 性能 | HLS 下载取消与退出清理 | QUEUED |
+| P11-003 | 性能 | HLS 下载取消与退出清理 | **DONE** |
 | P11-004 | 性能 | 封面/分片缓存落盘与统计 | QUEUED |
 | P11-005 | 性能 | HLS parts 命名空间/流签名 | QUEUED |
 | P11-006 | 性能 | HLS BYTERANGE 明确拒绝或支持 | QUEUED |
@@ -61,6 +61,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P11-011 | 性能 | 全局下载并发/内存上限 | QUEUED |
 | P11-012 | 性能 | 磁盘空间检查与 parts 清理 | QUEUED |
 | P11-013 | 性能 | 最终文件 fsync/原子落盘 | QUEUED |
+| P11-014 | 性能 | 取消时清理 parts / 按 id 取消 | QUEUED |
 | P12-001 | UI | 360×640dp/横屏/小窗布局 | QUEUED |
 | P12-002 | UI | 导航/返回/无障碍 | QUEUED |
 | P12-003 | UI | 书籍自绘分页 | QUEUED |

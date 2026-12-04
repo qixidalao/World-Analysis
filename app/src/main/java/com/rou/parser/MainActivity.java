@@ -620,6 +620,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         try { unregisterReceiver(pipActionReceiver); } catch (Throwable ignored) { }
         try { if (mcpServer != null) mcpServer.stop(); } catch (Throwable ignore) { }
+        try { HlsDownloader.cancelAll(); } catch (Throwable ignore) { }
         Log.i(TAG, "退出：子资源缓存 hit=" + resHit + " miss=" + resMiss);
         try { if (bridge != null) bridge.detach(); } catch (Throwable ignore) { }
         try { NetClient.get().cancelAll(); } catch (Throwable ignore) { }

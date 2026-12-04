@@ -750,7 +750,7 @@ public class JsBridge {
      */
     @JavascriptInterface
     public String pyEval(String code) {
-        return pyCall("evalJson", code);
+        return pyTimed(() -> pyCall("evalJson", code), "eval");
     }
 
     /** 运行时自检：Python 版本 / ABI / 启动错误。 */
@@ -806,19 +806,19 @@ public class JsBridge {
     /** 执行一次交互输入（终端 py> 模式）：{"more":true} / {"out","err"} / {"exit":true}。 */
     @JavascriptInterface
     public String pyRepl(String code, String cwd) {
-        return py2("replJson", code, cwd);
+        return pyTimed(() -> py2("replJson", code, cwd), "repl");
     }
 
     /** python <file> [args]：真解释器执行脚本，返回 {code,out,err}。 */
     @JavascriptInterface
     public String pyExecFile(String path, String argvJson, String cwd) {
-        return py3("execFileJson", path, argvJson == null ? "[]" : argvJson, cwd);
+        return pyTimed(() -> py3("execFileJson", path, argvJson == null ? "[]" : argvJson, cwd), "execFile");
     }
 
     /** python -c '<code>'。 */
     @JavascriptInterface
     public String pyExecCode(String code, String argvJson, String cwd) {
-        return py3("execCodeJson", code, argvJson == null ? "[]" : argvJson, cwd);
+        return pyTimed(() -> py3("execCodeJson", code, argvJson == null ? "[]" : argvJson, cwd), "execCode");
     }
 
     /** 交互会话变量（终端 ƒ 面板）。 */

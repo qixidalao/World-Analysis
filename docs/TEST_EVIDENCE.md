@@ -5441,3 +5441,12 @@ verify-release: 3 assets, local 3 entries, RELEASE PASS
 清视频不清封面；清 App 数据时一起清
 ```
 
+## 1.220 发布后回归 1.10.132（2026-12-04）
+
+```text
+REGRESSION PASS: 12 checks (6.6s)
+verify-release: 3 assets, local 3 entries, RELEASE PASS
+Pages 1.10.131（Page build failed）
+GitHub v1.10.132 / 3 assets / asset 200
+```
+

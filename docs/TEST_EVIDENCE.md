@@ -5401,3 +5401,16 @@ REGRESSION PASS: 12 checks (6.6s)
 
 fake 2 条记录 100+200 → count=2 bytes=300。
 
+## 1.216 1.10.132 发布（2026-12-04）
+
+```text
+arm64  27,661,839 B  B434AA...
+x86    27,874,749 B  20A493...
+lean    1,018,488 B  4E5F4B...
+
+GitHub Release id 468546250, tag v1.10.132, 3 assets
+verify-release: RELEASE PASS, local 3 entries
+adb install x86 → Success，首页 v1.10.132
+cloud 1.10.85 / Pages 构建中
+```
+

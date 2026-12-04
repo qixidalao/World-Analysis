@@ -79,6 +79,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P14-001 | 发布 | 文档/版本/链接一致性 | **DONE** |
 | P14-002 | 发布 | Release 资产/哈希/更新通道 | **DONE** |
 | P14-003 | 发布 | 发布自动化与校验串联 | QUEUED |
+| P14-004 | 发布 | 发布 1.10.132 / 188 | **DONE** |
 | P15-001 | 回归 | 全量回归 | **DONE** |
 | P15-002 | 评估 | 项目健康度与下一周期 | **DONE** |
 

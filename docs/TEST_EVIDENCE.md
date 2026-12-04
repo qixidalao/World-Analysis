@@ -5476,3 +5476,13 @@ REGRESSION PASS: 14 checks (7.2s)
 P11-008/P11-009 只评估，未改代码
 ```
 
+## 1.224 Python 15s 看门狗（2026-12-04）
+
+```text
+Native.pyRun('while True: pass','','')
+DBG PYRUN 15002ms
+{"ok":false,"err":"Python run 超过 15 秒，已放弃等待"}
+```
+
+边界：不是强隔离，解释器线程可能仍在跑；pyEval/pyRepl 未加。
+

@@ -762,7 +762,7 @@ public class JsBridge {
     /** 跑 Python 解析脚本：engine.dispatch(script, url, html) → JSON（html 可由 Java 抓好后传入）。 */
     @JavascriptInterface
     public String pyDispatch(String script, String url, String html) {
-        return py3("dispatchJson", script, url, html == null ? "" : html);
+        return pyTimed(() -> py3("dispatchJson", script, url, html == null ? "" : html), "dispatch");
     }
 
     /** 写入用户脚本 <filesDir>/py/<id>.py（App 内保存 py 脚本时调用）。 */
@@ -786,7 +786,7 @@ public class JsBridge {
     /** 直接跑一段 py 源码（编辑器「测试运行」，不落盘）。 */
     @JavascriptInterface
     public String pyRun(String src, String url, String html) {
-        return py3("runSourceJson", src == null ? "" : src, url == null ? "" : url, html == null ? "" : html);
+        return pyTimed(() -> py3("runSourceJson", src == null ? "" : src, url == null ? "" : url, html == null ? "" : html), "run");
     }
 
     /** 重置 Python REPL 命名空间。 */
@@ -848,6 +848,22 @@ public class JsBridge {
             return "{\"ok\":false,\"err\":\"python-not-linked\"}";
         } catch (Throwable e) {
             return jsonErr(e);
+        }
+    }
+
+    private static final java.util.concurrent.ExecutorService PY_TIMEOUT_POOL =
+            java.util.concurrent.Executors.newCachedThreadPool();
+
+    /** 给 Python 解析/运行加 15s 看门狗；超时只放弃等待，解释器线程可能仍在跑。 */
+    private String pyTimed(java.util.concurrent.Callable<String> c, String label) {
+        java.util.concurrent.Future<String> f = PY_TIMEOUT_POOL.submit(c);
+        try {
+            return f.get(15, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (java.util.concurrent.TimeoutException te) {
+            f.cancel(true);
+            return "{\"ok\":false,\"err\":\"Python " + label + " 超过 15 秒，已放弃等待\"}";
+        } catch (Throwable e) {
+            return "{\"ok\":false,\"err\":\"Python " + label + " 失败: " + String.valueOf(e.getMessage()).replace("\\", "\\\\").replace("\"", "\\\"") + "\"}";
         }
     }
 

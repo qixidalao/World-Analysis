@@ -21,7 +21,7 @@ x86 安装冒烟通过
 
 ## 下一任务
 
-**Pages 1.10.132 复核** — IN PROGRESS
+**Pages 1.10.132 复核** — EXTERNAL BLOCK（GitHub Pages build 卡 building）
 
 预期：
 

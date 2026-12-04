@@ -5414,3 +5414,13 @@ adb install x86 → Success，首页 v1.10.132
 cloud 1.10.85 / Pages 构建中
 ```
 
+## 1.217 Pages 构建阻塞（2026-12-04）
+
+```text
+github pages build commit 815241b status=building（持续）
+https://qixidalao.github.io/World-Analysis/version.json 仍 1.10.131/187
+GitHub Release v1.10.132 三资产 HTTP 200
+```
+
+结论：Pages 部署为外部阻塞；GitHub Release 通道正常。
+

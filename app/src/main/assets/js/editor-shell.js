@@ -755,6 +755,7 @@ function toggleComment() {
       intelbar.innerHTML = '<div class="ed-intel-doc"><b>' + esc(word) + '</b><span>' + esc(doc) + '</span>' +
         '<em>' + esc(file || '') + (sym && sym.line ? ':' + sym.line : '') + '</em></div>' +
         '<div class="ed-intel-actions">' +
+        '<button type="button" data-intel-all>全选</button>' +
         '<button type="button" data-intel-cut>剪切</button>' +
         '<button type="button" data-intel-copy>复制</button>' +
         '<button type="button" data-intel-paste>粘贴</button>' +
@@ -763,6 +764,8 @@ function toggleComment() {
         '<button type="button" data-intel-indent>缩进</button>' +
         '<button type="button" data-intel-def>转到定义</button>' +
         '<button type="button" data-intel-close>关闭</button></div>';
+      var all = $('[data-intel-all]', intelbar);
+      if (all) all.onclick = function () { hideIntel(); try { ta.focus(); ta.setSelectionRange(0, ta.value.length); } catch (e) { } };
       var d = $('[data-intel-def]', intelbar);
       if (d) d.onclick = function () { jumpIntel(word); };
       var c = $('[data-intel-close]', intelbar);

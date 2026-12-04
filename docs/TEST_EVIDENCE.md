@@ -5466,3 +5466,13 @@ semver 14 用例 PASS；REGRESSION 13 checks (6.9s)
 P2-003 拆分顺序与风险已记录（不拆代码）
 ```
 
+## 1.223 encoding 透传 / 性能预算 / 脚本与 mine 分析（2026-12-04）
+
+```text
+显式 encoding utf-8 → 中文编码测试正确
+默认（HTTP gbk 标错）→ 涓枃... 乱码
+PERF BUDGET PASS：58 scripts / 1,085,434 JS / 153,931 CSS
+REGRESSION PASS: 14 checks (7.2s)
+P11-008/P11-009 只评估，未改代码
+```
+

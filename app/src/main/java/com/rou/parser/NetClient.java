@@ -302,6 +302,15 @@ public final class NetClient {
     }
 
     private JSONObject doRequest(String id, String method, String url, String headersJson, long t0, String proxy) throws Exception {
+        String forcedEnc = null;
+        try {
+            if (headersJson != null && headersJson.contains("X-Rou-Encoding")) {
+                JSONObject h = new JSONObject(headersJson);
+                forcedEnc = h.optString("X-Rou-Encoding", null);
+                h.remove("X-Rou-Encoding");
+                headersJson = h.toString();
+            }
+        } catch (Throwable ignored) { }
         Request.Builder rb = new Request.Builder();
         try {
             rb.url(url);
@@ -339,7 +348,7 @@ public final class NetClient {
                 if (isBinary(finalUrl, ct, bytes)) {
                     out.put("b64", Base64.encodeToString(bytes, Base64.NO_WRAP));
                 } else {
-                    out.put("txt", decodeText(bytes, mt));
+                    out.put("txt", decodeText(bytes, mt, forcedEnc));
                 }
                 return out;
             } finally {
@@ -470,7 +479,14 @@ public final class NetClient {
 
     /** 按 Content-Type charset 解码；通用/缺失 charset 时嗅探 meta，最后 UTF-8→GBK 兜底。 */
     private static String decodeText(byte[] b, MediaType mt) {
+        return decodeText(b, mt, null);
+    }
+
+    private static String decodeText(byte[] b, MediaType mt, String forcedEnc) {
         if (b == null || b.length == 0) return "";
+        if (forcedEnc != null && !forcedEnc.trim().isEmpty()) {
+            try { return new String(b, Charset.forName(forcedEnc.trim())); } catch (Throwable ignored) { }
+        }
         Charset declared = null;
         if (mt != null) {
             try {

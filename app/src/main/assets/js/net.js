@@ -116,6 +116,9 @@ const Net = {
      失败一律 reject Error（带 .code，见 Net.CODES），消息文本保持向后兼容。 */
   request(method, url, opt = {}) {
     const headers = Object.assign({}, opt.headers || {});
+    const _site = opt.site ? DB.site(opt.site) : null;
+    const _enc = opt.encoding || (_site && _site.encoding);
+    if (_enc) headers['X-Rou-Encoding'] = String(_enc);
     const n = this.native();
     const t0 = Date.now();
     const timeoutMs = this._timeoutMs(opt);
@@ -136,8 +139,7 @@ const Net = {
           reject(self.err('timeout', '请求超时 ' + target, { url: target, ms: Date.now() - t0 }));
         }, timeoutMs);
         try {
-          var _s = opt.site ? DB.site(opt.site) : null;
-          var _p = (_s && _s.net && _s.net.mode === 'proxy') ? String(_s.net.proxy || '') : '';
+          var _p = (_site && _site.net && _site.net.mode === 'proxy') ? String(_site.net.proxy || '') : '';
           const hj = JSON.stringify(headers);
           if (_p && n.reqProxy) n.reqProxy(id, method, target, hj, _p);
           else n.req(id, method, target, hj);

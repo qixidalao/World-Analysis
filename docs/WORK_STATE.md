@@ -8,16 +8,16 @@
 
 ## 刚完成
 
-**P6-006/P9-002/P2-003** — DONE
+**P4-004 / P11-008 / P11-009 / P11-010** — DONE
 
 ```text
-HotFix detach 随 Activity
-semver 14 用例 PASS
-拆分评估已记录
+显式 encoding 覆盖错误 charset
+预算 14 项回归 7.2s
+脚本/mine 只分析
 ```
 
-任务卡：[P6-006-hotfix-detach.md](audit/P6-006-hotfix-detach.md) / [P9-002-semver-range.md](audit/P9-002-semver-range.md) / [P2-003-split-evaluation.md](audit/P2-003-split-evaluation.md)
-评分：93/98/92
+任务卡：[P4-004-encoding-passthrough.md](audit/P4-004-encoding-passthrough.md) / [P11-010-perf-budget.md](audit/P11-010-perf-budget.md)
+评分：98/95
 
 ## 下一任务
 

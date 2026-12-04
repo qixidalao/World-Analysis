@@ -1,7 +1,7 @@
 {
-  "versionName": "2.0.1",
-  "versionCode": 201,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v2.0.1/SourceVerse-2.0.1-arm64.apk",
-  "notes": "2.0.1：自定义 CSS 选择器手册、稳定主页 ID、主题切换主页重渲染。",
+  "versionName": "2.0.2",
+  "versionCode": 202,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v2.0.2/SourceVerse-2.0.2-arm64.apk",
+  "notes": "2.0.2：修复主题切换后系统返回键回退上一次主题页；主题卡原地切换。",
   "at": "2026-12-04"
 }

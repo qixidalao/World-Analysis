@@ -5586,3 +5586,13 @@ SourceVerse 2.0.1 / 201
 
 截图：css201.png / manual.png / manual-search2.png / manual-copy.png / manual-insert2.png
 
+## 1.234 2.0.2 主题返回栈修复（2026-12-04）
+
+```text
+主题卡不再 App.go 压栈；原地切换
+E20 记录
+REGRESSION PASS: 15 checks
+AUDIT PASSED: 源界 / 2.0.2 / 202
+设备：ADB 掉线，未安装 2.0.2
+```
+

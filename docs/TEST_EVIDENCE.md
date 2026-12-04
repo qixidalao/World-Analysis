@@ -5458,3 +5458,11 @@ BYTERANGE: 回调
 {"ok":false,"error":"暂不支持 EXT-X-BYTERANGE（分片内字节范围）"}
 ```
 
+## 1.222 HotFix detach / semver / 拆分评估（2026-12-04）
+
+```text
+HotFix.detach + onDestroy 调用：退出无 hotfix 异常
+semver 14 用例 PASS；REGRESSION 13 checks (6.9s)
+P2-003 拆分顺序与风险已记录（不拆代码）
+```
+

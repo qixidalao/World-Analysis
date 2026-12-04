@@ -8,16 +8,16 @@
 
 ## 刚完成
 
-**P11-005/P11-006 HLS parts 命名空间 / BYTERANGE** — DONE
+**P6-006/P9-002/P2-003** — DONE
 
 ```text
-parts 加入 URL hash
-BYTERANGE 明确报错
-回归 12 项通过
+HotFix detach 随 Activity
+semver 14 用例 PASS
+拆分评估已记录
 ```
 
-任务卡：[P11-005-parts-namespace.md](audit/P11-005-parts-namespace.md) / [P11-006-byterange.md](audit/P11-006-byterange.md)
-评分：90/98
+任务卡：[P6-006-hotfix-detach.md](audit/P6-006-hotfix-detach.md) / [P9-002-semver-range.md](audit/P9-002-semver-range.md) / [P2-003-split-evaluation.md](audit/P2-003-split-evaluation.md)
+评分：93/98/92
 
 ## 下一任务
 

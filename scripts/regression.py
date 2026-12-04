@@ -26,6 +26,7 @@ CHECKS = [
     ("restricted-native", [NODE, "scripts/test-restricted-native.js"]),
     ("clear-hls", [NODE, "scripts/test-clear-hls.js"]),
     ("hls-stats", [NODE, "scripts/test-hls-stats.js"]),
+    ("semver-range", [NODE, "scripts/test-semver-range.js"]),
     ("pack-rollback", [NODE, "scripts/test-pack-rollback.js"]),
 ]
 

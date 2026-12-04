@@ -1,7 +1,7 @@
 {
-  "versionName": "1.10.131",
-  "versionCode": 187,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v1.10.131/SourceVerse-1.10.131-arm64.apk",
-  "notes": "1.10.131：MCP data_files 路径边界修复。",
+  "versionName": "1.10.132",
+  "versionCode": 188,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v1.10.132/SourceVerse-1.10.132-arm64.apk",
+  "notes": "1.10.132：阅读分页/字幕/MediaSession、HLS 并发与清理、扩展包 Native 白名单、MCP 并发上限。",
   "at": "2026-12-04"
 }

@@ -5521,3 +5521,13 @@ PiP: mode=pinned
 
 截图：phone-rouhome.png / phone-detail.png / phone-play.png / phone-pip.png
 
+## 1.228 肉视频 PNG HLS 下载 / 1.10.134（2026-12-04）
+
+```text
+Native UI 下载：48 片 · 58,107 KB
+路径：Download/SourceVerse/性化危機好好操 · 第1集.ts
+native 直测：92 片 · 119,395,416 B · TS 47 40 11 10
+1.10.134 / 190，GitHub Release 468617430
+verify-release: 3 assets, local 3 entries, RELEASE PASS
+```
+

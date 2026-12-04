@@ -894,15 +894,19 @@ const UI = {
     });
   },
 
-  /* 扩展包运行期间隐藏终端/文件/pip 等敏感桥；这是纵深防御，不是强沙箱。 */
+  /* 扩展包运行期间只暴露只读/无害桥；这是纵深防御，不是强沙箱。
+     白名单之外的 term/py/pip/download/mcp/install 全部不可见。 */
   withRestrictedNative(fn) {
     const raw = window.Native;
     if (!raw || typeof raw !== 'object') return fn();
-    const deny = /^(term|pip|pyPut|pyPutFiles|pyDispatch|updateApk|saveImageData)/;
+    const allow = {
+      appInfo: 1, haptic: 1, clipRead: 1, clipWrite: 1,
+      openUrl: 1, shareUri: 1, storageState: 1, ready: 1
+    };
     const proxy = {};
     try {
       Object.keys(raw).forEach(function (k) {
-        if (deny.test(k)) return;
+        if (!allow[k]) return;
         try { proxy[k] = (typeof raw[k] === 'function') ? raw[k].bind(raw) : raw[k]; } catch (e) { }
       });
       Object.defineProperty(window, 'Native', { value: proxy, configurable: true, writable: true });

@@ -8,27 +8,28 @@
 
 ## 刚完成
 
-**P15-002 项目健康度与下一周期** — DONE
+**P10-004 扩展包 restricted Native 收紧** — DONE
 
 ```text
-健康度 7.2/10
-P0–P15 主任务闭环
-高风险：安全边界 6 / 性能 6
+白名单 8 项；term/py/pip/HLS/MCP/install 全部隐藏
+10 项 Node 用例 PASS
+回归 10 项 6.1s
 ```
 
-任务卡：[P15-002-health-next.md](audit/P15-002-health-next.md)  
-评分：94/100 = 9.4/10
+任务卡：[P10-004-restricted-native.md](audit/P10-004-restricted-native.md)  
+评分：98/100 = 9.8/10
 
 ## 下一任务
 
-**P10-004 扩展包 restricted Native 黑名单收紧** — QUEUED
+**P10-005 站点脚本 Native 能力边界** — QUEUED
 
 预期：
 
 ```text
-把前缀黑名单改成白名单/完整黑名单
-pyEval/pyRun/downloadHls 等不能被扩展包调用
-补测试
+站点脚本目前可直接调全部 Native
+哪些能力必须保留（req?）
+能否用受限代理执行 parse
+不先改，先出边界
 ```
 
 ## 外部阻塞（不计入任务失败）

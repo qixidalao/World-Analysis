@@ -44,7 +44,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P10-001 | 安全 | intent/JS 注入边界 | **DONE** |
 | P10-002 | 安全 | MCP 鉴权与路径边界 | **DONE** |
 | P10-003 | 安全 | Downloads/隐私/敏感数据 | **DONE** |
-| P10-004 | 安全 | 扩展包 restricted Native 黑名单收紧 | QUEUED |
+| P10-004 | 安全 | 扩展包 restricted Native 黑名单收紧 | **DONE** |
 | P10-005 | 安全 | 站点脚本 Native 能力边界 | QUEUED |
 | P10-006 | 安全 | MCP 限流与 health 信息收敛 | QUEUED |
 | P9-002 | 扩展 | manifest 版本范围语义 | QUEUED |

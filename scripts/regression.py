@@ -23,6 +23,7 @@ CHECKS = [
     ("engine-bundle", [NODE, "scripts/test-engine-bundle.js"]),
     ("db-schema", [NODE, "scripts/test-db-schema.js"]),
     ("log-redact", [NODE, "scripts/test-log-redact.js"]),
+    ("restricted-native", [NODE, "scripts/test-restricted-native.js"]),
     ("pack-rollback", [NODE, "scripts/test-pack-rollback.js"]),
 ]
 

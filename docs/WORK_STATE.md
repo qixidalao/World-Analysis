@@ -8,28 +8,28 @@
 
 ## 刚完成
 
-**P11-003 HLS 下载取消与退出清理** — DONE
+**P11-004 封面/分片缓存落盘与统计** — DONE
 
 ```text
-Job 注册表 + cancelAll + hlsCancelAll
-onDestroy 取消全部 HLS
-实测取消后无 .ts 发布；parts 保留
+HLS 分片在 IndexedDB rou_hls_v1/seg
+存储页只统计 localStorage
+“清视频”不清 IndexedDB 分片
 ```
 
-任务卡：[P11-003-hls-cancel.md](audit/P11-003-hls-cancel.md)  
-评分：97/100 = 9.7/10
+任务卡：[P11-004-cache-stats.md](audit/P11-004-cache-stats.md)  
+评分：94/100 = 9.4/10
 
 ## 下一任务
 
-**P11-004 封面/分片缓存落盘与统计** — QUEUED
+**P12-001 360×640dp/横屏/小窗布局** — QUEUED
 
 预期：
 
 ```text
-封面/分片缓存是否落盘
-存储统计口径
-清理策略
-不先改代码
+360×640dp 首页/设置/播放器
+横屏播放器
+小窗尺寸/比例
+不修改代码
 ```
 
 ## 外部阻塞（不计入任务失败）

@@ -5175,3 +5175,22 @@ scripts/regression.py  → REGRESSION PASS: 9 checks (6.3s)
 
 本地链接全部存在，UTF-8 无替换字符；旧版本字符串仅存在于历史记录。
 
+## 1.197 1.10.131 Release 复核（2026-12-04）
+
+```text
+release v1.10.131: 3 assets, local 3 entries
+RELEASE PASS
+
+pages  : 1.10.131 / 187
+cloud  : 1.10.85 / 141  url=-
+github : v1.10.131 / 3 assets
+asset  : HTTP 200
+RESULT : PASS
+
+9ED8D230... arm64
+D69A9B8C... lean
+9FA63B3B... x86_64
+```
+
+注意：1.10.131 发布包不包含后续 P10-P14 修复。
+

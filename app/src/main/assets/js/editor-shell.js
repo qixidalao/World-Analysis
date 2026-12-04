@@ -749,17 +749,93 @@ function toggleComment() {
           return false;
         });
       }
-      if (!doc) { hideIntel(); return; }
+      if (!doc) doc = '（没有注释说明）';
       intelState = { items: [], idx: 0, start: 0, end: 0, doc: { name: word, text: doc, file: file, line: sym ? sym.line : 0 } };
       intelbar.hidden = false;
       intelbar.innerHTML = '<div class="ed-intel-doc"><b>' + esc(word) + '</b><span>' + esc(doc) + '</span>' +
         '<em>' + esc(file || '') + (sym && sym.line ? ':' + sym.line : '') + '</em></div>' +
-        '<div class="ed-intel-actions"><button type="button" data-intel-def>转到定义</button>' +
+        '<div class="ed-intel-actions">' +
+        '<button type="button" data-intel-cut>剪切</button>' +
+        '<button type="button" data-intel-copy>复制</button>' +
+        '<button type="button" data-intel-paste>粘贴</button>' +
+        '<button type="button" data-intel-find>查找</button>' +
+        '<button type="button" data-intel-comment>注释</button>' +
+        '<button type="button" data-intel-indent>缩进</button>' +
+        '<button type="button" data-intel-def>转到定义</button>' +
         '<button type="button" data-intel-close>关闭</button></div>';
       var d = $('[data-intel-def]', intelbar);
       if (d) d.onclick = function () { jumpIntel(word); };
       var c = $('[data-intel-close]', intelbar);
       if (c) c.onclick = function () { hideIntel(); try { ta.focus() } catch (e) { } };
+      var cut = $('[data-intel-cut]', intelbar);
+      if (cut) cut.onclick = function () { copySelection(true); };
+      var cp = $('[data-intel-copy]', intelbar);
+      if (cp) cp.onclick = function () { copySelection(false); };
+      var pa = $('[data-intel-paste]', intelbar);
+      if (pa) pa.onclick = function () { pasteAtCaret(); };
+      var fi = $('[data-intel-find]', intelbar);
+      if (fi) fi.onclick = function () { hideIntel(); openFind(); };
+      var cm = $('[data-intel-comment]', intelbar);
+      if (cm) cm.onclick = function () { hideIntel(); toggleComment(); };
+      var ind = $('[data-intel-indent]', intelbar);
+      if (ind) ind.onclick = function () { hideIntel(); indentBlock(false); };
+    }
+
+    function replaceIntelRange(text) {
+      if (!ta) return;
+      var a = ta.selectionStart, b = ta.selectionEnd;
+      if (ed && ed.replaceRange) ed.replaceRange(a, b, text, a, a + text.length);
+      else {
+        ta.setRangeText(text, a, b, 'end');
+        try { ta.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { }
+      }
+      try { ta.focus(); ta.setSelectionRange(a + text.length, a + text.length); } catch (e) { }
+      caret();
+    }
+
+    function copySelection(cut) {
+      if (!ta) return;
+      var a = ta.selectionStart, b = ta.selectionEnd;
+      if (a === b) { UI.toast('先选中文字'); return; }
+      var txt = ta.value.slice(a, b);
+      var doCut = function () {
+        if (!cut) return;
+        if (ed && ed.replaceRange) ed.replaceRange(a, b, '', a, a);
+        else { ta.setRangeText('', a, b, 'end'); try { ta.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { } }
+        try { ta.focus(); ta.setSelectionRange(a, a); } catch (e) { }
+        hideIntel(); caret();
+      };
+      var fallback = function () { UI.copyText(txt, cut ? '已剪切' : '已复制'); doCut(); };
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function () { UI.toast(cut ? '已剪切' : '已复制'); doCut(); }, fallback);
+        } else fallback();
+      } catch (e) { fallback(); }
+    }
+
+    function pasteAtCaret() {
+      if (!ta) return;
+      function insert(t) {
+        if (!t) { UI.toast('剪贴板为空'); return; }
+        replaceIntelRange(String(t)); hideIntel();
+      }
+      function fromWeb() {
+        try {
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            navigator.clipboard.readText().then(insert, function () { UI.toast('无法读取剪贴板'); });
+            return;
+          }
+        } catch (e) { }
+        UI.toast('当前 WebView 不允许读取剪贴板');
+      }
+      try {
+        if (window.Native && Native.clipRead) {
+          Promise.resolve(Native.clipRead()).then(function (raw) {
+            var r = {}; try { r = JSON.parse(raw || '{}') } catch (e) { }
+            if (r && r.ok && r.text) insert(r.text); else fromWeb();
+          }, fromWeb);
+        } else fromWeb();
+      } catch (e) { fromWeb(); }
     }
 
     function showCompletion(force) {

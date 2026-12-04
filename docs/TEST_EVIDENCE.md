@@ -5690,3 +5690,13 @@ AUDIT PASSED: 2.0.7 / 207
 设备：ADB 无设备，未安装
 ```
 
+## 1.244 2.0.7 发布（2026-12-05）
+
+```text
+GitHub Release 469428813
+Pages 2.0.7 / 207
+REGRESSION PASS: 15 checks
+AUDIT PASSED: 2.0.7 / 207
+设备：ADB 无设备，未安装
+```
+

@@ -8,27 +8,27 @@
 
 ## 刚完成
 
-**P11-012 磁盘空间检查与 parts 清理** — DONE
+**P11-013 最终文件 fsync/原子落盘** — DONE
 
 ```text
-下载前检查 32MB 空闲
-parts >7 天或 >512MB 清理
-实测 old.parts 被删，新下载正常
+写入 .part → fsync → rename
+30MB 完成文件正常，无 .part 残留
+中断路径未强制触发
 ```
 
-任务卡：[P11-012-disk-parts.md](audit/P11-012-disk-parts.md)  
-评分：96/100 = 9.6/10
+任务卡：[P11-013-atomic-final.md](audit/P11-013-atomic-final.md)  
+评分：94/100 = 9.4/10
 
 ## 下一任务
 
-**P11-013 最终文件 fsync/原子落盘** — QUEUED
+**P11-016 清视频同时清 HLS 分片** — QUEUED
 
 预期：
 
 ```text
-最终 .ts rename 原子化
-fsync 落盘
-断电/失败留下什么
+“清视频”目前只清 localStorage
+IndexedDB rou_hls_v1.seg 仍在
+清理按钮+确认+统计
 ```
 
 ## 外部阻塞（不计入任务失败）

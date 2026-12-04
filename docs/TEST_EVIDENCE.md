@@ -5141,3 +5141,13 @@ wm size 720x1280 / wm density 320
 ✅ 首页返回先提示再退出
 ```
 
+## 1.194 本地回归 8 项（2026-12-04）
+
+```text
+python scripts/regression.py
+PASS structure / encoding / js-syntax / modules
+PASS engine-bundle / db-schema / log-redact / pack-rollback
+REGRESSION PASS: 8 checks (5.5s)
+exit=0
+```
+

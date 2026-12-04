@@ -5509,3 +5509,15 @@ Python 3.14.8 · arm64-v8a 已内置
 
 未覆盖：PiP/HLS/后台出声/横屏。
 
+## 1.227 真机肉视频 HLS/PiP（2026-12-04）
+
+```text
+Rou script imported: 341 行 / example.com / 已启用
+proxy test: HTTP 200 · 575ms
+detail: 性化危機好好操 · 第1集
+player: 0:00 / 5:55
+PiP: mode=pinned
+```
+
+截图：phone-rouhome.png / phone-detail.png / phone-play.png / phone-pip.png
+

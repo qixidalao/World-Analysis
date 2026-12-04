@@ -8,20 +8,20 @@
 
 ## 刚完成
 
-**P14-004 发布 1.10.132 / 188** — DONE
+**P14-003 发布自动化与校验串联** — DONE
 
 ```text
-三包 1.10.132/188 已发布
-GitHub Release id 468546250
-x86 安装冒烟通过
+release.ps1 打包/哈希/校验
+测试交付 3 条无 BOM
+verify-release PASS
 ```
 
-任务卡：[P14-004-release-1.10.132.md](audit/P14-004-release-1.10.132.md)
-评分：92/100 = 9.2/10
+任务卡：[P14-003-release-automation.md](audit/P14-003-release-automation.md)
+评分：95/100 = 9.5/10
 
 ## 下一任务
 
-**Pages 1.10.132 复核** — EXTERNAL BLOCK（GitHub Pages build 卡 building）
+**P11-018 封面缓存策略（可选）** — QUEUED
 
 预期：
 

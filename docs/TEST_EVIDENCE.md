@@ -5300,3 +5300,14 @@ REGRESSION PASS: 11 checks (6.4s)
 
 清视频确认框会同时清 localStorage 视频缓存与 IndexedDB 分片。
 
+## 1.207 App 私有文件大小统计（2026-12-04）
+
+设置-存储（debug）：
+
+```text
+下载 40.0 MB · 截图 0 B · Python 0 B · 主页/背景 856 B
+私有文件合计 40.0 MB，可用 93.6 GB
+```
+
+Native.storageStats + StorageStats.collect 实测可用。
+

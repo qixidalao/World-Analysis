@@ -19,6 +19,40 @@
 
   /* HLS 分片在 IndexedDB（player.js 的 rou_hls_v1/seg），不在 localStorage。
      打开失败/没有 store 时按 0 处理，不阻塞 localStorage 清理。 */
+  function hlsCacheStats() {
+    return new Promise(function (resolve) {
+      var done = false;
+      function finish(n) { if (!done) { done = true; resolve(n); } }
+      try {
+        var rq = indexedDB.open('rou_hls_v1', 1);
+        rq.onupgradeneeded = function () {
+          var db = rq.result;
+          if (!db.objectStoreNames.contains('seg')) db.createObjectStore('seg', { keyPath: 'k' });
+        };
+        rq.onerror = function () { finish({ count: 0, bytes: 0 }) };
+        rq.onsuccess = function () {
+          var db = rq.result;
+          try {
+            var tx = db.transaction('seg', 'readonly');
+            var st = tx.objectStore('seg');
+            var count = 0, bytes = 0;
+            st.openCursor().onsuccess = function (e) {
+              var cur = e.target.result;
+              if (cur) {
+                count++;
+                bytes += (cur.value && cur.value.size) || 0;
+                cur.continue();
+              }
+            };
+            tx.oncomplete = function () { finish({ count: count, bytes: bytes }) };
+            tx.onerror = function () { finish({ count: 0, bytes: 0 }) };
+          } catch (e) { finish({ count: 0, bytes: 0 }) }
+        };
+      } catch (e) { finish({ count: 0, bytes: 0 }) }
+      setTimeout(function () { finish({ count: 0, bytes: 0 }) }, 3000);
+    });
+  }
+
   function clearHlsSegments() {
     return new Promise(function (resolve) {
       var done = false;
@@ -112,6 +146,13 @@
         } else filesNote.textContent = '私有目录统计失败';
       } else filesNote.textContent = '当前环境没有 Native.storageStats';
     } catch (e) { filesNote.textContent = '私有目录统计失败：' + (e.message || e); }
+
+    var hlsNote = Kit.el('div', 'st-note', { text: 'HLS 分片统计中…' });
+    body.appendChild(hlsNote);
+    hlsCacheStats().then(function (h) {
+      hlsNote.textContent = 'HLS 分片：' + K.fmtSize(h.bytes || 0) + ' · ' + (h.count || 0) +
+        ' 个（IndexedDB rou_hls_v1/seg；“清视频”会一并清除）';
+    }).catch(function () { hlsNote.textContent = 'HLS 分片统计失败'; });
 
     body.appendChild(Kit.el('div', 'st-grp', { text: '清理' }));
     var clearWrap = Kit.el('div', 'st-btnwrap');

@@ -103,6 +103,64 @@
       return apks.filter(function (a) { return a.name.indexOf(want) >= 0 && !/lean/i.test(a.name); })[0] || null;
     }
 
+    function fmtBytes(n) {
+      n = +n || 0;
+      if (n >= 1073741824) return (n / 1073741824).toFixed(2) + ' GB';
+      if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB';
+      if (n >= 1024) return (n / 1024).toFixed(0) + ' KB';
+      return n + ' B';
+    }
+    function runUpdate(url) {
+      if (!url || !window.Native || !Native.updateApk) { UI.toast('当前安装包不支持应用内安装'); return; }
+      UI.sheet('<div class="sheet-hd">应用内更新</div>' +
+        '<div class="st-note">内置下载器 · 不经过系统下载器<br><span data-upd-msg>正在连接…</span></div>' +
+        '<div style="margin:12px 0;height:8px;border-radius:999px;background:var(--surface2);overflow:hidden">' +
+        '<div data-upd-bar style="height:100%;width:0;background:var(--accent);transition:width .25s"></div></div>' +
+        '<div class="st-note" data-upd-sub>0 B · 等待服务器响应</div>' +
+        '<div class="btn-row"><button class="btn ghost" data-upd-close>关闭</button></div>', {
+        onOpen: function (pb) {
+          var msg = pb.querySelector('[data-upd-msg]');
+          var bar = pb.querySelector('[data-upd-bar]');
+          var sub = pb.querySelector('[data-upd-sub]');
+          var close = pb.querySelector('[data-upd-close]');
+          if (close) close.onclick = function () { UI.closeSheet(); };
+          var raw = '';
+          try { raw = Native.updateApk(url) || ''; } catch (e) {
+            if (msg) msg.textContent = '启动下载失败：' + (e.message || e);
+            return;
+          }
+          var first = {};
+          try { first = JSON.parse(raw) } catch (e) { }
+          if (first && first.ok === false) {
+            if (msg) msg.textContent = '下载失败：' + (first.err || first.error || '未知错误');
+            return;
+          }
+          if (typeof Native.updateApkStatus !== 'function') {
+            if (msg) msg.textContent = '已开始下载（当前安装包不提供进度）';
+            return;
+          }
+          var timer = setInterval(function () {
+            var st;
+            try { st = JSON.parse(Native.updateApkStatus() || '{}') } catch (e) { return }
+            var total = +st.total || 0, got = +st.bytes || 0;
+            var pct = total > 0 ? Math.min(100, Math.round(got * 100 / total)) : 0;
+            if (bar) bar.style.width = pct + '%';
+            if (sub) sub.textContent = fmtBytes(got) + (total ? ' / ' + fmtBytes(total) + ' · ' + pct + '%' : '');
+            if (st.state === 'done') {
+              clearInterval(timer);
+              if (msg) msg.textContent = '下载完成，正在打开系统安装器';
+              if (sub) sub.textContent = '内置下载器已保存 APK';
+            } else if (st.state === 'failed') {
+              clearInterval(timer);
+              if (msg) msg.textContent = '下载失败：' + (st.err || '未知错误');
+            } else if (msg) {
+              msg.textContent = '内置下载器正在下载…';
+            }
+          }, 600);
+        }
+      });
+    }
+
     var upd = row({ title: '检查更新', desc: '从发布通道读取版本与下载地址', right: '检查', arrow: true, act: 'upd' });
     body.insertBefore(upd, foot);
     if (upd) upd.onclick = function () {
@@ -122,11 +180,7 @@
           '<button class="btn ghost" data-copy-gh>复制下载地址</button></div>', {});
         var sheet = document.querySelector('.sheet') || document;
         var ins2 = $('[data-upd-install]', sheet);
-        if (ins2) ins2.onclick = function () {
-          if (!dl || !window.Native || !Native.updateApk) { UI.toast('当前安装包不支持应用内安装'); return; }
-          UI.toast('开始下载更新包…');
-          try { Native.updateApk(dl); } catch (e2) { UI.toast('下载失败：' + (e2.message || e2)); }
-        };
+        if (ins2) ins2.onclick = function () { runUpdate(dl); };
         var cp2 = $('[data-copy-gh]', sheet);
         if (cp2) cp2.onclick = function () {
           copyText(dl || 'https://github.com/qixidalao/World-Analysis/releases/latest', '已复制下载地址');
@@ -150,11 +204,7 @@
         var cp = $('[data-copy-upd]', sheet);
         if (cp) cp.onclick = function () { UI.toast(o.url ? '下载地址：' + o.url : label + '未配置下载地址'); };
         var ins = $('[data-upd-install]', sheet);
-        if (ins) ins.onclick = function () {
-          if (!o.url || !window.Native || !Native.updateApk) { UI.toast('当前安装包不支持应用内安装'); return; }
-          UI.toast('开始下载更新包…');
-          try { Native.updateApk(o.url); } catch (e) { UI.toast('下载失败：' + (e.message || e)); }
-        };
+        if (ins) ins.onclick = function () { runUpdate(o.url); };
         return true;
       }
       function parseChannel(r) {

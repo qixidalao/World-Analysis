@@ -38,6 +38,8 @@ import java.nio.charset.StandardCharsets;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.security.MessageDigest;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
@@ -1681,51 +1683,135 @@ public class JsBridge {
         }
     }
 
-    @JavascriptInterface
-    public void updateApk(final String url) {
-        try {
-            if (url == null || !(url.startsWith("https://") || url.startsWith("http://"))) return;
-            final DownloadManager dm = (DownloadManager) act.getSystemService(Context.DOWNLOAD_SERVICE);
-            if (dm == null) {
-                Log.w(TAG, "updateApk: DownloadManager 不可用");
-                return;
+    /* 应用内更新下载器：不再经过系统 DownloadManager。
+       部分 ROM 的 DownloadManager 会被禁用、限速或把 APK 落到不可安装目录，
+       这里直接 HttpURLConnection 流式写入 APK 私有 Downloads，完成后交给安装器。 */
+    private static volatile String apkUpdState = "idle";
+    private static volatile long apkUpdBytes = 0L;
+    private static volatile long apkUpdTotal = 0L;
+    private static volatile String apkUpdErr = "";
+    private static volatile String apkUpdPath = "";
+
+    private static HttpURLConnection openUpdateConn(String raw) throws Exception {
+        String u = raw;
+        for (int i = 0; i < 6; i++) {
+            HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(45000);
+            c.setRequestProperty("User-Agent", "SourceVerse-Updater/1.0");
+            c.setRequestProperty("Accept", "application/vnd.android.package-archive,*/*");
+            int code = c.getResponseCode();
+            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                String loc = c.getHeaderField("Location");
+                c.disconnect();
+                if (loc == null || loc.trim().isEmpty()) throw new Exception("重定向没有 Location");
+                u = new URL(new URL(u), loc).toString();
+                continue;
             }
-            DownloadManager.Request rq = new DownloadManager.Request(Uri.parse(url));
-            rq.setTitle("JieXi 更新");
-            rq.setMimeType("application/vnd.android.package-archive");
-            rq.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-            rq.setDestinationInExternalFilesDir(act, Environment.DIRECTORY_DOWNLOADS, "JieXi-update.apk");
-            final long id = dm.enqueue(rq);
+            if (code != 200) {
+                c.disconnect();
+                throw new Exception("HTTP " + code);
+            }
+            return c;
+        }
+        throw new Exception("重定向次数过多");
+    }
+
+    @JavascriptInterface
+    public String updateApk(final String url) {
+        JSONObject o = new JSONObject();
+        try {
+            if (url == null || !(url.startsWith("https://") || url.startsWith("http://"))) {
+                return jsonFail("url", "下载地址必须是 http(s)");
+            }
+            synchronized (JsBridge.class) {
+                if ("downloading".equals(apkUpdState)) return jsonFail("busy", "更新包正在下载");
+                apkUpdState = "downloading";
+                apkUpdBytes = 0L;
+                apkUpdTotal = 0L;
+                apkUpdErr = "";
+                apkUpdPath = "";
+            }
             new Thread(new Runnable() {
                 @Override public void run() {
+                    HttpURLConnection conn = null;
+                    File part = null;
                     try {
-                        for (int i = 0; i < 300; i++) {
-                            Thread.sleep(2000);
-                            Cursor c = dm.query(new DownloadManager.Query().setFilterById(id));
-                            if (c == null) return;
-                            try {
-                                if (!c.moveToFirst()) return;
-                                int st = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
-                                if (st == DownloadManager.STATUS_FAILED) return;
-                                if (st == DownloadManager.STATUS_SUCCESSFUL) {
-                                    final Uri u = dm.getUriForDownloadedFile(id);
-                                    if (u == null) return;
-                                    act.runOnUiThread(new Runnable() {
-                                        @Override public void run() {
-                                            Intent it = new Intent(Intent.ACTION_VIEW);
-                                            it.setDataAndType(u, "application/vnd.android.package-archive");
-                                            it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                                            act.startActivity(it);
-                                        }
-                                    });
-                                    return;
-                                }
-                            } finally { c.close(); }
+                        File dir = act.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                        if (dir == null) dir = act.getFilesDir();
+                        if (dir == null || (!dir.exists() && !dir.mkdirs())) throw new Exception("无法创建下载目录");
+                        File out = new File(dir, "SourceVerse-update.apk");
+                        part = new File(dir, "SourceVerse-update.apk.part");
+                        if (part.exists() && !part.delete()) throw new Exception("无法清理旧临时文件");
+                        conn = openUpdateConn(url);
+                        long total = conn.getContentLength();
+                        apkUpdTotal = total > 0 ? total : 0L;
+                        InputStream in = conn.getInputStream();
+                        FileOutputStream fo = new FileOutputStream(part);
+                        byte[] buf = new byte[16384];
+                        int n;
+                        long got = 0;
+                        while ((n = in.read(buf)) > 0) {
+                            fo.write(buf, 0, n);
+                            got += n;
+                            apkUpdBytes = got;
                         }
-                    } catch (Throwable e) { Log.e(TAG, "updateApk wait: " + e); }
+                        fo.flush();
+                        fo.close();
+                        in.close();
+                        if (got <= 0) throw new Exception("下载内容为空");
+                        if (apkUpdTotal > 0 && got < apkUpdTotal) throw new Exception("下载不完整");
+                        PackageManager pm = act.getPackageManager();
+                        PackageInfo pi = pm.getPackageArchiveInfo(part.getAbsolutePath(), PackageManager.GET_META_DATA);
+                        if (pi == null || !act.getPackageName().equals(pi.packageName)) {
+                            throw new Exception("下载的不是源界安装包");
+                        }
+                        long cur = pm.getPackageInfo(act.getPackageName(), 0).versionCode;
+                        if (pi.versionCode < cur) throw new Exception("拒绝降级安装");
+                        if (out.exists()) out.delete();
+                        if (!part.renameTo(out)) throw new Exception("保存安装包失败");
+                        apkUpdPath = out.getAbsolutePath();
+                        apkUpdState = "done";
+                        act.runOnUiThread(new Runnable() {
+                            @Override public void run() {
+                                try { act.installApk(apkUpdPath); }
+                                catch (Throwable e) { apkUpdErr = String.valueOf(e.getMessage()); }
+                            }
+                        });
+                    } catch (Throwable e) {
+                        apkUpdErr = String.valueOf(e.getMessage());
+                        apkUpdState = "failed";
+                        Log.e(TAG, "updateApk download: " + e);
+                    } finally {
+                        if (conn != null) conn.disconnect();
+                    }
                 }
-            }, "apk-update").start();
-        } catch (Throwable e) { Log.e(TAG, "updateApk: " + e); }
+            }, "apk-update-download").start();
+            o.put("ok", true);
+            o.put("state", "downloading");
+            return o.toString();
+        } catch (Throwable e) {
+            apkUpdState = "failed";
+            apkUpdErr = String.valueOf(e.getMessage());
+            return jsonFail("unknown", String.valueOf(e.getMessage()));
+        }
+    }
+
+    @JavascriptInterface
+    public String updateApkStatus() {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("ok", true);
+            o.put("state", apkUpdState);
+            o.put("bytes", apkUpdBytes);
+            o.put("total", apkUpdTotal);
+            o.put("err", apkUpdErr == null ? "" : apkUpdErr);
+            o.put("path", apkUpdPath == null ? "" : apkUpdPath);
+            return o.toString();
+        } catch (Throwable e) {
+            return jsonFail("unknown", String.valueOf(e.getMessage()));
+        }
     }
 
 }

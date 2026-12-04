@@ -10,13 +10,13 @@
 
 ## 当前版本
 
-**2.0.4 / versionCode 204**
+**2.0.5 / versionCode 205**
 
 | 包 | 适用 |
 |---|---|
-| [SourceVerse-2.0.4-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v2.0.4/SourceVerse-2.0.4-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 · 27.7 MB |
-| [SourceVerse-2.0.4-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v2.0.4/SourceVerse-2.0.4-x86_64.apk) | x86_64 模拟器/设备，含 Python |
-| [SourceVerse-2.0.4-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v2.0.4/SourceVerse-2.0.4-lean.apk) | 无 Python 运行时，体积小 |
+| [SourceVerse-2.0.5-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v2.0.5/SourceVerse-2.0.5-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 · 27.7 MB |
+| [SourceVerse-2.0.5-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v2.0.5/SourceVerse-2.0.5-x86_64.apk) | x86_64 模拟器/设备，含 Python |
+| [SourceVerse-2.0.5-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v2.0.5/SourceVerse-2.0.5-lean.apk) | 无 Python 运行时，体积小 |
 
 校验值和安装说明见 [releases/README.md](releases/README.md)。
 
@@ -27,7 +27,7 @@ APK 不打进 Git 工作树（`.gitignore` 排除 `*.apk`），文件在 **GitHu
 - **电脑 / adb**：
 
   ```sh
-  adb install -r ~/Downloads/SourceVerse-2.0.4-arm64.apk
+  adb install -r ~/Downloads/SourceVerse-2.0.5-arm64.apk
   ```
 
 - minSdk：Python 包 24，lean 23

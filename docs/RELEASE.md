@@ -1,3 +1,10 @@
+## 1.10.133 / 189
+
+- encoding 显式透传、manifest semver 范围。
+- HotFix detach；Python dispatch/run/eval/repl 15s 看门狗。
+- HLS parts URL 命名空间、BYTERANGE 明确拒绝。
+- 性能预算/回归 14 项。
+
 ## 1.10.132 / 188
 
 - 阅读器翻页模式、字幕 VTT/SRT、MediaSession 后台播放。

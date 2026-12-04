@@ -5636,3 +5636,13 @@ verify-release: GitHub API 403 rate limit（assets 已上传）
 设备：ADB 无设备，未安装
 ```
 
+## 1.239 2.0.5 内置更新下载器（2026-12-04）
+
+```text
+Native.updateApk 改为 HttpURLConnection 内置下载
+私有 Downloads + 包名/版本校验 + 安装器
+REGRESSION PASS: 15 checks
+AUDIT PASSED: 2.0.5 / 205
+设备：ADB 无设备，未安装
+```
+

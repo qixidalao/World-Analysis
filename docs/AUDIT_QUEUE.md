@@ -60,7 +60,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P11-010 | 性能 | 性能预算自动化 | QUEUED |
 | P11-011 | 性能 | 全局下载并发/内存上限 | **DONE** |
 | P11-012 | 性能 | 磁盘空间检查与 parts 清理 | **DONE** |
-| P11-013 | 性能 | 最终文件 fsync/原子落盘 | QUEUED |
+| P11-013 | 性能 | 最终文件 fsync/原子落盘 | **DONE** |
 | P11-014 | 性能 | 取消时清理 parts / 按 id 取消 | QUEUED |
 | P11-015 | 性能 | 存储页 IndexedDB 分片统计 | QUEUED |
 | P11-016 | 性能 | 清视频同时清 HLS 分片 | QUEUED |

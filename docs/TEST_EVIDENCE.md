@@ -5279,3 +5279,14 @@ prefetch 3 → 2
 
 下载前还检查剩余空间 >= 32MB。
 
+## 1.205 HLS 最终文件原子落盘（2026-12-04）
+
+```text
+写入 xxx.ts.part → flush → fsync → rename → xxx.ts
+两个 30MB HLS：
+  atomic_ok.ts / atomic_cancel.ts 各 31,457,280 B
+  私有目录无 .part 残留
+```
+
+注意：30MB 本地下载在取消前已完成，写入中断路径未触发。
+

@@ -82,6 +82,7 @@ public final class HlsDownloader {
             try {
             JSONObject out = new JSONObject();
             File outFile = null;
+            File writeFile = null;
             try {
                 if (job.canceled) throw new IllegalStateException("已取消");
                 List<String> medias = selectMediaPlaylists(url, headersJson);
@@ -102,7 +103,8 @@ public final class HlsDownloader {
                 if (dir.getUsableSpace() < MIN_FREE) throw new IllegalStateException("剩余空间不足 32MB");
                 String safe = safeName(name);
                 outFile = new File(dir, safe.endsWith(".ts") ? safe : safe + ".ts");
-                FileOutputStream fos = new FileOutputStream(outFile);
+                writeFile = new File(dir, outFile.getName() + ".part");
+                FileOutputStream fos = new FileOutputStream(writeFile);
                 File partsDir = null;
 
                 int seq = 0;
@@ -234,9 +236,12 @@ public final class HlsDownloader {
                     }
                 }
                 }
-                if (job.canceled) throw new IllegalStateException("已取消");
                 fos.flush();
+                try { fos.getFD().sync(); } catch (Throwable ignored) { }
                 fos.close();
+                if (job.canceled) throw new IllegalStateException("已取消");
+                if (writeFile == null || !writeFile.renameTo(outFile)) throw new IllegalStateException("保存最终文件失败");
+                writeFile = null;
                 if (partsDir != null) deleteParts(partsDir);
                 out.put("ok", true);
                 String pubUri = publish(ctx, outFile);
@@ -254,7 +259,7 @@ public final class HlsDownloader {
                 out.put("name", outFile.getName());
                 try { notifyDone(ctx, outFile.getName(), out.getString("path")); } catch (Throwable ignored) { }
             } catch (Throwable e) {
-                try { if (outFile != null) outFile.delete(); } catch (Throwable ignored) { }
+                try { if (writeFile != null) writeFile.delete(); } catch (Throwable ignored) { }
                 try { out.put("ok", false); out.put("error", String.valueOf(e.getMessage())); } catch (Throwable ignored) { }
             }
             final String json = out.toString();

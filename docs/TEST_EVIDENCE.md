@@ -5486,3 +5486,13 @@ DBG PYRUN 15002ms
 
 边界：不是强隔离，解释器线程可能仍在跑；pyEval/pyRepl 未加。
 
+## 1.225 1.10.133 发布（2026-12-04）
+
+```text
+pyEval 无限循环 → 15002ms {"ok":false,"err":"Python eval 超过 15 秒..."}
+tag v1.10.133 / release id 468580378
+verify-release: 3 assets, local 3 entries, RELEASE PASS
+x86_64 安装：首页 v1.10.133
+Pages 1.10.133 / cloud 1.10.85 / GitHub 3 assets
+```
+

@@ -35,6 +35,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P6-003 | 接口 | Bridge 死方法与调用链审计 | **DONE** |
 | P6-004 | 接口 | 全局 JS 回调与销毁后回调审计 | **DONE** |
 | P6-005 | 接口 | Bridge 同步阻塞方法审计 | **DONE** |
+| P6-007 | 接口 | Python eval/repl/exec 看门狗 | **DONE** |
 | P6-006 | 接口 | HotFix detach / removeCallbacks | **DONE** |
 | P7-001 | 引擎 | JS 沙箱与作用域 | **DONE** |
 | P7-002 | 引擎 | Python 运行时生命周期 | **DONE** |
@@ -80,6 +81,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P14-002 | 发布 | Release 资产/哈希/更新通道 | **DONE** |
 | P14-003 | 发布 | 发布自动化与校验串联 | **DONE** |
 | P14-004 | 发布 | 发布 1.10.132 / 188 | **DONE** |
+| P14-005 | 发布 | 发布 1.10.133 / 189 | **DONE** |
 | P15-001 | 回归 | 全量回归 | **DONE** |
 | P15-002 | 评估 | 项目健康度与下一周期 | **DONE** |
 | P15-003 | 回归 | 发布后回归 | **DONE** |

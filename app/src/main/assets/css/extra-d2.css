@@ -318,6 +318,24 @@
 .code-actionbar .ed-auto input{width:15px;height:15px;accent-color:var(--accent)}
 .code-actionbar .ed-lang{flex:0 0 auto;height:32px;border:1px solid var(--line);border-radius:9px;background:var(--surface2);color:var(--txt2);font:11px var(--mono);padding:0 4px}
 .ed-bottom{flex:0 0 auto;border-top:1px solid var(--line);background:color-mix(in srgb,var(--surface) 94%,transparent);padding-bottom:env(safe-area-inset-bottom)}
+.ed-intel{flex:0 0 auto;max-height:32vh;overflow:auto;border-top:1px solid var(--line);background:color-mix(in srgb,var(--surface2) 96%,transparent);color:var(--txt2)}
+.ed-intel[hidden]{display:none}
+.ed-intel-head{display:flex;align-items:center;gap:8px;padding:7px 10px 4px;font:11px var(--mono);color:var(--txt3)}
+.ed-intel-head b{color:var(--accent);font-size:11px}
+.ed-intel-list{display:flex;flex-direction:column;gap:1px;padding:0 6px 4px}
+.ed-intel-list button{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;text-align:left;border:0;border-radius:7px;background:transparent;color:var(--txt2);padding:6px 8px;font:11px/1.35 var(--mono);cursor:pointer}
+.ed-intel-list button.on,.ed-intel-list button:active{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--txt)}
+.ed-intel-list button b{font:600 12px var(--mono);color:var(--accent)}
+.ed-intel-list button small{font:10px var(--mono);color:var(--txt3);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ed-intel-list button span{grid-column:1/-1;color:var(--txt3);font:10px/1.4 var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ed-intel-doc{display:flex;align-items:baseline;gap:7px;padding:9px 11px 3px;min-width:0}
+.ed-intel-doc b{color:var(--accent);font:600 12px var(--mono)}
+.ed-intel-doc span{color:var(--txt2);font:11px/1.45 var(--sans);flex:1;min-width:0}
+.ed-intel-doc em{color:var(--txt3);font:10px var(--mono);white-space:nowrap}
+.ed-intel-actions{display:flex;gap:6px;justify-content:flex-end;padding:4px 8px 7px}
+.ed-intel-actions button{border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--txt2);font:11px var(--sans);padding:5px 10px;cursor:pointer}
+.ed-intel-actions button[data-intel-def]{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.ed-fileadd.ed-intelbtn{width:auto;min-width:38px;padding:0 7px;font:600 10px/1 var(--mono);letter-spacing:.03em}
 .ed-symbols{display:flex;align-items:center;gap:3px;height:36px;padding:0 6px;overflow-x:auto;scrollbar-width:none}
 .ed-symbols::-webkit-scrollbar{display:none}
 .ed-symbols b{flex:0 0 auto;min-width:32px;height:28px;padding:0 6px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--txt2);font:11px/26px var(--mono);text-align:center;cursor:pointer}

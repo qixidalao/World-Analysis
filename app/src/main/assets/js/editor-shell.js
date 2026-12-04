@@ -19,9 +19,12 @@
     const draftbar = document.createElement('div');
     draftbar.className = 'ed-draftbar';
     draftbar.hidden = true;
+    const intelbar = document.createElement('div');
+    intelbar.className = 'ed-intel';
+    intelbar.hidden = true;
     root.appendChild(bar); root.appendChild(filebar); root.appendChild(findbar);
     root.appendChild(draftbar);
-    root.appendChild(host); root.appendChild(bottom);
+    root.appendChild(host); root.appendChild(intelbar); root.appendChild(bottom);
     mount.innerHTML = ''; mount.appendChild(root);
 
     const filename = opt.filename || 'index.js';
@@ -52,6 +55,10 @@
           filebar.appendChild(tree);
         }
         /* 不再放第二个“+”按钮：它和“文件”都打开同一个站点文件面板，纯重复。 */
+        const intelBtn = document.createElement('button');
+        intelBtn.type = 'button'; intelBtn.className = 'ed-fileadd ed-intelbtn'; intelBtn.title = '代码补全'; intelBtn.textContent = '补全';
+        intelBtn.addEventListener('click', function () { showCompletion(true); });
+        filebar.appendChild(intelBtn);
         const state = document.createElement('small');
         state.dataset.edFileState = '1';
         state.textContent = autoOn ? '自动保存' : '手动保存';
@@ -61,6 +68,7 @@
       }
     }
     let ed = null, ta = null, autoTimer = 0, dirty = false;
+    let intelState = { items: [], idx: 0, start: 0, end: 0, doc: null };
     let autoOn = true;
     try { autoOn = localStorage.getItem('rouparser.editor.auto') !== '0'; } catch (e) { }
     renderFileBar();
@@ -702,6 +710,146 @@ function toggleComment() {
       renderBottom();
     }
 
+    function currentFileName() {
+      return (opt.fileTabs && opt.fileTabs.active) ? String(opt.fileTabs.active() || '') : filename;
+    }
+
+    function extraFiles() {
+      var out = {};
+      if (typeof opt.getFiles !== 'function') return out;
+      var all = opt.getFiles() || {};
+      var cur = currentFileName();
+      Object.keys(all).forEach(function (n) { if (n !== cur) out[n] = all[n]; });
+      return out;
+    }
+
+    function hideIntel() {
+      intelbar.hidden = true;
+      intelbar.innerHTML = '';
+      intelState = { items: [], idx: 0, start: 0, end: 0, doc: null };
+    }
+
+    function lineOffset(text, line, col) {
+      var a = 0;
+      for (var i = 1; i < line; i++) { var p = text.indexOf('\n', a); if (p < 0) return text.length; a = p + 1; }
+      return Math.max(a, Math.min(text.length, a + (col || 0)));
+    }
+
+    function showIntelDoc(word) {
+      if (!window.CodeIntel || !word) { hideIntel(); return; }
+      var fileName = currentFileName();
+      var sym = CodeIntel.definition(ta.value, word, lang);
+      var doc = sym ? sym.doc : CodeIntel.docFor(word, lang);
+      var file = fileName;
+      if (!sym && !doc) {
+        var all = extraFiles();
+        Object.keys(all).some(function (n) {
+          var s = CodeIntel.definition(all[n], word, /\.py$/i.test(n) ? 'py' : 'js');
+          if (s) { sym = s; doc = s.doc; file = n; return true; }
+          return false;
+        });
+      }
+      if (!doc) { hideIntel(); return; }
+      intelState = { items: [], idx: 0, start: 0, end: 0, doc: { name: word, text: doc, file: file, line: sym ? sym.line : 0 } };
+      intelbar.hidden = false;
+      intelbar.innerHTML = '<div class="ed-intel-doc"><b>' + esc(word) + '</b><span>' + esc(doc) + '</span>' +
+        '<em>' + esc(file || '') + (sym && sym.line ? ':' + sym.line : '') + '</em></div>' +
+        '<div class="ed-intel-actions"><button type="button" data-intel-def>转到定义</button>' +
+        '<button type="button" data-intel-close>关闭</button></div>';
+      var d = $('[data-intel-def]', intelbar);
+      if (d) d.onclick = function () { jumpIntel(word); };
+      var c = $('[data-intel-close]', intelbar);
+      if (c) c.onclick = function () { hideIntel(); try { ta.focus() } catch (e) { } };
+    }
+
+    function showCompletion(force) {
+      if (!window.CodeIntel || !ta) return;
+      if (ta.selectionStart !== ta.selectionEnd) { showIntelDoc(ta.value.slice(ta.selectionStart, ta.selectionEnd).trim()); return; }
+      var res = CodeIntel.complete(ta.value, ta.selectionStart, lang, extraFiles());
+      if (!res.items.length) {
+        if (force) UI.toast('在变量名前输入字母再补全');
+        hideIntel();
+        return;
+      }
+      intelState = { items: res.items, idx: 0, start: res.start, end: res.end, doc: null };
+      intelbar.hidden = false;
+      intelbar.innerHTML = '<div class="ed-intel-head"><b>补全</b><span>' + esc(res.prefix) + ' · ' + res.items.length + ' 项</span></div>' +
+        '<div class="ed-intel-list">' + res.items.map(function (it, i) {
+          return '<button type="button" data-intel-i="' + i + '" class="' + (i === 0 ? 'on' : '') + '">' +
+            '<b>' + esc(it.name) + '</b><small>' + esc(it.kind || '') + (it.file ? ' · ' + esc(it.file) : '') + '</small>' +
+            '<span>' + esc(it.doc || '') + '</span></button>';
+        }).join('') + '</div>' +
+        '<div class="ed-intel-actions"><button type="button" data-intel-def>定义</button>' +
+        '<button type="button" data-intel-close>关闭</button></div>';
+      $$('[data-intel-i]', intelbar).forEach(function (b) {
+        b.onclick = function () { applyIntel(+b.dataset.intelI); };
+      });
+      var d = $('[data-intel-def]', intelbar);
+      if (d) d.onclick = function () { jumpIntel(res.prefix); };
+      var c = $('[data-intel-close]', intelbar);
+      if (c) c.onclick = function () { hideIntel(); try { ta.focus() } catch (e) { } };
+    }
+
+    function applyIntel(i) {
+      var it = intelState.items[i];
+      if (!it || !ta) return;
+      var start = Math.max(0, intelState.start), end = Math.max(start, intelState.end);
+      var insert = it.name;
+      if (ed && ed.replaceRange) ed.replaceRange(start, end, insert, start, start + insert.length);
+      else {
+        ta.setRangeText(insert, start, end, 'end');
+        try { ta.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { }
+      }
+      try { ta.focus(); ta.setSelectionRange(start + insert.length, start + insert.length); } catch (e) { }
+      hideIntel();
+      caret();
+    }
+
+    function jumpIntel(name) {
+      if (!window.CodeIntel || !ta) return;
+      var sym = CodeIntel.definition(ta.value, name, lang);
+      if (sym) {
+        var off = lineOffset(ta.value, sym.line, sym.col || 0);
+        try { ta.focus(); ta.setSelectionRange(off, off + name.length); } catch (e) { }
+        hideIntel();
+        caret();
+        return;
+      }
+      var all = extraFiles();
+      var hit = null;
+      Object.keys(all).some(function (n) {
+        var s = CodeIntel.definition(all[n], name, /\.py$/i.test(n) ? 'py' : 'js');
+        if (s) { hit = { file: n, sym: s }; return true; }
+        return false;
+      });
+      if (hit) {
+        UI.toast('定义在 ' + hit.file + ':' + hit.sym.line + '，已切换文件');
+        if (opt.fileTabs && opt.fileTabs.onSelect) opt.fileTabs.onSelect(hit.file);
+        hideIntel();
+        return;
+      }
+      UI.toast('没有找到「' + name + '」的定义');
+    }
+
+    function onIntelKey(e) {
+      if (intelbar.hidden || e.isComposing) return;
+      if (e.key === 'Escape') { e.preventDefault(); hideIntel(); return; }
+      if (!intelState.items.length) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        intelState.idx = Math.min(intelState.items.length - 1, intelState.idx + 1);
+        $$('[data-intel-i]', intelbar).forEach(function (b, i) { b.classList.toggle('on', i === intelState.idx); });
+        var b = $('[data-intel-i="' + intelState.idx + '"]', intelbar);
+        if (b && b.scrollIntoView) b.scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        intelState.idx = Math.max(0, intelState.idx - 1);
+        $$('[data-intel-i]', intelbar).forEach(function (b, i) { b.classList.toggle('on', i === intelState.idx); });
+      } else if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault(); applyIntel(intelState.idx);
+      }
+    }
+
     bar.innerHTML = (opt.onBack ? '<button class="ed-k ed-back" data-e="back" title="返回" aria-label="返回">‹</button>' : '') +
       '<button class="ed-k" data-e="undo" title="撤销">↶</button>' +
       '<button class="ed-k" data-e="redo" title="重做">↷</button>' +
@@ -722,6 +870,39 @@ function toggleComment() {
     }
     ta = host.querySelector('textarea');
     if (ta) ['keyup', 'click', 'select', 'input'].forEach(function (ev) { ta.addEventListener(ev, caret); });
+
+    /* 轻量代码智能：输入补全 / 选中说明 / 当前文件与跨文件定义 */
+    let intelTimer = 0;
+    function onIntelInput() {
+      if (!ta) return;
+      clearTimeout(intelTimer);
+      intelTimer = setTimeout(function () {
+        if (!ta || ta.selectionStart !== ta.selectionEnd) return;
+        var v = ta.value, p = ta.selectionStart;
+        var ch = v.charAt(p - 1);
+        if (!/[A-Za-z0-9_$]/.test(ch)) { hideIntel(); return; }
+        showCompletion(false);
+      }, 140);
+    }
+    function onIntelSelect() {
+      if (!ta) return;
+      var a = ta.selectionStart, b = ta.selectionEnd;
+      if (a === b) {
+        if (intelState.doc) hideIntel();
+        return;
+      }
+      var word = String(ta.value.slice(a, b) || '').trim();
+      if (!word || word.length > 80 || /\s/.test(word)) { hideIntel(); return; }
+      if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(word)) { hideIntel(); return; }
+      showIntelDoc(word);
+    }
+    if (ta) {
+      ta.addEventListener('input', onIntelInput);
+      ta.addEventListener('select', onIntelSelect);
+      ta.addEventListener('click', onIntelSelect);
+      ta.addEventListener('keyup', onIntelSelect);
+      ta.addEventListener('keydown', onIntelKey);
+    }
 
     bar.querySelectorAll('[data-e]').forEach(function (b) {
       b.onclick = function () {

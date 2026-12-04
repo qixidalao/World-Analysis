@@ -27,7 +27,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P4-001 | 逻辑 | 解析引擎/模块打包算法 | **DONE** |
 | P4-002 | 逻辑 | 下载/HLS 断点与合并算法 | **DONE** |
 | P4-003 | 逻辑 | 编码转换（GBK/非 UTF-8） | **DONE** |
-| P4-004 | 逻辑 | 站点 encoding 透传到请求 | QUEUED |
+| P4-004 | 逻辑 | 站点 encoding 透传到请求 | **DONE** |
 | P5-001 | 数据 | localStorage/DB schema 与迁移 | **DONE** |
 | P5-002 | 数据 | 状态一致性与恢复 | **DONE** |
 | P6-001 | 接口 | JS Bridge 方法契约盘点 | **DONE** |
@@ -55,9 +55,9 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P11-005 | 性能 | HLS parts 命名空间/流签名 | **DONE** |
 | P11-006 | 性能 | HLS BYTERANGE 明确拒绝或支持 | **DONE** |
 | P11-007 | 性能 | Python 执行超时/隔离 | QUEUED |
-| P11-008 | 性能 | 脚本加载策略（defer/code-split）评估 | QUEUED |
-| P11-009 | 性能 | mine Tab 渲染分析 | QUEUED |
-| P11-010 | 性能 | 性能预算自动化 | QUEUED |
+| P11-008 | 性能 | 脚本加载策略（defer/code-split）评估 | **DONE** |
+| P11-009 | 性能 | mine Tab 渲染分析 | **DONE** |
+| P11-010 | 性能 | 性能预算自动化 | **DONE** |
 | P11-011 | 性能 | 全局下载并发/内存上限 | **DONE** |
 | P11-012 | 性能 | 磁盘空间检查与 parts 清理 | **DONE** |
 | P11-013 | 性能 | 最终文件 fsync/原子落盘 | **DONE** |

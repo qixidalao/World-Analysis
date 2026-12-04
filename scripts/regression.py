@@ -27,6 +27,7 @@ CHECKS = [
     ("clear-hls", [NODE, "scripts/test-clear-hls.js"]),
     ("hls-stats", [NODE, "scripts/test-hls-stats.js"]),
     ("semver-range", [NODE, "scripts/test-semver-range.js"]),
+    ("perf-budget", [PY, "scripts/perf-budget.py"]),
     ("pack-rollback", [NODE, "scripts/test-pack-rollback.js"]),
 ]
 

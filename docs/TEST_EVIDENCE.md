@@ -5565,3 +5565,13 @@ AUDIT PASSED: 源界 / 2.0.1 / 201
 
 设备侧：ADB 5037 被 360MobileSrv 占用，替代端口无设备；待恢复后安装。
 
+## 1.232 2.0.1 发布（2026-12-04）
+
+```text
+GitHub Release 468680667
+verify-release: 3 assets, local 3 entries, RELEASE PASS
+Pages: 2.0.1 / 201
+REGRESSION PASS: 15 checks
+AUDIT PASSED: 源界 / 2.0.1 / 201
+```
+

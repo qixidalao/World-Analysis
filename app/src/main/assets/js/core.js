@@ -504,13 +504,16 @@ const UI = {
 
   /* ---------- 顶栏 ---------- */
   topbar(o = {}) {
-    const back = o.back === false ? '' : `<div class="ico" data-back>‹</div>`;
+    const back = o.back === false ? '' : `<div class="ico" data-back role="button" tabindex="0" aria-label="返回">‹</div>`;
     const right = (o.right || []).map(r => `<div class="ico ${r.cls || ''}" data-act="${r.act || ''}">${r.i || ''}${r.dot ? '<i class="bdot"></i>' : ''}</div>`).join('');
     const el = document.createElement('div');
     el.className = 'topbar' + (o.solid === false ? '' : '');
     el.innerHTML = `${back}<div class="tt">${o.html ? (o.title || '') : esc(o.title || '')}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</div>${right}`;
     const b = $('[data-back]', el);
-    if (b) b.onclick = () => App.back();
+    if (b) {
+      b.onclick = () => App.back();
+      b.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); App.back(); } };
+    }
     (o.right || []).forEach(r => {
       if (r.act) { const n = $(`[data-act="${r.act}"]`, el); if (n) n.onclick = r.on }
     });

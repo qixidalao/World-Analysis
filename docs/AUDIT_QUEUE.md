@@ -67,9 +67,11 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P11-017 | 性能 | filesDir 各目录大小统计 | QUEUED |
 | P11-018 | 性能 | 封面缓存策略（可选） | QUEUED |
 | P12-001 | UI | 360×640dp/横屏/小窗布局 | **DONE** |
-| P12-002 | UI | 导航/返回/无障碍 | QUEUED |
+| P12-002 | UI | 导航/返回/无障碍 | **DONE** |
 | P12-003 | UI | 书籍自绘分页 | QUEUED |
 | P12-004 | UI | 字幕与后台播放能力（低优先） | QUEUED |
+| P12-005 | UI | 纯图标按钮 aria-label 补齐 | QUEUED |
+| P12-006 | UI | 触控目标最小 44px 审计 | QUEUED |
 | P13-001 | 测试 | 自动化回归脚本 | QUEUED |
 | P13-002 | 测试 | 真机矩阵 | EXTERNAL BLOCK（无真机） |
 | P14-001 | 发布 | 文档/版本/链接一致性 | QUEUED |

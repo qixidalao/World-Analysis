@@ -5367,3 +5367,15 @@ SRT: tracks=1, text=WEBVTT
 
 未用真实视频验证 cue 屏上渲染；WAV 仅验证 track 挂载。
 
+## 1.213 MediaSession 后台播放（2026-12-04）
+
+```text
+dumpsys media_session: SourceVerse state=PLAYING(3)
+dumpsys notification: id=8317 channel=sourceverse_playback
+actions: 播放/暂停、停止
+dispatch pause → state=PAUSED(2)，JS 收到 pause
+dispatch stop  → 通知/会话消失
+```
+
+边界：WAV readyState=0，真实音频持续播放未验证。
+

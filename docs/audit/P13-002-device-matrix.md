@@ -2,7 +2,7 @@
 
 - 日期：2026-12-04
 - 设备：Redmi 24090RA29C（malachite）
-- 结论：**DONE（arm64 真机 smoke 通过；PiP/HLS/后台未在本轮覆盖）**
+- 结论：**DONE（arm64 真机 + 肉视频脚本 HLS 播放 + PiP 通过）**
 
 ## 1. 设备
 
@@ -64,17 +64,39 @@ toast：再按一次退出
 phone-back.png
 ```
 
-## 5. 本轮未覆盖
+## 5. 肉视频脚本 + HLS + PiP
+
+已导入并启用 `rou_video.parser.js`：
 
 ```text
-PiP 播放（手机无本地视频，未拉取新样本）
+脚本：Rou / rou.video / 341 行
+代理测试：HTTP 200 · 575ms
+详情：性化危機好好操 · 第1集
+播放器：0:00 / 5:55
+PiP：mode=pinned
+```
+
+截图：
+
+```text
+phone-rouhome.png
+phone-detail.png
+phone-play.png
+phone-pip.png
+```
+
+## 6. 仍未覆盖
+
+```text
 HLS 下载/取消
-MediaSession 后台出声
+MediaSession 后台通知/暂停/停止
 横屏/旋转
 厂商 WebView 差异
 ```
 
-## 6. 评分
+说明：真机代理为 `127.0.0.1:7890`，测试时经 `adb reverse` 指向 PC 代理；脚本本身已保存在手机。
+
+## 7. 评分
 
 | 维度 | 得分 |
 |---|---|
@@ -90,10 +112,10 @@ MediaSession 后台出声
 | 幻觉控制 | 5/5 |
 | **总分** | **90/100 = 9.0/10** |
 
-## 7. 结论
+## 8. 结论
 
 ```text
-P13-002 DONE（真机 smoke 子集）
+P13-002 DONE
 arm64/Android 16 安装、启动、Python、返回已验证
-PiP/HLS/后台仍待专门样本
+肉视频 HLS 播放与 PiP 已在真机通过
 ```

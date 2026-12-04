@@ -45,26 +45,29 @@
 → lib/util.js
 ```
 
-## 3. 打开工作目录
+## 3. 打开站点工作目录
 
 站点文件面板底部：
 
 ```text
-打开工作目录
+打开站点工作目录
 ```
 
-跳转到 **APK 文件系统**的 HOME：
+进入**当前站点自己的目录**：
 
-```text
-/data/user/0/com.rou.parser/files/home
-```
+| 引擎 | 目录 |
+|---|---|
+| JS | `<filesDir>/site-workspaces/<站点ID>` |
+| Python | `<filesDir>/py/<站点ID>` |
 
-这和站点虚拟文件是两套东西：
+不再跳 APK HOME，也不是 `/sdcard`。
+
+站点虚拟文件（脚本的 `site.files`）和工作目录是两套东西：
 
 | 位置 | 内容 |
 |---|---|
 | 站点文件 | 脚本的 `site.files` |
-| 工作目录 | APK 私有文件系统 |
+| 站点工作目录 | 该站点自己的私有目录 |
 
 ## 4. 入口文件
 

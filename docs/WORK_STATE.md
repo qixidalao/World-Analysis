@@ -8,28 +8,27 @@
 
 ## 刚完成
 
-**P10-004 扩展包 restricted Native 收紧** — DONE
+**P10-005 站点脚本 Native 能力边界** — DONE
 
 ```text
-白名单 8 项；term/py/pip/HLS/MCP/install 全部隐藏
-10 项 Node 用例 PASS
-回归 10 项 6.1s
+站点脚本不套扩展包白名单（会破坏 API）
+导入页警告 + docs/SECURITY.md
+强制沙箱转入后续设计
 ```
 
-任务卡：[P10-004-restricted-native.md](audit/P10-004-restricted-native.md)  
-评分：98/100 = 9.8/10
+任务卡：[P10-005-site-script-boundary.md](audit/P10-005-site-script-boundary.md)  
+评分：92/100 = 9.2/10
 
 ## 下一任务
 
-**P10-005 站点脚本 Native 能力边界** — QUEUED
+**P10-006 MCP 限流与 health 信息收敛** — QUEUED
 
 预期：
 
 ```text
-站点脚本目前可直接调全部 Native
-哪些能力必须保留（req?）
-能否用受限代理执行 parse
-不先改，先出边界
+/health 是否要求 token
+连接/请求速率限制
+不改产品行为前先定策略
 ```
 
 ## 外部阻塞（不计入任务失败）

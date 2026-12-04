@@ -5231,3 +5231,14 @@ scripts/test-restricted-native.js → 10 OK
 REGRESSION PASS: 10 checks (6.1s)
 ```
 
+## 1.201 站点脚本信任边界（2026-12-04）
+
+```text
+导入页新增“第三方脚本等同本机代码”警告
+新增 docs/SECURITY.md
+docs/index.md 增加安全边界入口
+API_REFERENCE 仍保留 Native.term* 等脚本能力
+```
+
+结论：站点脚本不套扩展包白名单，避免破坏已文档化 API。
+

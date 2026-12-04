@@ -27,6 +27,7 @@ title: 源界 · SourceVerse 文档
 - [Python API](PYTHON_API.md)
 - [MCP 快速接入](MCP_QUICKSTART.md)
 - [MCP 完整说明](MCP.md)
+- [安全边界](SECURITY.md)
 - [编辑器](EDITOR.md)
 - [小窗（画中画）](PIP.md)
 - [验证矩阵](VERIFICATION.md)

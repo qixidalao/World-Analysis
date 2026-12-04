@@ -1,45 +1,94 @@
-# 安全模型
+# 安全边界
 
-## 信任边界
+源界是本地优先的脚本客户端。**站点脚本、扩展包、终端命令都属于本机代码**，不是不可信网页的沙箱。
 
-| 对象 | 风险 | 现状 |
-|---|---|---|
-| 站点脚本 | 可发起网络请求、读取页面数据 | 用户自己编写 |
-| JS 扩展包 | 与 App 同上下文执行 | 不是强沙箱 |
-| Python 预编译模块 | 原生代码 | 只在模块商店安装 |
-| 热修复 JS | 页面级执行 | 有签名，但私钥在发布者手中 |
-| 外部链接 | 可能钓鱼 | 已改为系统浏览器打开 |
+## 1. 站点脚本
 
-## 已做
+```text
+单文件/多文件 JS 通过 new Function 执行
+可访问 window / document / DB / Net / Native
+Native 暴露文件、Python、下载、MCP、安装等能力
+```
 
-- 热修复 RSA-SHA256 验签；
-- 无签名拒绝；
-- 热修复回滚；
-- 扩展包权限声明与安装确认；
-- 扩展包激活/渲染期间 Native 受限，终端/文件/pip/Python 调度桥隐藏；
-- 扩展包升级/卸载清理贡献点；
-- 规则源签名校验；
-- 外链不劫持 SPA；
-- 构建产物扫描 R18/备份文件。
+结论：
 
-## 未做
+```text
+安装/导入第三方脚本 = 允许它以 App 权限运行
+只应运行自己写的或完全信任的脚本
+```
 
-- 扩展包强沙箱（当前只是受限 Native，异步代码仍可绕过）；
-- 桥能力分级：`JsBridge` / `TermBridge` 仍对页面同上下文暴露，扩展/脚本理论上可访问；
-- 模块商店的 wheel 哈希/签名校验；
-- 扩展包签名（当前只有 manifest 校验和权限声明）；
-- 脚本网络权限隔离；
-- 生产签名/上架签名。
+导入页已显示警告。
 
-## 当前发布策略
+## 2. 扩展包
 
-- APK 通过 GitHub Releases 分发，不放进 Git 工作树；
-- 仓库不内置任何站点规则或成人内容；
-- 许可证：AGPL-3.0。
+```text
+UI.withRestrictedNative 只暴露白名单：
+  appInfo / haptic / clipRead / clipWrite
+  openUrl / shareUri / storageState / ready
+term/py/pip/download/mcp/install/update 全部不可见
+```
 
-## 建议
+这是纵深防御，不是强沙箱：
 
-- 只安装可信扩展包；
-- 不要在脚本里硬编码敏感 Cookie；
-- 公开分享脚本前删除 Cookie/Token；
-- 正式分发使用自己的生产 keystore。
+```text
+扩展包仍可访问 window/document/DB/Net
+插件页面渲染仍在主 WebView
+```
+
+## 3. Python
+
+```text
+Python 与 JS 同一 App 进程
+pyEval / pyRun / pyDispatch 可执行任意 Python
+没有超时/隔离（P11-007）
+```
+
+## 4. MCP
+
+```text
+默认关闭
+默认只监听 127.0.0.1
+Bearer token 必填
+data_files 只允许 files/home
+完全权限开关才开放 data_config/data_script/data_terminal
+```
+
+已知边界：
+
+```text
+/health 无 token
+无速率限制
+```
+
+## 5. 公共 Downloads
+
+```text
+HLS/系统下载/writePublicText 写入公共 Download/SourceVerse
+其他 App 可读
+“清空记录”不删除文件
+```
+
+## 6. 远程页面
+
+```text
+WebView 顶层只允许 file:///android_asset、about:blank、blob、data
+http/https 交给外部浏览器
+避免远程页拿到 Native
+```
+
+## 7. 发布/验证
+
+```text
+release intent JS 只在 debuggable 包生效
+release 拒绝 -e js
+MCP data_files 路径边界有负向测试
+日志对 token/header 脱敏
+```
+
+## 8. 原则
+
+```text
+不把“没有沙箱”说成“有沙箱”
+第三方脚本先看来源，再运行
+敏感操作（安装 APK/终端/MCP 完全权限）必须用户显式开启
+```

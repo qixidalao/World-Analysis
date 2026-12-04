@@ -8,27 +8,27 @@
 
 ## 刚完成
 
-**P11-011 全局下载并发/内存上限** — DONE
+**P11-012 磁盘空间检查与 parts 清理** — DONE
 
 ```text
-HLS ACTIVE=2，预取 3→2
-第 3 个返回“已达上限”
-单下载峰值约 192MB，2 并发约 384MB
+下载前检查 32MB 空闲
+parts >7 天或 >512MB 清理
+实测 old.parts 被删，新下载正常
 ```
 
-任务卡：[P11-011-hls-global-limit.md](audit/P11-011-hls-global-limit.md)  
+任务卡：[P11-012-disk-parts.md](audit/P11-012-disk-parts.md)  
 评分：96/100 = 9.6/10
 
 ## 下一任务
 
-**P11-012 磁盘空间检查与 parts 清理** — QUEUED
+**P11-013 最终文件 fsync/原子落盘** — QUEUED
 
 预期：
 
 ```text
-下载前剩余空间检查
-parts 目录大小/TTL
-失败/取消清理策略
+最终 .ts rename 原子化
+fsync 落盘
+断电/失败留下什么
 ```
 
 ## 外部阻塞（不计入任务失败）

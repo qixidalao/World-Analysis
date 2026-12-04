@@ -63,6 +63,7 @@
         home: { stylePreset: id }
       });
     } catch (e) { return false; }
+    try { App.invalidateHome(); } catch (e) { }
     try { UI.applyTheme(); } catch (e) { }
     if (!opt || !opt.silent) {
       try { UI.toast('已切换到「' + t.name + '」'); } catch (e) { }

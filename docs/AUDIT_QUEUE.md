@@ -52,8 +52,8 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P11-002 | 性能 | HLS 内存/IO/并发 | **DONE** |
 | P11-003 | 性能 | HLS 下载取消与退出清理 | **DONE** |
 | P11-004 | 性能 | 封面/分片缓存落盘与统计 | **DONE** |
-| P11-005 | 性能 | HLS parts 命名空间/流签名 | QUEUED |
-| P11-006 | 性能 | HLS BYTERANGE 明确拒绝或支持 | QUEUED |
+| P11-005 | 性能 | HLS parts 命名空间/流签名 | **DONE** |
+| P11-006 | 性能 | HLS BYTERANGE 明确拒绝或支持 | **DONE** |
 | P11-007 | 性能 | Python 执行超时/隔离 | QUEUED |
 | P11-008 | 性能 | 脚本加载策略（defer/code-split）评估 | QUEUED |
 | P11-009 | 性能 | mine Tab 渲染分析 | QUEUED |

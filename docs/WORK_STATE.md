@@ -8,27 +8,27 @@
 
 ## 刚完成
 
-**P12-008 MediaSession / 前台 Service** — DONE
+**P11-014 取消时清理 parts** — DONE
 
 ```text
-MediaSession + 通知 + 前台 Service
-pause/stop 实测到 JS
-真实后台出声未验证
+取消后 Job.partsDir 在线程结束清理
+慢分片实测无 parts 残留
+非取消失败仍保留续传
 ```
 
-任务卡：[P12-008-media-session.md](audit/P12-008-media-session.md)
-评分：91/100 = 9.1/10
+任务卡：[P11-014-cancel-parts.md](audit/P11-014-cancel-parts.md)
+评分：95/100 = 9.5/10
 
 ## 下一任务
 
-**P14-003 发布自动化 / 1.10.132** — QUEUED
+**P11-015 存储页 IndexedDB 分片统计** — QUEUED
 
 预期：
 
 ```text
-版本号 1.10.132/188
-三包构建/哈希
-Release 资产与更新通道
+rou_hls_v1/seg 数量/字节
+存储页展示
+与清视频联动
 ```
 
 ## 外部阻塞（不计入任务失败）

@@ -7,8 +7,8 @@
       : Object.keys(orderNames);
     const orderRows = orderNow.map(function (k, i) {
       return '<div class="row"><div class="t"><div class="nm">' + orderNames[k] + '</div></div>' +
-        '<button class="btn mini" data-mv="' + k + '" data-dir="-1"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
-        '<button class="btn mini" data-mv="' + k + '" data-dir="1"' + (i === orderNow.length - 1 ? ' disabled' : '') + '>↓</button></div>';
+        '<button class="btn mini" data-mv="' + k + '" data-dir="-1" aria-label="上移"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
+        '<button class="btn mini" data-mv="' + k + '" data-dir="1" aria-label="下移"' + (i === orderNow.length - 1 ? ' disabled' : '') + '>↓</button></div>';
     }).join('');
     const sw = (title, key) => UI.switchRow({ title: title, on: !!hc[key], act: 'h_' + key });
     /* 所有主页配置修改统一走这里：先标脏，再只在 home Tab 立即重渲染。

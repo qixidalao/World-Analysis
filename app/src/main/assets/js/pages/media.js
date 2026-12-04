@@ -94,7 +94,7 @@ function hideState(el) { el.classList.remove('on'); el.innerHTML = '' }
         </div>`;
       }).join('')}</div>` : `<div class="im-empty">${UI.stateHTML('empty', { msg: '这个图集没有图片', noBtn: true })}</div>`}
       <div class="im-top">
-        <div class="im-ico" data-back>‹</div>
+        <div class="im-ico" data-back role="button" tabindex="0" aria-label="返回">‹</div>
         <div class="im-title">${esc(title)}</div>
         <div class="im-ico"></div>
       </div>
@@ -337,7 +337,7 @@ function hideState(el) { el.classList.remove('on'); el.innerHTML = '' }
     wrap.className = 'au-wrap';
     wrap.innerHTML = `
       <div class="au-top">
-        <div class="pl-ico" data-back>‹</div>
+        <div class="pl-ico" data-back role="button" tabindex="0" aria-label="返回">‹</div>
         <div class="au-top-t">音频播放</div>
         <div class="pl-ico" data-more>⋮</div>
       </div>
@@ -610,7 +610,7 @@ function hideState(el) { el.classList.remove('on'); el.innerHTML = '' }
     wrap.className = 'rd-wrap rd-bg-' + rc.bg;
     wrap.innerHTML = `
       <div class="rd-top">
-        <div class="rd-ico" data-back>‹</div>
+        <div class="rd-ico" data-back role="button" tabindex="0" aria-label="返回">‹</div>
         <div class="rd-head"><div class="rd-title">${esc(title)}</div><div class="rd-sub" id="rdSub">${esc(author || '')}</div></div>
         <button class="rd-txt" data-toc>目录</button>
         <button class="rd-txt" data-set>AA</button>

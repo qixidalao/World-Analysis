@@ -5335,3 +5335,12 @@ debug `-e route player`：
 代码：subtitleTrack 只重写 URI；bgPlay 只控制 visibility 暂停。
 无 WebVTT 渲染，无 MediaSession/前台 Service。
 
+## 1.210 图标控件 aria-label（2026-12-04）
+
+```text
+core 顶栏右侧图标：role/tabindex/aria-label + Enter/Space
+media/player 返回 ‹：role/tabindex/aria-label
+文件管理器 ↑、首页上移/下移、编辑器查找/返回：aria-label
+REGRESSION PASS: 11 checks (7.1s)
+```
+

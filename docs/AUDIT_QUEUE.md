@@ -70,7 +70,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P12-002 | UI | 导航/返回/无障碍 | **DONE** |
 | P12-003 | UI | 书籍自绘分页 | **DONE** |
 | P12-004 | UI | 字幕与后台播放能力（低优先） | **DONE** |
-| P12-005 | UI | 纯图标按钮 aria-label 补齐 | QUEUED |
+| P12-005 | UI | 纯图标按钮 aria-label 补齐 | **DONE** |
 | P12-006 | UI | 触控目标最小 44px 审计 | QUEUED |
 | P12-007 | UI | 字幕 WebVTT 解析/cue 渲染 | QUEUED |
 | P12-008 | UI | MediaSession/前台 Service 后台播放 | QUEUED |

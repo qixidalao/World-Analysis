@@ -8,20 +8,20 @@
 
 ## 刚完成
 
-**P14-003 发布自动化与校验串联** — DONE
+**P11-018 封面缓存策略（可选）** — DONE
 
 ```text
-release.ps1 打包/哈希/校验
-测试交付 3 条无 BOM
-verify-release PASS
+封面继续走 WebView 缓存
+不新增 App 级封面缓存
+边界已记录
 ```
 
-任务卡：[P14-003-release-automation.md](audit/P14-003-release-automation.md)
-评分：95/100 = 9.5/10
+任务卡：[P11-018-cover-cache.md](audit/P11-018-cover-cache.md)
+评分：86/100 = 8.6/10
 
 ## 下一任务
 
-**P11-018 封面缓存策略（可选）** — QUEUED
+**Pages 1.10.132 复核** — EXTERNAL BLOCK（Page build failed）
 
 预期：
 

@@ -60,6 +60,19 @@ sha256=a413d9cf6b6b80af5f08dede9c73c69200c488031497e31e4f789af4a2af7492
 首 4 字节：47 40 11 10（TS sync 0x47）
 ```
 
+## 3.1 UI 端到端（1.10.134）
+
+真机 player 点“下载”：
+
+```text
+HLS 下载中…
+HLS 下载完成
+性化危機好好操 · 第1集.ts · 48 片 · 58107 KB
+Download/SourceVerse/性化危機好好操 · 第1集.ts
+```
+
+截图：phone-dl134.png / phone-dl134b.png
+
 ## 4. 边界
 
 ```text
@@ -68,7 +81,15 @@ sha256=a413d9cf6b6b80af5f08dede9c73c69200c488031497e31e4f789af4a2af7492
 下载依赖手机网络/代理；PC 代理断开时可能失败
 ```
 
-## 5. 评分
+## 5. 发布
+
+```text
+1.10.134 / 190
+GitHub Release id 468617430
+verify-release: 3 assets, RELEASE PASS
+```
+
+## 6. 评分
 
 | 维度 | 得分 |
 |---|---|
@@ -84,7 +105,7 @@ sha256=a413d9cf6b6b80af5f08dede9c73c69200c488031497e31e4f789af4a2af7492
 | 幻觉控制 | 5/5 |
 | **总分** | **97/100 = 9.7/10** |
 
-## 6. 结论
+## 7. 结论
 
 ```text
 P13-004 DONE

@@ -8,28 +8,26 @@
 
 ## 刚完成
 
-**P12-002 导航/返回/无障碍** — DONE
+**P13-001 自动化回归脚本** — DONE
 
 ```text
-设置→返回首页实测
-首页返回先提示再退出
-顶栏返回补 aria-label/role/tabindex/Enter
+新增 scripts/regression.py
+8 项本地回归 5.5s 全通过
+覆盖结构/编码/JS/模块/引擎/DB/脱敏/扩展包
 ```
 
-任务卡：[P12-002-navigation-a11y.md](audit/P12-002-navigation-a11y.md)  
-评分：95/100 = 9.5/10
+任务卡：[P13-001-regression.md](audit/P13-001-regression.md)  
+评分：96/100 = 9.6/10
 
 ## 下一任务
 
-**P13-001 自动化回归脚本** — QUEUED
+**P13-002 真机矩阵** — EXTERNAL BLOCK（无 ARM64 真机）
 
 预期：
 
 ```text
-现有 scripts 能覆盖什么
-还缺哪些回归
-一次脚本跑通结构/引擎/DB/发布
-不先改产品代码
+记录缺失设备证据
+不硬试
 ```
 
 ## 外部阻塞（不计入任务失败）

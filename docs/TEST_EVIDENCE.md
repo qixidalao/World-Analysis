@@ -5554,3 +5554,14 @@ AUDIT PASSED: 源界 / 2.0.0 / 200
 
 截图：q3.png / sakura2.png / starry.png / cyber.png / gallery2.png
 
+## 1.231 2.0.1 CSS 手册（2026-12-04）
+
+```text
+JS SYNTAX AUDIT PASSED: 62 files
+REGRESSION PASS: 15 checks
+AUDIT PASSED: 源界 / 2.0.1 / 201
+新增：选择器手册 / #home-* 稳定 ID / 主题重渲染修复
+```
+
+设备侧：ADB 5037 被 360MobileSrv 占用，替代端口无设备；待恢复后安装。
+

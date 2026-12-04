@@ -1,3 +1,10 @@
+## 2.0.1 / 201
+
+- 设置 → 外观 → 自定义 CSS 新增「选择器手册」，可搜索/复制/插入示例。
+- 补主页稳定 ID：#home-welcome / #home-tiles / #home-sites / #home-cont / #home-notice / #home-foot。
+- 主题切换后主页强制重渲染（修复返回主页仍是旧 home-preset）。
+- 文档：CSS-CUSTOMIZATION.md、FRONTEND-2.0-PLAN.md。
+
 ## 2.0.0 / 200
 
 - 万象主题系统：5 套主题 × 明/暗，主题画廊即时切换。

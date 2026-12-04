@@ -5679,3 +5679,14 @@ AUDIT PASSED: 2.0.6 / 206
 设备：ADB 无设备，未安装
 ```
 
+## 1.243 2.0.7 脚本元数据唯一真源（2026-12-05）
+
+```text
+站点详情名称/域名/图标改为只读投影
+保存脚本同步 name/icon/site/group
+JS/Python/rule 元数据
+REGRESSION PASS: 15 checks
+AUDIT PASSED: 2.0.7 / 207
+设备：ADB 无设备，未安装
+```
+

@@ -287,6 +287,7 @@ public class MainActivity extends Activity {
 
         bridge = new JsBridge(this, web);
         web.addJavascriptInterface(bridge, "Native");
+        MediaPlaybackService.bindWeb(web);
         hotfix = new HotFix(this, web);
 
         setContentView(root);
@@ -616,11 +617,21 @@ public class MainActivity extends Activity {
         return out[0];
     }
 
+    public void requestNotifPermission() {
+        try {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                    checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 8317);
+            }
+        } catch (Throwable ignored) { }
+    }
+
     @Override
     protected void onDestroy() {
         try { unregisterReceiver(pipActionReceiver); } catch (Throwable ignored) { }
         try { if (mcpServer != null) mcpServer.stop(); } catch (Throwable ignore) { }
         try { HlsDownloader.cancelAll(); } catch (Throwable ignore) { }
+        try { MediaPlaybackService.bindWeb(null); MediaPlaybackService.stop(this); } catch (Throwable ignore) { }
         Log.i(TAG, "退出：子资源缓存 hit=" + resHit + " miss=" + resMiss);
         try { if (bridge != null) bridge.detach(); } catch (Throwable ignore) { }
         try { NetClient.get().cancelAll(); } catch (Throwable ignore) { }

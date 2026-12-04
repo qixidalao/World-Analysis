@@ -8,27 +8,27 @@
 
 ## 刚完成
 
-**P12-007 字幕 WebVTT/SRT** — DONE
+**P12-008 MediaSession / 前台 Service** — DONE
 
 ```text
-字幕面板 URL 加载 VTT/SRT
-track 挂载/关闭清理实测
-cue 屏上渲染未测
+MediaSession + 通知 + 前台 Service
+pause/stop 实测到 JS
+真实后台出声未验证
 ```
 
-任务卡：[P12-007-subtitles.md](audit/P12-007-subtitles.md)
-评分：94/100 = 9.4/10
+任务卡：[P12-008-media-session.md](audit/P12-008-media-session.md)
+评分：91/100 = 9.1/10
 
 ## 下一任务
 
-**P12-008 MediaSession/前台 Service** — QUEUED
+**P14-003 发布自动化 / 1.10.132** — QUEUED
 
 预期：
 
 ```text
-系统媒体通知
-前台 Service 保活
-播放/暂停 action
+版本号 1.10.132/188
+三包构建/哈希
+Release 资产与更新通道
 ```
 
 ## 外部阻塞（不计入任务失败）

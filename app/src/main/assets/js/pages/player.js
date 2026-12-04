@@ -1681,6 +1681,30 @@
     window.addEventListener('resize', onViewport);
     window.addEventListener('orientationchange', onViewport);
 
+    /* ---------- 后台播放 / MediaSession ---------- */
+    let mediaTick = 0;
+    function mediaOn() { return DB.cfg().play.bgPlay === true; }
+    function mediaStop() {
+      try { if (window.Native && Native.mediaSessionStop) Native.mediaSessionStop(); } catch (e) { }
+    }
+    function mediaSync() {
+      if (!mediaOn()) { mediaStop(); return; }
+      try {
+        if (window.Native && Native.mediaSessionStart) {
+          Native.mediaSessionStart(titleText(), state.author || '', (video.duration || 0) * 1000,
+            (video.currentTime || 0) * 1000, !video.paused);
+        }
+      } catch (e) { }
+    }
+    window.__rouMediaCmd = function (cmd) {
+      try {
+        if (cmd === 'play') video.play();
+        else if (cmd === 'pause') video.pause();
+        else if (cmd === 'toggle') { if (video.paused) video.play(); else video.pause(); }
+        else if (cmd === 'stop') { video.pause(); mediaStop(); }
+      } catch (e) { }
+    };
+
     /* ---------- <video> 事件 ---------- */
     video.addEventListener('loadedmetadata', applyStart);
     video.addEventListener('durationchange', function () { if (video.duration > 0) applyStart() });
@@ -1689,12 +1713,24 @@
       updateBuffer();
       checkOutro();
       updatePipUI();
+      if (mediaOn() && !video.paused) {
+        var now = Date.now();
+        if (now - mediaTick > 5000) {
+          mediaTick = now;
+          try {
+            if (window.Native && Native.mediaSessionUpdate) {
+              Native.mediaSessionUpdate((video.currentTime || 0) * 1000, true);
+            }
+          } catch (e) { }
+        }
+      }
     });
     video.addEventListener('progress', updateBuffer);
     video.addEventListener('waiting', function () { if (!errEl.classList.contains('on')) setLoading('缓冲中…') });
     video.addEventListener('playing', function () {
       hideLoading(); hideBigPlay(); showCtl(); hideError(); updatePipUI();
       autoPipArmed = true;
+      mediaSync();
       try { if (window.Native && Native.pipAuto) Native.pipAuto(true, video.videoWidth || 0, video.videoHeight || 0); } catch (e) { }
     });
     video.addEventListener('pause', function () {
@@ -1703,12 +1739,14 @@
       showCtl();
       updatePipUI();
       autoPipArmed = false;
+      if (mediaOn()) mediaSync();
       try { if (window.Native && Native.pipAuto) Native.pipAuto(false, 0, 0); } catch (e) { }
     });
-    video.addEventListener('play', function () { hideBigPlay(); showCtl() });
+    video.addEventListener('play', function () { hideBigPlay(); showCtl(); mediaSync() });
     video.addEventListener('ended', function () {
       saveProgress(); showBigPlay();
       autoPipArmed = false;
+      mediaStop();
       try { if (window.Native && Native.pipAuto) Native.pipAuto(false, 0, 0); } catch (e) { }
     });
     video.addEventListener('error', function () {
@@ -1791,6 +1829,7 @@
       clearTimeout(tapTimer);
       clearTimeout(barsTimer);
       nativeImmersiveExit();
+      mediaStop();
       clearSubtitle();
       destroyHls();
       try { video.pause() } catch (e) { }

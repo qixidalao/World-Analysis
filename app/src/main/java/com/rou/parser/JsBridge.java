@@ -1434,6 +1434,27 @@ public class JsBridge {
         }
     }
 
+    /** 后台播放：开始/更新系统媒体会话与前台通知。 */
+    @JavascriptInterface
+    public void mediaSessionStart(String title, String artist, long durationMs, long positionMs, boolean playing) {
+        try {
+            act.requestNotifPermission();
+            MediaPlaybackService.startOrUpdate(act, title, artist, durationMs, positionMs, playing);
+        } catch (Throwable e) { }
+    }
+
+    @JavascriptInterface
+    public void mediaSessionUpdate(long positionMs, boolean playing) {
+        try {
+            MediaPlaybackService.startOrUpdate(act, null, null, 0, positionMs, playing);
+        } catch (Throwable e) { }
+    }
+
+    @JavascriptInterface
+    public void mediaSessionStop() {
+        try { MediaPlaybackService.stop(act); } catch (Throwable e) { }
+    }
+
     @JavascriptInterface
     public String saveScreenshot(String b64, String name) {
         try {

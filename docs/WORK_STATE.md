@@ -8,16 +8,16 @@
 
 ## 刚完成
 
-**P11-018 封面缓存策略（可选）** — DONE
+**P15-003 发布后回归** — DONE
 
 ```text
-封面继续走 WebView 缓存
-不新增 App 级封面缓存
-边界已记录
+12 项回归 6.6s PASS
+Release 3 资产 PASS
+Pages Page build failed
 ```
 
-任务卡：[P11-018-cover-cache.md](audit/P11-018-cover-cache.md)
-评分：86/100 = 8.6/10
+任务卡：[P15-003-post-release-regression.md](audit/P15-003-post-release-regression.md)
+评分：92/100 = 9.2/10
 
 ## 下一任务
 

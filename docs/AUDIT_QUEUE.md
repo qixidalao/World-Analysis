@@ -82,6 +82,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P14-004 | 发布 | 发布 1.10.132 / 188 | **DONE** |
 | P15-001 | 回归 | 全量回归 | **DONE** |
 | P15-002 | 评估 | 项目健康度与下一周期 | **DONE** |
+| P15-003 | 回归 | 发布后回归 | **DONE** |
 
 ## 执行规则
 

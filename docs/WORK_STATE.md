@@ -8,29 +8,28 @@
 
 ## 刚完成
 
-**P10-002 MCP 鉴权与路径边界** — DONE
+**P10-003 Downloads/隐私/敏感数据** — DONE
 
 ```text
-无 token/错 token 均 401，正确 token 200
-/health 无鉴权（低）
-data_files /etc/hosts 被拒绝
-无速率限制（中）
+日志 URL token/header 脱敏
+新增 scripts/test-log-redact.js，5 用例 PASS
+公共文件脚本写入边界 → P10-005
 ```
 
-任务卡：[P10-002-mcp-auth.md](audit/P10-002-mcp-auth.md)  
+任务卡：[P10-003-downloads-privacy.md](audit/P10-003-downloads-privacy.md)  
 评分：96/100 = 9.6/10
 
 ## 下一任务
 
-**P10-003 Downloads/隐私/敏感数据** — QUEUED
+**P11-001 启动与页面渲染预算** — QUEUED
 
 预期：
 
 ```text
-公共 Downloads 写入/分享
-隐私图片/URL 是否落日志
-敏感数据清理与导出
-不修改代码
+冷启动到首屏时间
+页面切换耗时
+资源体积/阻塞脚本
+只测量，不先改
 ```
 
 ## 外部阻塞（不计入任务失败）

@@ -47,14 +47,11 @@
         });
         if (tabs.onTree) {
           const tree = document.createElement('button');
-          tree.type = 'button'; tree.className = 'ed-fileadd'; tree.title = '站点文件 / 工作目录'; tree.textContent = '☰';
+          tree.type = 'button'; tree.className = 'ed-fileadd ed-filemenu'; tree.title = '文件'; tree.setAttribute('aria-label', '文件'); tree.textContent = '文件';
           tree.addEventListener('click', function () { tabs.onTree(); });
           filebar.appendChild(tree);
         }
-        const add = document.createElement('button');
-        add.type = 'button'; add.className = 'ed-fileadd'; add.title = '新建文件'; add.textContent = '+';
-        add.addEventListener('click', function () { if (tabs.onAdd) tabs.onAdd(); });
-        filebar.appendChild(add);
+        /* 不再放第二个“+”按钮：它和“文件”都打开同一个站点文件面板，纯重复。 */
         const state = document.createElement('small');
         state.dataset.edFileState = '1';
         state.textContent = autoOn ? '自动保存' : '手动保存';

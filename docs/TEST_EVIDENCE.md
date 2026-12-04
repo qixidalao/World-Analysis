@@ -5616,3 +5616,14 @@ REGRESSION PASS: 15 checks
 AUDIT PASSED: 2.0.3 / 203
 ```
 
+## 1.237 2.0.4 编辑器文件（2026-12-04）
+
+```text
+删除文件标签旁重复按钮
+站点文件面板当前目录/新建文件/新建文件夹/打开工作目录
+JS SYNTAX AUDIT PASSED: 62 files
+REGRESSION PASS: 15 checks
+AUDIT PASSED: 2.0.4 / 204
+设备：ADB 掉线，未安装
+```
+

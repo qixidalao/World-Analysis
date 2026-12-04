@@ -30,6 +30,8 @@ const RULE_FORM = [
 
     const type = typeOf(site);
     let files = {}, entry = '', activeFile = '', treeSel = '';
+    let folders = Array.isArray(site.folders) ? site.folders.slice() : [];
+    let treeDir = '';
     let src = '';
     let rule = null;
     let mode = 'code';
@@ -125,89 +127,117 @@ const RULE_FORM = [
       if (ext === 'css') return '/* 新建文件 */\n';
       return '// 新建文件\n';
     }
+    function dirOf(n) {
+      var p = String(n || '');
+      var i = p.lastIndexOf('/');
+      return i >= 0 ? p.slice(0, i) : '';
+    }
+    function parentOf(d) {
+      var p = String(d || '').replace(/\/+$/, '');
+      var i = p.lastIndexOf('/');
+      return i >= 0 ? p.slice(0, i) : '';
+    }
+    function allFolders() {
+      var set = {};
+      folders.forEach(function (d) { var p = String(d || '').replace(/^\/+|\/+$/g, ''); if (p) set[p] = true; });
+      Object.keys(files).forEach(function (n) {
+        var parts = n.split('/');
+        parts.pop();
+        var acc = '';
+        parts.forEach(function (x) { if (!x) return; acc = acc ? acc + '/' + x : x; set[acc] = true; });
+      });
+      return set;
+    }
+    function ensureFolder(d) {
+      var p = String(d || '').replace(/^\/+|\/+$/g, '');
+      if (p && folders.indexOf(p) < 0) folders.push(p);
+    }
     function newFile() {
+      var cur = treeDir || dirOf(activeFile);
       UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">新建文件</div>' +
-        '<div class="d1-note">文件名可带目录：sub/util.js。入口文件必须有 parse(url, html)。</div>' +
-        '<input class="input" data-fn placeholder="例如 util.js">' +
+        '<div class="d1-note">当前目录：' + esc(cur || '站点根目录 /') + '</div>' +
+        '<input class="input" data-fn placeholder="文件名，例如 util.js">' +
         '<div class="d1-steprow"><button class="btn ghost" data-c>取消</button><button class="btn pri" data-ok>创建</button></div></div>', {
         onOpen: function (pb) {
-          const inp = $('[data-fn]', pb); inp.focus();
+          var inp = $('[data-fn]', pb); inp.focus();
           $('[data-c]', pb).onclick = function () { UI.closeSheet() };
           $('[data-ok]', pb).onclick = function () {
-            const n = String(inp.value || '').trim();
+            var n = String(inp.value || '').trim();
+            if (!n || n.indexOf('/') >= 0) { UI.toast('只填文件名，不写路径'); return }
             if (!fileNameOk(n)) { UI.toast('文件名不合法'); return }
-            if (files[n]) { UI.toast('文件已存在'); return }
-            files[n] = newFileTemplate(n);
-            activeFile = n; src = files[n]; dirtyFiles[n] = true;
+            var full = cur ? cur + '/' + n : n;
+            if (files[full]) { UI.toast('文件已存在'); return }
+            syncActive();
+            files[full] = newFileTemplate(full);
+            if (cur) ensureFolder(cur);
+            activeFile = full; src = files[full]; treeSel = full; dirtyFiles[full] = true;
             UI.closeSheet(); renderStrip(); renderMode(); setDirty(true); save(true);
           };
         }
       });
     }
+    function newFolder() {
+      var cur = treeDir || dirOf(activeFile);
+      UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">新建文件夹</div>' +
+        '<div class="d1-note">建在当前目录：' + esc(cur || '站点根目录 /') + '</div>' +
+        '<input class="input" data-fn placeholder="文件夹名，例如 lib">' +
+        '<div class="d1-steprow"><button class="btn ghost" data-c>取消</button><button class="btn pri" data-ok>创建</button></div></div>', {
+        onOpen: function (pb) {
+          var inp = $('[data-fn]', pb); inp.focus();
+          $('[data-c]', pb).onclick = function () { UI.closeSheet() };
+          $('[data-ok]', pb).onclick = function () {
+            var n = String(inp.value || '').trim();
+            if (!n || n.indexOf('/') >= 0) { UI.toast('只填文件夹名，不写路径'); return }
+            var full = cur ? cur + '/' + n : n;
+            if (allFolders()[full]) { UI.toast('文件夹已存在'); return }
+            ensureFolder(full);
+            UI.closeSheet(); setDirty(true); save(true);
+            UI.toast('已创建文件夹：' + full);
+          };
+        }
+      });
+    }
     function openFileTree() {
-      const isNew = !treeSel || !files[treeSel];
-      if (isNew) treeSel = activeFile;
-      const names = Object.keys(files).sort();
-      const rows = names.map(function (n) {
-        const depth = n.split('/').length - 1;
-        const base = n.split('/').pop();
-        const dir = n.indexOf('/') >= 0 ? n.slice(0, n.lastIndexOf('/')) : '';
-        return '<div class="row tap" data-f="' + esc(n) + '" style="' + (n === treeSel ? 'background:var(--bg2)' : '') + '"><div class="t">' +
-          '<div class="nm" style="padding-left:' + (depth * 14) + 'px">' + (n === entry ? '★ ' : '') + esc(base) + '</div>' +
-          '<div class="ds">' + (dir ? esc(dir) + ' / ' : '站点根目录 / ') + (n === activeFile ? '当前文件' : '') + '</div>' +
-          '</div><div class="arw">' + (n === treeSel ? '✓' : '›') + '</div></div>';
-      }).join('');
+      var cur = treeDir || dirOf(activeFile);
+      var fs = allFolders();
+      var children = Object.keys(fs).filter(function (d) { return parentOf(d) === cur; }).sort();
+      var directFiles = Object.keys(files).filter(function (n) { return dirOf(n) === cur; }).sort();
+      var rows = '';
+      if (cur) {
+        rows += '<div class="row tap" data-up><div class="t"><div class="nm">↑ 上一级</div><div class="ds">' + esc(parentOf(cur) || '站点根目录 /') + '</div></div><div class="arw">›</div></div>';
+      }
+      children.forEach(function (d) {
+        rows += '<div class="row tap" data-folder="' + esc(d) + '"><div class="t"><div class="nm">📁 ' + esc(d.split('/').pop()) + '</div><div class="ds">文件夹</div></div><div class="arw">›</div></div>';
+      });
+      directFiles.forEach(function (n) {
+        var base = n.split('/').pop();
+        rows += '<div class="row tap" data-f="' + esc(n) + '"><div class="t"><div class="nm">' + (n === entry ? '★ ' : '') + esc(base) + '</div>' +
+          '<div class="ds">' + (n === activeFile ? '当前文件' : '文件') + '</div></div><div class="arw">›</div></div>';
+      });
+      if (!rows) rows = '<div class="st-note" style="padding:12px 0">这个目录还是空的。</div>';
       UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">站点文件</div>' +
-        '<div class="d1-note">站点根目录 / · 入口 ' + esc(entry) + '</div>' +
+        '<div class="d1-note">当前目录：' + esc(cur || '站点根目录 /') + ' · 入口 ' + esc(entry) + '</div>' +
         '<div class="rows">' + rows + '</div>' +
-        '<input class="input" data-fn value="' + esc(treeSel || '') + '" placeholder="sub/util.js">' +
-        '<div class="d1-steprow"><button class="btn ghost" data-t="new">新建</button>' +
-        '<button class="btn ghost" data-t="entry">设为入口</button>' +
-        '<button class="btn ghost" data-t="rename">重命名</button></div>' +
-        '<div class="d1-steprow"><button class="btn ghost" data-t="del">删除</button>' +
+        '<div class="d1-steprow"><button class="btn ghost" data-t="newfile">新建文件</button>' +
+        '<button class="btn ghost" data-t="newfolder">新建文件夹</button></div>' +
+        '<div class="d1-steprow"><button class="btn ghost" data-t="workdir">打开工作目录</button>' +
         '<button class="btn pri" data-t="close">关闭</button></div></div>', {
         onOpen: function (pb) {
-          const input = $('[data-fn]', pb);
-          $$('[data-f]', pb).forEach(function (el) {
-            el.onclick = function () { treeSel = el.dataset.f; input.value = treeSel; };
+          $('[data-t="close"]', pb).onclick = function () { UI.closeSheet() };
+          $('[data-t="newfile"]', pb).onclick = function () { UI.closeSheet(); newFile(); };
+          $('[data-t="newfolder"]', pb).onclick = function () { UI.closeSheet(); newFolder(); };
+          $('[data-t="workdir"]', pb).onclick = function () {
+            save(true); UI.closeSheet(); App.go('files');
+          };
+          $$('[data-up]', pb).forEach(function (el) {
+            el.onclick = function () { treeDir = parentOf(cur); UI.closeSheet(); openFileTree(); };
           });
-          $('[data-t="close"]', pb).onclick = function () { treeSel = ''; UI.closeSheet() };
-          $('[data-t="new"]', pb).onclick = function () {
-            const n = String(input.value || '').trim();
-            if (!fileNameOk(n)) { UI.toast('文件名不合法'); return }
-            if (files[n]) { UI.toast('文件已存在'); return }
-            syncActive();
-            files[n] = newFileTemplate(n);
-            activeFile = n; src = files[n]; treeSel = n; dirtyFiles[n] = true;
-            UI.closeSheet(); renderStrip(); renderMode(); setDirty(true); save(true);
-          };
-          $('[data-t="entry"]', pb).onclick = function () {
-            if (!files[treeSel]) { UI.toast('请先选择文件'); return }
-            if (!/\bparse\s*[:(]/.test(String(files[treeSel] || ''))) { UI.toast('入口文件必须有 parse(url, html)'); return }
-            entry = treeSel; treeSel = ''; UI.closeSheet(); renderStrip(); setDirty(true); save(true); UI.toast('已设为入口');
-          };
-          $('[data-t="rename"]', pb).onclick = function () {
-            const nn = String(input.value || '').trim();
-            if (!files[treeSel]) { UI.toast('请先选择文件'); return }
-            if (!fileNameOk(nn)) { UI.toast('文件名不合法'); return }
-            if (nn === treeSel) { UI.toast('文件名未变'); return }
-            if (files[nn]) { UI.toast('文件已存在'); return }
-            syncActive();
-            files[nn] = files[treeSel]; delete files[treeSel];
-            if (dirtyFiles[treeSel]) { dirtyFiles[nn] = true; delete dirtyFiles[treeSel]; }
-            if (entry === treeSel) entry = nn;
-            if (activeFile === treeSel) { activeFile = nn; src = files[nn]; }
-            treeSel = nn; UI.closeSheet(); renderStrip(); renderMode(); setDirty(true); save(true);
-          };
-          $('[data-t="del"]', pb).onclick = function () {
-            if (!files[treeSel]) { UI.toast('请先选择文件'); return }
-            if (Object.keys(files).length <= 1) { UI.toast('至少保留一个文件'); return }
-            delete files[treeSel]; delete dirtyFiles[treeSel];
-            if (entry === treeSel) entry = Object.keys(files)[0];
-            if (activeFile === treeSel) activeFile = entry;
-            src = files[activeFile] || ''; treeSel = activeFile;
-            UI.closeSheet(); renderStrip(); renderMode(); setDirty(true); save(true);
-          };
+          $$('[data-folder]', pb).forEach(function (el) {
+            el.onclick = function () { treeDir = el.dataset.folder; UI.closeSheet(); openFileTree(); };
+          });
+          $$('[data-f]', pb).forEach(function (el) {
+            el.onclick = function () { switchFile(el.dataset.f); UI.closeSheet(); };
+          });
         }
       });
     }
@@ -1143,7 +1173,7 @@ const RULE_FORM = [
           }
         } catch (e) { }
       }
-      const recBase = (type === 'rule') ? { script: text } : { script: text, files: files, entry: entry };
+      const recBase = (type === 'rule') ? { script: text } : { script: text, files: files, entry: entry, folders: folders };
       /* 脚本里的 icon 是站点图标来源：保存时同步到 site.icon。
          emoji / https / data:image 都支持；脚本没写 icon 时保留旧图标。 */
       let iconPatch = {};

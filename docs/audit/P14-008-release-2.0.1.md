@@ -34,7 +34,7 @@ JS SYNTAX AUDIT PASSED: 62 files
 AUDIT PASSED: 源界 / 2.0.1 / 201
 ```
 
-设备：USB 端 ADB 5037 被 360MobileSrv 占用，替换端口 5038 后无设备；本轮未在手机安装 2.0.1。已构建三包并发布，待 ADB 恢复后安装。
+设备：Redmi 24090RA29C / Android 16 / 375dp 已安装 2.0.1；选择器手册搜索/复制/插入示例通过。
 
 ## 4. 评分
 

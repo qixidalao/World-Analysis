@@ -8,26 +8,27 @@
 
 ## 刚完成
 
-**P13-001 自动化回归脚本** — DONE
+**P13-002 真机矩阵** — EXTERNAL BLOCK
 
 ```text
-新增 scripts/regression.py
-8 项本地回归 5.5s 全通过
-覆盖结构/编码/JS/模块/引擎/DB/脱敏/扩展包
+两台设备均为 x86_64 模拟器
+无 USB 真机 / 无 ARM64
+不硬试，记录证据 1.195
 ```
 
-任务卡：[P13-001-regression.md](audit/P13-001-regression.md)  
-评分：96/100 = 9.6/10
+任务卡：[P13-002-device-matrix.md](audit/P13-002-device-matrix.md)  
+评分：79/100 = 7.9/10
 
 ## 下一任务
 
-**P13-002 真机矩阵** — EXTERNAL BLOCK（无 ARM64 真机）
+**P14-001 文档/版本/链接一致性** — QUEUED
 
 预期：
 
 ```text
-记录缺失设备证据
-不硬试
+README/docs/releases/version.json 版本一致
+本地链接、UTF-8
+文档声明与源码一致
 ```
 
 ## 外部阻塞（不计入任务失败）

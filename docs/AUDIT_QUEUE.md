@@ -51,7 +51,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P11-001 | 性能 | 启动与页面渲染预算 | **DONE** |
 | P11-002 | 性能 | HLS 内存/IO/并发 | **DONE** |
 | P11-003 | 性能 | HLS 下载取消与退出清理 | **DONE** |
-| P11-004 | 性能 | 封面/分片缓存落盘与统计 | QUEUED |
+| P11-004 | 性能 | 封面/分片缓存落盘与统计 | **DONE** |
 | P11-005 | 性能 | HLS parts 命名空间/流签名 | QUEUED |
 | P11-006 | 性能 | HLS BYTERANGE 明确拒绝或支持 | QUEUED |
 | P11-007 | 性能 | Python 执行超时/隔离 | QUEUED |
@@ -62,6 +62,10 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P11-012 | 性能 | 磁盘空间检查与 parts 清理 | QUEUED |
 | P11-013 | 性能 | 最终文件 fsync/原子落盘 | QUEUED |
 | P11-014 | 性能 | 取消时清理 parts / 按 id 取消 | QUEUED |
+| P11-015 | 性能 | 存储页 IndexedDB 分片统计 | QUEUED |
+| P11-016 | 性能 | 清视频同时清 HLS 分片 | QUEUED |
+| P11-017 | 性能 | filesDir 各目录大小统计 | QUEUED |
+| P11-018 | 性能 | 封面缓存策略（可选） | QUEUED |
 | P12-001 | UI | 360×640dp/横屏/小窗布局 | QUEUED |
 | P12-002 | UI | 导航/返回/无障碍 | QUEUED |
 | P12-003 | UI | 书籍自绘分页 | QUEUED |

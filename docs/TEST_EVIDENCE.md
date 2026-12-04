@@ -5531,3 +5531,14 @@ native 直测：92 片 · 119,395,416 B · TS 47 40 11 10
 verify-release: 3 assets, local 3 entries, RELEASE PASS
 ```
 
+## 1.229 1.10.134 健康度校准（2026-12-04）
+
+```text
+版本 1.10.134 / 190
+真机 UI 下载：48 片 / 58,107 KB
+真机 native：92 片 / 119,395,416 B
+Pages 1.10.134 / GitHub 3 assets
+REGRESSION PASS: 14 checks
+AUDIT PASSED: 源界 / 1.10.134 / 190
+```
+

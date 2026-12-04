@@ -5575,3 +5575,14 @@ REGRESSION PASS: 15 checks
 AUDIT PASSED: 源界 / 2.0.1 / 201
 ```
 
+## 1.233 CSS 手册真机（2026-12-04）
+
+```text
+Redmi 24090RA29C / Android 16 / 375dp
+SourceVerse 2.0.1 / 201
+设置 → 外观 → 自定义 CSS → 选择器手册
+搜索 home / 复制 #home-welcome / 插入“全局强调色”通过
+```
+
+截图：css201.png / manual.png / manual-search2.png / manual-copy.png / manual-insert2.png
+

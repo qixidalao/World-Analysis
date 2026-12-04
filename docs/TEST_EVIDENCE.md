@@ -5323,3 +5323,15 @@ debug 注入 160 段长文：
 
 滚读模式仍为原竖向滚动。
 
+## 1.209 字幕/后台播放能力审计（2026-12-04）
+
+debug `-e route player`：
+
+```text
+空态播放器正常，粘贴 m3u8/mp4 入口可用
+字幕按钮仅在播放页内，当前只显示“暂无匹配”
+```
+
+代码：subtitleTrack 只重写 URI；bgPlay 只控制 visibility 暂停。
+无 WebVTT 渲染，无 MediaSession/前台 Service。
+

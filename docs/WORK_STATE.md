@@ -8,27 +8,27 @@
 
 ## 刚完成
 
-**P12-003 书籍自绘分页** — DONE
+**P12-004 字幕与后台播放能力（低优先）** — DONE
 
 ```text
-翻页/滚读切换
-多列横向分页，1/6→2/6→6/6
-右侧无漏列，边界 disabled
+字幕仅 UI 占位，无 WebVTT 渲染
+bgPlay 只控制 visibility 暂停
+无 MediaSession/前台 Service
 ```
 
-任务卡：[P12-003-book-pagination.md](audit/P12-003-book-pagination.md)
-评分：94/100 = 9.4/10
+任务卡：[P12-004-subtitles-bgplay.md](audit/P12-004-subtitles-bgplay.md)
+评分：89/100 = 8.9/10
 
 ## 下一任务
 
-**P12-004 字幕与后台播放能力（低优先）** — QUEUED
+**P12-005 纯图标按钮 aria-label 补齐** — QUEUED
 
 预期：
 
 ```text
-字幕轨道/外挂字幕
-后台播放/通知
-能力缺口记录
+纯图标按钮找出来
+补 aria-label/role
+不改变布局
 ```
 
 ## 外部阻塞（不计入任务失败）

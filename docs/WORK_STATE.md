@@ -8,28 +8,28 @@
 
 ## 刚完成
 
-**P10-003 Downloads/隐私/敏感数据** — DONE
+**P11-001 启动与页面渲染预算** — DONE
 
 ```text
-日志 URL token/header 脱敏
-新增 scripts/test-log-redact.js，5 用例 PASS
-公共文件脚本写入边界 → P10-005
+冷启动 745/397/413ms，页面 1003/699/682ms
+tab 31.2/33.8/168.7/31.0ms（mine 最慢）
+58 个阻塞脚本 / 1.07MB JS
 ```
 
-任务卡：[P10-003-downloads-privacy.md](audit/P10-003-downloads-privacy.md)  
-评分：96/100 = 9.6/10
+任务卡：[P11-001-startup-budget.md](audit/P11-001-startup-budget.md)  
+评分：91/100 = 9.1/10
 
 ## 下一任务
 
-**P11-001 启动与页面渲染预算** — QUEUED
+**P11-002 HLS 内存/IO/并发** — QUEUED
 
 预期：
 
 ```text
-冷启动到首屏时间
-页面切换耗时
-资源体积/阻塞脚本
-只测量，不先改
+分片并发/内存峰值
+parts 落盘与合并 IO
+失败路径资源释放
+只测量/审计，不先改
 ```
 
 ## 外部阻塞（不计入任务失败）

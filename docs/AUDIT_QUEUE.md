@@ -48,13 +48,16 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P10-005 | 安全 | 站点脚本 Native 能力边界 | QUEUED |
 | P10-006 | 安全 | MCP 限流与 health 信息收敛 | QUEUED |
 | P9-002 | 扩展 | manifest 版本范围语义 | QUEUED |
-| P11-001 | 性能 | 启动与页面渲染预算 | QUEUED |
+| P11-001 | 性能 | 启动与页面渲染预算 | **DONE** |
 | P11-002 | 性能 | HLS 内存/IO/并发 | QUEUED |
 | P11-003 | 性能 | HLS 下载取消与退出清理 | QUEUED |
 | P11-004 | 性能 | 封面/分片缓存落盘与统计 | QUEUED |
 | P11-005 | 性能 | HLS parts 命名空间/流签名 | QUEUED |
 | P11-006 | 性能 | HLS BYTERANGE 明确拒绝或支持 | QUEUED |
 | P11-007 | 性能 | Python 执行超时/隔离 | QUEUED |
+| P11-008 | 性能 | 脚本加载策略（defer/code-split）评估 | QUEUED |
+| P11-009 | 性能 | mine Tab 渲染分析 | QUEUED |
+| P11-010 | 性能 | 性能预算自动化 | QUEUED |
 | P12-001 | UI | 360×640dp/横屏/小窗布局 | QUEUED |
 | P12-002 | UI | 导航/返回/无障碍 | QUEUED |
 | P12-003 | UI | 书籍自绘分页 | QUEUED |

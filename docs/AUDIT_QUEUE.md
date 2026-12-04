@@ -69,9 +69,11 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P12-001 | UI | 360×640dp/横屏/小窗布局 | **DONE** |
 | P12-002 | UI | 导航/返回/无障碍 | **DONE** |
 | P12-003 | UI | 书籍自绘分页 | **DONE** |
-| P12-004 | UI | 字幕与后台播放能力（低优先） | QUEUED |
+| P12-004 | UI | 字幕与后台播放能力（低优先） | **DONE** |
 | P12-005 | UI | 纯图标按钮 aria-label 补齐 | QUEUED |
 | P12-006 | UI | 触控目标最小 44px 审计 | QUEUED |
+| P12-007 | UI | 字幕 WebVTT 解析/cue 渲染 | QUEUED |
+| P12-008 | UI | MediaSession/前台 Service 后台播放 | QUEUED |
 | P13-001 | 测试 | 自动化回归脚本 | **DONE** |
 | P13-002 | 测试 | 真机矩阵 | **EXTERNAL BLOCK（无真机，1.195）** |
 | P14-001 | 发布 | 文档/版本/链接一致性 | **DONE** |

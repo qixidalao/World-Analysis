@@ -5221,3 +5221,13 @@ AUDIT PASSED: 1.10.131 / 187
 
 P0–P15 主任务闭环；高风险项进入周期 2。
 
+## 1.200 扩展包 restricted Native 白名单（2026-12-04）
+
+```text
+UI.withRestrictedNative 由前缀黑名单改为 8 项白名单
+allow: appInfo/haptic/clipRead/clipWrite/openUrl/shareUri/storageState/ready
+deny: term/py/pip/download/mcp/install/updateApk/writePublicText
+scripts/test-restricted-native.js → 10 OK
+REGRESSION PASS: 10 checks (6.1s)
+```
+

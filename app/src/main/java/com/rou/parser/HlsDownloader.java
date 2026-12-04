@@ -97,6 +97,7 @@ public final class HlsDownloader {
                     } catch (Throwable e) { lastErr = e; }
                 }
                 if (playlist == null) throw new IllegalStateException("没有可用媒体列表", lastErr);
+                if (playlist.contains("#EXT-X-BYTERANGE:")) throw new IllegalStateException("暂不支持 EXT-X-BYTERANGE（分片内字节范围）");
                 String base = media;
                 File dir = new File(ctx.getFilesDir(), "downloads");
                 if (!dir.exists() && !dir.mkdirs() && !dir.isDirectory()) throw new IllegalStateException("无法创建下载目录");
@@ -132,7 +133,7 @@ public final class HlsDownloader {
                         String t = ln.trim();
                         if (!t.isEmpty() && !t.startsWith("#")) segUrls.add(resolve(base, t));
                     }
-                    File pd = new File(dir, safe + ".parts");
+                    File pd = partsDirFor(dir, safe, url);
                     if (!pd.exists() && !pd.mkdirs() && !pd.isDirectory()) throw new IllegalStateException("无法创建断点目录");
                     partsDir = pd;
                     job.partsDir = pd;
@@ -185,7 +186,7 @@ public final class HlsDownloader {
                         pool.shutdownNow();
                     }
                 } else {
-                File pd2 = new File(dir, safe + ".parts");
+                File pd2 = partsDirFor(dir, safe, url);
                 if (!pd2.exists() && !pd2.mkdirs() && !pd2.isDirectory()) throw new IllegalStateException("无法创建断点目录");
                 partsDir = pd2;
                 job.partsDir = pd2;
@@ -459,6 +460,10 @@ public final class HlsDownloader {
         try { out.write(b); } finally { out.close(); }
         if (!tmp.renameTo(part)) { tmp.delete(); }
         return b;
+    }
+
+    private static File partsDirFor(File dir, String safe, String url) {
+        return new File(dir, safe + "." + Integer.toHexString(url == null ? 0 : url.hashCode()) + ".parts");
     }
 
     private static void cleanupParts(File dir) {

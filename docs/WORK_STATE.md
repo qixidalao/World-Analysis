@@ -8,16 +8,16 @@
 
 ## 刚完成
 
-**P15-003 发布后回归** — DONE
+**P11-005/P11-006 HLS parts 命名空间 / BYTERANGE** — DONE
 
 ```text
-12 项回归 6.6s PASS
-Release 3 资产 PASS
-Pages Page build failed
+parts 加入 URL hash
+BYTERANGE 明确报错
+回归 12 项通过
 ```
 
-任务卡：[P15-003-post-release-regression.md](audit/P15-003-post-release-regression.md)
-评分：92/100 = 9.2/10
+任务卡：[P11-005-parts-namespace.md](audit/P11-005-parts-namespace.md) / [P11-006-byterange.md](audit/P11-006-byterange.md)
+评分：90/98
 
 ## 下一任务
 

@@ -5450,3 +5450,11 @@ Pages 1.10.131（Page build failed）
 GitHub v1.10.132 / 3 assets / asset 200
 ```
 
+## 1.221 HLS parts 命名空间 / BYTERANGE（2026-12-04）
+
+```text
+parts: <safe>.<url.hash>.parts
+BYTERANGE: 回调
+{"ok":false,"error":"暂不支持 EXT-X-BYTERANGE（分片内字节范围）"}
+```
+

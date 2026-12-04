@@ -5379,3 +5379,15 @@ dispatch stop  → 通知/会话消失
 
 边界：WAV readyState=0，真实音频持续播放未验证。
 
+## 1.214 取消后 parts 清理（2026-12-04）
+
+慢速 HLS（每片延迟 6s）：
+
+```text
+1.0s 启动 cancelparts
+1.6s hlsCancelAll
+10s 检查
+DBG start / DBG cancel
+files/downloads 无 cancelparts.parts / .ts
+```
+

@@ -59,6 +59,7 @@ public final class HlsDownloader {
     private static final class Job {
         volatile boolean canceled;
         volatile WebView web;
+        volatile File partsDir;
         Thread thread;
     }
 
@@ -134,6 +135,7 @@ public final class HlsDownloader {
                     File pd = new File(dir, safe + ".parts");
                     if (!pd.exists() && !pd.mkdirs() && !pd.isDirectory()) throw new IllegalStateException("无法创建断点目录");
                     partsDir = pd;
+                    job.partsDir = pd;
                     ExecutorService pool = Executors.newFixedThreadPool(2);
                     List<Future<byte[]>> pending = new ArrayList<>();
                     int next = 0;
@@ -186,6 +188,7 @@ public final class HlsDownloader {
                 File pd2 = new File(dir, safe + ".parts");
                 if (!pd2.exists() && !pd2.mkdirs() && !pd2.isDirectory()) throw new IllegalStateException("无法创建断点目录");
                 partsDir = pd2;
+                job.partsDir = pd2;
                 int segIndex = 0;
                 for (int i = 0; i < lines.length; i++) {
                     if (job.canceled) throw new IllegalStateException("已取消");
@@ -272,6 +275,7 @@ public final class HlsDownloader {
                 });
             }
             } finally {
+                if (job.canceled && job.partsDir != null) deleteTree(job.partsDir);
                 JOBS.remove(job);
                 ACTIVE.release();
             }

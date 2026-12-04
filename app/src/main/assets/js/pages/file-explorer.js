@@ -48,7 +48,7 @@
     body.innerHTML =
       '<div data-fs-perm></div>' +
       '<div class="fs-tabs"><button data-fs-tab="apk">APK 目录</button><button data-fs-tab="sys">系统目录</button></div>' +
-      '<div class="fs-path"><button data-fs-up>↑</button><span data-fs-crumb></span></div>' +
+      '<div class="fs-path"><button data-fs-up aria-label="上一级">↑</button><span data-fs-crumb></span></div>' +
       '<div class="fs-list" data-fs-list></div>';
     renderPermission(body);
     const refresh = top.querySelector('[data-act=refresh]');

@@ -463,7 +463,7 @@
     wrap.className = 'pl-wrap';
     wrap.innerHTML = `
       <div class="pl-top">
-        <div class="pl-ico" data-back>‹</div>
+        <div class="pl-ico" data-back role="button" tabindex="0" aria-label="返回">‹</div>
         <div class="pl-title" id="ptitle">播放</div>
         <div class="pl-ico" data-more>⋮</div>
       </div>

@@ -8,27 +8,27 @@
 
 ## 刚完成
 
-**P12-004 字幕与后台播放能力（低优先）** — DONE
+**P12-005 纯图标按钮 aria-label 补齐** — DONE
 
 ```text
-字幕仅 UI 占位，无 WebVTT 渲染
-bgPlay 只控制 visibility 暂停
-无 MediaSession/前台 Service
+顶栏/返回/上一级/上移下移/编辑器图标补 aria-label
+11 项回归 7.1s 通过
+未跑 TalkBack
 ```
 
-任务卡：[P12-004-subtitles-bgplay.md](audit/P12-004-subtitles-bgplay.md)
-评分：89/100 = 8.9/10
+任务卡：[P12-005-aria-labels.md](audit/P12-005-aria-labels.md)
+评分：92/100 = 9.2/10
 
 ## 下一任务
 
-**P12-005 纯图标按钮 aria-label 补齐** — QUEUED
+**P12-006 触控目标最小 44px 审计** — QUEUED
 
 预期：
 
 ```text
-纯图标按钮找出来
-补 aria-label/role
-不改变布局
+扫描 <button>/可点 div
+找 <44px 控件
+记录并修高风险项
 ```
 
 ## 外部阻塞（不计入任务失败）

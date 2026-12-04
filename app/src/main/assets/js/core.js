@@ -505,7 +505,10 @@ const UI = {
   /* ---------- 顶栏 ---------- */
   topbar(o = {}) {
     const back = o.back === false ? '' : `<div class="ico" data-back role="button" tabindex="0" aria-label="返回">‹</div>`;
-    const right = (o.right || []).map(r => `<div class="ico ${r.cls || ''}" data-act="${r.act || ''}">${r.i || ''}${r.dot ? '<i class="bdot"></i>' : ''}</div>`).join('');
+    const right = (o.right || []).map(r => {
+      const lbl = r.label || r.act || (r.i && String(r.i).replace(/<[^>]*>/g, '')) || '操作';
+      return `<div class="ico ${r.cls || ''}" data-act="${r.act || ''}" role="button" tabindex="0" aria-label="${esc(lbl)}">${r.i || ''}${r.dot ? '<i class="bdot"></i>' : ''}</div>`;
+    }).join('');
     const el = document.createElement('div');
     el.className = 'topbar' + (o.solid === false ? '' : '');
     el.innerHTML = `${back}<div class="tt">${o.html ? (o.title || '') : esc(o.title || '')}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</div>${right}`;
@@ -515,7 +518,13 @@ const UI = {
       b.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); App.back(); } };
     }
     (o.right || []).forEach(r => {
-      if (r.act) { const n = $(`[data-act="${r.act}"]`, el); if (n) n.onclick = r.on }
+      if (r.act) {
+        const n = $(`[data-act="${r.act}"]`, el);
+        if (n) {
+          n.onclick = r.on;
+          n.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (r.on) r.on(); } };
+        }
+      }
     });
     return el;
   },

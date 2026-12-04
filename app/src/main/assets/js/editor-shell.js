@@ -308,8 +308,8 @@ function toggleComment() {
           '<button class="ed-k" data-find-close title="关闭">关闭</button></div>' +
         '<div class="ed-find-row">' +
           '<input class="input" data-fr placeholder="替换为（可空）">' +
-          '<button class="ed-k" data-find-prev title="上一个">↑</button>' +
-          '<button class="ed-k" data-find-next title="下一个">↓</button>' +
+          '<button class="ed-k" data-find-prev title="上一个" aria-label="上一个">↑</button>' +
+          '<button class="ed-k" data-find-next title="下一个" aria-label="下一个">↓</button>' +
           '<button class="ed-k" data-find-replace title="替换">替</button>' +
           '<button class="ed-k" data-find-all title="全部替换">全</button>' +
           (canGlobal ? '<button class="ed-k" data-find-global title="同站点全局查找">站</button>' : '') + '</div>' +
@@ -705,7 +705,7 @@ function toggleComment() {
       renderBottom();
     }
 
-    bar.innerHTML = (opt.onBack ? '<button class="ed-k ed-back" data-e="back" title="返回">‹</button>' : '') +
+    bar.innerHTML = (opt.onBack ? '<button class="ed-k ed-back" data-e="back" title="返回" aria-label="返回">‹</button>' : '') +
       '<button class="ed-k" data-e="undo" title="撤销">↶</button>' +
       '<button class="ed-k" data-e="redo" title="重做">↷</button>' +
       '<button class="ed-k ed-save" data-e="save" title="保存" aria-label="保存">✓</button>' +

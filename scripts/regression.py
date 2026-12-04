@@ -17,6 +17,7 @@ NODE = shutil.which("node") or "node"
 CHECKS = [
     ("structure", [PY, "scripts/audit-structure.py"]),
     ("encoding", [PY, "scripts/audit-encoding.py"]),
+    ("docs-version", [PY, "scripts/check-docs.py"]),
     ("js-syntax", [PY, "scripts/audit-js-syntax.py"]),
     ("modules", [PY, "scripts/audit-modules.py"]),
     ("engine-bundle", [NODE, "scripts/test-engine-bundle.js"]),

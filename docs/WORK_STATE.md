@@ -8,27 +8,27 @@
 
 ## 刚完成
 
-**P13-002 真机矩阵** — EXTERNAL BLOCK
+**P14-001 文档/版本/链接一致性** — DONE
 
 ```text
-两台设备均为 x86_64 模拟器
-无 USB 真机 / 无 ARM64
-不硬试，记录证据 1.195
+audit-info PASS / check-docs PASS
+本地链接与 UTF-8 通过
+新增 check-docs，回归 9 项 6.3s
 ```
 
-任务卡：[P13-002-device-matrix.md](audit/P13-002-device-matrix.md)  
-评分：79/100 = 7.9/10
+任务卡：[P14-001-docs-consistency.md](audit/P14-001-docs-consistency.md)  
+评分：94/100 = 9.4/10
 
 ## 下一任务
 
-**P14-001 文档/版本/链接一致性** — QUEUED
+**P14-002 Release 资产/哈希/更新通道** — QUEUED
 
 预期：
 
 ```text
-README/docs/releases/version.json 版本一致
-本地链接、UTF-8
-文档声明与源码一致
+GitHub Release 3 资产
+交付目录 SHA256
+Pages/GitHub 通道
 ```
 
 ## 外部阻塞（不计入任务失败）

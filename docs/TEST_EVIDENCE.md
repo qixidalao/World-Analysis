@@ -5165,3 +5165,13 @@ ro.build.version.sdk = 35
 
 结论：两台均为 x86_64 模拟器，真机矩阵 EXTERNAL BLOCK。
 
+## 1.196 文档/版本一致性检查（2026-12-04）
+
+```text
+scripts/audit-info.ps1 → AUDIT PASSED: 1.10.131 / 187
+scripts/check-docs.py  → DOCS CHECK PASS: 1.10.131/187
+scripts/regression.py  → REGRESSION PASS: 9 checks (6.3s)
+```
+
+本地链接全部存在，UTF-8 无替换字符；旧版本字符串仅存在于历史记录。
+

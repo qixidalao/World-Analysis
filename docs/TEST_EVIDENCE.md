@@ -5607,3 +5607,12 @@ Redmi 24090RA29C / Android 16 / 375dp
 
 截图：g202.png / g202-switch.png / back202.png
 
+## 1.236 2.0.3 站点图标（2026-12-04）
+
+```text
+脚本 icon 保存同步 site.icon
+支持 emoji / https / data:image
+REGRESSION PASS: 15 checks
+AUDIT PASSED: 2.0.3 / 203
+```
+

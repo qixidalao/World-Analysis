@@ -1144,9 +1144,27 @@ const RULE_FORM = [
         } catch (e) { }
       }
       const recBase = (type === 'rule') ? { script: text } : { script: text, files: files, entry: entry };
-      try { DB.saveSite(Object.assign({ id: id }, recBase)) } catch (e) { showErr('保存失败：' + e.message); return }
+      /* 脚本里的 icon 是站点图标来源：保存时同步到 site.icon。
+         emoji / https / data:image 都支持；脚本没写 icon 时保留旧图标。 */
+      let iconPatch = {};
+      if (type === 'js') {
+        try {
+          const mod = compileCurrent();
+          if (mod && Object.prototype.hasOwnProperty.call(mod, 'icon')) {
+            iconPatch.icon = String(mod.icon == null ? '' : mod.icon).trim();
+          }
+        } catch (e) { }
+      } else if (type === 'rule') {
+        try {
+          const rr = ruleFromScript(text);
+          if (rr && !rr.error && Object.prototype.hasOwnProperty.call(rr, 'icon')) {
+            iconPatch.icon = String(rr.icon == null ? '' : rr.icon).trim();
+          }
+        } catch (e) { }
+      }
+      try { DB.saveSite(Object.assign({ id: id }, recBase, iconPatch)) } catch (e) { showErr('保存失败：' + e.message); return }
       if (draftSite) {
-        const rec = Object.assign({}, draftSite, recBase, { enabled: true });
+        const rec = Object.assign({}, draftSite, recBase, iconPatch, { enabled: true });
         try { DB.saveSite(rec) } catch (e) { showErr('保存失败：' + e.message); return }
         if (type === 'py' && window.Py && window.Py.available()) {
           if (window.Py.putFiles) window.Py.putFiles(id, files, entry).catch(function () { });

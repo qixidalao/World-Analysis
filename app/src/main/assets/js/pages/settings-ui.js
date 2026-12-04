@@ -28,13 +28,26 @@
       var card = Kit.el('button', 'th-card' + (t.id === curSkin ? ' on' : ''));
       card.type = 'button';
       card.setAttribute('aria-label', '切换主题：' + t.name);
+      card.setAttribute('aria-pressed', t.id === curSkin ? 'true' : 'false');
       card.innerHTML = Themes.previewHtml(t.id) +
         '<div class="th-meta"><b>' + t.name + '</b><span>' + t.desc + '</span></div>' +
         '<div class="th-swatch">' + t.swatches.map(function (x) { return '<i style="background:' + x + '"></i>' }).join('') + '</div>';
       card.onclick = function () {
-        if (window.Themes) {
-          Themes.apply(t.id);
-          App.go('settings.ui');
+        if (!window.Themes) return;
+        /* 原地切换：不 App.go 压栈。否则系统返回键会按“主题切换次数”一级级倒退。 */
+        Themes.apply(t.id);
+        Array.prototype.forEach.call(gallery.children, function (c) {
+          c.classList.remove('on');
+          c.setAttribute('aria-pressed', 'false');
+        });
+        card.classList.add('on');
+        card.setAttribute('aria-pressed', 'true');
+        if (accentHead) {
+          var av = accentHead.querySelector('.v');
+          if (av) av.textContent = '主题默认';
+        }
+        if (dots) {
+          Array.prototype.forEach.call(dots.children, function (x) { x.classList.remove('on'); });
         }
       };
       gallery.appendChild(card);
@@ -69,7 +82,12 @@
     accentField.appendChild(dots);
     var resetAccent = Kit.button({
       label: '恢复主题色', variant: 'ghost',
-      onClick: function () { K.saveUi({ accent: '' }); App.go('settings.ui'); }
+      onClick: function () {
+        K.saveUi({ accent: '' });
+        var av = accentHead.querySelector('.v');
+        if (av) av.textContent = '主题默认';
+        Array.prototype.forEach.call(dots.children, function (x) { x.classList.remove('on'); });
+      }
     });
     accentField.appendChild(resetAccent);
     body.appendChild(accentField);

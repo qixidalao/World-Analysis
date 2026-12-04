@@ -5355,3 +5355,15 @@ REGRESSION PASS: 11 checks (7.1s)
 debug 阅读器截图 touch.png：底栏按钮增高、无溢出。
 顶栏 36 / 编辑器工具栏 34 记录为密集布局例外。
 
+## 1.212 外部字幕 VTT/SRT（2026-12-04）
+
+debug：
+
+```text
+VTT: tracks=1, src=blob:, text=WEBVTT
+SRT: tracks=1, text=WEBVTT
+关闭字幕: tracks=0
+```
+
+未用真实视频验证 cue 屏上渲染；WAV 仅验证 track 挂载。
+

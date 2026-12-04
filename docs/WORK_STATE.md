@@ -8,27 +8,27 @@
 
 ## 刚完成
 
-**P12-006 触控目标最小 44px 审计** — DONE
+**P12-007 字幕 WebVTT/SRT** — DONE
 
 ```text
-阅读器返回/底栏/文件管理器上一级 44px
-顶栏 36、编辑器 34 记录例外
-debug 截图无溢出
+字幕面板 URL 加载 VTT/SRT
+track 挂载/关闭清理实测
+cue 屏上渲染未测
 ```
 
-任务卡：[P12-006-touch-targets.md](audit/P12-006-touch-targets.md)
-评分：90/100 = 9.0/10
+任务卡：[P12-007-subtitles.md](audit/P12-007-subtitles.md)
+评分：94/100 = 9.4/10
 
 ## 下一任务
 
-**P12-007 字幕 WebVTT/SRT** — QUEUED
+**P12-008 MediaSession/前台 Service** — QUEUED
 
 预期：
 
 ```text
-URL 加载 .vtt/.srt
-SRT→VTT
-track 挂载/cue 样式/清理
+系统媒体通知
+前台 Service 保活
+播放/暂停 action
 ```
 
 ## 外部阻塞（不计入任务失败）

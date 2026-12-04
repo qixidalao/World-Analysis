@@ -103,24 +103,30 @@
     }));
 
     var cssValue = String((DB.cfg().ui || {}).css || '');
-    var cssArea = Kit.textarea({ rows: 6, value: cssValue, placeholder: '例如：:root{--hero-h:220px} .home-body{padding-top:8px}' });
+    var cssArea = Kit.textarea({ rows: 7, value: cssValue, placeholder: '例如：\n:root{--accent:#7D5CFF}\n#home-welcome h1{letter-spacing:.04em}\n#home-tiles .tile{border-radius:18px}' });
+    cssArea.id = 'customCss';
     body.appendChild(Kit.field({ title: '自定义 CSS', control: cssArea }));
+    body.appendChild(Kit.el('div', 'st-note', {
+      text: '不会写选择器时，点「选择器手册」：里面有全局、主页、站点、播放器、设置等稳定 class / id，可搜索、复制、直接插入示例。'
+    }));
     var cssBtns = Kit.el('div', 'st-btnwrap');
+    cssBtns.appendChild(Kit.button({
+      label: '选择器手册', variant: 'ghost block',
+      onClick: function () {
+        if (!window.CSSReference) { UI.toast('选择器手册未加载'); return; }
+        CSSReference.open(function (css) {
+          var cur = String(cssArea.value || '').replace(/\s+$/, '');
+          cssArea.value = (cur ? cur + '\n\n' : '') + css;
+          UI.toast('示例已插入，点「保存并应用 CSS」生效');
+        });
+      }
+    }));
     cssBtns.appendChild(Kit.button({
       label: '保存并应用 CSS', variant: 'ghost block',
       onClick: function () {
         DB.setCfg({ ui: { css: String(cssArea.value || '') } });
         UI.applyUserCss();
         UI.toast('CSS 已应用');
-      }
-    }));
-    cssBtns.appendChild(Kit.button({
-      label: 'CSS 示例', variant: 'ghost block',
-      onClick: function () {
-        UI.sheet('<div class="sheet-hd">CSS 示例</div>' +
-          '<div class="st-note">CSS 会全局生效，可覆盖内置变量。</div>' +
-          '<pre class="doc-code">:root {\n  --accent: #3BA7FF;\n  --hero-h: 220px;\n  --font-scale: 1.05;\n}\n.home-wel { padding: 20px; }\n.home-custom h2 { color: var(--accent); }\n.home-custom { margin: 12px 0; }</pre>' +
-          '<div class="st-note">常用变量：--accent 强调色，--hero-h 轮播高度，--font-scale 字号系数，--r-s / --r-m / --r-l 圆角。自定义区块可用 .home-custom 选择器。</div>');
       }
     }));
     body.appendChild(cssBtns);

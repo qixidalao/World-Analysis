@@ -184,7 +184,9 @@
     };
     order.forEach(k => { if (blocks[k]) blocks[k]() });
 
-    body.appendChild(el('div', 'home-foot', '源界 v' + VER + ' · 解析规则与扩展包由用户自行配置'));
+    const foot = el('div', 'home-foot', '源界 v' + VER + ' · 解析规则与扩展包由用户自行配置');
+    foot.id = 'home-foot';
+    body.appendChild(foot);
     body.appendChild(el('div', 'tab-end'));
   }
 
@@ -236,6 +238,7 @@
     const txt = String(hc.welcomeText || '').trim()
       .replace(/^可编程解析客户端\s*·\s*/, '');
     const box = el('div', 'home-wel');
+    box.id = 'home-welcome';
     var title = String(hc.welcomeTitle || '可编程解析客户端').trim() || '可编程解析客户端';
     const kicker = el('div', 'hw-kicker');
     kicker.appendChild(el('i'));
@@ -277,6 +280,7 @@
       { k: 'log', i: '📋', n: '日志' },
     ];
     const box = el('div', 'tiles' + cls);
+    box.id = 'home-tiles';
     tiles.forEach(function (t) {
       const tile = el('div', 'tile');
       tile.dataset.tile = t.k;
@@ -328,6 +332,7 @@
     const grid = hc.siteLayout === 'grid';
 
     const sec = el('div', 'sec');
+    sec.id = 'home-sites';
     const head = el('div', 'sec-h');
     head.appendChild(el('h3', '', { text: '我的站点' }));
     const more = el('s', 'more', { text: '管理 ›' });
@@ -336,6 +341,7 @@
     sec.appendChild(head);
 
     const wrap = el('div', grid ? 'site-grid' : 'site-list');
+    wrap.id = 'home-sites-list';
     sites.forEach(function (s) { wrap.appendChild(siteCard(s)); });
     sec.appendChild(wrap);
 
@@ -624,6 +630,7 @@
     if (!rows.length) return;      // 无历史 → 隐藏整块（docs/07）
 
     const head = el('div', 'sec');
+    head.id = 'home-cont';
     const hd = el('div', 'sec-h');
     hd.appendChild(el('h3', '', { text: '继续观看' }));
     const all = el('s', 'more', { text: '全部 ›' });
@@ -779,6 +786,7 @@
       ? '网络不可用 · 点此去设置网络'
       : '站点网络：' + netModeName((DB.cfg().net || {}).mode) + ' · 网络异常时点此调整';
     const box = el('div', 'notice');
+    box.id = 'home-notice';
     box.appendChild(el('div', 'ni', { text: '📡' }));
     const nt = el('div', 'nt', { text: txt });
     nt.dataset.net = '1';

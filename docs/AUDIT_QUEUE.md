@@ -76,7 +76,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P12-007 | UI | 字幕 WebVTT 解析/cue 渲染 | **DONE** |
 | P12-008 | UI | MediaSession/前台 Service 后台播放 | **DONE** |
 | P13-001 | 测试 | 自动化回归脚本 | **DONE** |
-| P13-002 | 测试 | 真机矩阵 | **EXTERNAL BLOCK（无真机，1.195）** |
+| P13-002 | 测试 | 真机矩阵 | **DONE（arm64 smoke，1.226）** |
 | P14-001 | 发布 | 文档/版本/链接一致性 | **DONE** |
 | P14-002 | 发布 | Release 资产/哈希/更新通道 | **DONE** |
 | P14-003 | 发布 | 发布自动化与校验串联 | **DONE** |

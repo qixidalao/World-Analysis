@@ -5496,3 +5496,16 @@ x86_64 安装：首页 v1.10.133
 Pages 1.10.133 / cloud 1.10.85 / GitHub 3 assets
 ```
 
+## 1.226 arm64 真机 smoke（2026-12-04）
+
+```text
+Redmi 24090RA29C / malachite / Android 16 / SDK36 / arm64-v8a
+1220x2712 @520dpi ≈375dp，三键导航
+install 1.10.133-arm64 → Success
+versionCode=189 versionName=1.10.133
+Python 3.14.8 · arm64-v8a 已内置
+首页返回 → 再按一次退出
+```
+
+未覆盖：PiP/HLS/后台出声/横屏。
+

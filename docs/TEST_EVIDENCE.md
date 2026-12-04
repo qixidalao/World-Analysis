@@ -5731,3 +5731,14 @@ AUDIT PASSED: 2.0.9 / 209
 设备：ADB 无设备，未安装
 ```
 
+## 1.248 2.0.10 选中工具条（2026-12-05）
+
+```text
+剪切/复制/粘贴/查找/注释/缩进 + 转到定义
+保留系统选中菜单
+JS SYNTAX PASS: 63 files
+REGRESSION PASS: 15 checks
+AUDIT PASSED: 2.0.10 / 210
+设备：ADB 无设备，未安装
+```
+

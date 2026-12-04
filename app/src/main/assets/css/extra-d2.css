@@ -332,7 +332,7 @@
 .ed-intel-doc b{color:var(--accent);font:600 12px var(--mono)}
 .ed-intel-doc span{color:var(--txt2);font:11px/1.45 var(--sans);flex:1;min-width:0}
 .ed-intel-doc em{color:var(--txt3);font:10px var(--mono);white-space:nowrap}
-.ed-intel-actions{display:flex;gap:6px;justify-content:flex-end;padding:4px 8px 7px}
+.ed-intel-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding:4px 8px 7px}
 .ed-intel-actions button{border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--txt2);font:11px var(--sans);padding:5px 10px;cursor:pointer}
 .ed-intel-actions button[data-intel-def]{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
 .ed-fileadd.ed-intelbtn{width:auto;min-width:38px;padding:0 7px;font:600 10px/1 var(--mono);letter-spacing:.03em}

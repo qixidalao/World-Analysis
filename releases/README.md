@@ -1,19 +1,19 @@
 # 发布包
 
-## 2.0.9 / 209
+## 2.0.10 / 210
 
 | 文件 | 用途 | SHA-256 |
 |---|---|---|
-| [SourceVerse-2.0.9-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v2.0.9/SourceVerse-2.0.9-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `442453AFD90A0E927D2C972C9A9215D1ACF8F76B2A1AD7826A59EE9753E0F9EB` |
-| [SourceVerse-2.0.9-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v2.0.9/SourceVerse-2.0.9-x86_64.apk) | x86_64 模拟器/设备，含 Python | `BA1A69B5FC99686F7B1BD44303163580007ED87B7B6F407F088252C4CFD70C88` |
-| [SourceVerse-2.0.9-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v2.0.9/SourceVerse-2.0.9-lean.apk) | 无 Python 运行时，体积小 | `ACF6351FD5B788F427EFE82FD75C0D19DC336A619094B8B05118047A111F1FC1` |
+| [SourceVerse-2.0.10-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v2.0.10/SourceVerse-2.0.10-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `BCB7D030188730EBF15B265BEF05252DF7672C7E3FF5A53DEC16E9F79F7BE18C` |
+| [SourceVerse-2.0.10-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v2.0.10/SourceVerse-2.0.10-x86_64.apk) | x86_64 模拟器/设备，含 Python | `AF1AE79F72B403AF1E6E204DBC7F2BEF709FD17DFC92AFE3955F7773C2DC4367` |
+| [SourceVerse-2.0.10-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v2.0.10/SourceVerse-2.0.10-lean.apk) | 无 Python 运行时，体积小 | `E2C143C6E38F5A6953932C93A99CC3DDA001DA1B1A07BA65D48B0ED6FF843FE8` |
 
 APK 通过 GitHub Releases 分发，不放进 Git 工作树。
 
 ## 安装
 
 ```sh
-adb install -r SourceVerse-2.0.9-arm64.apk
+adb install -r SourceVerse-2.0.10-arm64.apk
 ```
 
 手机直接点 APK；需要允许“安装未知应用”。
@@ -25,4 +25,4 @@ adb install -r SourceVerse-2.0.9-arm64.apk
 - 开发签名 `apkdev`，不是商店正式签名
 - arm64/x86_64 包内置 CPython 3.14；lean 包没有 Python，JS/规则仍可用
 - 更新通道：GitHub Pages → cloud.lenv.top → GitHub Releases
-- 2.0.9：阅读分页/字幕/MediaSession、HLS 并发与清理、扩展包 Native 白名单、MCP 并发上限。
+- 2.0.10：阅读分页/字幕/MediaSession、HLS 并发与清理、扩展包 Native 白名单、MCP 并发上限。

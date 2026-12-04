@@ -8,27 +8,27 @@
 
 ## 刚完成
 
-**P15-001 全量回归** — DONE
+**P15-002 项目健康度与下一周期** — DONE
 
 ```text
-regression 9 项 5.9s PASS
-RELEASE PASS / Pages PASS
-AUDIT 1.10.131/187 PASS
+健康度 7.2/10
+P0–P15 主任务闭环
+高风险：安全边界 6 / 性能 6
 ```
 
-任务卡：[P15-001-full-regression.md](audit/P15-001-full-regression.md)  
-评分：96/100 = 9.6/10
+任务卡：[P15-002-health-next.md](audit/P15-002-health-next.md)  
+评分：94/100 = 9.4/10
 
 ## 下一任务
 
-**P15-002 项目健康度与下一周期** — QUEUED
+**P10-004 扩展包 restricted Native 黑名单收紧** — QUEUED
 
 预期：
 
 ```text
-健康度评分
-未闭环项/风险
-下一周期任务排序
+把前缀黑名单改成白名单/完整黑名单
+pyEval/pyRun/downloadHls 等不能被扩展包调用
+补测试
 ```
 
 ## 外部阻塞（不计入任务失败）

@@ -8,27 +8,27 @@
 
 ## 刚完成
 
-**P11-017 filesDir 各目录大小统计** — DONE
+**P12-003 书籍自绘分页** — DONE
 
 ```text
-StorageStats + Native.storageStats
-存储页显示下载/截图/Python/主页
-实测 40.0MB / 可用 93.6GB
+翻页/滚读切换
+多列横向分页，1/6→2/6→6/6
+右侧无漏列，边界 disabled
 ```
 
-任务卡：[P11-017-filesize-stats.md](audit/P11-017-filesize-stats.md)  
-评分：97/100 = 9.7/10
+任务卡：[P12-003-book-pagination.md](audit/P12-003-book-pagination.md)
+评分：94/100 = 9.4/10
 
 ## 下一任务
 
-**P12-003 书籍分页** — QUEUED
+**P12-004 字幕与后台播放能力（低优先）** — QUEUED
 
 预期：
 
 ```text
-长文分页/进度
-字体/行距/页边距
-翻页与恢复位置
+字幕轨道/外挂字幕
+后台播放/通知
+能力缺口记录
 ```
 
 ## 外部阻塞（不计入任务失败）

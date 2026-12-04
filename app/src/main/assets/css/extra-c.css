@@ -257,6 +257,11 @@ body.pl-land .pl-top .pl-ico:active { background: #ffffff22; }
 .rd-txt:active { background: var(--surface2); }
 .rd-body { position: relative; flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
   padding: var(--s4) var(--s5) calc(var(--s5) + env(safe-area-inset-bottom)); }
+.rd-body.rd-paged { overflow-x: auto; overflow-y: hidden; padding: 0; overscroll-behavior-x: contain; }
+.rd-body.rd-paged .rd-text { height: 100%; max-width: none; margin: 0;
+  column-width: calc(100vw - 2 * var(--s5)); column-gap: calc(2 * var(--s5)); column-fill: auto;
+  padding: var(--s4) var(--s5) calc(var(--s5) + env(safe-area-inset-bottom)); box-sizing: border-box; }
+.rd-body.rd-paged .rd-text > * { scroll-snap-align: start; }
 .rd-text { max-width: 720px; margin: 0 auto; white-space: pre-wrap; word-break: break-word;
   color: var(--rd-txt, var(--txt)); font-size: 18px; line-height: 1.8; letter-spacing: .3px; }
 .rd-state { position: absolute; left: 0; right: 0; top: 40%; display: none; flex-direction: column;

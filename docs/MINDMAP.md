@@ -168,7 +168,7 @@ flowchart TB
 
 - App 启动器显示：**源界**；
 - 英文名：**SourceVerse**；
-- APK：`SourceVerse-1.10.132-*`，versionCode `187`；
+- APK：`SourceVerse-1.10.132-*`，versionCode `188`；
 - 页面/文档/Release 已按同一套名称检查；
 - 本图与 `docs/mindmap.html` 同一版本、同一节点集；
 - MCP：APK 内 HTTP 服务，data_* 直连 + ui_* 仿人类 + 软件内截图；完全权限默认关闭；

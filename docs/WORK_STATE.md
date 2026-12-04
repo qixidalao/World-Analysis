@@ -8,27 +8,27 @@
 
 ## 刚完成
 
-**P10-005 站点脚本 Native 能力边界** — DONE
+**P10-006 MCP 限流与 health 信息收敛** — DONE
 
 ```text
-站点脚本不套扩展包白名单（会破坏 API）
-导入页警告 + docs/SECURITY.md
-强制沙箱转入后续设计
+/health 未鉴权只返回 {"ok":true}
+并发上限 16；20 并发实测 16 进 4 断
+P10 安全项全部闭环
 ```
 
-任务卡：[P10-005-site-script-boundary.md](audit/P10-005-site-script-boundary.md)  
-评分：92/100 = 9.2/10
+任务卡：[P10-006-mcp-limit.md](audit/P10-006-mcp-limit.md)  
+评分：98/100 = 9.8/10
 
 ## 下一任务
 
-**P10-006 MCP 限流与 health 信息收敛** — QUEUED
+**P11-011 全局下载并发/内存上限** — QUEUED
 
 预期：
 
 ```text
-/health 是否要求 token
-连接/请求速率限制
-不改产品行为前先定策略
+HLS 单下载 256MB 峰值
+多下载叠加
+全局队列/信号量
 ```
 
 ## 外部阻塞（不计入任务失败）

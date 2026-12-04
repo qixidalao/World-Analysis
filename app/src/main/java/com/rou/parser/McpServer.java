@@ -16,6 +16,7 @@ import java.util.Collections;
 import java.util.Enumeration;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
 
 /**
  * 源界内置 MCP HTTP 服务。
@@ -34,6 +35,7 @@ public final class McpServer {
     private ServerSocket server;
     private Thread acceptThread;
     private ExecutorService workers;
+    private volatile Semaphore slots;
     private volatile boolean running;
     private volatile int port = 8765;
     private volatile boolean lan;
@@ -54,6 +56,7 @@ public final class McpServer {
             server.bind(new InetSocketAddress(addr, port));
             running = true;
             workers = Executors.newCachedThreadPool();
+            slots = new Semaphore(16);
             acceptThread = new Thread(this::acceptLoop, "sourceverse-mcp");
             acceptThread.setDaemon(true);
             acceptThread.start();
@@ -74,6 +77,7 @@ public final class McpServer {
         server = null;
         if (workers != null) workers.shutdownNow();
         workers = null;
+        slots = null;
         acceptThread = null;
     }
 
@@ -106,8 +110,18 @@ public final class McpServer {
             try {
                 Socket s = server.accept();
                 ExecutorService w = workers;
-                if (w != null && !w.isShutdown()) w.execute(() -> handle(s));
-                else try { s.close(); } catch (Throwable ignored) { }
+                Semaphore sem = slots;
+                if (w != null && !w.isShutdown()) {
+                    if (sem != null && !sem.tryAcquire()) {
+                        /* 并发上限：超出直接断开，避免 cachedThreadPool 被耗尽 */
+                        try { s.close(); } catch (Throwable ignored) { }
+                        continue;
+                    }
+                    w.execute(() -> {
+                        try { handle(s); }
+                        finally { if (sem != null) sem.release(); }
+                    });
+                } else try { s.close(); } catch (Throwable ignored) { }
             } catch (Throwable e) {
                 if (running) android.util.Log.w(TAG, "MCP accept: " + e);
             }
@@ -163,7 +177,9 @@ public final class McpServer {
                 return;
             }
             if (path.startsWith("/health")) {
-                write(s, 200, statusJson(), "application/json; charset=utf-8");
+                /* 未鉴权只给存活布尔，不暴露 endpoint/port/lan；带 token 才给完整状态 */
+                String health = authorized(auth, tokenHeader) ? statusJson() : "{\"ok\":true}";
+                write(s, 200, health, "application/json; charset=utf-8");
                 return;
             }
             if (!path.startsWith("/mcp")) {

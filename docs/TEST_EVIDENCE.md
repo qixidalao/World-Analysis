@@ -5433,3 +5433,11 @@ SHA256SUMS 3 条无 BOM
 verify-release: 3 assets, local 3 entries, RELEASE PASS
 ```
 
+## 1.219 封面缓存决策（2026-12-04）
+
+```text
+远程封面继续走 WebView HTTP cache
+不新增 App 级封面缓存/统计
+清视频不清封面；清 App 数据时一起清
+```
+

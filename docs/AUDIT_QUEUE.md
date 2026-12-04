@@ -65,7 +65,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P11-015 | 性能 | 存储页 IndexedDB 分片统计 | **DONE** |
 | P11-016 | 性能 | 清视频同时清 HLS 分片 | **DONE** |
 | P11-017 | 性能 | filesDir 各目录大小统计 | **DONE** |
-| P11-018 | 性能 | 封面缓存策略（可选） | QUEUED |
+| P11-018 | 性能 | 封面缓存策略（可选） | **DONE** |
 | P12-001 | UI | 360×640dp/横屏/小窗布局 | **DONE** |
 | P12-002 | UI | 导航/返回/无障碍 | **DONE** |
 | P12-003 | UI | 书籍自绘分页 | **DONE** |

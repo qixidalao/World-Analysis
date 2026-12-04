@@ -8,27 +8,27 @@
 
 ## 刚完成
 
-**P12-005 纯图标按钮 aria-label 补齐** — DONE
+**P12-006 触控目标最小 44px 审计** — DONE
 
 ```text
-顶栏/返回/上一级/上移下移/编辑器图标补 aria-label
-11 项回归 7.1s 通过
-未跑 TalkBack
+阅读器返回/底栏/文件管理器上一级 44px
+顶栏 36、编辑器 34 记录例外
+debug 截图无溢出
 ```
 
-任务卡：[P12-005-aria-labels.md](audit/P12-005-aria-labels.md)
-评分：92/100 = 9.2/10
+任务卡：[P12-006-touch-targets.md](audit/P12-006-touch-targets.md)
+评分：90/100 = 9.0/10
 
 ## 下一任务
 
-**P12-006 触控目标最小 44px 审计** — QUEUED
+**P12-007 字幕 WebVTT/SRT** — QUEUED
 
 预期：
 
 ```text
-扫描 <button>/可点 div
-找 <44px 控件
-记录并修高风险项
+URL 加载 .vtt/.srt
+SRT→VTT
+track 挂载/cue 样式/清理
 ```
 
 ## 外部阻塞（不计入任务失败）

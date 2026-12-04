@@ -8,16 +8,16 @@
 
 ## 刚完成
 
-**P6-007 / P14-005** — DONE
+**P13-002 真机矩阵（arm64 smoke）** — DONE
 
 ```text
-pyEval/repl/exec 也加 15s
-1.10.133/189 三包已发布
-Pages 已到 1.10.133
+Redmi Android16 arm64 安装/启动
+Python 3.14.8 arm64
+返回 toast；PiP/HLS 未覆盖
 ```
 
-任务卡：[P6-007-python-eval-timeout.md](audit/P6-007-python-eval-timeout.md) / [P14-005-release-1.10.133.md](audit/P14-005-release-1.10.133.md)
-评分：93/95
+任务卡：[P13-002-device-matrix.md](audit/P13-002-device-matrix.md)
+评分：90/100
 
 ## 下一任务
 

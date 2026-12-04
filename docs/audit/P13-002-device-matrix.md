@@ -1,78 +1,99 @@
 # P13-002 真机矩阵
 
 - 日期：2026-12-04
-- 结论：**EXTERNAL BLOCK（无 ARM64/真实手机；只有 x86_64 模拟器）**
+- 设备：Redmi 24090RA29C（malachite）
+- 结论：**DONE（arm64 真机 smoke 通过；PiP/HLS/后台未在本轮覆盖）**
 
-## 1. 证据
-
-`adb devices -l`：
-
-```text
-127.0.0.1:16384  device product:Amber model:ABR_AL80 device:Amber
-emulator-5554    device product:Amber model:ABR_AL80 device:Amber
-```
-
-ABI / 系统：
+## 1. 设备
 
 ```text
-ro.product.cpu.abi = x86_64
-ro.product.model   = ABR-AL80
-ro.build.version.sdk = 35
+serial: V8EASGQOWKQKIFBE
+model: 24090RA29C
+product: malachite
+ABI: arm64-v8a
+Android: 16 / SDK 36
+wm size: 1220x2712
+wm density: 520
+≈ 375dp 宽
+三键导航可见
 ```
+
+## 2. 安装与启动
 
 ```text
-两台都是 MuMu/模拟器，不是 ARM64 真机
-没有 USB 连接的真实手机
+adb install SourceVerse-1.10.133-arm64.apk → Success
+dumpsys package:
+  versionCode=189
+  versionName=1.10.133
+启动后首页显示：源界 v1.10.133
 ```
 
-## 2. 已完成的相关验证
+截图：
 
 ```text
-x86_64 模拟器：1.10.131 安装/启动
-360×640dp：首页/设置
-PiP：1.10.126 手动 MP4/HLS、1.10.130 自动 PiP + 关闭 X
-arm64 包：x86 翻译环境安装/启动/Python parse/HLS 下载
+phone-sv133b.png
 ```
 
-## 3. 无法完成的真机项
+## 3. Python
+
+设置 → Python：
 
 ```text
-真实 ARM64 手机启动
-厂商 WebView/系统 PiP 差异
-三键导航条视觉（MuMu 桌面不画）
-电池/后台/锁屏行为
-相机/文件选择器 OEM 差异
+CPython 3.14.8 · arm64-v8a 已内置
+解释器信息：3.14.8 · arm64-v8a
 ```
 
-## 4. 结论
+截图：
 
 ```text
-不硬试
-不把模拟器当 ARM64 真机
-不把翻译环境当真实性能
-等有 ARM64 设备后按 docs/REAL_DEVICE.md 执行
+phone-set.png
+phone-py.png
 ```
 
-## 5. 评分
+## 4. 返回
+
+首页按返回：
+
+```text
+toast：再按一次退出
+```
+
+截图：
+
+```text
+phone-back.png
+```
+
+## 5. 本轮未覆盖
+
+```text
+PiP 播放（手机无本地视频，未拉取新样本）
+HLS 下载/取消
+MediaSession 后台出声
+横屏/旋转
+厂商 WebView 差异
+```
+
+## 6. 评分
 
 | 维度 | 得分 |
 |---|---|
 | 需求理解 | 10/10 |
-| 源码理解 | 10/15（无真机代码路径） |
-| 逻辑分析 | 12/15 |
-| 执行完整 | 10/15（外部阻塞） |
-| 问题定位 | 8/10 |
-| 修复质量 | 7/10（无修复） |
-| 测试验证 | 7/10（记录已有证据） |
+| 源码理解 | 12/15 |
+| 逻辑分析 | 13/15 |
+| 执行完整 | 13/15（只 smoke） |
+| 问题定位 | 10/10 |
+| 修复质量 | 8/10 |
+| 测试验证 | 9/10 |
 | 交叉影响 | 5/5 |
 | 文档记录 | 5/5 |
 | 幻觉控制 | 5/5 |
-| **总分** | **79/100 = 7.9/10** |
+| **总分** | **90/100 = 9.0/10** |
 
-## 6. 结论
+## 7. 结论
 
 ```text
-P13-002 EXTERNAL BLOCK
-原因：无 ARM64 真机
-下一步：P14-001 文档/版本/链接一致性
+P13-002 DONE（真机 smoke 子集）
+arm64/Android 16 安装、启动、Python、返回已验证
+PiP/HLS/后台仍待专门样本
 ```

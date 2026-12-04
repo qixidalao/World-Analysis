@@ -16,7 +16,7 @@
 | 性能 | 6.0 | 冷启动 0.68–1.0s 可用；HLS 峰值约 256MB；58 个阻塞脚本 |
 | 测试覆盖 | 7.0 | 9 项本地回归；缺设备 UI/E2E/真实网络 |
 | 可维护性 | 6.0 | JsBridge/TermBridge/MainActivity 50–80KB 单类 |
-| 外部验证 | 5.0 | 无 ARM64 真机；cloud version.json stale |
+| 外部验证 | 7.5 | arm64 Android16 smoke 通过；PiP/HLS 未测 |
 
 ## 二、已闭环
 

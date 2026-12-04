@@ -43,6 +43,8 @@ public final class HotFix {
     private volatile boolean checked = false;
     /** 回滚重入保护，避免回滚路径再次触发版本校验。 */
     private volatile boolean rollingBack = false;
+    private volatile Runnable pendingCheck;
+    private volatile boolean detached = false;
 
     public HotFix(Context ctx, WebView web) {
         this.web = web;
@@ -175,10 +177,11 @@ public final class HotFix {
      * 缺失或低于新版本且存在上一份已验签缓存时回滚。必须在主线程调用。
      */
     private void checkApplied(final int v, final String prevRaw) {
-        if (rollingBack || prevRaw == null || prevRaw.isEmpty()) return;
+        if (detached || rollingBack || prevRaw == null || prevRaw.isEmpty()) return;
         try {
-            web.postDelayed(new Runnable() {
+            Runnable r = new Runnable() {
                 @Override public void run() {
+                    if (detached) return;
                     try {
                         web.evaluateJavascript("window.__rouHotfixVersion", new ValueCallback<String>() {
                             @Override public void onReceiveValue(String value) {
@@ -191,9 +194,21 @@ public final class HotFix {
                         Log.w(TAG, "version check failed: " + e);
                     }
                 }
-            }, 800);
+            };
+            pendingCheck = r;
+            web.postDelayed(r, 800);
         } catch (Throwable e) {
             Log.w(TAG, "version check failed: " + e);
+        }
+    }
+
+    /** Activity 销毁前调用：移除待执行的版本校验，阻止后续回调碰 WebView。 */
+    public void detach() {
+        detached = true;
+        Runnable r = pendingCheck;
+        pendingCheck = null;
+        if (r != null) {
+            try { web.removeCallbacks(r); } catch (Throwable ignored) { }
         }
     }
 
@@ -238,6 +253,7 @@ public final class HotFix {
                     if (prevRaw != null && !prevRaw.isEmpty()) ed.putString(KEY_PREV, prevRaw);
                     ed.putString(KEY_JSON, raw);
                     ed.apply();
+                    if (detached) return;
                     if (!applyJson(o, true)) return;
                     web.post(new Runnable() {
                         @Override

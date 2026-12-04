@@ -59,14 +59,47 @@
   }
   function semverOk(range) {
     if (!range) return true;
-    var want = parseVer(range);
-    if (!want) return true;
     var cur = parseVer(CORE) || [0, 0, 0];
-    for (var i = 0; i < 3; i++) {
-      if (cur[i] > want[i]) return true;
-      if (cur[i] < want[i]) return false;
+    var groups = String(range).split('||');
+    for (var g = 0; g < groups.length; g++) {
+      var terms = groups[g].trim().split(/[\s,]+/).filter(Boolean);
+      if (!terms.length) continue;
+      var all = true;
+      for (var i = 0; i < terms.length && all; i++) all = semverTerm(cur, terms[i]);
+      if (all) return true;
     }
-    return true;
+    return false;
+  }
+  function semverTerm(cur, expr) {
+    var m = String(expr || '').match(/^(>=|<=|>|<|=|\^|~)?\s*v?(\d+|[xX*])(?:\.(\d+|[xX*]))?(?:\.(\d+|[xX*]))?$/);
+    if (!m) return true; // 旧 manifest / 非标准写法不误杀
+    function num(x) { return (x == null || /^[xX*]$/.test(x)) ? null : parseInt(x, 10); }
+    var op = m[1] || '';
+    var a = num(m[2]), b = num(m[3]), c = num(m[4]);
+    if (a == null) return true;
+    var lo = [a, b == null ? 0 : b, c == null ? 0 : c];
+    function atLeast(x) { return cmpVer(cur, x) >= 0; }
+    function below(x) { return cmpVer(cur, x) < 0; }
+    if (op === '>=') return atLeast(lo);
+    if (op === '>') return cmpVer(cur, lo) > 0;
+    if (op === '<=') return cmpVer(cur, lo) <= 0;
+    if (op === '<') return below(lo);
+    if (op === '=') return cmpVer(cur, lo) === 0;
+    if (op === '^') {
+      var hi;
+      if (a > 0) hi = [a + 1, 0, 0];
+      else if (b != null && b > 0) hi = [0, b + 1, 0];
+      else hi = [0, 0, (c == null ? 0 : c) + 1];
+      return atLeast(lo) && below(hi);
+    }
+    if (op === '~') {
+      var hi2 = (b == null) ? [a + 1, 0, 0] : [a, b + 1, 0];
+      return atLeast(lo) && below(hi2);
+    }
+    // 无操作符：完整版本精确匹配；带 x/* 缺省段按范围
+    if (b == null) return atLeast(lo) && below([a + 1, 0, 0]);
+    if (c == null) return atLeast(lo) && below([a, b + 1, 0]);
+    return cmpVer(cur, lo) === 0;
   }
 
   function validate(m) {

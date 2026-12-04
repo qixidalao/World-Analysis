@@ -629,6 +629,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         try { unregisterReceiver(pipActionReceiver); } catch (Throwable ignored) { }
+        try { if (hotfix != null) hotfix.detach(); } catch (Throwable ignore) { }
         try { if (mcpServer != null) mcpServer.stop(); } catch (Throwable ignore) { }
         try { HlsDownloader.cancelAll(); } catch (Throwable ignore) { }
         try { MediaPlaybackService.bindWeb(null); MediaPlaybackService.stop(this); } catch (Throwable ignore) { }

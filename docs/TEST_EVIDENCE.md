@@ -5344,3 +5344,14 @@ media/player 返回 ‹：role/tabindex/aria-label
 REGRESSION PASS: 11 checks (7.1s)
 ```
 
+## 1.211 触控目标 44px（2026-12-04）
+
+```text
+.rd-ico 44x44
+.rd-foot .btn 44px
+.fs-path button 44x44
+```
+
+debug 阅读器截图 touch.png：底栏按钮增高、无溢出。
+顶栏 36 / 编辑器工具栏 34 记录为密集布局例外。
+

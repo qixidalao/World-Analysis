@@ -1416,6 +1416,12 @@ public class JsBridge {
         }
     }
 
+    /** 取消当前进程内全部 HLS 下载（退出/用户停止）。 */
+    @JavascriptInterface
+    public void hlsCancelAll() {
+        try { HlsDownloader.cancelAll(); } catch (Throwable ignored) { }
+    }
+
     @JavascriptInterface
     public String saveScreenshot(String b64, String name) {
         try {

@@ -24,7 +24,10 @@ import java.net.URI;
 import java.security.MessageDigest;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -47,11 +50,34 @@ public final class HlsDownloader {
 
     private HlsDownloader() { }
 
+    private static final Set<Job> JOBS = Collections.synchronizedSet(new HashSet<Job>());
+
+    private static final class Job {
+        volatile boolean canceled;
+        volatile WebView web;
+        Thread thread;
+    }
+
+    /** 取消全部 HLS 下载；Activity 销毁/用户停止时调用。 */
+    public static void cancelAll() {
+        List<Job> copy;
+        synchronized (JOBS) { copy = new ArrayList<Job>(JOBS); }
+        for (Job j : copy) {
+            j.canceled = true;
+            j.web = null;
+            try { if (j.thread != null) j.thread.interrupt(); } catch (Throwable ignored) { }
+        }
+    }
+
     public static void start(Context ctx, WebView web, String url, String name, String headersJson, String cb) {
-        new Thread(() -> {
+        final Job job = new Job();
+        job.web = web;
+        JOBS.add(job);
+        Thread worker = new Thread(() -> {
             JSONObject out = new JSONObject();
             File outFile = null;
             try {
+                if (job.canceled) throw new IllegalStateException("已取消");
                 List<String> medias = selectMediaPlaylists(url, headersJson);
                 String media = null;
                 String playlist = null;
@@ -120,6 +146,7 @@ public final class HlsDownloader {
                                 Throwable c = ee.getCause() == null ? ee : ee.getCause();
                                 throw new IllegalStateException("分片失败：" + c.getMessage(), c);
                             }
+                            if (job.canceled) throw new IllegalStateException("已取消");
                             if (next < segUrls.size()) {
                                 final String su = segUrls.get(next);
                                 final File pf = new File(pd, "p" + next);
@@ -139,7 +166,7 @@ public final class HlsDownloader {
                                 pr.put("done", count);
                                 pr.put("total", Math.max(totalSegments, count));
                                 pr.put("bytes", total);
-                                emit(web, cb, pr.toString());
+                                emit(job, cb, pr.toString());
                             }
                         }
                     } finally {
@@ -151,6 +178,7 @@ public final class HlsDownloader {
                 partsDir = pd2;
                 int segIndex = 0;
                 for (int i = 0; i < lines.length; i++) {
+                    if (job.canceled) throw new IllegalStateException("已取消");
                     String line = lines[i].trim();
                     if (line.startsWith("#EXT-X-KEY:")) {
                         String attrs = line.substring(11);
@@ -194,10 +222,11 @@ public final class HlsDownloader {
                         pr.put("done", count);
                         pr.put("total", Math.max(totalSegments, count));
                         pr.put("bytes", total);
-                        emit(web, cb, pr.toString());
+                        emit(job, cb, pr.toString());
                     }
                 }
                 }
+                if (job.canceled) throw new IllegalStateException("已取消");
                 fos.flush();
                 fos.close();
                 if (partsDir != null) deleteParts(partsDir);
@@ -221,14 +250,18 @@ public final class HlsDownloader {
                 try { out.put("ok", false); out.put("error", String.valueOf(e.getMessage())); } catch (Throwable ignored) { }
             }
             final String json = out.toString();
-            if (web != null) {
-                web.post(() -> {
+            final WebView w = job.web;
+            if (w != null && !job.canceled) {
+                w.post(() -> {
                     try {
-                        web.evaluateJavascript("window.__hlsDl&&window.__hlsDl(" + JSONObject.quote(cb == null ? "" : cb) + "," + JSONObject.quote(json) + ")", null);
+                        w.evaluateJavascript("window.__hlsDl&&window.__hlsDl(" + JSONObject.quote(cb == null ? "" : cb) + "," + JSONObject.quote(json) + ")", null);
                     } catch (Throwable ignored) { }
                 });
             }
-        }, "sourceverse-hls").start();
+            JOBS.remove(job);
+        }, "sourceverse-hls");
+        job.thread = worker;
+        worker.start();
     }
 
     private static List<String> selectMediaPlaylists(String url, String headers) throws Exception {
@@ -313,8 +346,9 @@ public final class HlsDownloader {
         }
     }
 
-    private static void emit(WebView web, String cb, String json) {
-        if (web == null) return;
+    private static void emit(Job job, String cb, String json) {
+        if (job == null || job.canceled || job.web == null) return;
+        final WebView web = job.web;
         web.post(() -> {
             try {
                 web.evaluateJavascript("window.__hlsDl&&window.__hlsDl(" + JSONObject.quote(cb == null ? "" : cb) + "," + JSONObject.quote(json) + ")", null);

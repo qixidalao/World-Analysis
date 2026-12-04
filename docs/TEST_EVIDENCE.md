@@ -5080,3 +5080,31 @@ index 29,898B / JS 1,073,206B 58 文件 / CSS 152,691B
 assets 1,895,169B 71 文件 / 58 个 script 标签
 ```
 
+## 1.191 HLS 取消实测（2026-12-04）
+
+debug 包，3 × 10MB 分片：
+
+```text
+Native.downloadHls(slow.m3u8, cancel_test)
+1.2s 后 Native.hlsCancelAll()
+```
+
+结果：
+
+```text
+截图：CANCEL_SENT
+/sdcard/Download/SourceVerse/cancel_test.ts → No such file
+files/downloads/cancel_test.ts → 不存在
+files/downloads/cancel_test.parts → 仍存在
+```
+
+结论：
+
+```text
+✅ 取消后不再发布公共文件
+✅ 最终私有 .ts 被删除
+✅ 不再回调旧 WebView
+⚠️ parts 不删除
+⚠️ 阻塞网络请求不能立即中断
+```
+

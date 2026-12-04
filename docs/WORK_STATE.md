@@ -8,27 +8,28 @@
 
 ## 刚完成
 
-**P11-002 HLS 内存/IO/并发** — DONE
+**P11-003 HLS 下载取消与退出清理** — DONE
 
 ```text
-单下载内存峰值约 256MB；无全局并发上限
-磁盘峰值约 2× 文件；无空间检查
-失败保留 parts；最终文件无 fsync
+Job 注册表 + cancelAll + hlsCancelAll
+onDestroy 取消全部 HLS
+实测取消后无 .ts 发布；parts 保留
 ```
 
-任务卡：[P11-002-hls-memory.md](audit/P11-002-hls-memory.md)  
-评分：93/100 = 9.3/10
+任务卡：[P11-003-hls-cancel.md](audit/P11-003-hls-cancel.md)  
+评分：97/100 = 9.7/10
 
 ## 下一任务
 
-**P11-003 HLS 下载取消与退出清理** — QUEUED
+**P11-004 封面/分片缓存落盘与统计** — QUEUED
 
 预期：
 
 ```text
-HLS job 注册表/cancelAll
-页面退出/onDestroy 取消
-回调不再打到已销毁 WebView
+封面/分片缓存是否落盘
+存储统计口径
+清理策略
+不先改代码
 ```
 
 ## 外部阻塞（不计入任务失败）

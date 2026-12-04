@@ -38,6 +38,14 @@ const now = () => Date.now();
 /* 简易时间戳日志（P-18 数据源，环形 500 条；落盘见 DB） */
 const Log = {
   buf: [],
+  /* 日志脱敏：URL query 中的 token/key/password/cookie 与 Authorization 值不落盘 */
+  redact(msg) {
+    let s = String(msg == null ? '' : msg);
+    s = s.replace(/([?&](?:token|access_token|auth|key|apikey|api_key|password|passwd|pwd|sig|signature|code|session|sessionid|cookie)=)[^&\s]*/gi, '$1***');
+    s = s.replace(/(Authorization\s*:\s*Bearer\s+)[^\s,;]+/gi, '$1***');
+    s = s.replace(/(Cookie\s*:\s*)[^\n]+/gi, '$1***');
+    return s;
+  },
   /* opt 可以是站点 id 字符串，或 { site }；不传时跟随当前站点。
      站点控制台/日志页据此做隔离，不再把 A 站点的请求混进 B 站点。 */
   add(level, msg, opt) {
@@ -45,7 +53,7 @@ const Log = {
     if (typeof opt === 'string') site = opt;
     else if (opt && typeof opt === 'object' && opt.site != null) site = String(opt.site);
     else if (window.App && App.siteId) site = String(App.siteId);
-    const rec = { t: now(), lv: level, msg: String(msg), site: String(site || '').slice(0, 80) };
+    const rec = { t: now(), lv: level, msg: this.redact(msg), site: String(site || '').slice(0, 80) };
     this.buf.push(rec); if (this.buf.length > 500) this.buf.shift();
     try { if (DB.cfg().logPersist === true) DB.pushLog(rec) } catch (e) { }
     /* 同步打到 console：真机上 adb logcat 能看到 "CONSOLE" 行，便于联调 */

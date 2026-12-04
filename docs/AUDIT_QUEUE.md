@@ -34,7 +34,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P6-002 | 接口 | WebView 生命周期/PiP/全屏 | **DONE** |
 | P6-003 | 接口 | Bridge 死方法与调用链审计 | **DONE** |
 | P6-004 | 接口 | 全局 JS 回调与销毁后回调审计 | **DONE** |
-| P6-005 | 接口 | Bridge 同步阻塞方法审计 | QUEUED |
+| P6-005 | 接口 | Bridge 同步阻塞方法审计 | **DONE** |
 | P6-006 | 接口 | HotFix detach / removeCallbacks | **DONE** |
 | P7-001 | 引擎 | JS 沙箱与作用域 | **DONE** |
 | P7-002 | 引擎 | Python 运行时生命周期 | **DONE** |
@@ -54,7 +54,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P11-004 | 性能 | 封面/分片缓存落盘与统计 | **DONE** |
 | P11-005 | 性能 | HLS parts 命名空间/流签名 | **DONE** |
 | P11-006 | 性能 | HLS BYTERANGE 明确拒绝或支持 | **DONE** |
-| P11-007 | 性能 | Python 执行超时/隔离 | QUEUED |
+| P11-007 | 性能 | Python 执行超时/隔离 | **DONE** |
 | P11-008 | 性能 | 脚本加载策略（defer/code-split）评估 | **DONE** |
 | P11-009 | 性能 | mine Tab 渲染分析 | **DONE** |
 | P11-010 | 性能 | 性能预算自动化 | **DONE** |

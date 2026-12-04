@@ -8,16 +8,16 @@
 
 ## 刚完成
 
-**P4-004 / P11-008 / P11-009 / P11-010** — DONE
+**P6-005 / P11-007** — DONE
 
 ```text
-显式 encoding 覆盖错误 charset
-预算 14 项回归 7.2s
-脚本/mine 只分析
+pyRun/pyDispatch 15s 看门狗
+超时 15002ms 实测
+其余同步桥已审计
 ```
 
-任务卡：[P4-004-encoding-passthrough.md](audit/P4-004-encoding-passthrough.md) / [P11-010-perf-budget.md](audit/P11-010-perf-budget.md)
-评分：98/95
+任务卡：[P6-005-sync-bridge.md](audit/P6-005-sync-bridge.md) / [P11-007-python-timeout.md](audit/P11-007-python-timeout.md)
+评分：92/91
 
 ## 下一任务
 

@@ -41,7 +41,15 @@
       var card = Kit.el('div', 'st-site');
       card.dataset.id = s.id;
       var head = Kit.el('div', 'st-site-h');
-      head.appendChild(Kit.el('div', 'ic', { text: s.icon || '🌐' }));
+      var siteIc = Kit.el('div', 'ic');
+      var iconSrc = String(s.icon || '🌐');
+      if (/^(https?:|data:image\/)/i.test(iconSrc)) {
+        var iconImg = document.createElement('img');
+        iconImg.src = iconSrc;
+        iconImg.alt = '';
+        siteIc.appendChild(iconImg);
+      } else siteIc.textContent = iconSrc;
+      head.appendChild(siteIc);
       var t = Kit.el('div', 't');
       var nm = Kit.el('div', 'nm');
       nm.appendChild(document.createTextNode(s.name || s.id));

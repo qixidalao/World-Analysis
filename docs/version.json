@@ -1,7 +1,7 @@
 {
-  "versionName": "2.0.2",
-  "versionCode": 202,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v2.0.2/SourceVerse-2.0.2-arm64.apk",
-  "notes": "2.0.2：修复主题切换后系统返回键回退上一次主题页；主题卡原地切换。",
+  "versionName": "2.0.3",
+  "versionCode": 203,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v2.0.3/SourceVerse-2.0.3-arm64.apk",
+  "notes": "2.0.3：脚本 icon 保存同步站点图标；站点列表支持图片 URL；返回栈/CSS 手册保持。",
   "at": "2026-12-04"
 }

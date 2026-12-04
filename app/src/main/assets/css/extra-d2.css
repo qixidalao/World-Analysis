@@ -193,6 +193,7 @@
   background:var(--surface);overflow:hidden}
 .st-site-h{display:flex;align-items:center;gap:var(--s3);padding:var(--s3)}
 .st-site-h .ic{width:28px;text-align:center;font-size:18px;flex:0 0 auto}
+.st-site-h .ic img{width:28px;height:28px;border-radius:8px;object-fit:cover;display:block}
 .st-site-h .t{flex:1;min-width:0}
 .st-site-h .nm{font:var(--body);color:var(--txt)}
 .st-site-h .ds{margin-top:var(--s1);font:var(--cap);color:var(--txt3);

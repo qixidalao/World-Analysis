@@ -1,7 +1,7 @@
 {
-  "versionName": "2.0.3",
-  "versionCode": 203,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v2.0.3/SourceVerse-2.0.3-arm64.apk",
-  "notes": "2.0.3：脚本 icon 保存同步站点图标；站点列表支持图片 URL；返回栈/CSS 手册保持。",
+  "versionName": "2.0.4",
+  "versionCode": 204,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v2.0.4/SourceVerse-2.0.4-arm64.apk",
+  "notes": "2.0.4：编辑器合并重复文件按钮；站点文件面板当前目录新建文件/文件夹；打开工作目录。",
   "at": "2026-12-04"
 }

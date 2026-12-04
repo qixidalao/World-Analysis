@@ -79,7 +79,8 @@
     const site = sid ? DB.site(sid) : null;
     const offline = navigator.onLine === false;
     const preset = hc.stylePreset || 'aurora';
-    root.classList.remove('home-preset-default', 'home-preset-aurora', 'home-preset-glass', 'home-preset-minimal');
+    const presets = ['default', 'aurora', 'glass', 'minimal', 'xuanye', 'qingci', 'sakura', 'starry', 'cyber'];
+    root.classList.remove.apply(root.classList, presets.map(function (p) { return 'home-preset-' + p; }));
     root.classList.add('home-preset-' + preset);
 
     /* ---------- 顶栏：左「解析器 v1.0」，右「站点名 ▾」+ 🎨 ---------- */

@@ -879,8 +879,10 @@ const UI = {
   applyTheme() {
     const c = DB.cfg();
     document.documentElement.dataset.theme = c.theme === 'light' ? 'light' : 'dark';
+    document.documentElement.dataset.skin = c.skin || 'xuanye';
     document.documentElement.dataset.motion = c.motion === 'off' ? 'off' : 'on';
     if (c.accent) document.documentElement.style.setProperty('--accent', c.accent);
+    else document.documentElement.style.removeProperty('--accent');
     if (c.heroH) document.documentElement.style.setProperty('--hero-h', c.heroH + 'px');
     const fixed = { font: (c.fontScale || 100) / 100 };
     document.documentElement.style.fontSize = '';
@@ -892,6 +894,11 @@ const UI = {
     }
     this.applyUserCss();
     this.applySyntaxColors();
+    try {
+      const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (bg && meta) meta.setAttribute('content', bg);
+    } catch (e) { }
   },
 
   applySyntaxColors() {
@@ -1042,7 +1049,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '1.10.134', versionCode: 190, packageName: 'com.rou.parser' };
+App.info = { version: '2.0.0', versionCode: 200, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

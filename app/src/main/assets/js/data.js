@@ -446,6 +446,7 @@ const DB = {
   /* ---------------- 配置 ---------------- */
   DEFAULTS: {
     theme: 'dark', accent: '#FF5A3C', motion: 'on', heroH: 200, gridCols: 2, fontScale: 100, radius: 12,
+    skin: 'xuanye', skinIntroSeen: false,
     logPersist: false,
     browseCache: 30,
     editor: { indent: 2, useTabs: false, trim: true, formatOnSave: false },

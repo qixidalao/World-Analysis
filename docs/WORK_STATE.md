@@ -4,42 +4,35 @@
 
 ## 当前目标
 
-按 [AUDIT_QUEUE.md](AUDIT_QUEUE.md) 执行 P0–P15；队列内任务已全部 DONE。
+P0–P15 审计队列已全部 DONE；2.0 视觉大版本已发布。
 
 ## 最近完成
 
-**1.10.134 / 190：肉视频 PNG HLS 离线下载**
+**2.0.0 / 200 万象主题系统**
 
 ```text
-UI：48 片 / 58,107 KB
-native：92 片 / 119,395,416 B
-TS 首字节 47 40 11 10
-GitHub Release 468617430
-Pages 1.10.134 / GitHub 3 assets
+5 主题：玄夜 / 青瓷山海 / 樱雾 / 星夜 / 赛博
+明暗双模式 + 主题画廊
+青瓷山海：国风二次元旗舰
+GitHub Release 468646153
+Pages 2.0.0
 ```
 
-任务卡：[P13-004-rou-png-hls-download.md](audit/P13-004-rou-png-hls-download.md) / [P14-006-release-1.10.134.md](audit/P14-006-release-1.10.134.md)  
-评分：97 / 97
+任务卡：[P16-001-themes-2.0.md](audit/P16-001-themes-2.0.md) / [P14-007-release-2.0.0.md](audit/P14-007-release-2.0.0.md)
 
 ## 剩余
 
 ```text
-无内部队列任务
-MediaSession 真后台：按用户要求跳过（WebView 限制）
 cloud.lenv.top version.json：外部阻塞（无 SSH）
+字号缩放全局字阶：2.1
+MediaSession 真后台：WebView 限制
+真机逐套截图：USB 掉线后补
 ```
 
-## 外部阻塞
-
-| 项 | 证据 |
-|---|---|
-| cloud.lenv.top version.json | 仍 1.10.85 / 141；无 SSH |
-| MediaSession 真后台 | WebView 切后台被系统暂停；需 Native(ExoPlayer) |
-
-## 规则
+## 验证
 
 ```text
-DONE / NOT DONE / EXTERNAL BLOCK
-同一问题 2 次不成换方法
-不按轮数凑工作
+THEME CONTRACT PASS: 5 themes
+REGRESSION PASS: 15 checks
+AUDIT PASSED: 源界 / 2.0.0 / 200
 ```

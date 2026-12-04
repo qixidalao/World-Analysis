@@ -5542,3 +5542,15 @@ REGRESSION PASS: 14 checks
 AUDIT PASSED: 源界 / 1.10.134 / 190
 ```
 
+## 1.230 2.0.0 万象主题（2026-12-04）
+
+```text
+THEME CONTRACT PASS: 5 themes
+REGRESSION PASS: 15 checks (7.5s)
+AUDIT PASSED: 源界 / 2.0.0 / 200
+2.0.0 x86 release 安装启动通过
+主题画廊：玄夜/青瓷山海/樱雾/星夜/赛博
+```
+
+截图：q3.png / sakura2.png / starry.png / cyber.png / gallery2.png
+

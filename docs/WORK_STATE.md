@@ -8,28 +8,27 @@
 
 ## 刚完成
 
-**P11-001 启动与页面渲染预算** — DONE
+**P11-002 HLS 内存/IO/并发** — DONE
 
 ```text
-冷启动 745/397/413ms，页面 1003/699/682ms
-tab 31.2/33.8/168.7/31.0ms（mine 最慢）
-58 个阻塞脚本 / 1.07MB JS
+单下载内存峰值约 256MB；无全局并发上限
+磁盘峰值约 2× 文件；无空间检查
+失败保留 parts；最终文件无 fsync
 ```
 
-任务卡：[P11-001-startup-budget.md](audit/P11-001-startup-budget.md)  
-评分：91/100 = 9.1/10
+任务卡：[P11-002-hls-memory.md](audit/P11-002-hls-memory.md)  
+评分：93/100 = 9.3/10
 
 ## 下一任务
 
-**P11-002 HLS 内存/IO/并发** — QUEUED
+**P11-003 HLS 下载取消与退出清理** — QUEUED
 
 预期：
 
 ```text
-分片并发/内存峰值
-parts 落盘与合并 IO
-失败路径资源释放
-只测量/审计，不先改
+HLS job 注册表/cancelAll
+页面退出/onDestroy 取消
+回调不再打到已销毁 WebView
 ```
 
 ## 外部阻塞（不计入任务失败）

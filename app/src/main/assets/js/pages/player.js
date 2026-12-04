@@ -438,6 +438,8 @@
     };
     let hls = null;
     let blobUrl = '';
+    let subTrack = null;
+    let subBlobUrl = '';
     let started = 0;
     let pendingSeek = 0;
     let brightness = 1;
@@ -1140,14 +1142,91 @@
       });
     }
 
+    function clearSubtitle() {
+      if (subTrack) {
+        try { subTrack.remove() } catch (e) { }
+        subTrack = null;
+      }
+      if (subBlobUrl) {
+        try { URL.revokeObjectURL(subBlobUrl) } catch (e) { }
+        subBlobUrl = '';
+      }
+    }
+
+    function srtToVtt(text) {
+      var t = String(text || '').replace(/^\uFEFF/, '').replace(/\r/g, '');
+      if (/^\s*WEBVTT\b/i.test(t)) return t;
+      /* SRT: 00:00:01,000 --> 00:00:03,000 */
+      t = t.replace(/(\d{1,2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2');
+      return 'WEBVTT\n\n' + t;
+    }
+
+    function applySubtitle(text, label) {
+      var vtt = srtToVtt(text);
+      if (!/-->/.test(vtt)) throw new Error('字幕里没有找到时间轴（需要 VTT/SRT）');
+      clearSubtitle();
+      var blob = new Blob([vtt], { type: 'text/vtt' });
+      subBlobUrl = URL.createObjectURL(blob);
+      var tr = document.createElement('track');
+      tr.kind = 'subtitles';
+      tr.label = label || '外部字幕';
+      tr.srclang = 'zh';
+      tr.default = true;
+      tr.src = subBlobUrl;
+      video.appendChild(tr);
+      subTrack = tr;
+      try { tr.track.mode = 'showing' } catch (e) { }
+      tr.addEventListener('load', function () { try { tr.track.mode = 'showing' } catch (e) { } });
+      return tr;
+    }
+
+    async function loadSubtitleUrl(url, msgEl) {
+      var u = absUrl(url, state.url || location.href);
+      if (!/^https?:\/\//i.test(u)) throw new Error('请填写 http(s) 字幕地址');
+      if (msgEl) msgEl.textContent = '读取字幕…';
+      var r = await Net.request('GET', u, { site: site, headers: Net.headersFor(site) });
+      var txt = r && r.txt ? r.txt : '';
+      if (!String(txt).trim()) throw new Error('字幕内容为空');
+      var name = (u.split('?')[0].split('/').pop() || '外部字幕');
+      applySubtitle(txt, name);
+      if (msgEl) msgEl.textContent = '已加载：' + name;
+      return name;
+    }
+
     function openSubs() {
-      /* 本期未接字幕源：按文案规范给原因 + 后续计划，不假成功 */
-      UI.sheet(`<div class="sh-h">字幕</div>
-        <div class="sh-empty">字幕：本机暂无匹配（同名/库/在线 将在后续版本接入）</div>
-        <div class="rows">
-          ${UI.row({ title: '字号', desc: '字幕源接入后可调', right: '—' })}
-          ${UI.row({ title: '双语', desc: '字幕源接入后可调', right: '—' })}
-        </div>`);
+      UI.sheet(`<div class="d1-pad"><div class="sh-h">字幕</div>
+        <div class="sh-empty" id="subMsg">本机暂无内置字幕源；可从 URL 加载 .vtt / .srt。</div>
+        <input class="input" id="subUrl" placeholder="https://…/字幕.vtt 或 .srt" spellcheck="false" autocapitalize="off" autocomplete="off">
+        <div class="d1-sheet-acts">
+          <button class="btn ghost" data-off>关闭字幕</button>
+          <button class="btn ghost" data-c>取消</button>
+          <button class="btn pri" data-ok>加载</button>
+        </div></div>`, {
+        onOpen: function (pb) {
+          var input = $('#subUrl', pb), msg = $('#subMsg', pb);
+          var ok = $('[data-ok]', pb), off = $('[data-off]', pb), cancel = $('[data-c]', pb);
+          if (subTrack) msg.textContent = '当前字幕：' + (subTrack.label || '外部字幕');
+          cancel.onclick = function () { UI.closeSheet() };
+          off.onclick = function () {
+            clearSubtitle();
+            UI.closeSheet();
+            UI.toast('已关闭字幕');
+          };
+          ok.onclick = async function () {
+            var u = String(input.value || '').trim();
+            if (!u) { msg.textContent = '请填写字幕 URL'; return; }
+            ok.disabled = true;
+            try {
+              await loadSubtitleUrl(u, msg);
+              UI.toast('字幕已加载');
+            } catch (e) {
+              msg.textContent = '加载失败：' + firstLine(e.message || e);
+            } finally {
+              ok.disabled = false;
+            }
+          };
+        }
+      });
     }
 
     /* ---------- 播放源链路 ---------- */
@@ -1712,6 +1791,7 @@
       clearTimeout(tapTimer);
       clearTimeout(barsTimer);
       nativeImmersiveExit();
+      clearSubtitle();
       destroyHls();
       try { video.pause() } catch (e) { }
       try { video.removeAttribute('src'); video.load() } catch (e) { }

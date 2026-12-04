@@ -10,6 +10,7 @@
 .pl-wrap { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column;
   background: var(--bg); color: var(--txt); overflow: hidden;
   user-select: none; -webkit-user-select: none; }
+video::cue { font-size: 18px; color: #fff; background: rgba(0,0,0,.65); text-shadow: 0 1px 2px #000; }
 .pl-video { position: absolute; inset: 0; width: 100%; height: 100%; background: #000; object-fit: contain; }
 .pl-gest { position: absolute; inset: 0; z-index: 5; touch-action: none; }
 

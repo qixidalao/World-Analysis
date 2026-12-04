@@ -5627,3 +5627,12 @@ AUDIT PASSED: 2.0.4 / 204
 设备：ADB 掉线，未安装
 ```
 
+## 1.238 2.0.4 发布（2026-12-04）
+
+```text
+GitHub Release 469239342
+Pages 2.0.4 / 204
+verify-release: GitHub API 403 rate limit（assets 已上传）
+设备：ADB 无设备，未安装
+```
+

@@ -8,27 +8,28 @@
 
 ## 刚完成
 
-**P14-001 文档/版本/链接一致性** — DONE
+**P14-002 Release 资产/哈希/更新通道** — DONE
 
 ```text
-audit-info PASS / check-docs PASS
-本地链接与 UTF-8 通过
-新增 check-docs，回归 9 项 6.3s
+3 资产 RELEASE PASS
+Pages 1.10.131，cloud 1.10.85 stale
+源码已领先发布包
 ```
 
-任务卡：[P14-001-docs-consistency.md](audit/P14-001-docs-consistency.md)  
-评分：94/100 = 9.4/10
+任务卡：[P14-002-release-assets.md](audit/P14-002-release-assets.md)  
+评分：92/100 = 9.2/10
 
 ## 下一任务
 
-**P14-002 Release 资产/哈希/更新通道** — QUEUED
+**P15-001 全量回归** — QUEUED
 
 预期：
 
 ```text
-GitHub Release 3 资产
-交付目录 SHA256
-Pages/GitHub 通道
+本地 regression 9 项
+项目审计
+Release/更新通道
+已知外部阻塞
 ```
 
 ## 外部阻塞（不计入任务失败）

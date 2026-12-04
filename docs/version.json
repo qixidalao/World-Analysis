@@ -1,7 +1,7 @@
 {
-  "versionName": "1.10.132",
-  "versionCode": 188,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v1.10.132/SourceVerse-1.10.132-arm64.apk",
-  "notes": "1.10.132：阅读分页/字幕/MediaSession、HLS 并发与清理、扩展包 Native 白名单、MCP 并发上限。",
+  "versionName": "1.10.133",
+  "versionCode": 189,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v1.10.133/SourceVerse-1.10.133-arm64.apk",
+  "notes": "1.10.133：encoding 透传、semver 范围、HotFix detach、Python 看门狗、HLS BYTERANGE/parts 修复。",
   "at": "2026-12-04"
 }

@@ -10,13 +10,13 @@
 
 ## 当前版本
 
-**1.10.132 / versionCode 188**
+**1.10.133 / versionCode 189**
 
 | 包 | 适用 |
 |---|---|
-| [SourceVerse-1.10.132-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.132/SourceVerse-1.10.132-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 · 27.7 MB |
-| [SourceVerse-1.10.132-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.132/SourceVerse-1.10.132-x86_64.apk) | x86_64 模拟器/设备，含 Python |
-| [SourceVerse-1.10.132-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.132/SourceVerse-1.10.132-lean.apk) | 无 Python 运行时，体积小 |
+| [SourceVerse-1.10.133-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.133/SourceVerse-1.10.133-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 · 27.7 MB |
+| [SourceVerse-1.10.133-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.133/SourceVerse-1.10.133-x86_64.apk) | x86_64 模拟器/设备，含 Python |
+| [SourceVerse-1.10.133-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v1.10.133/SourceVerse-1.10.133-lean.apk) | 无 Python 运行时，体积小 |
 
 校验值和安装说明见 [releases/README.md](releases/README.md)。
 
@@ -27,7 +27,7 @@ APK 不打进 Git 工作树（`.gitignore` 排除 `*.apk`），文件在 **GitHu
 - **电脑 / adb**：
 
   ```sh
-  adb install -r ~/Downloads/SourceVerse-1.10.132-arm64.apk
+  adb install -r ~/Downloads/SourceVerse-1.10.133-arm64.apk
   ```
 
 - minSdk：Python 包 24，lean 23

@@ -5057,3 +5057,26 @@ data_files read /etc/hosts        → isError 路径超出 App 文件目录
 ⚠️ 无速率限制
 ```
 
+## 1.190 启动与 Tab 渲染预算（2026-12-04）
+
+release 1.10.131 冷启动：
+
+```text
+run1 TotalTime=745ms page=1003ms
+run2 TotalTime=397ms page=699ms
+run3 TotalTime=413ms page=682ms
+```
+
+debug + JS 注入 App.setTab：
+
+```text
+browse=31.2ms fav=33.8ms mine=168.7ms home=31.0ms
+```
+
+Assets：
+
+```text
+index 29,898B / JS 1,073,206B 58 文件 / CSS 152,691B
+assets 1,895,169B 71 文件 / 58 个 script 标签
+```
+

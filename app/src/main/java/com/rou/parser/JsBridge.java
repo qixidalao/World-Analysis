@@ -1409,7 +1409,9 @@ public class JsBridge {
     @JavascriptInterface
     public String downloadHls(String url, String name, String headersJson, String cb) {
         try {
-            HlsDownloader.start(act, web, url, name, headersJson, cb);
+            if (!HlsDownloader.start(act, web, url, name, headersJson, cb)) {
+                return "{\"ok\":false,\"err\":\"同时下载任务已达上限（2）\"}";
+            }
             return "{\"ok\":true,\"started\":true}";
         } catch (Throwable e) {
             return jsonFail("hls", String.valueOf(e.getMessage()));

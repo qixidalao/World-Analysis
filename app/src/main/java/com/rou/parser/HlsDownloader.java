@@ -51,6 +51,7 @@ public final class HlsDownloader {
     private HlsDownloader() { }
 
     private static final Set<Job> JOBS = Collections.synchronizedSet(new HashSet<Job>());
+    private static final Semaphore ACTIVE = new Semaphore(2);
 
     private static final class Job {
         volatile boolean canceled;
@@ -69,11 +70,13 @@ public final class HlsDownloader {
         }
     }
 
-    public static void start(Context ctx, WebView web, String url, String name, String headersJson, String cb) {
+    public static boolean start(Context ctx, WebView web, String url, String name, String headersJson, String cb) {
+        if (!ACTIVE.tryAcquire()) return false;
         final Job job = new Job();
         job.web = web;
         JOBS.add(job);
         Thread worker = new Thread(() -> {
+            try {
             JSONObject out = new JSONObject();
             File outFile = null;
             try {
@@ -124,11 +127,11 @@ public final class HlsDownloader {
                     File pd = new File(dir, safe + ".parts");
                     if (!pd.exists() && !pd.mkdirs() && !pd.isDirectory()) throw new IllegalStateException("无法创建断点目录");
                     partsDir = pd;
-                    ExecutorService pool = Executors.newFixedThreadPool(3);
+                    ExecutorService pool = Executors.newFixedThreadPool(2);
                     List<Future<byte[]>> pending = new ArrayList<>();
                     int next = 0;
                     try {
-                        while (next < segUrls.size() && pending.size() < 3) {
+                        while (next < segUrls.size() && pending.size() < 2) {
                             final String su = segUrls.get(next);
                             final File pf = new File(pd, "p" + next);
                             next++;
@@ -258,10 +261,14 @@ public final class HlsDownloader {
                     } catch (Throwable ignored) { }
                 });
             }
-            JOBS.remove(job);
+            } finally {
+                JOBS.remove(job);
+                ACTIVE.release();
+            }
         }, "sourceverse-hls");
         job.thread = worker;
         worker.start();
+        return true;
     }
 
     private static List<String> selectMediaPlaylists(String url, String headers) throws Exception {

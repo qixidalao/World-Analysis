@@ -58,7 +58,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P11-008 | 性能 | 脚本加载策略（defer/code-split）评估 | QUEUED |
 | P11-009 | 性能 | mine Tab 渲染分析 | QUEUED |
 | P11-010 | 性能 | 性能预算自动化 | QUEUED |
-| P11-011 | 性能 | 全局下载并发/内存上限 | QUEUED |
+| P11-011 | 性能 | 全局下载并发/内存上限 | **DONE** |
 | P11-012 | 性能 | 磁盘空间检查与 parts 清理 | QUEUED |
 | P11-013 | 性能 | 最终文件 fsync/原子落盘 | QUEUED |
 | P11-014 | 性能 | 取消时清理 parts / 按 id 取消 | QUEUED |

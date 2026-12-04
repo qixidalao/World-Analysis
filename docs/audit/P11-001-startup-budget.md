@@ -95,3 +95,13 @@ P11-001 DONE
 58 阻塞脚本、mine Tab、自动预算 → 后续任务
 下一任务：P11-002 HLS 内存/IO/并发
 ```
+
+## 8. 过程错误（本轮）
+
+```text
+未先读 WORK_STATE/AUDIT_QUEUE，直接开始测量
+→ 首次把 logcat epoch 秒当成毫秒，得到负值
+→ 重测后得到 1003/699/682ms
+```
+
+已把“每轮开始必须读 WORK_STATE + AUDIT_QUEUE”重新写回状态文件规则。

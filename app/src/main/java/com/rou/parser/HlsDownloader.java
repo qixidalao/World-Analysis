@@ -31,6 +31,7 @@ import java.util.Set;
 import java.util.concurrent.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.zip.Inflater;
 
 import javax.crypto.Cipher;
 import javax.crypto.spec.IvParameterSpec;
@@ -378,6 +379,47 @@ public final class HlsDownloader {
         });
     }
 
+
+    /** 肉视频 PNG(roUd) 封装：取出 roUd 块，flag=1 时 zlib 解压。不是 PNG/无 roUd 则原样返回。 */
+    private static byte[] unwrapPng(byte[] b) {
+        if (b == null || b.length < 16 || (b[0] & 0xff) != 0x89 || b[1] != 0x50 || b[2] != 0x4e || b[3] != 0x47) return b;
+        int i = 8;
+        while (i + 12 <= b.length) {
+            long len = ((long)(b[i] & 0xff) << 24) | ((b[i + 1] & 0xff) << 16) | ((b[i + 2] & 0xff) << 8) | (b[i + 3] & 0xff);
+            if (len < 0 || i + 12 + len > b.length) break;
+            if (b[i + 4] == 'r' && b[i + 5] == 'o' && b[i + 6] == 'U' && b[i + 7] == 'd') {
+                int off = i + 8;
+                int n = (int) len;
+                if (n < 2) return b;
+                int flag = b[off] & 0xff;
+                if (flag == 0) {
+                    byte[] out = new byte[n - 1];
+                    System.arraycopy(b, off + 1, out, 0, n - 1);
+                    return out;
+                }
+                Inflater inf = new Inflater();
+                try {
+                    inf.setInput(b, off + 1, n - 1);
+                    ByteArrayOutputStream bos = new ByteArrayOutputStream(Math.max(1024, n * 4));
+                    byte[] buf = new byte[8192];
+                    while (!inf.finished()) {
+                        int got = inf.inflate(buf);
+                        if (got == 0) {
+                            if (inf.needsInput() || inf.needsDictionary()) break;
+                        } else bos.write(buf, 0, got);
+                    }
+                    return bos.toByteArray();
+                } catch (Throwable e) {
+                    return b;
+                } finally {
+                    inf.end();
+                }
+            }
+            i += 12 + (int) len;
+        }
+        return b;
+    }
+
     private static String fetchText(String url, String headers) throws Exception {
         byte[] b = fetchBytes(url, headers, MAX_PLAYLIST);
         return new String(b, StandardCharsets.UTF_8);
@@ -388,7 +430,7 @@ public final class HlsDownloader {
         for (int attempt = 0; attempt < 3; attempt++) {
             try {
                 NetClient.Fetched f = NetClient.get().fetchSync(url, headers, TIMEOUT, max);
-                if (f != null && f.bytes != null) return f.bytes;
+                if (f != null && f.bytes != null) return unwrapPng(f.bytes);
                 last = new IllegalStateException("请求失败：" + url);
             } catch (Exception e) {
                 last = e;

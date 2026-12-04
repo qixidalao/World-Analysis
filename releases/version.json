@@ -1,7 +1,7 @@
 {
-  "versionName": "1.10.133",
-  "versionCode": 189,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v1.10.133/SourceVerse-1.10.133-arm64.apk",
-  "notes": "1.10.133：encoding 透传、semver 范围、HotFix detach、Python 看门狗、HLS BYTERANGE/parts 修复。",
+  "versionName": "1.10.134",
+  "versionCode": 190,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v1.10.134/SourceVerse-1.10.134-arm64.apk",
+  "notes": "1.10.134：肉视频 PNG(roUd) 封装 HLS 离线下载；HLS 下载识别 /api/hls/；TS 合并。",
   "at": "2026-12-04"
 }

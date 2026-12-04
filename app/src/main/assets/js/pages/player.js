@@ -1590,7 +1590,7 @@
       }
       const headers = JSON.stringify(Net.headersFor(site) || {});
       const name = String(state.title || 'video').replace(/[\\/:*?"<>|]/g, '_').slice(0, 60) || 'video';
-      if (/\.m3u8(?:[?#]|$)/i.test(src)) {
+      if (/\.m3u8(?:[?#]|$)/i.test(src) || /\/api\/hls\//i.test(src)) {
         if (!(window.Native && typeof Native.downloadHls === 'function')) {
           UI.toast('当前安装包不支持 HLS 下载');
           return;

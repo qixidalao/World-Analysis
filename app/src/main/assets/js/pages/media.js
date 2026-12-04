@@ -568,8 +568,9 @@ function hideState(el) { el.classList.remove('on'); el.innerHTML = '' }
   /* ============================================================
      P-23 阅读器
      参数：{book:{title,author,chapters:[{title,url}],content}, site} 或 {detail:{...}}
-     TODO(docs/09 §4)：要求自绘分页（按屏幕尺寸+字号算每页字数，左右翻页）；
-     本版先用「按屏高滚动 + 上一章/下一章」最简版，分页与当前句高亮后续补。
+     阅读页支持“滚读/翻页”两种模式：
+     翻页模式用 CSS 多列横向滚动，每页一个视口；进度按页码保存。
+     章节切换、字体调整后重新分页。
      ============================================================ */
   App.pages['book'] = function (root, params, st) {
     params = params || {};
@@ -613,6 +614,7 @@ function hideState(el) { el.classList.remove('on'); el.innerHTML = '' }
         <div class="rd-head"><div class="rd-title">${esc(title)}</div><div class="rd-sub" id="rdSub">${esc(author || '')}</div></div>
         <button class="rd-txt" data-toc>目录</button>
         <button class="rd-txt" data-set>AA</button>
+        <button class="rd-txt" id="rdPageBtn" data-page>翻页</button>
         <button class="rd-txt" id="rdTTS" data-tts>朗读</button>
       </div>
       <div class="rd-body" id="rdBody">
@@ -634,30 +636,90 @@ function hideState(el) { el.classList.remove('on'); el.innerHTML = '' }
     const rdPrev = document.getElementById('rdPrev');
     const rdNext = document.getElementById('rdNext');
     const ttsBtn = document.getElementById('rdTTS');
+    const pageBtn = document.getElementById('rdPageBtn');
+    let paged = !!rc.paged;
+
+    function pageStep() {
+      try {
+        var cs = getComputedStyle(rdText);
+        var cw = parseFloat(cs.columnWidth);
+        var gap = parseFloat(cs.columnGap);
+        if (isFinite(cw) && cw > 40) return cw + (isFinite(gap) ? gap : 0);
+      } catch (e) { }
+      return Math.max(120, rdBody.clientWidth);
+    }
+    function applyPaged() {
+      if (!rdBody) return;
+      rdBody.classList.toggle('rd-paged', paged);
+      if (pageBtn) pageBtn.textContent = paged ? '滚读' : '翻页';
+      if (pageBtn) pageBtn.classList.toggle('on', paged);
+    }
 
     function applyStyle() {
       rdText.style.fontSize = rc.fontSize + 'px';
       rdText.style.lineHeight = String(rc.lineHeight);
       wrap.className = 'rd-wrap rd-bg-' + rc.bg;
+      applyPaged();
+      if (paged) setTimeout(updateNav, 0);
     }
     function saveCfg() {
-      DB.setCfg({ reader: { fontSize: rc.fontSize, lineHeight: rc.lineHeight, bg: rc.bg } });
+      DB.setCfg({ reader: { fontSize: rc.fontSize, lineHeight: rc.lineHeight, bg: rc.bg, paged: paged } });
     }
     function chapterTitle(i) {
       return chapters[i] && chapters[i].title ? chapters[i].title : '';
     }
     function updateNav() {
+      if (paged) { updatePagedLabel(); return; }
       rdSub.textContent = author ? author : '';
       if (chapters.length && cur >= 0) {
         const t = chapterTitle(cur);
         rdSub.textContent = (author ? author + ' · ' : '') + (t || ('第' + (cur + 1) + '章'));
       }
+      rdPrev.textContent = '‹ 上一章';
+      rdNext.textContent = '下一章 ›';
       rdPrev.disabled = !chapters.length || cur <= 0;
       rdNext.disabled = !chapters.length || cur >= chapters.length - 1;
     }
     function savePos() {
       if (cur < 0) return;
-      DB.setProgress(site, bookId, cur, Math.round(rdBody.scrollTop), Math.max(1, Math.round(rdBody.scrollHeight)));
+      if (paged) {
+        var step = pageStep();
+        var page = Math.round(rdBody.scrollLeft / step);
+        var total = Math.max(1, Math.ceil((rdBody.scrollWidth || rdBody.clientWidth) / step));
+        DB.setProgress(site, bookId, cur, page, total);
+      } else {
+        DB.setProgress(site, bookId, cur, Math.round(rdBody.scrollTop), Math.max(1, Math.round(rdBody.scrollHeight)));
+      }
+    }
+    function pageCount() {
+      if (!paged) return 1;
+      return Math.max(1, Math.ceil((rdBody.scrollWidth || rdBody.clientWidth) / pageStep()));
+    }
+    function pageIndex() {
+      if (!paged) return 0;
+      return Math.min(pageCount() - 1, Math.max(0, Math.round(rdBody.scrollLeft / pageStep())));
+    }
+    function updatePagedLabel() {
+      if (!paged) return;
+      var total = pageCount(), idx = pageIndex();
+      var bits = [];
+      if (author) bits.push(author);
+      if (chapters.length && cur >= 0) bits.push(chapterTitle(cur) || ('第' + (cur + 1) + '章'));
+      var base = bits.join(' · ');
+      rdSub.textContent = (base ? base + ' · ' : '') + (idx + 1) + '/' + total;
+      rdPrev.textContent = '‹ 上一页';
+      rdNext.textContent = '下一页 ›';
+      rdPrev.disabled = idx <= 0;
+      rdNext.disabled = idx >= total - 1;
+    }
+    function goPage(n) {
+      if (!paged) return;
+      var max = pageCount() - 1;
+      n = Math.max(0, Math.min(max, n));
+      try { rdBody.scrollLeft = n * pageStep(); }
+      catch (e) { }
+      updatePagedLabel();
+      savePos();
     }
 
     /* 章节正文：优先脚本 parse_chapter，其次 <article>/.content/<p> 拼接 */
@@ -713,6 +775,7 @@ function hideState(el) { el.classList.remove('on'); el.innerHTML = '' }
       updateNav();
       rdText.textContent = '';
       rdBody.scrollTop = 0;
+      rdBody.scrollLeft = 0;
       let t = '';
       if (i === contentIdx && initText) t = initText;
       if (!t) {
@@ -732,8 +795,12 @@ function hideState(el) { el.classList.remove('on'); el.innerHTML = '' }
       hideState();
       text = t;
       rdText.textContent = t;
-      if (restore && restore.pos > 0) rdBody.scrollTop = restore.pos;
+      if (restore && restore.pos > 0) {
+        if (paged) rdBody.scrollLeft = Math.min(restore.pos, pageCount() - 1) * pageStep();
+        else rdBody.scrollTop = restore.pos;
+      } else if (paged) rdBody.scrollLeft = 0;
       else rdBody.scrollTop = 0;
+      updateNav();
       savePos();
     }
 
@@ -851,8 +918,18 @@ function hideState(el) { el.classList.remove('on'); el.innerHTML = '' }
     document.getElementById('rdToc2').onclick = openToc;
     $('[data-set]', wrap).onclick = openSettings;
     ttsBtn.onclick = toggleTTS;
-    rdPrev.onclick = function () { openChapter(cur - 1, null) };
-    rdNext.onclick = function () { openChapter(cur + 1, null) };
+    if (pageBtn) pageBtn.onclick = function () {
+      paged = !paged;
+      rc.paged = paged;
+      saveCfg();
+      applyPaged();
+      try { rdBody.scrollLeft = 0; rdBody.scrollTop = 0; } catch (e) { }
+      updateNav();
+      savePos();
+      UI.toast(paged ? '翻页模式：左右滑动' : '滚动模式');
+    };
+    rdPrev.onclick = function () { if (paged) goPage(pageIndex() - 1); else openChapter(cur - 1, null) };
+    rdNext.onclick = function () { if (paged) goPage(pageIndex() + 1); else openChapter(cur + 1, null) };
     /* 正文加载失败时，点状态区重试当前章 */
     rdState.addEventListener('click', function () {
       if (rdState.textContent.indexOf('失败') < 0) return;
@@ -860,6 +937,7 @@ function hideState(el) { el.classList.remove('on'); el.innerHTML = '' }
     });
 
     rdBody.addEventListener('scroll', function () {
+      if (paged) updatePagedLabel();
       clearTimeout(saveT);
       saveT = setTimeout(savePos, 800);
     }, { passive: true });

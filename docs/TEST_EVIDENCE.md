@@ -5311,3 +5311,15 @@ REGRESSION PASS: 11 checks (6.4s)
 
 Native.storageStats + StorageStats.collect 实测可用。
 
+## 1.208 书籍横向分页（2026-12-04）
+
+debug 注入 160 段长文：
+
+```text
+第1页 QA · 1/6；右侧无下一列漏出
+下一页 sl=600，QA · 2/6，第2页从第29段开始
+连点8次：QA · 6/6，disabled=true，sl=2976
+```
+
+滚读模式仍为原竖向滚动。
+

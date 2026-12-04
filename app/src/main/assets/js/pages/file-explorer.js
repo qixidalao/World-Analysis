@@ -32,9 +32,11 @@
   function info() { try { return parse(Native.termInfo()); } catch (e) { return {}; } }
   function toast(t) { UI.toast(t); }
 
-  App.pages['files'] = function (root) {
+  App.pages['files'] = function (root, params) {
     root.innerHTML = '';
     const inf = info(); S.home = inf.home || '/data/user/0/com.rou.parser/files/home';
+    /* 允许从站点编辑器带路径进入：当前站点工作区，而不是 APK HOME。 */
+    if (params && params.path) S.path = String(params.path);
     /* 同一次 App 运行内保留上次目录；真正重启后 JS 重新加载，S.path 为空，回到 HOME。 */
     if (!S.path) S.path = S.home;
     S.tab = S.path.indexOf('/sdcard') === 0 ? 'sys' : 'apk';

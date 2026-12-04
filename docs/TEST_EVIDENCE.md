@@ -5657,3 +5657,15 @@ AUDIT PASSED: 2.0.5 / 205
 设备：ADB 无设备，未安装
 ```
 
+## 1.241 2.0.6 站点配置（2026-12-05）
+
+```text
+站点名称/域名/图标可编辑
+JS/Python/rule 元数据保存同步
+站点工作目录改为 site 私有目录
+JS SYNTAX PASS: 62 files
+REGRESSION PASS: 15 checks
+AUDIT PASSED: 2.0.6 / 206
+设备：ADB 无设备，未安装
+```
+

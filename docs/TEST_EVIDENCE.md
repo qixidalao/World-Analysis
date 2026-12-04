@@ -5151,3 +5151,17 @@ REGRESSION PASS: 8 checks (5.5s)
 exit=0
 ```
 
+## 1.195 无 ARM64 真机证据（2026-12-04）
+
+```text
+adb devices -l:
+  127.0.0.1:16384 product:Amber model:ABR_AL80
+  emulator-5554   product:Amber model:ABR_AL80
+
+ro.product.cpu.abi = x86_64
+ro.product.model   = ABR-AL80
+ro.build.version.sdk = 35
+```
+
+结论：两台均为 x86_64 模拟器，真机矩阵 EXTERNAL BLOCK。
+

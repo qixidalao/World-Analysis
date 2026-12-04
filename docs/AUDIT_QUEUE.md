@@ -73,7 +73,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P12-005 | UI | 纯图标按钮 aria-label 补齐 | QUEUED |
 | P12-006 | UI | 触控目标最小 44px 审计 | QUEUED |
 | P13-001 | 测试 | 自动化回归脚本 | **DONE** |
-| P13-002 | 测试 | 真机矩阵 | EXTERNAL BLOCK（无真机） |
+| P13-002 | 测试 | 真机矩阵 | **EXTERNAL BLOCK（无真机，1.195）** |
 | P14-001 | 发布 | 文档/版本/链接一致性 | QUEUED |
 | P14-002 | 发布 | Release 资产/哈希/更新通道 | QUEUED |
 | P14-003 | 发布 | 发布自动化与校验串联 | QUEUED |

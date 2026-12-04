@@ -5424,3 +5424,12 @@ GitHub Release v1.10.132 三资产 HTTP 200
 
 结论：Pages 部署为外部阻塞；GitHub Release 通道正常。
 
+## 1.218 发布自动化串联（2026-12-04）
+
+```text
+scripts/release.ps1 -Version 1.10.132 -Code 188 -NoBuild -NoVerify
+PASS 三包版本/交付
+SHA256SUMS 3 条无 BOM
+verify-release: 3 assets, local 3 entries, RELEASE PASS
+```
+

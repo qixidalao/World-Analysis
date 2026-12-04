@@ -484,6 +484,7 @@ const RULE_FORM = [
           lang: lang,
           filename: activeFile,
           draftKey: 'script-' + id + '-' + activeFile,
+          getFiles: function () { return files; },
           fileTabs: {
             files: function () { return Object.keys(files); },
             active: function () { return activeFile; },

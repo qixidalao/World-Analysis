@@ -1,7 +1,7 @@
 {
-  "versionName": "2.0.8",
-  "versionCode": 208,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v2.0.8/SourceVerse-2.0.8-arm64.apk",
-  "notes": "2.0.8：Python NAME/SITE/ICON/GROUP 直接从入口源码同步；修复 py 元数据不生效。",
+  "versionName": "2.0.9",
+  "versionCode": 209,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v2.0.9/SourceVerse-2.0.9-arm64.apk",
+  "notes": "2.0.9：编辑器代码智能 P1：补全、注释说明、选中说明、跳转定义。",
   "at": "2026-12-04"
 }

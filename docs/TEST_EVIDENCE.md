@@ -5710,3 +5710,14 @@ AUDIT PASSED: 2.0.8 / 208
 设备：ADB 无设备，未安装
 ```
 
+## 1.246 2.0.9 编辑器代码智能（2026-12-05）
+
+```text
+补全/多行注释说明/选中说明/跳转定义
+Node 提取测试：Python name→名称、parse→解析页面；JS name→名称
+JS SYNTAX PASS: 63 files
+REGRESSION PASS: 15 checks
+AUDIT PASSED: 2.0.9 / 209
+设备：ADB 无设备，未安装
+```
+

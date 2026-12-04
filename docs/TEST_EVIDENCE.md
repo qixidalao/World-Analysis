@@ -5194,3 +5194,14 @@ D69A9B8C... lean
 
 注意：1.10.131 发布包不包含后续 P10-P14 修复。
 
+## 1.198 P15-001 全量回归（2026-12-04）
+
+```text
+REGRESSION PASS: 9 checks (5.9s)
+RELEASE PASS: 3 assets
+Pages 1.10.131 / GitHub v1.10.131 / asset 200
+AUDIT PASSED: 1.10.131 / 187
+```
+
+源码领先发布包，真机与 cloud 仍为已知边界。
+

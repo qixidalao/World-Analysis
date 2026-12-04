@@ -8,27 +8,27 @@
 
 ## 刚完成
 
-**P11-016 清视频同时清 HLS 分片** — DONE
+**P11-017 filesDir 各目录大小统计** — DONE
 
 ```text
-清视频确认框同时清 IndexedDB 分片
-CLEAR HLS PASS / 回归 11 项 6.4s
-未真机清实际分片
+StorageStats + Native.storageStats
+存储页显示下载/截图/Python/主页
+实测 40.0MB / 可用 93.6GB
 ```
 
-任务卡：[P11-016-clear-video-hls.md](audit/P11-016-clear-video-hls.md)  
-评分：95/100 = 9.5/10
+任务卡：[P11-017-filesize-stats.md](audit/P11-017-filesize-stats.md)  
+评分：97/100 = 9.7/10
 
 ## 下一任务
 
-**P11-017 filesDir 各目录大小统计** — QUEUED
+**P12-003 书籍分页** — QUEUED
 
 预期：
 
 ```text
-downloads/screenshots/py/home/bg 各占多少
-能否用 Native 递归统计
-存储页展示
+长文分页/进度
+字体/行距/页边距
+翻页与恢复位置
 ```
 
 ## 外部阻塞（不计入任务失败）

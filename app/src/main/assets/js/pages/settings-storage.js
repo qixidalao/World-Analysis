@@ -90,9 +90,28 @@
     body.appendChild(Kit.el('div', 'st-lg-wrap', { html: legend }));
     var hNote = healthText();
     body.appendChild(Kit.el('div', 'st-note', {
-      text: '按 localStorage 各键的 UTF-8 字节数估算（WebView 配额约 5 MB）。当前只统计 localStorage；已装包在 files、HLS 分片在 IndexedDB，均不计入这里；“其它”为配置/收藏/历史/进度/备份。' +
+      text: '按 localStorage 各键的 UTF-8 字节数估算（WebView 配额约 5 MB）。当前只统计 localStorage；files 私有目录在下方单独统计，HLS 分片在 IndexedDB；“其它”为配置/收藏/历史/进度/备份。' +
         (hNote ? ' ' + hNote : '')
     }));
+
+    body.appendChild(Kit.el('div', 'st-grp', { text: 'App 私有文件' }));
+    var filesNote = Kit.el('div', 'st-note', { text: '统计中…' });
+    body.appendChild(filesNote);
+    try {
+      if (window.Native && typeof Native.storageStats === 'function') {
+        var st = JSON.parse(Native.storageStats()) || {};
+        if (st.ok) {
+          var d = st.dirs || {};
+          filesNote.textContent = '下载 ' + K.fmtSize(d.downloads || 0) +
+            ' · 截图 ' + K.fmtSize(d.screenshots || 0) +
+            ' · Python ' + K.fmtSize(d.py || 0) +
+            ' · 主页/背景 ' + K.fmtSize((d.home || 0) + (d.bg || 0)) +
+            '；私有文件合计 ' + K.fmtSize(st.files || 0) +
+            '，可用 ' + K.fmtSize(st.free || 0) +
+            '。公共 Download/SourceVerse 里的已导出文件不在此统计。';
+        } else filesNote.textContent = '私有目录统计失败';
+      } else filesNote.textContent = '当前环境没有 Native.storageStats';
+    } catch (e) { filesNote.textContent = '私有目录统计失败：' + (e.message || e); }
 
     body.appendChild(Kit.el('div', 'st-grp', { text: '清理' }));
     var clearWrap = Kit.el('div', 'st-btnwrap');

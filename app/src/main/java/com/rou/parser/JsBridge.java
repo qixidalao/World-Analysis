@@ -1424,6 +1424,16 @@ public class JsBridge {
         try { HlsDownloader.cancelAll(); } catch (Throwable ignored) { }
     }
 
+    /** App 私有目录体积统计（设置页存储页）。 */
+    @JavascriptInterface
+    public String storageStats() {
+        try {
+            return StorageStats.collect(act).toString();
+        } catch (Throwable e) {
+            return jsonFail("storage", String.valueOf(e.getMessage()));
+        }
+    }
+
     @JavascriptInterface
     public String saveScreenshot(String b64, String name) {
         try {

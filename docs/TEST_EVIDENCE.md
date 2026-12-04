@@ -5646,3 +5646,14 @@ AUDIT PASSED: 2.0.5 / 205
 设备：ADB 无设备，未安装
 ```
 
+## 1.240 2.0.5 发布（2026-12-04）
+
+```text
+GitHub Release 469325387
+3 assets
+Pages 2.0.5 / 205
+REGRESSION PASS: 15 checks
+AUDIT PASSED: 2.0.5 / 205
+设备：ADB 无设备，未安装
+```
+

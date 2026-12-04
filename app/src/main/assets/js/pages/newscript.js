@@ -1062,6 +1062,7 @@
       UI.sheet(
         '<div class="d1-pad"><div class="d1-sheet-h">导入现成脚本</div>' +
         '<div class="d1-note">支持 URL 原文、剪贴板、文本文件、内置示例；兼容海阔视界规则 JSON（含 name/site/list 时转成硬解规则）。</div>' +
+        '<div class="d1-note" style="color:var(--danger)">第三方脚本等同于在本机执行代码：可读取 App 文件、网络与 Python 能力。只导入你信任的来源。</div>' +
         '<div class="rows">' +
         '<div class="row tap" data-src="url"><div class="t"><div class="nm">从 URL 读取</div><div class="ds">脚本原文或规则 JSON 地址</div></div><div class="arw">›</div></div>' +
         '<div class="row tap" data-src="clip"><div class="t"><div class="nm">从剪贴板粘贴</div><div class="ds">读取失败时可手动粘贴</div></div><div class="arw">›</div></div>' +

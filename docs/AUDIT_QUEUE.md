@@ -46,7 +46,7 @@ DONE / IN_PROGRESS / QUEUED / EXTERNAL BLOCK / FAILED
 | P10-003 | 安全 | Downloads/隐私/敏感数据 | **DONE** |
 | P10-004 | 安全 | 扩展包 restricted Native 黑名单收紧 | **DONE** |
 | P10-005 | 安全 | 站点脚本 Native 能力边界 | **DONE** |
-| P10-006 | 安全 | MCP 限流与 health 信息收敛 | QUEUED |
+| P10-006 | 安全 | MCP 限流与 health 信息收敛 | **DONE** |
 | P9-002 | 扩展 | manifest 版本范围语义 | QUEUED |
 | P11-001 | 性能 | 启动与页面渲染预算 | **DONE** |
 | P11-002 | 性能 | HLS 内存/IO/并发 | **DONE** |

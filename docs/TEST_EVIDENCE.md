@@ -5242,3 +5242,14 @@ API_REFERENCE 仍保留 Native.term* 等脚本能力
 
 结论：站点脚本不套扩展包白名单，避免破坏已文档化 API。
 
+## 1.202 MCP health 收敛与并发上限（2026-12-04）
+
+```text
+health-noauth (200, {"ok":true})
+health-auth   (200, full status)
+20 concurrent GET /mcp:
+  Counter({'HTTP/1.1 200 OK': 16, '': 4})
+```
+
+结论：未鉴权不暴露 endpoint；并发上限 16 生效。
+

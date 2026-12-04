@@ -5267,3 +5267,15 @@ prefetch 3 → 2
 
 单下载内存峰值约 192MB；2 并发约 384MB。
 
+## 1.204 HLS parts 过期清理（2026-12-04）
+
+```text
+创建 files/downloads/old.parts（mtime 2020-01-01）
+启动 HLS 下载后：
+  old.parts → 不存在
+  cleanup_test.ts → 30MB
+  cap1/cap2.parts 保留
+```
+
+下载前还检查剩余空间 >= 32MB。
+

@@ -47,6 +47,9 @@ public final class HlsDownloader {
     private static final int MAX_SEGMENT = 64 * 1024 * 1024;
     private static final long MAX_TOTAL = 1024L * 1024 * 1024;
     private static final int MAX_SEGMENTS = 5000;
+    private static final long MIN_FREE = 32L * 1024 * 1024;
+    private static final long PARTS_TTL = 7L * 24 * 3600 * 1000;
+    private static final long PARTS_MAX = 512L * 1024 * 1024;
 
     private HlsDownloader() { }
 
@@ -95,6 +98,8 @@ public final class HlsDownloader {
                 String base = media;
                 File dir = new File(ctx.getFilesDir(), "downloads");
                 if (!dir.exists() && !dir.mkdirs() && !dir.isDirectory()) throw new IllegalStateException("无法创建下载目录");
+                cleanupParts(dir);
+                if (dir.getUsableSpace() < MIN_FREE) throw new IllegalStateException("剩余空间不足 32MB");
                 String safe = safeName(name);
                 outFile = new File(dir, safe.endsWith(".ts") ? safe : safe + ".ts");
                 FileOutputStream fos = new FileOutputStream(outFile);
@@ -445,6 +450,50 @@ public final class HlsDownloader {
         try { out.write(b); } finally { out.close(); }
         if (!tmp.renameTo(part)) { tmp.delete(); }
         return b;
+    }
+
+    private static void cleanupParts(File dir) {
+        try {
+            File[] fs = dir.listFiles();
+            if (fs == null) return;
+            long now = System.currentTimeMillis();
+            java.util.List<File> parts = new ArrayList<File>();
+            long total = 0;
+            for (File f : fs) {
+                if (!f.isDirectory() || !f.getName().endsWith(".parts")) continue;
+                long age = now - f.lastModified();
+                if (age > PARTS_TTL) { deleteTree(f); continue; }
+                parts.add(f);
+                total += treeSize(f);
+            }
+            if (total <= PARTS_MAX) return;
+            parts.sort((a, b) -> Long.compare(a.lastModified(), b.lastModified()));
+            for (File f : parts) {
+                if (total <= PARTS_MAX) break;
+                if (now - f.lastModified() < 3600000L) continue;
+                long n = treeSize(f);
+                deleteTree(f);
+                total -= n;
+            }
+        } catch (Throwable ignored) { }
+    }
+
+    private static long treeSize(File f) {
+        if (f == null || !f.exists()) return 0;
+        if (f.isFile()) return f.length();
+        long n = 0;
+        File[] fs = f.listFiles();
+        if (fs != null) for (File c : fs) n += treeSize(c);
+        return n;
+    }
+
+    private static void deleteTree(File f) {
+        if (f == null || !f.exists()) return;
+        if (f.isDirectory()) {
+            File[] fs = f.listFiles();
+            if (fs != null) for (File c : fs) deleteTree(c);
+        }
+        try { f.delete(); } catch (Throwable ignored) { }
     }
 
     private static void deleteParts(File dir) {

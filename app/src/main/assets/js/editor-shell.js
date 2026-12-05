@@ -886,9 +886,21 @@ function toggleComment() {
         var layer = document.createElement('div');
         layer.className = 'cm-adv';
         layer.style.cssText = 'position:fixed;inset:0;z-index:120;background:var(--bg);display:flex;flex-direction:column';
-        layer.innerHTML = '<div style="display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--surface)">' +
-          '<b style="font:600 13px var(--sans)">高级编辑</b><span style="font:10px var(--mono);color:var(--txt3)">支持折叠 · 点行号旁 ▾</span>' +
-          '<span style="flex:1"></span><button type="button" data-cm-cancel class="btn ghost">取消</button><button type="button" data-cm-save class="btn pri">保存</button></div>' +
+        layer.innerHTML = '<style>' +
+          '.cm-adv-bar{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--surface);flex-wrap:nowrap;min-height:54px;box-sizing:border-box}' +
+          '.cm-adv-title{flex:0 0 auto;white-space:nowrap;font:600 13px var(--sans);color:var(--txt)}' +
+          '.cm-adv-sub{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:10px var(--mono);color:var(--txt3)}' +
+          '.cm-adv-actions{display:flex;gap:8px;flex:0 0 auto}' +
+          '.cm-adv-actions .btn{white-space:nowrap;min-width:54px;min-height:34px;padding:5px 12px}' +
+          '.cm-fold-card{display:inline-flex;align-items:center;gap:6px;max-width:calc(100vw - 96px);' +
+          'padding:2px 8px;margin:0 2px;border:1px solid rgba(255,110,150,.45);border-radius:8px;' +
+          'background:rgba(255,110,150,.10);color:#ffb3c8;font:11px/1.5 var(--mono);vertical-align:middle;cursor:pointer}' +
+          '.cm-fold-card b{font-weight:700;color:#ff8fb0}.cm-fold-card span{color:var(--txt2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+          '.cm-foldPlaceholder{display:inline-flex;align-items:center;padding:1px 7px;border:1px solid rgba(255,110,150,.45);border-radius:7px;background:rgba(255,110,150,.10);color:#ffb3c8;font:11px var(--mono)}' +
+          '</style>' +
+          '<div class="cm-adv-bar">' +
+          '<b class="cm-adv-title">高级编辑</b><span class="cm-adv-sub">结构折叠 · 点折叠卡展开</span>' +
+          '<div class="cm-adv-actions"><button type="button" data-cm-fold class="btn ghost">折叠</button><button type="button" data-cm-cancel class="btn ghost">取消</button><button type="button" data-cm-save class="btn pri">保存</button></div></div>' +
           '<div data-cm-host style="flex:1;min-height:0;overflow:auto"></div>';
         document.body.appendChild(layer);
         var host = layer.querySelector('[data-cm-host]');
@@ -897,6 +909,22 @@ function toggleComment() {
           if (lang === 'py') langExt = [CM.python()];
           else if (lang === 'js') langExt = [CM.javascript()];
         } catch (e) { }
+        var semanticFold = CM.codeFolding({
+          preparePlaceholder: function (state, range) {
+            var a = state.doc.lineAt(range.from), b = state.doc.lineAt(range.to);
+            var first = a.text.replace(/\s+/g, ' ').trim();
+            var kind = /^\s*(export\s+default|function|class)\b/.test(a.text) ? '入口' : /\(/.test(a.text) ? '函数' : '块';
+            return { kind: kind, lines: Math.max(1, b.number - a.number + 1), from: a.number, to: b.number, first: first.slice(0, 48) };
+          },
+          placeholderDOM: function (view, onclick, prep) {
+            var el = document.createElement('span');
+            el.className = 'cm-fold-card';
+            el.title = prep.first || '';
+            el.innerHTML = '<b>▸ ' + esc(prep.kind) + '</b><span>' + prep.lines + ' 行 · ' + prep.from + '–' + prep.to + '</span>';
+            el.onclick = function (e) { e.preventDefault(); onclick(e); };
+            return el;
+          }
+        });
         var view = new CM.EditorView({
           parent: host,
           state: CM.EditorState.create({
@@ -904,17 +932,20 @@ function toggleComment() {
             extensions: [
               CM.basicSetup,
               langExt,
-              CM.EditorView.lineWrapping,
+              semanticFold,
               CM.EditorView.theme({
                 '&': { height: '100%', background: 'var(--bg)', color: 'var(--txt)' },
                 '.cm-content': { font: '13px/1.7 var(--mono)' },
                 '.cm-gutters': { background: 'var(--surface)', color: 'var(--txt3)', border: '0' },
-                '.cm-activeLine': { background: 'rgba(255,255,255,.04)' }
+                '.cm-activeLine': { background: 'rgba(255,255,255,.04)' },
+                '.cm-scroller': { overflow: 'auto' }
               }, { dark: true })
             ]
           })
         });
         function close() { try { view.destroy(); } catch (e) { } layer.remove(); }
+        var foldBtn = layer.querySelector('[data-cm-fold]');
+        if (foldBtn) foldBtn.onclick = function () { try { CM.foldAll(view); } catch (e) { UI.toast('当前文件不可折叠'); } };
         layer.querySelector('[data-cm-cancel]').onclick = close;
         layer.querySelector('[data-cm-save]').onclick = function () {
           var v = view.state.doc.toString();

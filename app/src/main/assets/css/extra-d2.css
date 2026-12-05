@@ -718,3 +718,8 @@ body.code-editor-open #toast{z-index:1500}
   max-height:calc(100dvh - var(--tabbar-h) - var(--topbar-h) - var(--s4))}
 
 .dl-row{display:flex;gap:6px;align-items:center}.dl-row .t{flex:1;min-width:0}.dl-row .btn{flex:0 0 auto;padding:6px 9px;font-size:11px}
+
+/* app runtime */
+.app-run{display:flex;flex-direction:column;height:calc(100dvh - 60px);min-height:0;background:#0b1118}
+.app-frame{flex:1 1 auto;width:100%;min-height:0;border:0;background:#0b1118;display:block}
+.app-runtime-note{flex:0 0 auto;padding:5px 10px calc(5px + env(safe-area-inset-bottom));font:10px var(--mono);color:var(--txt3);background:var(--surface)}

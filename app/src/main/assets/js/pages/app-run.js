@@ -1,0 +1,112 @@
+/* app-run.js — 应用运行时：源码在 App 内加载，不安装 APK。 */
+(function () {
+  'use strict';
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+  }); }
+
+  function appHtml(site) {
+    var app = site.app || {};
+    /* 1) 站点文件里的 HTML 入口：真正的 webapp 工程 */
+    if (app.entry && site.files && typeof site.files[app.entry] === 'string') {
+      return { html: site.files[app.entry], from: app.entry };
+    }
+    /* 2) 兼容已有脚本应用：从 detail.embed 取 HTML */
+    if (app.mode === 'embed' || app.source === 'site-script') {
+      try {
+        var mod = Engine.get(site.id);
+        var data = mod && mod.parse(site.site || 'https://app.local/', '');
+        if (data && data.detail && data.detail.embed && data.detail.embed.html) {
+          return { html: String(data.detail.embed.html), from: 'site-script' };
+        }
+        if (data && data.embed && data.embed.html) {
+          return { html: String(data.embed.html), from: 'site-script' };
+        }
+      } catch (e) { }
+    }
+    return null;
+  }
+
+  function bridgeScript() {
+    return '<script>(function(){' +
+      'function send(m,a){try{parent.postMessage({sv:1,method:m,args:a||[]},"*")}catch(e){}}' +
+      'window.SV={toast:function(t){send("toast",[String(t)])},close:function(){send("close",[])},' +
+      'haptic:function(){send("haptic",[])},' +
+      'storage:{get:function(k){try{return localStorage.getItem("sv.app."+k)}catch(e){return null}},' +
+      'set:function(k,v){try{localStorage.setItem("sv.app."+k,String(v))}catch(e){}}}};' +
+      '})();<\/script>';
+  }
+
+  function injectBridge(html) {
+    html = String(html || '');
+    var b = bridgeScript();
+    if (/<head[^>]*>/i.test(html)) return html.replace(/<head[^>]*>/i, function (m) { return m + b; });
+    if (/<html[^>]*>/i.test(html)) return html.replace(/<html[^>]*>/i, function (m) { return m + b; });
+    return b + html;
+  }
+
+  function renderApp(root, params) {
+    root.innerHTML = '';
+    var id = params && params.id;
+    var site = id ? DB.site(id) : null;
+    var bar = Kit.topbar({ title: (site && site.name) || '应用', back: true, right: [
+      { i: '源码', act: 'src' }, { i: '重载', act: 'reload' }
+    ] });
+    root.appendChild(bar);
+    if (!site) {
+      var b = document.createElement('div'); root.appendChild(b);
+      UI.state(b, 'invalid', { msg: '应用不存在或已删除' });
+      return;
+    }
+    var app = site.app || {};
+    var found = appHtml(site);
+    var body = document.createElement('div');
+    body.className = 'app-run';
+    root.appendChild(body);
+
+    if (!found) {
+      UI.state(body, 'invalid', { msg: '这个应用没有可运行的 HTML 入口。请在站点文件里加 app.html，或在脚本 detail 里返回 embed。' });
+      return;
+    }
+
+    var frame = document.createElement('iframe');
+    frame.className = 'app-frame';
+    frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals allow-pointer-lock allow-popups');
+    frame.setAttribute('referrerpolicy', 'no-referrer');
+    frame.srcdoc = injectBridge(found.html);
+    body.appendChild(frame);
+
+    var info = document.createElement('div');
+    info.className = 'st-note app-runtime-note';
+    info.textContent = '源界应用运行时 · ' + (app.type || 'webapp') + ' · ' + found.from + ' · 不经过 APK 安装';
+    body.appendChild(info);
+
+    function onMsg(e) {
+      if (!e || e.source !== frame.contentWindow) return;
+      var d = e.data || {};
+      if (d.sv !== 1) return;
+      var m = String(d.method || '');
+      var a = Array.isArray(d.args) ? d.args : [];
+      if (m === 'toast') UI.toast(String(a[0] || ''));
+      else if (m === 'close') App.back();
+      else if (m === 'haptic') { try { if (Native.haptic) Native.haptic(); } catch (x) { } }
+      else if (m === 'storage.get') { /* localStorage 在应用 iframe 内 */ }
+    }
+    window.addEventListener('message', onMsg);
+
+    var src = bar.querySelector('[data-act="src"]');
+    if (src) src.onclick = function () { App.go('scriptEdit', { id: id }); };
+    var reload = bar.querySelector('[data-act="reload"]');
+    if (reload) reload.onclick = function () { renderApp(root, params); };
+  }
+
+  App.pages['appRun'] = function (root, params) {
+    try { renderApp(root, params); }
+    catch (e) {
+      root.innerHTML = '';
+      UI.state(root, 'error', { msg: e.message, retry: function () { App.pages['appRun'](root, params); } });
+    }
+  };
+  if (window.Kernel) Kernel.registerPage('appRun', App.pages['appRun']);
+})();

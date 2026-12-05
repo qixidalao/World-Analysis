@@ -5946,3 +5946,13 @@ REGRESSION PASS: 15 checks
 AUDIT PASSED: 3.1.6 / 316
 ```
 
+## 1.268 3.1.6 真机复验（2026-12-05）
+
+```text
+设备 24090RA29C / Android 16 / arm64-v8a
+安装 3.1.6/316
+输入 con 触发补全
+高级编辑 CodeMirror 6
+第 6 行折叠为 export default {…}
+```
+

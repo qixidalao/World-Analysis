@@ -5763,3 +5763,13 @@ REGRESSION PASS: 15 checks
 AUDIT PASSED: 3.0.0 / 300
 ```
 
+## 1.251 3.0.1 工程导出（2026-12-05）
+
+```text
+MuMu Android 15 x86_64
+应用库 → 我的应用 → 导出 → 已复制源码工程
+JS SYNTAX PASS: 66 files
+REGRESSION PASS: 15 checks
+AUDIT PASSED: 3.0.1 / 301
+```
+

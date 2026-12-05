@@ -5795,3 +5795,15 @@ REGRESSION PASS: 15 checks
 AUDIT PASSED: 3.0.2 / 302
 ```
 
+## 1.254 3.1.0 语言服务（2026-12-05）
+
+```text
+命令面板：文件/符号/命令
+大纲：name 1 / parse 4
+问题面板：JS compile / Python pyCheck
+JS SYNTAX PASS: 68 files
+REGRESSION PASS: 15 checks
+PERF BUDGET PASS
+AUDIT PASSED: 3.1.0 / 310
+```
+

@@ -1,7 +1,7 @@
 {
-  "versionName": "3.0.1",
-  "versionCode": 301,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v3.0.1/SourceVerse-3.0.1-arm64.apk",
-  "notes": "3.0.1：应用库支持源码工程导出/导入；不安装 APK。",
+  "versionName": "3.0.2",
+  "versionCode": 302,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v3.0.2/SourceVerse-3.0.2-arm64.apk",
+  "notes": "3.0.2：编辑器自动补全去按钮；选中工具条补全；注释/字符串不弹补全；全选等基础操作保留。",
   "at": "2026-12-04"
 }

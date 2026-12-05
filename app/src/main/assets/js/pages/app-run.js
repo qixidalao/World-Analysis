@@ -51,7 +51,7 @@
     var id = params && params.id;
     var site = id ? DB.site(id) : null;
     var bar = Kit.topbar({ title: (site && site.name) || '应用', back: true, right: [
-      { i: '源码', act: 'src' }, { i: '重载', act: 'reload' }
+      { i: '源码', act: 'src' }, { i: '导出', act: 'export' }, { i: '重载', act: 'reload' }
     ] });
     root.appendChild(bar);
     if (!site) {
@@ -99,6 +99,13 @@
     if (src) src.onclick = function () { App.go('scriptEdit', { id: id }); };
     var reload = bar.querySelector('[data-act="reload"]');
     if (reload) reload.onclick = function () { renderApp(root, params); };
+    var exp = bar.querySelector('[data-act="export"]');
+    if (exp) exp.onclick = function () {
+      try {
+        if (!window.AppProjects) { UI.toast('工程导出未加载'); return; }
+        UI.copyText(AppProjects.exportProject(id), '已复制源码工程');
+      } catch (e) { UI.toast('导出失败：' + e.message); }
+    };
   }
 
   App.pages['appRun'] = function (root, params) {

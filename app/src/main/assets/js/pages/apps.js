@@ -15,6 +15,26 @@
     '<script>var n=0;document.getElementById("n").onclick=function(){n++;document.getElementById("c").textContent=n+" 次"};<\/script>' +
     '</body></html>';
 
+  function importDialog() {
+    UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">导入源码工程</div>' +
+      '<div class="d1-note">粘贴 sourceverse-app/1 工程 JSON。只导入源码工程，不安装 APK、不执行 native。</div>' +
+      '<textarea class="input" data-imp rows="8" placeholder="{&quot;format&quot;:&quot;sourceverse-app/1&quot;,...}"></textarea>' +
+      '<div class="d1-steprow"><button class="btn ghost" data-c>取消</button><button class="btn pri" data-ok>导入</button></div></div>', {
+      onOpen: function (pb) {
+        var ta = pb.querySelector('[data-imp]');
+        pb.querySelector('[data-c]').onclick = function () { UI.closeSheet(); };
+        pb.querySelector('[data-ok]').onclick = function () {
+          try {
+            var rec = AppProjects.importProject(ta.value);
+            UI.closeSheet();
+            UI.toast('已导入应用工程');
+            App.go('appRun', { id: rec.id });
+          } catch (e) { UI.toast('导入失败：' + e.message); }
+        };
+      }
+    });
+  }
+
   function createApp() {
     var id = 'app_' + Date.now().toString(36);
     var rec = {
@@ -71,6 +91,8 @@
     body.appendChild(wrap);
     var add = Kit.button({ label: '＋ 新建应用工程', variant: 'pri block', onClick: createApp });
     body.appendChild(add);
+    var imp = Kit.button({ label: '导入源码工程', variant: 'ghost block', onClick: importDialog });
+    body.appendChild(imp);
     body.appendChild(Kit.el('div', 'st-note', {
       text: '分享应用时导出源码工程（manifest + 源码 + 资源），不是导出安装包。'
     }));

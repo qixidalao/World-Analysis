@@ -136,7 +136,53 @@
       dirty = false;
       hideDraftNotice();
       status('已保存');
+      pushHistory(v);
       return true;
+    }
+
+    function historyStoreKey() { return 'rouparser.history.' + draftKey; }
+    function readHistory() {
+      try {
+        var a = JSON.parse(localStorage.getItem(historyStoreKey()) || '[]');
+        return Array.isArray(a) ? a : [];
+      } catch (e) { return []; }
+    }
+    function pushHistory(v) {
+      try {
+        var a = readHistory();
+        if (a.length && a[0].v === v) return;
+        a.unshift({ t: Date.now(), v: v });
+        a = a.slice(0, 20);
+        localStorage.setItem(historyStoreKey(), JSON.stringify(a));
+      } catch (e) { }
+    }
+    function openHistory() {
+      var a = readHistory();
+      var html = '<div class="sheet-hd">本地历史</div><div class="rows">' +
+        (a.length ? a.map(function (x, i) {
+          var t = new Date(x.t);
+          var hh = ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2);
+          return '<button type="button" class="row tap" data-hist="' + i + '"><div class="t">' +
+            '<div class="nm">' + esc(hh + ' · ' + String(x.v || '').split('\n').length + ' 行') + '</div>' +
+            '<div class="ds">' + esc(String(x.v || '').split('\n')[0].slice(0, 60)) + '</div></div><div class="arw">恢复</div></button>';
+        }).join('') : '<div class="st-note" style="padding:18px 10px">还没有保存快照</div>') + '</div>';
+      UI.sheet(html, {
+        onOpen: function (pb) {
+          Array.prototype.forEach.call(pb.querySelectorAll('[data-hist]'), function (b) {
+            b.onclick = function () {
+              var x = a[+b.dataset.hist];
+              UI.closeSheet();
+              if (!x) return;
+              UI.dialog({
+                title: '恢复历史', msg: '恢复到 ' + new Date(x.t).toLocaleString() + ' 的快照？当前未保存内容会被替换。',
+                okText: '恢复', danger: true, onOk: function () {
+                  setAll(x.v); dirty = true; status('已恢复历史'); UI.toast('已恢复历史快照');
+                }
+              });
+            };
+          });
+        }
+      });
     }
 
     /* ---------------- 本地草稿恢复 ----------------
@@ -625,6 +671,7 @@ function toggleComment() {
         { label: '全选', kind: '命令', run: function () { if (ta) { ta.focus(); ta.select(); } } },
         { label: '复制当前行', kind: '命令', run: function () { duplicateLine(); } },
         { label: '当前文件大纲', kind: '命令', run: function () { openOutline(); } },
+        { label: '本地历史', kind: '命令', run: function () { openHistory(); } },
         { label: '问题', kind: '命令', run: function () { openProblems(); } }
       ].forEach(function (x) { items.push(x); });
       CommandPalette.open(items);
@@ -634,7 +681,7 @@ function toggleComment() {
       closeFind();
       let html = '<div class="ed-menu-h">编辑操作</div><div class="ed-menu-row">' +
           '<button data-mo="palette">命令面板</button><button data-mo="outline">大纲</button></div>' +
-          '<div class="ed-menu-row"><button data-mo="problems">问题</button><button data-mo="dup">复制当前行</button><button data-mo="comment">切换注释</button></div>' +
+          '<div class="ed-menu-row"><button data-mo="problems">问题</button><button data-mo="history">本地历史</button><button data-mo="dup">复制当前行</button><button data-mo="comment">切换注释</button></div>' +
         '<div class="ed-menu-row"><button data-mo="in">增加缩进</button><button data-mo="out">减少缩进</button></div>' +
         '<div class="ed-menu-row"><button data-mo="all">全选</button><button data-ed-diag2>屏幕诊断</button></div>';
       if (opt.extraActions && opt.extraActions.length) {
@@ -649,6 +696,7 @@ function toggleComment() {
               if (b.dataset.mo === 'palette') openPalette();
               else if (b.dataset.mo === 'outline') openOutline();
               else if (b.dataset.mo === 'problems') openProblems();
+              else if (b.dataset.mo === 'history') openHistory();
               else if (b.dataset.mo === 'dup') duplicateLine();
               else if (b.dataset.mo === 'comment') toggleComment();
               else if (b.dataset.mo === 'in') indentBlock(false);
@@ -1004,8 +1052,10 @@ function toggleComment() {
         return false;
       });
       if (hit) {
-        UI.toast('定义在 ' + hit.file + ':' + hit.sym.line + '，已切换文件');
-        if (opt.fileTabs && opt.fileTabs.onSelect) opt.fileTabs.onSelect(hit.file);
+        var off = lineOffset(all[hit.file] || '', hit.sym.line, hit.sym.col || 0);
+        UI.toast('定义在 ' + hit.file + ':' + hit.sym.line);
+        if (typeof opt.onOpenFile === 'function') opt.onOpenFile(hit.file, off, name.length);
+        else if (opt.fileTabs && opt.fileTabs.onSelect) opt.fileTabs.onSelect(hit.file);
         hideIntel();
         return;
       }

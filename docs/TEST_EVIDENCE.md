@@ -5913,3 +5913,13 @@ REGRESSION PASS: 15 checks
 AUDIT PASSED: 3.1.5 / 315
 ```
 
+## 1.265 3.1.5 发布（2026-12-05）
+
+```text
+GitHub Release 469914812
+只读折叠视图
+JS SYNTAX PASS: 68 files
+REGRESSION PASS: 15 checks
+AUDIT PASSED: 3.1.5 / 315
+```
+

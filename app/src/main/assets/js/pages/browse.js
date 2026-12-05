@@ -288,6 +288,8 @@ App.tabs['browse'] = function (root) {
     let cached = null;
     try { const raw = localStorage.getItem(DB.NS + cacheKey); if (raw) cached = JSON.parse(raw) } catch (e) { }
     const msg = res.error || '未知错误';
+    const diag = [res.code ? ('code=' + res.code) : '', res.url ? ('url=' + res.url) : ''].filter(Boolean).join(' · ');
+    const msgFull = diag ? msg + '\n' + diag : msg;
     if (cached && cached.d && Date.now() - cached.at < 86400000) {
       renderHome(cached.d);
       const bar2 = UI.errbar('显示缓存内容 · ' + msg, () => load(true));
@@ -295,8 +297,10 @@ App.tabs['browse'] = function (root) {
       return;
     }
     if (navigator.onLine === false) return UI.state(body, 'offline');
-    if (/脚本不存在|缺少 parse|语法错误/.test(msg)) return UI.state(body, 'invalid', { msg });
-    UI.state(body, 'error', { msg, trace: res.trace, retry: () => load(true) });
+    if (/脚本不存在|缺少 parse|语法错误/.test(msg)) {
+      return UI.state(body, 'invalid', { msg: msgFull, trace: res.trace, btn: '重试', retry: () => load(true) });
+    }
+    UI.state(body, 'error', { msg: msgFull, trace: res.trace, retry: () => load(true) });
     /* 网络类失败：补一个直达网络设置的入口（本网络 example.com 需代理） */
     if (/timeout|超时|Failed to fetch|SSL|Connection|refused|unable/i.test(msg)) {
       const hint = document.createElement('div');

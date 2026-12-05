@@ -586,8 +586,9 @@ function toggleComment() {
     }
 
     function lsSymbols() {
-      var svc = window.LanguageService && LanguageService.regex;
-      if (svc) return svc.symbols(ta ? ta.value : '', lang, currentFileName());
+      if (window.LanguageService && typeof LanguageService.symbols === 'function') {
+        return LanguageService.symbols(ta ? ta.value : '', lang, currentFileName());
+      }
       return window.CodeIntel ? CodeIntel.extractSymbols(ta ? ta.value : '', lang) : [];
     }
 
@@ -723,6 +724,31 @@ function toggleComment() {
       });
     }
 
+    function openFolding() {
+      var svc = window.LanguageService && LanguageService.lezer;
+      if (!svc || !svc.ready || !svc.ready()) { UI.toast('AST 语言包还在加载'); return; }
+      var ranges = svc.folding(ta ? ta.value : '', lang) || [];
+      var html = '<div class="sheet-hd">结构范围</div><div class="rows">' +
+        (ranges.length ? ranges.slice(0, 40).map(function (r, i) {
+          return '<button type="button" class="row tap" data-fold="' + i + '"><div class="t">' +
+            '<div class="nm">' + esc(r.label || 'block') + '</div><div class="ds">第 ' + r.from + ' – ' + r.to + ' 行</div></div><div class="arw">选中</div></button>';
+        }).join('') : '<div class="st-note" style="padding:18px 10px">没有可折叠范围</div>') + '</div>';
+      UI.sheet(html, {
+        onOpen: function (pb) {
+          Array.prototype.forEach.call(pb.querySelectorAll('[data-fold]'), function (b) {
+            b.onclick = function () {
+              var r = ranges[+b.dataset.fold];
+              UI.closeSheet();
+              var s = lineOffset(ta.value, r.from, 0);
+              var e = lineOffset(ta.value, r.to, 0);
+              try { ta.focus(); ta.setSelectionRange(s, e); } catch (x) { }
+              gotoOffset(s);
+            };
+          });
+        }
+      });
+    }
+
     function openPalette() {
       if (!window.CommandPalette) { UI.toast('命令面板未加载'); return; }
       var items = [];
@@ -747,6 +773,7 @@ function toggleComment() {
         { label: '全选', kind: '命令', run: function () { if (ta) { ta.focus(); ta.select(); } } },
         { label: '复制当前行', kind: '命令', run: function () { duplicateLine(); } },
         { label: '当前文件大纲', kind: '命令', run: function () { openOutline(); } },
+        { label: '结构范围', kind: '命令', run: function () { openFolding(); } },
         { label: '查找引用', kind: '命令', run: function () { openReferences(); } },
         { label: '重命名符号', kind: '命令', run: function () { openRename(); } },
         { label: '本地历史', kind: '命令', run: function () { openHistory(); } },
@@ -759,6 +786,7 @@ function toggleComment() {
       closeFind();
       let html = '<div class="ed-menu-h">编辑操作</div><div class="ed-menu-row">' +
           '<button data-mo="palette">命令面板</button><button data-mo="outline">大纲</button></div>' +
+          '<div class="ed-menu-row"><button data-mo="folding">结构范围</button><button data-mo="problems">问题</button></div>' +
           '<div class="ed-menu-row"><button data-mo="problems">问题</button><button data-mo="history">本地历史</button><button data-mo="refs">引用</button><button data-mo="rename">重命名</button></div>' +
           '<div class="ed-menu-row"><button data-mo="dup">复制当前行</button><button data-mo="comment">切换注释</button></div>' +
         '<div class="ed-menu-row"><button data-mo="in">增加缩进</button><button data-mo="out">减少缩进</button></div>' +
@@ -774,6 +802,7 @@ function toggleComment() {
               closeMenu();
               if (b.dataset.mo === 'palette') openPalette();
               else if (b.dataset.mo === 'outline') openOutline();
+              else if (b.dataset.mo === 'folding') openFolding();
               else if (b.dataset.mo === 'problems') openProblems();
               else if (b.dataset.mo === 'history') openHistory();
               else if (b.dataset.mo === 'refs') openReferences();
@@ -1224,6 +1253,7 @@ function toggleComment() {
       document.addEventListener('selectionchange', function () {
         if (document.activeElement === ta) onIntelSelect();
       });
+      if (window.LanguageService && LanguageService.ensureLezer) LanguageService.ensureLezer(function () { });
     }
 
     bar.querySelectorAll('[data-e]').forEach(function (b) {

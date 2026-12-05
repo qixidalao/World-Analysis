@@ -5859,3 +5859,15 @@ REGRESSION PASS: 15 checks
 AUDIT PASSED: 3.1.2 / 312
 ```
 
+## 1.260 3.1.3 Lezer（2026-12-05）
+
+```text
+LEZER true 2 a
+AST 符号优先，正则回退
+结构范围列表
+JS SYNTAX PASS: 68 files
+REGRESSION PASS: 15 checks
+PERF BUDGET PASS
+AUDIT PASSED: 3.1.3 / 313
+```
+

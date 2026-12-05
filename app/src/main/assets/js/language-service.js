@@ -144,3 +144,117 @@
   }
   window.CommandPalette = { open: open };
 })();
+
+/* ---------- Lezer 语言包（按需加载，AST 增强） ---------- */
+(function () {
+  'use strict';
+  var loading = false, ready = false, queue = [];
+  function load(cb) {
+    if (ready) { if (cb) cb(true); return; }
+    if (cb) queue.push(cb);
+    if (loading) return;
+    loading = true;
+    var s = document.createElement('script');
+    s.src = 'lang/lezer-lang.js';
+    s.onload = function () {
+      ready = !!(window.LezerLangs && window.LezerLangs.js && window.LezerLangs.py);
+      loading = false;
+      queue.splice(0).forEach(function (f) { try { f(ready) } catch (e) { } });
+    };
+    s.onerror = function () {
+      ready = false; loading = false;
+      queue.splice(0).forEach(function (f) { try { f(false) } catch (e) { } });
+    };
+    document.head.appendChild(s);
+  }
+  function lineOf(text, pos) {
+    var n = 1, i = 0;
+    while ((i = text.indexOf('\n', i)) >= 0 && i < pos) { n++; i++; }
+    return n;
+  }
+  function colOf(text, pos) {
+    var i = text.lastIndexOf('\n', pos - 1);
+    return pos - i - 1;
+  }
+  function textOf(text, node) { return text.slice(node.from, node.to); }
+  function childName(node) {
+    for (var c = node.firstChild; c; c = c.nextSibling) {
+      if (c.name === 'VariableDefinition' || c.name === 'VariableName' || c.name === 'PropertyName' || c.name === 'CallExpression') return c;
+    }
+    return null;
+  }
+  function docFor(text, name, line) {
+    if (!window.CodeIntel) return '';
+    var list = CodeIntel.extractSymbols(text, /^\s*(def|class)\s/m.test(text) ? 'py' : 'js');
+    for (var i = 0; i < list.length; i++) if (list[i].name === name && Math.abs(list[i].line - line) <= 1) return list[i].doc || '';
+    return '';
+  }
+  function symbols(text, lang) {
+    text = String(text || '');
+    if (!ready || !window.LezerLangs) return [];
+    var parser = lang === 'py' ? LezerLangs.py : LezerLangs.js;
+    var tree;
+    try { tree = parser.parse(text); } catch (e) { return []; }
+    var out = [], seen = {};
+    function walk(node) {
+      var kind = '';
+      if (lang === 'py') {
+        if (node.name === 'FunctionDefinition') kind = 'function';
+        else if (node.name === 'ClassDefinition') kind = 'class';
+        else if (node.name === 'AssignStatement') kind = 'variable';
+      } else {
+        if (node.name === 'FunctionDeclaration' || node.name === 'MethodDeclaration') kind = 'function';
+        else if (node.name === 'ClassDeclaration') kind = 'class';
+        else if (node.name === 'VariableDeclaration') kind = 'variable';
+      }
+      if (kind) {
+        var n = childName(node);
+        if (n) {
+          var name = textOf(text, n);
+          var line = lineOf(text, n.from);
+          var key = kind + ':' + name + ':' + line;
+          if (!seen[key]) {
+            seen[key] = 1;
+            out.push({
+              name: name, kind: kind,
+              line: line, col: colOf(text, n.from),
+              signature: text.slice(node.from, Math.min(node.to, node.from + 100)).split('\n')[0].trim(),
+              doc: docFor(text, name, line)
+            });
+          }
+        }
+      }
+      for (var c = node.firstChild; c; c = c.nextSibling) walk(c);
+    }
+    walk(tree.topNode);
+    return out;
+  }
+  function folding(text, lang) {
+    text = String(text || '');
+    if (!ready || !window.LezerLangs) return [];
+    var parser = lang === 'py' ? LezerLangs.py : LezerLangs.js;
+    var tree;
+    try { tree = parser.parse(text); } catch (e) { return []; }
+    var out = [], seen = {};
+    function walk(node) {
+      if (node.from < node.to) {
+        var a = lineOf(text, node.from), b = lineOf(text, node.to);
+        if (b - a >= 1) {
+          var key = a + ':' + b;
+          if (!seen[key]) { seen[key] = 1; out.push({ from: a, to: b, label: node.name }); }
+        }
+      }
+      for (var c = node.firstChild; c; c = c.nextSibling) walk(c);
+    }
+    walk(tree.topNode);
+    return out.slice(0, 80);
+  }
+  window.LanguageService.lezer = { load: load, symbols: symbols, folding: folding, ready: function () { return ready } };
+  window.LanguageService.ensureLezer = load;
+  window.LanguageService.symbols = function (text, lang, file) {
+    if (ready) {
+      return symbols(text, lang).map(function (s) { s.file = file || ''; return s; });
+    }
+    return window.LanguageService.regex.symbols(text, lang, file);
+  };
+})();

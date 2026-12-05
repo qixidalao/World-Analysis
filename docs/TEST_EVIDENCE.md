@@ -5849,3 +5849,13 @@ REGRESSION PASS: 15 checks
 AUDIT PASSED: 3.1.2 / 312
 ```
 
+## 1.259 3.1.2 发布（2026-12-05）
+
+```text
+GitHub Release 469908148
+查找引用 / 重命名
+JS SYNTAX PASS: 67 files
+REGRESSION PASS: 15 checks
+AUDIT PASSED: 3.1.2 / 312
+```
+

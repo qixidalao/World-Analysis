@@ -1,6 +1,6 @@
 # 源界 · SourceVerse 应用思维导图
 
-> 当前版本：**3.1.1 / 311**
+> 当前版本：**3.1.2 / 312**
 > 包名：`com.rou.parser`（刻意保留，保证旧版本覆盖升级）
 > 最后同步：2026-12-02
 > 本图按“节点 → 交叉点 → 契约 → 信息镜像”记录；不同步或没有验证的内容不写成“已完成”。
@@ -168,7 +168,7 @@ flowchart TB
 
 - App 启动器显示：**源界**；
 - 英文名：**SourceVerse**；
-- APK：`SourceVerse-3.1.1-*`，versionCode `311`；
+- APK：`SourceVerse-3.1.2-*`，versionCode `312`；
 - 页面/文档/Release 已按同一套名称检查；
 - 本图与 `docs/mindmap.html` 同一版本、同一节点集；
 - MCP：APK 内 HTTP 服务，data_* 直连 + ui_* 仿人类 + 软件内截图；完全权限默认关闭；

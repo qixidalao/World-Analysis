@@ -524,6 +524,11 @@ const RULE_FORM = [
             }
             setTimeout(function () { if (ceShell) ceShell.select(start || 0, len || 0); }, 80);
           },
+          onFilesChange: function (map) {
+            Object.keys(map || {}).forEach(function (k) { files[k] = map[k]; });
+            src = files[activeFile] || '';
+            renderMode();
+          },
           onChange: function () {
             src = ceShell.getValue();
             files[activeFile] = src;

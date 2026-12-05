@@ -1,7 +1,7 @@
 {
-  "versionName": "3.1.1",
-  "versionCode": 311,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v3.1.1/SourceVerse-3.1.1-arm64.apk",
-  "notes": "3.1.1：跨文件定义精确跳转；本地历史快照与恢复；命令面板/大纲细节。",
+  "versionName": "3.1.2",
+  "versionCode": 312,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v3.1.2/SourceVerse-3.1.2-arm64.apk",
+  "notes": "3.1.2：查找引用、重命名符号（同站点文件）；本地历史继续保留。",
   "at": "2026-12-04"
 }

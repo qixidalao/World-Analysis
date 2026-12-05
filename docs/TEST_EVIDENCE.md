@@ -5840,3 +5840,12 @@ REGRESSION PASS: 15 checks
 AUDIT PASSED: 3.1.1 / 311
 ```
 
+## 1.258 3.1.2 引用/重命名（2026-12-05）
+
+```text
+查找引用 / 重命名符号（同站点文件）
+JS SYNTAX PASS: 67 files
+REGRESSION PASS: 15 checks
+AUDIT PASSED: 3.1.2 / 312
+```
+

@@ -647,6 +647,82 @@ function toggleComment() {
       });
     }
 
+    function currentWord() {
+      if (!ta) return '';
+      if (ta.selectionStart !== ta.selectionEnd) return String(ta.value.slice(ta.selectionStart, ta.selectionEnd) || '').trim();
+      return String((window.CodeIntel ? CodeIntel.wordAt(ta.value, ta.selectionStart).word : '') || '');
+    }
+
+    function openReferences() {
+      var name = currentWord();
+      if (!name || !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name)) { UI.toast('先选中一个符号或把光标放在符号上'); return; }
+      var files = (opt.getFiles && opt.getFiles()) || {};
+      if (!Object.prototype.hasOwnProperty.call(files, currentFileName())) files[currentFileName()] = ta ? ta.value : '';
+      var re = new RegExp('\\b' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g');
+      var hits = [];
+      Object.keys(files).forEach(function (file) {
+        var lines = String(files[file] || '').split('\n');
+        lines.forEach(function (line, i) {
+          re.lastIndex = 0;
+          var m;
+          while ((m = re.exec(line)) !== null) {
+            hits.push({ file: file, line: i + 1, col: m.index, text: line.trim().slice(0, 80) });
+            if (hits.length > 200) break;
+          }
+        });
+      });
+      var html = '<div class="sheet-hd">引用 · ' + esc(name) + '</div><div class="rows">' +
+        (hits.length ? hits.map(function (h, i) {
+          return '<button type="button" class="row tap" data-ref="' + i + '"><div class="t">' +
+            '<div class="nm">' + esc(h.file) + ' : ' + h.line + '</div><div class="ds">' + esc(h.text) + '</div></div><div class="arw">›</div></button>';
+        }).join('') : '<div class="st-note" style="padding:18px 10px">没有找到引用</div>') + '</div>';
+      UI.sheet(html, {
+        onOpen: function (pb) {
+          Array.prototype.forEach.call(pb.querySelectorAll('[data-ref]'), function (b) {
+            b.onclick = function () {
+              var h = hits[+b.dataset.ref];
+              UI.closeSheet();
+              var off = lineOffset(files[h.file] || '', h.line, h.col);
+              if (h.file === currentFileName()) gotoOffset(off);
+              else if (typeof opt.onOpenFile === 'function') opt.onOpenFile(h.file, off, name.length);
+            };
+          });
+        }
+      });
+    }
+
+    function openRename() {
+      var oldName = currentWord();
+      if (!oldName || !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(oldName)) { UI.toast('先选中一个符号或把光标放在符号上'); return; }
+      UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">重命名符号</div>' +
+        '<div class="d1-note">当前：' + esc(oldName) + '；同站点所有文件一起替换。</div>' +
+        '<input class="input" data-rn value="' + esc(oldName) + '">' +
+        '<div class="d1-steprow"><button class="btn ghost" data-c>取消</button><button class="btn pri" data-ok>重命名</button></div></div>', {
+        onOpen: function (pb) {
+          var input = pb.querySelector('[data-rn]');
+          pb.querySelector('[data-c]').onclick = function () { UI.closeSheet(); };
+          pb.querySelector('[data-ok]').onclick = function () {
+            var nn = String(input.value || '').trim();
+            if (!nn || !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(nn)) { UI.toast('名称不合法'); return; }
+            if (nn === oldName) { UI.closeSheet(); return; }
+            var re = new RegExp('\\b' + oldName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g');
+            var files = (opt.getFiles && opt.getFiles()) || {};
+            if (!Object.prototype.hasOwnProperty.call(files, currentFileName())) files[currentFileName()] = ta ? ta.value : '';
+            Object.keys(files).forEach(function (f) { files[f] = String(files[f] || '').replace(re, nn); });
+            UI.closeSheet();
+            if (typeof opt.onFilesChange === 'function') {
+              opt.onFilesChange(files);
+              UI.toast('已重命名 ' + oldName + ' → ' + nn);
+            } else {
+              setAll(files[currentFileName()] || '');
+              dirty = true;
+              UI.toast('已重命名当前文件');
+            }
+          };
+        }
+      });
+    }
+
     function openPalette() {
       if (!window.CommandPalette) { UI.toast('命令面板未加载'); return; }
       var items = [];
@@ -671,6 +747,8 @@ function toggleComment() {
         { label: '全选', kind: '命令', run: function () { if (ta) { ta.focus(); ta.select(); } } },
         { label: '复制当前行', kind: '命令', run: function () { duplicateLine(); } },
         { label: '当前文件大纲', kind: '命令', run: function () { openOutline(); } },
+        { label: '查找引用', kind: '命令', run: function () { openReferences(); } },
+        { label: '重命名符号', kind: '命令', run: function () { openRename(); } },
         { label: '本地历史', kind: '命令', run: function () { openHistory(); } },
         { label: '问题', kind: '命令', run: function () { openProblems(); } }
       ].forEach(function (x) { items.push(x); });
@@ -681,7 +759,8 @@ function toggleComment() {
       closeFind();
       let html = '<div class="ed-menu-h">编辑操作</div><div class="ed-menu-row">' +
           '<button data-mo="palette">命令面板</button><button data-mo="outline">大纲</button></div>' +
-          '<div class="ed-menu-row"><button data-mo="problems">问题</button><button data-mo="history">本地历史</button><button data-mo="dup">复制当前行</button><button data-mo="comment">切换注释</button></div>' +
+          '<div class="ed-menu-row"><button data-mo="problems">问题</button><button data-mo="history">本地历史</button><button data-mo="refs">引用</button><button data-mo="rename">重命名</button></div>' +
+          '<div class="ed-menu-row"><button data-mo="dup">复制当前行</button><button data-mo="comment">切换注释</button></div>' +
         '<div class="ed-menu-row"><button data-mo="in">增加缩进</button><button data-mo="out">减少缩进</button></div>' +
         '<div class="ed-menu-row"><button data-mo="all">全选</button><button data-ed-diag2>屏幕诊断</button></div>';
       if (opt.extraActions && opt.extraActions.length) {
@@ -697,6 +776,8 @@ function toggleComment() {
               else if (b.dataset.mo === 'outline') openOutline();
               else if (b.dataset.mo === 'problems') openProblems();
               else if (b.dataset.mo === 'history') openHistory();
+              else if (b.dataset.mo === 'refs') openReferences();
+              else if (b.dataset.mo === 'rename') openRename();
               else if (b.dataset.mo === 'dup') duplicateLine();
               else if (b.dataset.mo === 'comment') toggleComment();
               else if (b.dataset.mo === 'in') indentBlock(false);

@@ -5753,3 +5753,13 @@ AUDIT PASSED: 2.0.11 / 211
 设备：ADB 无设备，未安装
 ```
 
+## 1.250 3.0.0 App Runtime 模拟器（2026-12-05）
+
+```text
+MuMu Android 15 x86_64
+应用库 / Tetris / 新建应用 / app.html 源码
+JS SYNTAX PASS: 65 files
+REGRESSION PASS: 15 checks
+AUDIT PASSED: 3.0.0 / 300
+```
+

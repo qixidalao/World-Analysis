@@ -270,6 +270,7 @@
     const cacheN = fmtSize(cacheBytes());
 
     const tiles = [
+      { k: 'apps', i: '🧩', n: '应用' },
       { k: 'player', i: '▶️', n: '播放器' },
       { k: 'terminal', i: '🐍', n: '终端' },
       { k: 'module', i: '📦', n: '模块', c: String(moduleN) },
@@ -294,6 +295,7 @@
     $$('[data-tile]', box).forEach(node => {
       node.onclick = () => {
         const k = node.dataset.tile;
+        if (k === 'apps') return App.go('apps');
         if (k === 'player') return App.go('player');
         if (k === 'terminal') return App.go('terminal');
         if (k === 'module') return App.go('module');

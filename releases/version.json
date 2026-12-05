@@ -1,7 +1,7 @@
 {
-  "versionName": "2.0.11",
-  "versionCode": 211,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v2.0.11/SourceVerse-2.0.11-arm64.apk",
-  "notes": "2.0.11：选中工具条补回全选；保留剪切/复制/粘贴/查找/注释/缩进/定义。",
+  "versionName": "3.0.0",
+  "versionCode": 300,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v3.0.0/SourceVerse-3.0.0-arm64.apk",
+  "notes": "3.0.0：源界应用运行时：应用库、沙箱应用、新建应用工程、俄罗斯方块应用；源码运行，不安装 APK。",
   "at": "2026-12-04"
 }

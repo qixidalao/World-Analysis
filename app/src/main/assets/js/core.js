@@ -304,6 +304,17 @@ const App = {
     if (this.tab === 'home' && !this.stacks.home.length) this.renderTab();
   },
 
+  /* 应用库：站点即应用工程；app 只是能力声明，不是 APK 安装。 */
+  apps() {
+    return (DB.sites() || []).filter(function (s) {
+      return s && s.app && /^(webapp|blocks|parser|service)$/.test(String(s.app.type || ''));
+    });
+  },
+  isApp(id) {
+    var s = DB.site(id);
+    return !!(s && s.app && s.app.type);
+  },
+
   home() {
     this._homeDirty = true;
     const st = this.stacks[this.tab];
@@ -1049,7 +1060,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '2.0.11', versionCode: 211, packageName: 'com.rou.parser' };
+App.info = { version: '3.0.0', versionCode: 300, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

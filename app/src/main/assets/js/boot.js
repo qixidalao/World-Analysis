@@ -79,9 +79,23 @@
       DB.saveSite({
         id: 'tetris_demo', name: '俄罗斯方块示例', icon: '🧩', site: 'https://tetris-demo.invalid',
         group: '示例', type: 'js', enabled: true, script: '', scriptVer: 1,
-        referer: 'https://tetris-demo.invalid/'
+        referer: 'https://tetris-demo.invalid/',
+        app: { type: 'webapp', mode: 'embed', permissions: ['storage'], source: 'site-script' }
       });
       try { Log.info('已加入俄罗斯方块脚本站点示例'); } catch (e) { }
+    } catch (e) { }
+  })();
+  /* 旧数据迁移：Tetris 从“解析器示例”升级为应用库里的 webapp 工程。 */
+  (function migrateTetrisApp() {
+    try {
+      var s = DB.site('tetris_demo');
+      if (!s) return;
+      if (!s.app) {
+        DB.saveSite({ id: 'tetris_demo', app: { type: 'webapp', mode: 'embed', permissions: ['storage'], source: 'site-script' } });
+      } else if (!s.app.type) {
+        s.app.type = 'webapp'; s.app.mode = s.app.mode || 'embed';
+        DB.saveSite({ id: 'tetris_demo', app: s.app });
+      }
     } catch (e) { }
   })();
   const enabledSites = sites.filter(function (x) { return x.enabled !== false; });

@@ -1,7 +1,7 @@
 {
-  "versionName": "3.1.3",
-  "versionCode": 313,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v3.1.3/SourceVerse-3.1.3-arm64.apk",
-  "notes": "3.1.3：Lezer 语言包懒加载、AST 符号、结构范围列表；折叠编辑待评估。",
+  "versionName": "3.1.4",
+  "versionCode": 314,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v3.1.4/SourceVerse-3.1.4-arm64.apk",
+  "notes": "3.1.4：历史 diff、匹配括号；结构范围仍非真正隐藏行折叠。",
   "at": "2026-12-04"
 }

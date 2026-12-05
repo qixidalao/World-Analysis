@@ -5807,3 +5807,14 @@ PERF BUDGET PASS
 AUDIT PASSED: 3.1.0 / 310
 ```
 
+## 1.255 3.1.0 发布（2026-12-05）
+
+```text
+GitHub Release 469889388
+命令面板/大纲/问题面板
+JS SYNTAX PASS: 68 files
+REGRESSION PASS: 15 checks
+PERF BUDGET PASS
+AUDIT PASSED: 3.1.0 / 310
+```
+

@@ -5903,3 +5903,13 @@ REGRESSION PASS: 15 checks
 AUDIT PASSED: 3.1.4 / 314
 ```
 
+## 1.264 3.1.5 折叠视图（2026-12-05）
+
+```text
+只读折叠/展开
+AST 范围
+JS SYNTAX PASS: 68 files
+REGRESSION PASS: 15 checks
+AUDIT PASSED: 3.1.5 / 315
+```
+

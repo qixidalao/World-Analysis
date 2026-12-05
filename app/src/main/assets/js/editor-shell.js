@@ -823,6 +823,48 @@ function toggleComment() {
       UI.toast('匹配括号：第 ' + line + ' 行');
     }
 
+    function openFoldView() {
+      var svc = window.LanguageService && LanguageService.lezer;
+      if (!svc || !svc.ready || !svc.ready()) { UI.toast('AST 语言包还在加载'); return; }
+      var ranges = svc.folding(ta ? ta.value : '', lang) || [];
+      if (!ranges.length) { UI.toast('没有可折叠范围'); return; }
+      var host = (ed && ed.el) || root;
+      if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+      var old = host.querySelector('.ce-foldview'); if (old) old.remove();
+      var layer = document.createElement('div');
+      layer.className = 'ce-foldview';
+      layer.style.cssText = 'position:absolute;inset:0;z-index:40;overflow:auto;background:var(--bg);color:var(--txt);font:12px/1.7 var(--mono);padding:10px 12px;box-sizing:border-box';
+      var folded = {};
+      var byStart = {};
+      ranges.forEach(function (r) {
+        if (!byStart[r.from] || byStart[r.from].to < r.to) byStart[r.from] = r;
+      });
+      function draw() {
+        var lines = String(ta ? ta.value : '').split('\n');
+        var out = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font:600 12px var(--sans)">' +
+          '<span>折叠视图（只读）</span><span><button type="button" data-fv-close style="background:transparent;border:1px solid var(--line);color:var(--txt2);border-radius:8px;padding:3px 9px">退出</button></span></div>';
+        for (var i = 1; i <= lines.length; i++) {
+          var r = byStart[i];
+          if (folded[i] && r) {
+            out += '<div style="display:flex;gap:8px;color:var(--txt3)"><button type="button" data-fv="' + i + '" style="background:transparent;border:0;color:var(--accent);font:12px var(--mono)">▸</button><span>' +
+              esc(String(lines[i - 1] || '').slice(0, 80)) + ' … (' + Math.max(0, r.to - i) + ' 行)</span></div>';
+            i = r.to;
+            continue;
+          }
+          out += '<div style="display:flex;gap:8px"><span style="color:var(--txt3);min-width:28px;text-align:right">' + i + '</span>' +
+            (r ? '<button type="button" data-fv="' + i + '" style="background:transparent;border:0;color:var(--accent);font:12px var(--mono)">▾</button>' : '<span style="min-width:12px"></span>') +
+            '<span style="white-space:pre-wrap;word-break:break-word">' + esc(lines[i - 1]) + '</span></div>';
+        }
+        layer.innerHTML = out;
+        layer.querySelector('[data-fv-close]').onclick = function () { layer.remove(); };
+        Array.prototype.forEach.call(layer.querySelectorAll('[data-fv]'), function (b) {
+          b.onclick = function () { var n = +b.dataset.fv; folded[n] = !folded[n]; draw(); };
+        });
+      }
+      draw();
+      host.appendChild(layer);
+    }
+
     function openPalette() {
       if (!window.CommandPalette) { UI.toast('命令面板未加载'); return; }
       var items = [];
@@ -848,6 +890,7 @@ function toggleComment() {
         { label: '复制当前行', kind: '命令', run: function () { duplicateLine(); } },
         { label: '当前文件大纲', kind: '命令', run: function () { openOutline(); } },
         { label: '结构范围', kind: '命令', run: function () { openFolding(); } },
+        { label: '折叠视图', kind: '命令', run: function () { openFoldView(); } },
         { label: '匹配括号', kind: '命令', run: function () { openBracketMatch(); } },
         { label: '查找引用', kind: '命令', run: function () { openReferences(); } },
         { label: '重命名符号', kind: '命令', run: function () { openRename(); } },
@@ -861,7 +904,7 @@ function toggleComment() {
       closeFind();
       let html = '<div class="ed-menu-h">编辑操作</div><div class="ed-menu-row">' +
           '<button data-mo="palette">命令面板</button><button data-mo="outline">大纲</button></div>' +
-          '<div class="ed-menu-row"><button data-mo="folding">结构范围</button><button data-mo="bracket">匹配括号</button></div>' +
+          '<div class="ed-menu-row"><button data-mo="folding">结构范围</button><button data-mo="foldview">折叠视图</button><button data-mo="bracket">匹配括号</button></div>' +
           '<div class="ed-menu-row"><button data-mo="problems">问题</button><button data-mo="history">本地历史</button><button data-mo="refs">引用</button><button data-mo="rename">重命名</button></div>' +
           '<div class="ed-menu-row"><button data-mo="dup">复制当前行</button><button data-mo="comment">切换注释</button></div>' +
         '<div class="ed-menu-row"><button data-mo="in">增加缩进</button><button data-mo="out">减少缩进</button></div>' +
@@ -878,6 +921,7 @@ function toggleComment() {
               if (b.dataset.mo === 'palette') openPalette();
               else if (b.dataset.mo === 'outline') openOutline();
               else if (b.dataset.mo === 'folding') openFolding();
+              else if (b.dataset.mo === 'foldview') openFoldView();
               else if (b.dataset.mo === 'bracket') openBracketMatch();
               else if (b.dataset.mo === 'problems') openProblems();
               else if (b.dataset.mo === 'history') openHistory();

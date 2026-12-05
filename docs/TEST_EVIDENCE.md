@@ -5935,3 +5935,14 @@ PERF BUDGET PASS
 AUDIT PASSED: 3.1.6 / 316
 ```
 
+## 1.267 3.1.6 发布（2026-12-05）
+
+```text
+GitHub Release 469917071
+高级编辑 CodeMirror 6
+折叠 gutter 可见
+JS SYNTAX PASS: 69 files
+REGRESSION PASS: 15 checks
+AUDIT PASSED: 3.1.6 / 316
+```
+

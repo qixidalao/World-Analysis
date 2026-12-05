@@ -5893,3 +5893,13 @@ REGRESSION PASS: 15 checks
 AUDIT PASSED: 3.1.4 / 314
 ```
 
+## 1.263 3.1.4 发布（2026-12-05）
+
+```text
+GitHub Release 469913167
+历史 diff / 匹配括号
+JS SYNTAX PASS: 68 files
+REGRESSION PASS: 15 checks
+AUDIT PASSED: 3.1.4 / 314
+```
+

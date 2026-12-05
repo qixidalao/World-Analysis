@@ -474,7 +474,7 @@ const UI = {
     const c = map[kind] || map.empty;
     return `<div class="empty"><div class="e-ico">${c.ico}</div>
       <div class="e-tt">${esc(o.title || c.tt)}</div><div class="e-ds">${esc(c.ds)}</div>
-      ${o.noBtn ? '' : `<button class="btn ghost" data-act="retry">${esc(c.btn)}</button>`}
+      ${o.noBtn ? '' : `<button class="btn ghost" data-act="retry">${esc(o.btn || c.btn)}</button>`}
       ${kind === 'error' && o.trace ? `<div class="mono dim" style="font-size:11px;text-align:left;max-height:120px;overflow:auto;margin-top:8px;white-space:pre-wrap">${esc(o.trace)}</div>` : ''}
     </div>`;
   },
@@ -484,7 +484,7 @@ const UI = {
     const b = $('[data-act=retry]', el);
     if (b) b.onclick = () => {
       if (kind === 'offline') return App.go('settings.net');
-      if (kind === 'invalid') return App.go('scripts');
+      if (kind === 'invalid' && !o.retry) return App.go('scripts');
       /* 点击重试必须先有可见状态：禁用 + 转圈 + “重试中…”，
          成功由页面重渲染，失败时按钮恢复；不再让用户怀疑没点中。 */
       const old = b.innerHTML;
@@ -1060,7 +1060,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '3.1.9', versionCode: 319, packageName: 'com.rou.parser' };
+App.info = { version: '3.1.10', versionCode: 320, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

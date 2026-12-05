@@ -5783,3 +5783,15 @@ AUDIT PASSED: 3.0.1 / 301
 模拟器：导出源码工程通过
 ```
 
+## 1.253 3.0.2 自动补全定稿（2026-12-05）
+
+```text
+无“补全”按钮
+na → name + name doc
+con → const/continue
+选中 name → 全选/剪切/复制/粘贴/查找/注释/缩进/定义
+JS SYNTAX PASS: 66 files
+REGRESSION PASS: 15 checks
+AUDIT PASSED: 3.0.2 / 302
+```
+

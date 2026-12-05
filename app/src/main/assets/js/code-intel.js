@@ -178,6 +178,38 @@
     return { word: text.slice(a, b), start: a, end: b };
   }
 
+  /* 粗略词法判断：光标是否在注释/字符串里。补全不应在那里弹。 */
+  function inCode(text, pos, lang) {
+    text = String(text || '');
+    pos = Math.max(0, Math.min(text.length, pos || 0));
+    lang = langOf(lang);
+    if (lang === 'js') {
+      var lastOpen = text.lastIndexOf('/*', pos);
+      var lastClose = text.lastIndexOf('*/', pos);
+      if (lastOpen > lastClose) return false;
+    }
+    if (lang === 'py') {
+      var t1 = (text.slice(0, pos).match(/'''/g) || []).length;
+      var t2 = (text.slice(0, pos).match(/\"\"\"/g) || []).length;
+      if (t1 % 2 === 1 || t2 % 2 === 1) return false;
+    }
+    var lineStart = text.lastIndexOf('\n', pos - 1) + 1;
+    var seg = text.slice(lineStart, pos);
+    var quote = '';
+    for (var i = 0; i < seg.length; i++) {
+      var c = seg.charAt(i);
+      if (quote) {
+        if (c === '\\') { i++; continue; }
+        if (c === quote) quote = '';
+        continue;
+      }
+      if (lang === 'py' && c === '#') return false;
+      if (lang === 'js' && c === '/' && seg.charAt(i + 1) === '/') return false;
+      if (c === '"' || c === "'" || (lang === 'js' && c === '`')) quote = c;
+    }
+    return !quote;
+  }
+
   function complete(text, pos, lang, extra) {
     text = String(text || '');
     lang = langOf(lang);
@@ -228,6 +260,7 @@
     definition: definition,
     docFor: docFor,
     wordAt: wordAt,
+    inCode: inCode,
     API: API,
     keywords: KEYWORDS
   };

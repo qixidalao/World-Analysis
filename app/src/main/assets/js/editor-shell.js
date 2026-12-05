@@ -55,10 +55,7 @@
           filebar.appendChild(tree);
         }
         /* 不再放第二个“+”按钮：它和“文件”都打开同一个站点文件面板，纯重复。 */
-        const intelBtn = document.createElement('button');
-        intelBtn.type = 'button'; intelBtn.className = 'ed-fileadd ed-intelbtn'; intelBtn.title = '代码补全'; intelBtn.textContent = '补全';
-        intelBtn.addEventListener('click', function () { showCompletion(true); });
-        filebar.appendChild(intelBtn);
+        /* 自动补全是唯一主入口，不在文件标签旁放常驻“补全”按钮。 */
         const state = document.createElement('small');
         state.dataset.edFileState = '1';
         state.textContent = autoOn ? '自动保存' : '手动保存';
@@ -850,9 +847,9 @@ function toggleComment() {
         hideIntel();
         return;
       }
+      res.items = res.items.slice(0, 5);
       intelState = { items: res.items, idx: 0, start: res.start, end: res.end, doc: null };
-      intelbar.hidden = false;
-      intelbar.innerHTML = '<div class="ed-intel-head"><b>补全</b><span>' + esc(res.prefix) + ' · ' + res.items.length + ' 项</span></div>' +
+      intelbar.hidden = false;      intelbar.innerHTML = '<div class="ed-intel-head"><b>自动补全</b><span>' + esc(res.prefix) + ' · ' + res.items.length + ' 项</span></div>' +
         '<div class="ed-intel-list">' + res.items.map(function (it, i) {
           return '<button type="button" data-intel-i="' + i + '" class="' + (i === 0 ? 'on' : '') + '">' +
             '<b>' + esc(it.name) + '</b><small>' + esc(it.kind || '') + (it.file ? ' · ' + esc(it.file) : '') + '</small>' +
@@ -952,14 +949,16 @@ function toggleComment() {
 
     /* 轻量代码智能：输入补全 / 选中说明 / 当前文件与跨文件定义 */
     let intelTimer = 0;
+    let composing = false;
     function onIntelInput() {
-      if (!ta) return;
+      if (!ta || composing) return;
       clearTimeout(intelTimer);
       intelTimer = setTimeout(function () {
-        if (!ta || ta.selectionStart !== ta.selectionEnd) return;
+        if (!ta || composing || ta.selectionStart !== ta.selectionEnd) return;
         var v = ta.value, p = ta.selectionStart;
         var ch = v.charAt(p - 1);
         if (!/[A-Za-z0-9_$]/.test(ch)) { hideIntel(); return; }
+        if (window.CodeIntel && CodeIntel.inCode && !CodeIntel.inCode(v, p, lang)) { hideIntel(); return; }
         showCompletion(false);
       }, 140);
     }
@@ -981,6 +980,14 @@ function toggleComment() {
       ta.addEventListener('click', onIntelSelect);
       ta.addEventListener('keyup', onIntelSelect);
       ta.addEventListener('keydown', onIntelKey);
+      ta.addEventListener('compositionstart', function () { composing = true; hideIntel(); });
+      ta.addEventListener('compositionend', function () {
+        composing = false;
+        try { ta.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { }
+      });
+      document.addEventListener('selectionchange', function () {
+        if (document.activeElement === ta) onIntelSelect();
+      });
     }
 
     bar.querySelectorAll('[data-e]').forEach(function (b) {

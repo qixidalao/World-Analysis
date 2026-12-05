@@ -5773,3 +5773,13 @@ REGRESSION PASS: 15 checks
 AUDIT PASSED: 3.0.1 / 301
 ```
 
+## 1.252 3.0.1 发布（2026-12-05）
+
+```text
+GitHub Release 469874767
+Pages 3.0.1 / 301
+REGRESSION PASS: 15 checks
+AUDIT PASSED: 3.0.1 / 301
+模拟器：导出源码工程通过
+```
+

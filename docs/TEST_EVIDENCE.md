@@ -5871,3 +5871,15 @@ PERF BUDGET PASS
 AUDIT PASSED: 3.1.3 / 313
 ```
 
+## 1.261 3.1.3 发布（2026-12-05）
+
+```text
+GitHub Release 469911259
+Lezer true 2 a
+AST 符号 / 结构范围
+JS SYNTAX PASS: 68 files
+REGRESSION PASS: 15 checks
+PERF BUDGET PASS
+AUDIT PASSED: 3.1.3 / 313
+```
+

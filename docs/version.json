@@ -1,7 +1,7 @@
 {
-  "versionName": "3.1.5",
-  "versionCode": 315,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v3.1.5/SourceVerse-3.1.5-arm64.apk",
-  "notes": "3.1.5：折叠视图（只读折叠/展开）、结构范围；3.3 引用/重命名/diff 完成。",
+  "versionName": "3.1.6",
+  "versionCode": 316,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v3.1.6/SourceVerse-3.1.6-arm64.apk",
+  "notes": "3.1.6：高级编辑（CodeMirror 6）支持可编辑折叠；默认编辑器保留。",
   "at": "2026-12-04"
 }

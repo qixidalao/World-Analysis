@@ -865,6 +865,68 @@ function toggleComment() {
       host.appendChild(layer);
     }
 
+    function ensureCM(cb) {
+      if (window.SourceVerseCM) { cb(true); return; }
+      var old = document.querySelector('script[data-cm6]');
+      if (old) { old.addEventListener('load', function () { cb(!!window.SourceVerseCM); }); return; }
+      var s = document.createElement('script');
+      s.src = 'lang/cm6.js'; s.dataset.cm6 = '1';
+      s.onload = function () { cb(!!window.SourceVerseCM); };
+      s.onerror = function () { cb(false); };
+      document.head.appendChild(s);
+    }
+
+    function openAdvancedEditor() {
+      if (!ta) return;
+      ensureCM(function (ok) {
+        if (!ok) { UI.toast('CodeMirror 语言包加载失败'); return; }
+        var CM = window.SourceVerseCM;
+        var old = document.querySelector('.cm-adv');
+        if (old) old.remove();
+        var layer = document.createElement('div');
+        layer.className = 'cm-adv';
+        layer.style.cssText = 'position:fixed;inset:0;z-index:120;background:var(--bg);display:flex;flex-direction:column';
+        layer.innerHTML = '<div style="display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--surface)">' +
+          '<b style="font:600 13px var(--sans)">高级编辑</b><span style="font:10px var(--mono);color:var(--txt3)">支持折叠 · 点行号旁 ▾</span>' +
+          '<span style="flex:1"></span><button type="button" data-cm-cancel class="btn ghost">取消</button><button type="button" data-cm-save class="btn pri">保存</button></div>' +
+          '<div data-cm-host style="flex:1;min-height:0;overflow:auto"></div>';
+        document.body.appendChild(layer);
+        var host = layer.querySelector('[data-cm-host]');
+        var langExt = [];
+        try {
+          if (lang === 'py') langExt = [CM.python()];
+          else if (lang === 'js') langExt = [CM.javascript()];
+        } catch (e) { }
+        var view = new CM.EditorView({
+          parent: host,
+          state: CM.EditorState.create({
+            doc: ta.value,
+            extensions: [
+              CM.basicSetup,
+              langExt,
+              CM.EditorView.lineWrapping,
+              CM.EditorView.theme({
+                '&': { height: '100%', background: 'var(--bg)', color: 'var(--txt)' },
+                '.cm-content': { font: '13px/1.7 var(--mono)' },
+                '.cm-gutters': { background: 'var(--surface)', color: 'var(--txt3)', border: '0' },
+                '.cm-activeLine': { background: 'rgba(255,255,255,.04)' }
+              }, { dark: true })
+            ]
+          })
+        });
+        function close() { try { view.destroy(); } catch (e) { } layer.remove(); }
+        layer.querySelector('[data-cm-cancel]').onclick = close;
+        layer.querySelector('[data-cm-save]').onclick = function () {
+          var v = view.state.doc.toString();
+          close();
+          setAll(v);
+          dirty = true;
+          status('已从高级编辑更新');
+          UI.toast('已更新内容，记得保存');
+        };
+      });
+    }
+
     function openPalette() {
       if (!window.CommandPalette) { UI.toast('命令面板未加载'); return; }
       var items = [];
@@ -890,6 +952,7 @@ function toggleComment() {
         { label: '复制当前行', kind: '命令', run: function () { duplicateLine(); } },
         { label: '当前文件大纲', kind: '命令', run: function () { openOutline(); } },
         { label: '结构范围', kind: '命令', run: function () { openFolding(); } },
+        { label: '高级编辑（可折叠）', kind: '命令', run: function () { openAdvancedEditor(); } },
         { label: '折叠视图', kind: '命令', run: function () { openFoldView(); } },
         { label: '匹配括号', kind: '命令', run: function () { openBracketMatch(); } },
         { label: '查找引用', kind: '命令', run: function () { openReferences(); } },
@@ -904,7 +967,7 @@ function toggleComment() {
       closeFind();
       let html = '<div class="ed-menu-h">编辑操作</div><div class="ed-menu-row">' +
           '<button data-mo="palette">命令面板</button><button data-mo="outline">大纲</button></div>' +
-          '<div class="ed-menu-row"><button data-mo="folding">结构范围</button><button data-mo="foldview">折叠视图</button><button data-mo="bracket">匹配括号</button></div>' +
+          '<div class="ed-menu-row"><button data-mo="folding">结构范围</button><button data-mo="adv">高级编辑</button><button data-mo="foldview">折叠视图</button></div>' +
           '<div class="ed-menu-row"><button data-mo="problems">问题</button><button data-mo="history">本地历史</button><button data-mo="refs">引用</button><button data-mo="rename">重命名</button></div>' +
           '<div class="ed-menu-row"><button data-mo="dup">复制当前行</button><button data-mo="comment">切换注释</button></div>' +
         '<div class="ed-menu-row"><button data-mo="in">增加缩进</button><button data-mo="out">减少缩进</button></div>' +
@@ -921,6 +984,7 @@ function toggleComment() {
               if (b.dataset.mo === 'palette') openPalette();
               else if (b.dataset.mo === 'outline') openOutline();
               else if (b.dataset.mo === 'folding') openFolding();
+              else if (b.dataset.mo === 'adv') openAdvancedEditor();
               else if (b.dataset.mo === 'foldview') openFoldView();
               else if (b.dataset.mo === 'bracket') openBracketMatch();
               else if (b.dataset.mo === 'problems') openProblems();

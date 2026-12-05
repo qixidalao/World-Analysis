@@ -5829,3 +5829,14 @@ AUDIT PASSED: 3.1.1 / 311
 模拟器：命令面板/大纲/问题
 ```
 
+## 1.257 3.1.1 发布（2026-12-05）
+
+```text
+GitHub Release 469902715
+跨文件定义精确位置
+本地历史快照/恢复
+JS SYNTAX PASS: 67 files
+REGRESSION PASS: 15 checks
+AUDIT PASSED: 3.1.1 / 311
+```
+

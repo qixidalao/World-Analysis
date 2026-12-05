@@ -529,10 +529,112 @@ function toggleComment() {
           });
         });
     }
+    function gotoOffset(off) {
+      if (!ta) return;
+      off = Math.max(0, Math.min(ta.value.length, off || 0));
+      try { ta.focus(); ta.setSelectionRange(off, off); } catch (e) { }
+      var line = ta.value.slice(0, off).split('\n').length;
+      var lh = Math.max(16, Math.round(ta.scrollHeight / Math.max(1, ta.value.split('\n').length)));
+      ta.scrollTop = Math.max(0, (line - 4) * lh);
+      caret();
+    }
+
+    function lsSymbols() {
+      var svc = window.LanguageService && LanguageService.regex;
+      if (svc) return svc.symbols(ta ? ta.value : '', lang, currentFileName());
+      return window.CodeIntel ? CodeIntel.extractSymbols(ta ? ta.value : '', lang) : [];
+    }
+
+    function openProblems() {
+      function show(list) {
+        var html = '<div class="sheet-hd">问题</div><div class="rows">' +
+          (list.length ? list.map(function (p, i) {
+            return '<button type="button" class="row tap" data-prob="' + i + '"><div class="t">' +
+              '<div class="nm">' + esc(p.message || '错误') + '</div>' +
+              '<div class="ds">第 ' + (p.line || 1) + ' 行</div></div><div class="arw">›</div></button>';
+          }).join('') : '<div class="st-note" style="padding:18px 10px">没有发现问题</div>') +
+          '</div>';
+        UI.sheet(html, {
+          onOpen: function (pb) {
+            Array.prototype.forEach.call(pb.querySelectorAll('[data-prob]'), function (b) {
+              b.onclick = function () {
+                var p = list[+b.dataset.prob];
+                UI.closeSheet();
+                gotoOffset(lineOffset(ta.value, p.line || 1, 0));
+              };
+            });
+          }
+        });
+      }
+      if (lang === 'py' && window.Py && Py.available && Py.available()) {
+        Py.check(ta ? ta.value : '').then(function (j) {
+          show(j && j.ok === false ? [{ message: j.err || 'Python 语法错误', line: j.line || 1 }] : []);
+        }, function () { show([]); });
+        return;
+      }
+      try {
+        if (window.Engine) Engine.compile(ta ? ta.value : '', 'editor-check');
+        show([]);
+      } catch (e) {
+        show([{ message: (e && e.message) || '语法错误', line: 1 }]);
+      }
+    }
+
+    function openOutline() {
+      var syms = lsSymbols();
+      var html = '<div class="sheet-hd">当前文件大纲</div><div class="rows">' +
+        (syms.length ? syms.map(function (s, i) {
+          return '<button type="button" class="row tap" data-ol="' + i + '"><div class="t">' +
+            '<div class="nm">' + esc(s.name) + '</div><div class="ds">' + esc(s.kind || '') + ' · 第 ' + s.line + ' 行</div></div><div class="arw">›</div></button>';
+        }).join('') : '<div class="st-note" style="padding:18px 10px">当前文件没有可识别符号</div>') +
+        '</div>';
+      UI.sheet(html, {
+        onOpen: function (pb) {
+          Array.prototype.forEach.call(pb.querySelectorAll('[data-ol]'), function (b) {
+            b.onclick = function () {
+              var s = syms[+b.dataset.ol];
+              UI.closeSheet();
+              gotoOffset(lineOffset(ta.value, s.line, s.col || 0));
+            };
+          });
+        }
+      });
+    }
+
+    function openPalette() {
+      if (!window.CommandPalette) { UI.toast('命令面板未加载'); return; }
+      var items = [];
+      var cur = currentFileName();
+      var files = (opt.getFiles && opt.getFiles()) || {};
+      Object.keys(files).forEach(function (f) {
+        items.push({ label: f, kind: '文件', detail: f === cur ? '当前' : '', run: function () {
+          if (f !== cur && opt.fileTabs && opt.fileTabs.onSelect) opt.fileTabs.onSelect(f);
+        } });
+      });
+      lsSymbols().forEach(function (s) {
+        items.push({ label: s.name, kind: '符号', detail: (s.kind || '') + ' · 第 ' + s.line + ' 行', run: function () {
+          gotoOffset(lineOffset(ta.value, s.line, s.col || 0));
+        } });
+      });
+      [
+        { label: '查找 / 替换', kind: '命令', run: function () { openFind(); } },
+        { label: '切换注释', kind: '命令', run: function () { toggleComment(); } },
+        { label: '增加缩进', kind: '命令', run: function () { indentBlock(false); } },
+        { label: '减少缩进', kind: '命令', run: function () { indentBlock(true); } },
+        { label: '格式化当前文件', kind: '命令', run: function () { formatCurrent(); } },
+        { label: '全选', kind: '命令', run: function () { if (ta) { ta.focus(); ta.select(); } } },
+        { label: '复制当前行', kind: '命令', run: function () { duplicateLine(); } },
+        { label: '当前文件大纲', kind: '命令', run: function () { openOutline(); } },
+        { label: '问题', kind: '命令', run: function () { openProblems(); } }
+      ].forEach(function (x) { items.push(x); });
+      CommandPalette.open(items);
+    }
+
     function openMore() {
       closeFind();
       let html = '<div class="ed-menu-h">编辑操作</div><div class="ed-menu-row">' +
-          '<button data-mo="dup">复制当前行</button><button data-mo="comment">切换注释</button></div>' +
+          '<button data-mo="palette">命令面板</button><button data-mo="outline">大纲</button></div>' +
+          '<div class="ed-menu-row"><button data-mo="problems">问题</button><button data-mo="dup">复制当前行</button><button data-mo="comment">切换注释</button></div>' +
         '<div class="ed-menu-row"><button data-mo="in">增加缩进</button><button data-mo="out">减少缩进</button></div>' +
         '<div class="ed-menu-row"><button data-mo="all">全选</button><button data-ed-diag2>屏幕诊断</button></div>';
       if (opt.extraActions && opt.extraActions.length) {
@@ -544,7 +646,10 @@ function toggleComment() {
           $$('[data-mo]', menu).forEach(function (b) {
             b.onclick = function () {
               closeMenu();
-              if (b.dataset.mo === 'dup') duplicateLine();
+              if (b.dataset.mo === 'palette') openPalette();
+              else if (b.dataset.mo === 'outline') openOutline();
+              else if (b.dataset.mo === 'problems') openProblems();
+              else if (b.dataset.mo === 'dup') duplicateLine();
               else if (b.dataset.mo === 'comment') toggleComment();
               else if (b.dataset.mo === 'in') indentBlock(false);
               else if (b.dataset.mo === 'out') indentBlock(true);

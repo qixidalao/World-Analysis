@@ -1,7 +1,7 @@
 {
-  "versionName": "3.1.7",
-  "versionCode": 317,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v3.1.7/SourceVerse-3.1.7-arm64.apk",
-  "notes": "3.1.7：高级编辑顶栏防换行、语义折叠卡（类型/行数/起止行）、折叠按钮、长行横向滚动。",
+  "versionName": "3.1.9",
+  "versionCode": 319,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v3.1.9/SourceVerse-3.1.9-arm64.apk",
+  "notes": "3.1.9：全局错误边界、诊断复制、重载恢复。",
   "at": "2026-12-04"
 }

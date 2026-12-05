@@ -5923,3 +5923,15 @@ REGRESSION PASS: 15 checks
 AUDIT PASSED: 3.1.5 / 315
 ```
 
+## 1.266 3.1.6 高级编辑（2026-12-05）
+
+```text
+CM6 高级编辑懒加载
+折叠 gutter 可见
+默认编辑器不变
+JS SYNTAX PASS: 69 files
+REGRESSION PASS: 15 checks
+PERF BUDGET PASS
+AUDIT PASSED: 3.1.6 / 316
+```
+

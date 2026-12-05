@@ -156,6 +156,54 @@
         localStorage.setItem(historyStoreKey(), JSON.stringify(a));
       } catch (e) { }
     }
+    function diffLines(oldText, newText) {
+      var a = String(oldText || '').split('\n'), b = String(newText || '').split('\n');
+      if (a.length > 400) a = a.slice(0, 400);
+      if (b.length > 400) b = b.slice(0, 400);
+      var n = a.length, m = b.length;
+      var dp = [];
+      for (var i = 0; i <= n; i++) { dp[i] = []; for (var j = 0; j <= m; j++) dp[i][j] = 0; }
+      for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--) {
+        dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      }
+      var out = []; i = 0; j = 0;
+      while (i < n && j < m) {
+        if (a[i] === b[j]) { out.push({ t: ' ', text: a[i] }); i++; j++; }
+        else if (dp[i + 1][j] >= dp[i][j + 1]) { out.push({ t: '-', text: a[i++] }); }
+        else out.push({ t: '+', text: b[j++] });
+      }
+      while (i < n) out.push({ t: '-', text: a[i++] });
+      while (j < m) out.push({ t: '+', text: b[j++] });
+      return out;
+    }
+
+    function showHistoryDiff(x) {
+      var rows = diffLines(x.v, ta ? ta.value : '');
+      var shown = rows.slice(0, 240);
+      var html = '<div class="sheet-hd">历史 diff</div><div class="rows">' +
+        shown.map(function (r) {
+          var color = r.t === '+' ? '#7ee787' : r.t === '-' ? '#ff7b72' : 'var(--txt3)';
+          return '<div style="display:flex;gap:8px;padding:3px 2px;border-bottom:1px solid var(--line);font:11px/1.5 var(--mono)">' +
+            '<span style="color:' + color + ';flex:0 0 12px">' + (r.t === ' ' ? '·' : esc(r.t)) + '</span>' +
+            '<span style="color:' + color + ';white-space:pre-wrap;word-break:break-word">' + esc(r.text || ' ') + '</span></div>';
+        }).join('') +
+        '</div><div class="d1-steprow"><button class="btn ghost" data-hc>关闭</button><button class="btn pri" data-hr>恢复此快照</button></div>';
+      UI.sheet(html, {
+        onOpen: function (pb) {
+          pb.querySelector('[data-hc]').onclick = function () { UI.closeSheet(); };
+          pb.querySelector('[data-hr]').onclick = function () {
+            UI.closeSheet();
+            UI.dialog({
+              title: '恢复历史', msg: '恢复到 ' + new Date(x.t).toLocaleString() + ' 的快照？当前未保存内容会被替换。',
+              okText: '恢复', danger: true, onOk: function () {
+                setAll(x.v); dirty = true; status('已恢复历史'); UI.toast('已恢复历史快照');
+              }
+            });
+          };
+        }
+      });
+    }
+
     function openHistory() {
       var a = readHistory();
       var html = '<div class="sheet-hd">本地历史</div><div class="rows">' +
@@ -171,14 +219,9 @@
           Array.prototype.forEach.call(pb.querySelectorAll('[data-hist]'), function (b) {
             b.onclick = function () {
               var x = a[+b.dataset.hist];
-              UI.closeSheet();
               if (!x) return;
-              UI.dialog({
-                title: '恢复历史', msg: '恢复到 ' + new Date(x.t).toLocaleString() + ' 的快照？当前未保存内容会被替换。',
-                okText: '恢复', danger: true, onOk: function () {
-                  setAll(x.v); dirty = true; status('已恢复历史'); UI.toast('已恢复历史快照');
-                }
-              });
+              UI.closeSheet();
+              showHistoryDiff(x);
             };
           });
         }
@@ -749,6 +792,37 @@ function toggleComment() {
       });
     }
 
+    function matchBracketAt(text, pos) {
+      var open = '([{', close = ')]}';
+      var ch = text.charAt(pos), at = pos;
+      if (open.indexOf(ch) < 0 && close.indexOf(ch) < 0) {
+        ch = text.charAt(pos - 1); at = pos - 1;
+      }
+      var oi = open.indexOf(ch), ci = close.indexOf(ch);
+      if (oi < 0 && ci < 0) return null;
+      var target = oi >= 0 ? close.charAt(oi) : open.charAt(ci);
+      var dir = oi >= 0 ? 1 : -1, depth = 0;
+      for (var i = at; i >= 0 && i < text.length; i += dir) {
+        if (window.CodeIntel && CodeIntel.inCode && !CodeIntel.inCode(text, i, lang)) continue;
+        var c = text.charAt(i);
+        if (c === ch) depth++;
+        else if (c === target) {
+          depth--;
+          if (depth === 0) return i;
+        }
+      }
+      return null;
+    }
+
+    function openBracketMatch() {
+      if (!ta) return;
+      var p = matchBracketAt(ta.value, ta.selectionStart);
+      if (p == null) { UI.toast('光标不在括号上'); return; }
+      var line = ta.value.slice(0, p).split('\n').length;
+      gotoOffset(p);
+      UI.toast('匹配括号：第 ' + line + ' 行');
+    }
+
     function openPalette() {
       if (!window.CommandPalette) { UI.toast('命令面板未加载'); return; }
       var items = [];
@@ -774,6 +848,7 @@ function toggleComment() {
         { label: '复制当前行', kind: '命令', run: function () { duplicateLine(); } },
         { label: '当前文件大纲', kind: '命令', run: function () { openOutline(); } },
         { label: '结构范围', kind: '命令', run: function () { openFolding(); } },
+        { label: '匹配括号', kind: '命令', run: function () { openBracketMatch(); } },
         { label: '查找引用', kind: '命令', run: function () { openReferences(); } },
         { label: '重命名符号', kind: '命令', run: function () { openRename(); } },
         { label: '本地历史', kind: '命令', run: function () { openHistory(); } },
@@ -786,7 +861,7 @@ function toggleComment() {
       closeFind();
       let html = '<div class="ed-menu-h">编辑操作</div><div class="ed-menu-row">' +
           '<button data-mo="palette">命令面板</button><button data-mo="outline">大纲</button></div>' +
-          '<div class="ed-menu-row"><button data-mo="folding">结构范围</button><button data-mo="problems">问题</button></div>' +
+          '<div class="ed-menu-row"><button data-mo="folding">结构范围</button><button data-mo="bracket">匹配括号</button></div>' +
           '<div class="ed-menu-row"><button data-mo="problems">问题</button><button data-mo="history">本地历史</button><button data-mo="refs">引用</button><button data-mo="rename">重命名</button></div>' +
           '<div class="ed-menu-row"><button data-mo="dup">复制当前行</button><button data-mo="comment">切换注释</button></div>' +
         '<div class="ed-menu-row"><button data-mo="in">增加缩进</button><button data-mo="out">减少缩进</button></div>' +
@@ -803,6 +878,7 @@ function toggleComment() {
               if (b.dataset.mo === 'palette') openPalette();
               else if (b.dataset.mo === 'outline') openOutline();
               else if (b.dataset.mo === 'folding') openFolding();
+              else if (b.dataset.mo === 'bracket') openBracketMatch();
               else if (b.dataset.mo === 'problems') openProblems();
               else if (b.dataset.mo === 'history') openHistory();
               else if (b.dataset.mo === 'refs') openReferences();

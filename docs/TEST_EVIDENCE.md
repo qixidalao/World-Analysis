@@ -5883,3 +5883,13 @@ PERF BUDGET PASS
 AUDIT PASSED: 3.1.3 / 313
 ```
 
+## 1.262 3.1.4 diff/括号（2026-12-05）
+
+```text
+历史 diff +/-
+匹配括号
+JS SYNTAX PASS: 68 files
+REGRESSION PASS: 15 checks
+AUDIT PASSED: 3.1.4 / 314
+```
+

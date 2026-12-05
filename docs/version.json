@@ -1,7 +1,7 @@
 {
-  "versionName": "3.1.4",
-  "versionCode": 314,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v3.1.4/SourceVerse-3.1.4-arm64.apk",
-  "notes": "3.1.4：历史 diff、匹配括号；结构范围仍非真正隐藏行折叠。",
+  "versionName": "3.1.5",
+  "versionCode": 315,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v3.1.5/SourceVerse-3.1.5-arm64.apk",
+  "notes": "3.1.5：折叠视图（只读折叠/展开）、结构范围；3.3 引用/重命名/diff 完成。",
   "at": "2026-12-04"
 }

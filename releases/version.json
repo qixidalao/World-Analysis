@@ -1,7 +1,7 @@
 {
-  "versionName": "3.1.32",
-  "versionCode": 342,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v3.1.32/SourceVerse-3.1.32-arm64.apk",
-  "notes": "3.1.32：WebView 抓取/Cookie/可见验证窗口、通用 DOM 兜底、示例站点 解析器。",
+  "versionName": "3.1.33",
+  "versionCode": 343,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v3.1.33/SourceVerse-3.1.33-arm64.apk",
+  "notes": "3.1.33：修复隐藏 WebView 抓取弹窗遮挡/变暗；示例站点 分类筛选与标题。",
   "at": "2026-12-04"
 }

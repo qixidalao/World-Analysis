@@ -1914,7 +1914,11 @@ public class JsBridge {
                                 win.setBackgroundDrawable(new ColorDrawable(0));
                                 win.setLayout(3, 3);
                                 win.setGravity(Gravity.TOP | Gravity.START);
-                                win.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+                                win.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                                    | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                                    | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
+                                win.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+                                win.setDimAmount(0f);
                             }
                             dlg.show();
                             Log.i(TAG, "webFetch show " + url);

@@ -477,6 +477,9 @@ const Engine = {
       let manualTried = false;
       const manualFetch = async function () {
         if (manualTried || offline || !Net.webOpen) return null;
+        /* 不自动弹出验证窗口：自动弹窗会盖住应用，造成“卡死/变暗”。
+           只有站点显式开启 net.manualAuth 时才自动探测。 */
+        if (!(site && site.net && site.net.manualAuth)) return null;
         manualTried = true;
         try {
           await Net.webOpen(target);

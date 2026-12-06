@@ -1874,6 +1874,21 @@ public class JsBridge {
     }
 
     @JavascriptInterface
+    public String mediaProxy(String url, String proxy) {
+        try {
+            if (url == null || !(url.startsWith("https://") || url.startsWith("http://"))) return jsonFail("url", "地址必须是 http(s)");
+            String base = MediaProxy.start(act);
+            if (base.isEmpty()) return jsonFail("proxy", "本地媒体代理启动失败");
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("url", MediaProxy.localUrl(url, proxy));
+            return o.toString();
+        } catch (Throwable e) {
+            return jsonFail("proxy", String.valueOf(e.getMessage()));
+        }
+    }
+
+    @JavascriptInterface
     public String webFetch(final String url, final String id) {
         return webFetchUa(url, id, null);
     }

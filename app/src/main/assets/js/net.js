@@ -312,6 +312,17 @@ const Net = {
     } catch (e) { return ''; }
   },
 
+  mediaProxy(url, site) {
+    const n = this.native();
+    if (!n || typeof n.mediaProxy !== 'function') return String(url || '');
+    try {
+      const s = site ? DB.site(site) : null;
+      const proxy = (s && s.net && s.net.proxy) ? String(s.net.proxy) : '';
+      const r = JSON.parse(n.mediaProxy(String(url || ''), proxy) || '{}');
+      return (r && r.ok && r.url) ? r.url : String(url || '');
+    } catch (e) { return String(url || ''); }
+  },
+
   webFetch(url, opt = {}) {
     const n = this.native();
     if (!n || typeof n.webFetch !== 'function') {

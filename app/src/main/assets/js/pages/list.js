@@ -224,8 +224,9 @@
         const catHTML = subcats.length ? '<div class="channels" id="listCats">' +
           subcats.map(function (c) { return '<b data-u="' + esc(c.url || '') + '">' + esc(c.title || '') + '</b>'; }).join('') +
           '</div>' : '';
+        const countText = cards.length ? (cards.length + ' 个结果') : (subcats.length + ' 个标签');
         body.innerHTML = '<div class="pad">' + catHTML +
-          '<div class="p1-meta"><b>' + esc(title) + '</b><span>·</span><span>' + cards.length + ' 个结果</span></div>' +
+          '<div class="p1-meta"><b>' + esc(title) + '</b><span>·</span><span>' + countText + '</span></div>' +
           UI.grid(cards) +
           '</div><div class="p1-foot" id="listFoot"></div>';
         $$('#listCats b', body).forEach(function (b) {
@@ -286,7 +287,13 @@
       if (!res || !res.ok) return renderFail(res);
 
       const d = res.data || {};
-      subcats = Array.isArray(d.cats) ? d.cats : [];
+      const rawCats = Array.isArray(d.cats) ? d.cats : [];
+      const catSeen = Object.create(null);
+      subcats = rawCats.filter(function (c) {
+        const key = String((c && c.url) || '') + '|' + String((c && c.title) || '');
+        if (!key || key === '|' || catSeen[key]) return false;
+        catSeen[key] = 1; return true;
+      });
       if (Array.isArray(d.blocks) && d.blocks.length) {
         blocksMode = true;
         blocksList = d.blocks;

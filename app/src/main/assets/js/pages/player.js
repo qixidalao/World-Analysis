@@ -201,7 +201,7 @@
     return new Promise(function (resolve, reject) {
       let n = 0;
       const run = function () {
-        Net.playSource(url, { site: site }).then(resolve, function (e) {
+        Net.playSource(url, { site: site, timeout: 60 }).then(resolve, function (e) {
           n++;
           if (n > MAX_RETRY) return reject(e);
           setTimeout(run, 600 * Math.pow(2, n - 1));
@@ -330,7 +330,7 @@
       }
       return SegCache.get(real).then(function (cached) {
         if (cached) return cached;
-        return Net.bytes(real, { site: site }).then(function (u8) {
+        return Net.bytes(real, { site: site, timeout: 60 }).then(function (u8) {
           if (u8 && u8.length > 8 && u8[0] === 0x89 && u8[1] === 0x50) {
             return Net.unwrap(u8).then(function (w) {
               if (!w) throw new Error('分片解包失败');
@@ -1243,7 +1243,7 @@
       if (!state.play) {
         if (!state.url) throw new Error('缺少播放地址');
         setLoading('解析播放页…');
-        const r = await Engine.run(site, state.url, { intent: 'detail' });
+        const r = await Engine.run(site, state.url, { intent: 'detail', timeout: 45000 });
         if (!r.ok) throw new Error('解析失败：' + firstLine(r.error));
         const d = (r.data && (r.data.detail || r.data)) || {};
         state.play = d.play || '';
@@ -1323,6 +1323,20 @@
       }
     }
 
+    async function startDirect(url) {
+      /* 媒体域名被墙时，交给 loopback 媒体代理流式拉取；
+         WebView 的 media 进程不保证走系统代理。 */
+      const local = Net.mediaProxy ? Net.mediaProxy(url, site) : url;
+      destroyHls();
+      video.src = local || url;
+      video.load();
+      hideLoading();
+      const p = video.play();
+      if (p && p.then) p.then(function () { hideLoading(); hideBigPlay(); }).catch(function () { showBigPlay() });
+      else if (p && p.catch) p.catch(function () { showBigPlay() });
+      video.addEventListener('loadeddata', function () { hideLoading(); hideBigPlay(); }, { once: true });
+    }
+
     async function bootstrap(seekTo) {
       hideError();
       pendingSeek = seekTo || 0;
@@ -1332,6 +1346,8 @@
         await resolveMeta();
         applyMeta();
         const play = state.play;
+        /* 直链 mp4 直接交给 video 流式播放；不要先下载 50MB 再生成 blob。 */
+        if (/\.mp4(?:[?#]|$)/i.test(play)) { await startDirect(play); return; }
         let src = await playSource(play, site);
         let guard = 0;
         while (src && src.kind === 'json' && guard < 2) {

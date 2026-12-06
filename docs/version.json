@@ -1,7 +1,7 @@
 {
-  "versionName": "3.1.44",
-  "versionCode": 354,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v3.1.44/SourceVerse-3.1.44-arm64.apk",
-  "notes": "3.1.44：RequestProfile 运行时参数、通用 1-N 级分类、示例站点 四层真实验收。",
+  "versionName": "3.1.45",
+  "versionCode": 355,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v3.1.45/SourceVerse-3.1.45-arm64.apk",
+  "notes": "3.1.45：标签去重、标签计数、/dm 详情与播放路由修复。",
   "at": "2026-12-04"
 }

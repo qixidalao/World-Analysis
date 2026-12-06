@@ -172,7 +172,7 @@ App.pages['detail'] = function (root, params) {
     if (cached) res = { ok: true, data: cached, cached: true };
     else {
       try {
-        res = await Engine.run(siteId, url, { intent: 'detail' });
+        res = await Engine.run(siteId, url, { intent: 'detail', timeout: 45000 });
         if (res && res.ok && res.data) App.cachePagePut(siteId, url, res.data);
       } catch (e) {
         /* Engine.run 自己会兜错；万一它抛了（站点数据损坏等）也要落到错误态，

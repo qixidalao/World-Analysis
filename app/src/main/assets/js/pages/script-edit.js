@@ -1286,17 +1286,19 @@ const RULE_FORM = [
             if (p.name) site.name = p.name;
             App.invalidateHome();
             UI.toast('已同步站点配置：' + (p.name || p.site || p.icon || p.group));
-          } catch (e) { }
+          } catch (e) {
+            if (e && e.code === 'DUPLICATE_NAME') UI.toast(e.message);
+          }
         }).catch(function () { });
       }
-      try { DB.saveSite(Object.assign({ id: id }, recBase, metaPatch)) } catch (e) { showErr('保存失败：' + e.message); return }
+      try { DB.saveSite(Object.assign({ id: id }, recBase, metaPatch)) } catch (e) { showErr((e && e.code === 'DUPLICATE_NAME' ? '站点名称冲突：' : '保存失败：') + e.message); return }
       if (Object.keys(metaPatch).length) {
         if (metaPatch.name) site.name = metaPatch.name;
         App.invalidateHome();
       }
       if (draftSite) {
         const rec = Object.assign({}, draftSite, recBase, metaPatch, { enabled: true });
-        try { DB.saveSite(rec) } catch (e) { showErr('保存失败：' + e.message); return }
+        try { DB.saveSite(rec) } catch (e) { showErr((e && e.code === 'DUPLICATE_NAME' ? '站点名称冲突：' : '保存失败：') + e.message); return }
         if (type === 'py' && window.Py && window.Py.available()) {
           if (window.Py.putFiles) window.Py.putFiles(id, files, entry).then(syncPyMeta).catch(function () { });
           else window.Py.put(id, text).then(syncPyMeta).catch(function () { });

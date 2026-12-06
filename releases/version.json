@@ -1,7 +1,7 @@
 {
-  "versionName": "3.1.34",
-  "versionCode": 344,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v3.1.34/SourceVerse-3.1.34-arm64.apk",
-  "notes": "3.1.34：站点名称重名检测（NFKC/大小写/空白归一）。",
+  "versionName": "3.1.36",
+  "versionCode": 346,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v3.1.36/SourceVerse-3.1.36-arm64.apk",
+  "notes": "3.1.36：重名检测覆盖脚本保存/重命名/元数据同步/恢复，并报告已有重名站点。",
   "at": "2026-12-04"
 }

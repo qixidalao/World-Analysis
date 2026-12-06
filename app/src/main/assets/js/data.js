@@ -512,6 +512,18 @@ const DB = {
     if (!key) return null;
     return this.sites().find(s => s && s.id !== excludeId && this._nameKey(s.name) === key) || null;
   },
+  nameConflicts() {
+    const map = {}, out = [];
+    this.sites().forEach(s => {
+      if (!s) return;
+      const k = this._nameKey(s.name);
+      if (!k) return;
+      if (!map[k]) map[k] = [];
+      map[k].push(s);
+    });
+    Object.keys(map).forEach(k => { if (map[k].length > 1) out.push(map[k]); });
+    return out;
+  },
   saveSite(s) {
     if (!s || typeof s !== 'object' || s.id == null) {
       this._warn('saveSite 参数无效（缺少 id）');
@@ -520,7 +532,12 @@ const DB = {
     const list = this.sites();
     if (s.name != null) {
       const dup = this.nameTaken(s.name, s.id);
-      if (dup) throw new Error('站点名称已存在：' + String(dup.name || dup.id));
+      if (dup) {
+        const err = new Error('站点名称已存在：' + String(dup.name || dup.id));
+        err.code = 'DUPLICATE_NAME';
+        err.conflict = dup;
+        throw err;
+      }
     }
     const i = list.findIndex(x => x && x.id === s.id);
     s.updatedAt = now();
@@ -569,6 +586,8 @@ const DB = {
     const arr = this.deletedSites();
     const hit = arr.filter(x => x && x.site && x.site.id === id)[0];
     if (!hit) return false;
+    const dup = this.nameTaken(hit.site && hit.site.name, id);
+    if (dup) return false;
     const list = this.sites().filter(x => x && x.id !== id);
     list.push(hit.site);
     this._set('sites', list);

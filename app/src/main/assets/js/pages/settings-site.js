@@ -102,6 +102,14 @@
       onClick: function () { K.goFirst(['newscript', 'scripts'], '新建脚本页未注册'); }
     }));
     body.appendChild(navRows);
+    var conflicts = DB.nameConflicts ? DB.nameConflicts() : [];
+    if (conflicts.length) {
+      body.appendChild(Kit.el('div', 'st-note', {
+        text: '检测到 ' + conflicts.length + ' 组重名站点：' +
+          conflicts.map(function (g) { return g[0].name; }).join('、') +
+          '。请到脚本里修改 NAME 或删除重复项；重名不会自动覆盖。'
+      }));
+    }
     body.appendChild(Kit.el('div', 'st-note', {
       text: '排序决定主页「我的站点」的先后；停用后该站点不出现在浏览与切换列表。' +
         '「频道自定义」写入 site.tabs，浏览页当前仍用脚本解析出的频道（待接入）。' +

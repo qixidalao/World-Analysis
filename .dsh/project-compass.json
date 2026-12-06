@@ -88,10 +88,93 @@
         "releases/README",
         "cloud version.json"
       ]
+    },
+    {
+      "match": "assets/js/editor\\.js|assets/js/editor-shell\\.js|assets/js/language-service\\.js|assets/js/code-intel\\.js|assets/lang/",
+      "node": "editor/language",
+      "mirrors": [
+        "docs/INVENTORY",
+        "docs/MINDMAP",
+        "docs/EDITOR",
+        "docs/EDITOR-INTEL",
+        "docs/EDITOR-QA-LIST",
+        "docs/CONTEXT-MAP"
+      ]
+    },
+    {
+      "match": "assets/js/pages/terminal\\.js|assets/js/pages/site-console\\.js|src/main/java/com/rou/parser/TermBridge\\.java",
+      "node": "terminal",
+      "mirrors": [
+        "docs/INVENTORY",
+        "docs/MINDMAP",
+        "docs/TERMINAL",
+        "docs/SCRIPT_API"
+      ]
+    },
+    {
+      "match": "assets/js/pages/home",
+      "node": "home",
+      "mirrors": [
+        "docs/INVENTORY",
+        "docs/MINDMAP",
+        "docs/CUSTOMIZE",
+        "docs/UI"
+      ]
+    },
+    {
+      "match": "assets/js/pages/mine\\.js|assets/js/pages/fav\\.js|assets/js/pages/downloads\\.js",
+      "node": "mine",
+      "mirrors": [
+        "docs/INVENTORY",
+        "docs/MINDMAP",
+        "docs/UI"
+      ]
+    },
+    {
+      "match": "assets/js/pages/settings-",
+      "node": "settings",
+      "mirrors": [
+        "docs/INVENTORY",
+        "docs/MINDMAP",
+        "docs/UI",
+        "docs/SITE-CONFIG",
+        "docs/MCP"
+      ]
+    },
+    {
+      "match": "assets/js/pages/scripts|assets/js/pages/newscript|assets/js/pages/script-",
+      "node": "scripts",
+      "mirrors": [
+        "docs/INVENTORY",
+        "docs/MINDMAP",
+        "docs/SCRIPT_API",
+        "docs/RULE_API"
+      ]
+    },
+    {
+      "match": "assets/parsers/",
+      "node": "parser assets",
+      "mirrors": [
+        "docs/INVENTORY",
+        "docs/MINDMAP",
+        "docs/SCRIPT_API"
+      ]
+    },
+    {
+      "match": "docs/INVENTORY\\.md|docs/CONTEXT-MAP\\.json|docs/MINDMAP\\.md|docs/mindmap\\.html",
+      "node": "inventory/docs",
+      "mirrors": [
+        "docs/INVENTORY",
+        "docs/MINDMAP",
+        "docs/mindmap.html",
+        "README"
+      ]
     }
   ],
   "extra": [
-    "[打开详细思维导图](https://qixidalao.github.io/World-Analysis/mindmap.html)",
+    "[全量思维导图](https://qixidalao.github.io/World-Analysis/mindmap.html)",
+    "python scripts/context-sync.py --check",
+    "python scripts/context-sync.py --watch",
     "After release changes verify GitHub asset / cloud version / SHA-256.",
     "After docs changes run the local link checker and UTF-8 check."
   ],

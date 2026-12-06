@@ -10,13 +10,13 @@
 
 ## 当前版本
 
-**3.1.36 / versionCode 346**
+**3.1.37 / versionCode 347**
 
 | 包 | 适用 |
 |---|---|
-| [SourceVerse-3.1.36-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v3.1.36/SourceVerse-3.1.36-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 · 27.7 MB |
-| [SourceVerse-3.1.36-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v3.1.36/SourceVerse-3.1.36-x86_64.apk) | x86_64 模拟器/设备，含 Python |
-| [SourceVerse-3.1.36-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v3.1.36/SourceVerse-3.1.36-lean.apk) | 无 Python 运行时，体积小 |
+| [SourceVerse-3.1.37-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v3.1.37/SourceVerse-3.1.37-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 · 27.7 MB |
+| [SourceVerse-3.1.37-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v3.1.37/SourceVerse-3.1.37-x86_64.apk) | x86_64 模拟器/设备，含 Python |
+| [SourceVerse-3.1.37-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v3.1.37/SourceVerse-3.1.37-lean.apk) | 无 Python 运行时，体积小 |
 
 校验值和安装说明见 [releases/README.md](releases/README.md)。
 
@@ -27,7 +27,7 @@ APK 不打进 Git 工作树（`.gitignore` 排除 `*.apk`），文件在 **GitHu
 - **电脑 / adb**：
 
   ```sh
-  adb install -r ~/Downloads/SourceVerse-3.1.36-arm64.apk
+  adb install -r ~/Downloads/SourceVerse-3.1.37-arm64.apk
   ```
 
 - minSdk：Python 包 24，lean 23
@@ -73,6 +73,9 @@ APK 不打进 Git 工作树（`.gitignore` 排除 `*.apk`），文件在 **GitHu
 - [零基础入门](docs/GETTING_STARTED.md)
 - [用户手册](docs/USER_GUIDE.md)
 - [示例索引](docs/EXAMPLES.md)
+- [全量功能清单与上下文同步表](docs/INVENTORY.md)
+- [全量思维导图](https://qixidalao.github.io/World-Analysis/mindmap.html)
+- [上下文地图 JSON](docs/CONTEXT-MAP.json)
 - [下载服务](docs/DOWNLOAD.md)
 - [FAQ](docs/FAQ.md)
 

@@ -52,52 +52,57 @@
   /* 首次启动：写入内置站点（脚本源码留空 = 永远用 index.html 里的最新内置版；
      用户在 P-05 编辑保存后会写入 site.script，从此以用户的为准） */
   const BUILTIN_VER = 3;
-  if (!DB.sites().length) {
-    DB.saveSite({
-      id: 'demo_site', name: '示例站点', site: 'https://example.com', icon: '🌐', group: '示例',
-      type: 'js', enabled: true, script: '', scriptVer: BUILTIN_VER, referer: 'https://example.com/'
-    });
+  /* 首次启动才写入内置站点；用户删光站点后不再自动种回。
+     旧版本没有 boot.seeded 标记：已有站点时只补标记，不重复种子。 */
+  const BOOT_SEEDED_KEY = 'boot.seeded';
+  if (!DB._get(BOOT_SEEDED_KEY, false)) {
+    try {
+      const hasSites = DB.sites().length > 0;
+      if (!hasSites) {
+        DB.saveSite({
+          id: 'demo_site', name: '示例站点', site: 'https://example.com', icon: '🌐', group: '示例',
+          type: 'js', enabled: true, script: '', scriptVer: BUILTIN_VER, referer: 'https://example.com/'
+        });
+      }
+      (function seedRunoob() {
+        try {
+          if (DB.site('runoob')) return;
+          DB.saveSite({
+            id: 'runoob', name: '菜鸟教程', icon: '📘', site: 'https://www.runoob.com',
+            group: '学习', type: 'js', enabled: true, script: '', scriptVer: 1,
+            referer: 'https://www.runoob.com/'
+          });
+          try { Log.info('已加入菜鸟教程示例站点'); } catch (e) { }
+        } catch (e) { }
+      })();
+      (function seedTetrisDemo() {
+        try {
+          if (DB.site('tetris_demo')) return;
+          DB.saveSite({
+            id: 'tetris_demo', name: '俄罗斯方块示例', icon: '🧩', site: 'https://tetris-demo.invalid',
+            group: '示例', type: 'js', enabled: true, script: '', scriptVer: 1,
+            referer: 'https://tetris-demo.invalid/',
+            app: { type: 'webapp', mode: 'embed', permissions: ['storage'], source: 'site-script' }
+          });
+          try { Log.info('已加入俄罗斯方块脚本站点示例'); } catch (e) { }
+        } catch (e) { }
+      })();
+      (function migrateTetrisApp() {
+        try {
+          var s = DB.site('tetris_demo');
+          if (!s) return;
+          if (!s.app) {
+            DB.saveSite({ id: 'tetris_demo', app: { type: 'webapp', mode: 'embed', permissions: ['storage'], source: 'site-script' } });
+          } else if (!s.app.type) {
+            s.app.type = 'webapp'; s.app.mode = s.app.mode || 'embed';
+            DB.saveSite({ id: 'tetris_demo', app: s.app });
+          }
+        } catch (e) { }
+      })();
+      DB._set(BOOT_SEEDED_KEY, true);
+    } catch (e) { }
   }
   const sites = DB.sites();
-  /* 内置“菜鸟教程”学习示例站点；parser 源码在 index.html 的 text/plain 区块。 */
-  (function seedRunoob() {
-    try {
-      if (DB.site('runoob')) return;
-      DB.saveSite({
-        id: 'runoob', name: '菜鸟教程', icon: '📘', site: 'https://www.runoob.com',
-        group: '学习', type: 'js', enabled: true, script: '', scriptVer: 1,
-        referer: 'https://www.runoob.com/'
-      });
-      try { Log.info('已加入菜鸟教程示例站点'); } catch (e) { }
-    } catch (e) { }
-  })();
-  /* 内置“俄罗斯方块”脚本站点示例：源码在 index.html 的 text/plain 区块。
-     这是解析器示例，不是 App 功能页。 */
-  (function seedTetrisDemo() {
-    try {
-      if (DB.site('tetris_demo')) return;
-      DB.saveSite({
-        id: 'tetris_demo', name: '俄罗斯方块示例', icon: '🧩', site: 'https://tetris-demo.invalid',
-        group: '示例', type: 'js', enabled: true, script: '', scriptVer: 1,
-        referer: 'https://tetris-demo.invalid/',
-        app: { type: 'webapp', mode: 'embed', permissions: ['storage'], source: 'site-script' }
-      });
-      try { Log.info('已加入俄罗斯方块脚本站点示例'); } catch (e) { }
-    } catch (e) { }
-  })();
-  /* 旧数据迁移：Tetris 从“解析器示例”升级为应用库里的 webapp 工程。 */
-  (function migrateTetrisApp() {
-    try {
-      var s = DB.site('tetris_demo');
-      if (!s) return;
-      if (!s.app) {
-        DB.saveSite({ id: 'tetris_demo', app: { type: 'webapp', mode: 'embed', permissions: ['storage'], source: 'site-script' } });
-      } else if (!s.app.type) {
-        s.app.type = 'webapp'; s.app.mode = s.app.mode || 'embed';
-        DB.saveSite({ id: 'tetris_demo', app: s.app });
-      }
-    } catch (e) { }
-  })();
   const enabledSites = sites.filter(function (x) { return x.enabled !== false; });
   const lastSite = DB._get('lastSite', null);
   const defaultSite = DB._get('defaultSite', null);

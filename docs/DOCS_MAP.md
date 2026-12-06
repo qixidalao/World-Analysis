@@ -38,6 +38,15 @@
 | [CUSTOM_LAYOUT](CUSTOM_LAYOUT.md) | canonical | 浏览页自定义 HTML/blocks |
 | [UI](UI.md) | reference | 页面/导航 |
 
+## 3.1 全量清单与同步
+
+| 文档 | 状态 | 用途 |
+|---|---|---|
+| [INVENTORY](INVENTORY.md) | canonical | 编辑器/终端/语言/主页/我的/设置/脚本全量清单与改动影响 |
+| [MINDMAP](MINDMAP.md) | canonical | 重构版全量思维导图 |
+| [CONTEXT-MAP.json](CONTEXT-MAP.json) | canonical | 机器可读节点/依赖/镜像 |
+| [CONTEXT-SYNC](CONTEXT-SYNC.md) | generated | context-sync.py 生成的影响报告 |
+
 ## 4. 架构
 
 | 文档 | 状态 | 用途 |

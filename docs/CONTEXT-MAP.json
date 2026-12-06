@@ -1,0 +1,784 @@
+{
+  "schema": "sourceverse-context-map/1",
+  "version": "3.1.37",
+  "code": 347,
+  "updated": "2026-12-06",
+  "nodes": [
+    {
+      "id": "version",
+      "title": "版本与构建",
+      "files": [
+        "app/src/main/AndroidManifest.xml",
+        "app/build.gradle",
+        "app/src/main/assets/js/core.js"
+      ],
+      "dependsOn": [
+        "core"
+      ],
+      "consumedBy": [
+        "release",
+        "docs"
+      ],
+      "docs": [
+        "README.md",
+        "docs/RELEASE.md",
+        "docs/PROJECT_HEALTH.md"
+      ],
+      "checks": [
+        "version-consistency"
+      ],
+      "notes": "改版本会牵动 APK 文件名、GitHub tag、version.json、release 文档"
+    },
+    {
+      "id": "core",
+      "title": "核心路由/UI",
+      "files": [
+        "app/src/main/assets/js/core.js",
+        "app/src/main/assets/js/kernel.js",
+        "app/src/main/assets/js/component-lib.js",
+        "app/src/main/assets/js/ui/dom.js",
+        "app/src/main/assets/js/ui/layout.js",
+        "app/src/main/assets/js/ui/overlay.js",
+        "app/src/main/assets/js/ui/kit.js"
+      ],
+      "dependsOn": [
+        "data",
+        "net"
+      ],
+      "consumedBy": [
+        "home",
+        "browse",
+        "mine",
+        "settings",
+        "scripts",
+        "apps",
+        "terminal"
+      ],
+      "docs": [
+        "docs/ARCHITECTURE.md",
+        "docs/CODE_MODULES.md",
+        "docs/UI.md"
+      ],
+      "checks": [
+        "js-syntax",
+        "regression"
+      ],
+      "notes": "页面注册/路由/Tab/返回栈"
+    },
+    {
+      "id": "data",
+      "title": "数据与存储",
+      "files": [
+        "app/src/main/assets/js/data.js"
+      ],
+      "dependsOn": [
+        "core"
+      ],
+      "consumedBy": [
+        "all-pages",
+        "mcp"
+      ],
+      "docs": [
+        "docs/STATE.md",
+        "docs/ARCHITECTURE.md",
+        "docs/INVENTORY.md"
+      ],
+      "checks": [
+        "js-syntax",
+        "regression"
+      ],
+      "notes": "站点/收藏/历史/配置；重名 guard 在此"
+    },
+    {
+      "id": "net",
+      "title": "网络层",
+      "files": [
+        "app/src/main/assets/js/net.js",
+        "app/src/main/java/com/rou/parser/NetClient.java",
+        "app/src/main/java/com/rou/parser/JsBridge.java"
+      ],
+      "dependsOn": [
+        "native"
+      ],
+      "consumedBy": [
+        "engine",
+        "terminal",
+        "mcp",
+        "player"
+      ],
+      "docs": [
+        "docs/SCRIPT_API.md",
+        "docs/SITE-CONFIG.md",
+        "docs/ARCHITECTURE.md"
+      ],
+      "checks": [
+        "js-syntax",
+        "regression"
+      ],
+      "notes": "WebView Cookie/代理/DoH；改请求契约影响解析器"
+    },
+    {
+      "id": "engine",
+      "title": "脚本引擎",
+      "files": [
+        "app/src/main/assets/js/engine.js",
+        "app/src/main/assets/js/pyr.js",
+        "app/src/main/java/com/rou/parser/PipBridge.java"
+      ],
+      "dependsOn": [
+        "net",
+        "data",
+        "language"
+      ],
+      "consumedBy": [
+        "browse",
+        "list",
+        "detail",
+        "search",
+        "tryit"
+      ],
+      "docs": [
+        "docs/SCRIPT_API.md",
+        "docs/PYTHON_API.md",
+        "docs/ARCHITECTURE.md"
+      ],
+      "checks": [
+        "js-syntax",
+        "regression"
+      ],
+      "notes": "JS/规则/Python 三种解析器；通用 DOM 兜底"
+    },
+    {
+      "id": "editor-core",
+      "title": "编辑器核心",
+      "files": [
+        "app/src/main/assets/js/editor.js",
+        "app/src/main/assets/js/code-intel.js"
+      ],
+      "dependsOn": [
+        "core",
+        "language"
+      ],
+      "consumedBy": [
+        "script-edit",
+        "editor-shell",
+        "editor-test"
+      ],
+      "docs": [
+        "docs/EDITOR.md",
+        "docs/EDITOR-FILES.md",
+        "docs/EDITOR-QA-LIST.md"
+      ],
+      "checks": [
+        "js-syntax",
+        "editor-regression"
+      ],
+      "notes": "旧编辑器/语义补全/文本操作"
+    },
+    {
+      "id": "editor-shell",
+      "title": "高级编辑器",
+      "files": [
+        "app/src/main/assets/js/editor-shell.js",
+        "app/src/main/assets/js/pages/script-edit.js",
+        "app/src/main/assets/js/pages/settings-editor.js",
+        "app/src/main/assets/js/pages/editor-test.js"
+      ],
+      "dependsOn": [
+        "editor-core",
+        "language",
+        "core"
+      ],
+      "consumedBy": [
+        "scripts",
+        "settings"
+      ],
+      "docs": [
+        "docs/EDITOR.md",
+        "docs/EDITOR-INTEL.md",
+        "docs/EDITOR-INTEL-UX.md",
+        "docs/EDITOR-QA-LIST.md"
+      ],
+      "checks": [
+        "js-syntax",
+        "editor-regression"
+      ],
+      "notes": "文件标签/补全/历史/撤销/查找/折叠/问题面板"
+    },
+    {
+      "id": "language",
+      "title": "语言服务",
+      "files": [
+        "app/src/main/assets/js/language-service.js",
+        "app/src/main/assets/js/code-intel.js",
+        "app/src/main/assets/lang/lezer-lang.js"
+      ],
+      "dependsOn": [
+        "editor-core"
+      ],
+      "consumedBy": [
+        "editor-shell",
+        "editor-test",
+        "settings-editor"
+      ],
+      "docs": [
+        "docs/EDITOR-INTEL.md",
+        "docs/EDITOR-INTEL-UX.md",
+        "docs/SCRIPT_API.md"
+      ],
+      "checks": [
+        "js-syntax",
+        "editor-regression"
+      ],
+      "notes": "JS/Python 符号、跳转、折叠；Lezer 懒加载"
+    },
+    {
+      "id": "cm6",
+      "title": "CM6 语言包",
+      "files": [
+        "app/src/main/assets/lang/cm6.js",
+        "app/src/main/assets/lang/CM6-README.txt"
+      ],
+      "dependsOn": [
+        "language"
+      ],
+      "consumedBy": [
+        "editor-shell"
+      ],
+      "docs": [
+        "docs/EDITOR.md",
+        "docs/EDITOR-INTEL.md"
+      ],
+      "checks": [
+        "js-syntax"
+      ],
+      "notes": "预构建 CodeMirror 6 bundle；源码在 cmbuild"
+    },
+    {
+      "id": "terminal",
+      "title": "终端",
+      "files": [
+        "app/src/main/assets/js/pages/terminal.js",
+        "app/src/main/assets/js/pages/site-console.js",
+        "app/src/main/java/com/rou/parser/TermBridge.java",
+        "app/src/main/java/com/rou/parser/MediaPlaybackService.java"
+      ],
+      "dependsOn": [
+        "net",
+        "data",
+        "native"
+      ],
+      "consumedBy": [
+        "site-console",
+        "settings-dev",
+        "script-edit"
+      ],
+      "docs": [
+        "docs/TERMINAL.md",
+        "docs/SCRIPT_API.md",
+        "docs/MCP.md"
+      ],
+      "checks": [
+        "js-syntax",
+        "regression"
+      ],
+      "notes": "shell/Python/JS 命令、autoRun/autoPy、站点控制台"
+    },
+    {
+      "id": "home",
+      "title": "主页",
+      "files": [
+        "app/src/main/assets/js/pages/home.js",
+        "app/src/main/assets/js/pages/home-render.js",
+        "app/src/main/assets/js/pages/home-customize.js",
+        "app/src/main/assets/js/pages/home-bg.js",
+        "app/src/main/assets/js/home-presets.js"
+      ],
+      "dependsOn": [
+        "core",
+        "data",
+        "apps",
+        "terminal"
+      ],
+      "consumedBy": [
+        "boot",
+        "settings"
+      ],
+      "docs": [
+        "docs/UI.md",
+        "docs/CUSTOMIZE.md",
+        "docs/INVENTORY.md"
+      ],
+      "checks": [
+        "js-syntax",
+        "regression"
+      ],
+      "notes": "快捷入口/站点卡/继续上次/自定义首页"
+    },
+    {
+      "id": "browse",
+      "title": "浏览/首页解析",
+      "files": [
+        "app/src/main/assets/js/pages/browse.js",
+        "app/src/main/assets/js/pages/list.js",
+        "app/src/main/assets/js/pages/detail.js",
+        "app/src/main/assets/js/pages/search.js"
+      ],
+      "dependsOn": [
+        "engine",
+        "net",
+        "data",
+        "player"
+      ],
+      "consumedBy": [
+        "home",
+        "fav",
+        "mcp"
+      ],
+      "docs": [
+        "docs/SCRIPT_API.md",
+        "docs/CUSTOM_LAYOUT.md",
+        "docs/INVENTORY.md"
+      ],
+      "checks": [
+        "js-syntax",
+        "regression"
+      ],
+      "notes": "sections/cards/cats/more；分类标签在此渲染"
+    },
+    {
+      "id": "player",
+      "title": "播放器/媒体",
+      "files": [
+        "app/src/main/assets/js/pages/player.js",
+        "app/src/main/assets/js/pages/media.js",
+        "app/src/main/java/com/rou/parser/HlsDownloader.java"
+      ],
+      "dependsOn": [
+        "net",
+        "native",
+        "detail"
+      ],
+      "consumedBy": [
+        "browse",
+        "downloads"
+      ],
+      "docs": [
+        "docs/PIP.md",
+        "docs/SCRIPT_API.md",
+        "docs/INVENTORY.md"
+      ],
+      "checks": [
+        "js-syntax",
+        "regression"
+      ],
+      "notes": "HLS/小窗/音乐/图片/书籍；detail player block"
+    },
+    {
+      "id": "fav",
+      "title": "收藏",
+      "files": [
+        "app/src/main/assets/js/pages/fav.js"
+      ],
+      "dependsOn": [
+        "data",
+        "browse"
+      ],
+      "consumedBy": [
+        "home"
+      ],
+      "docs": [
+        "docs/UI.md",
+        "docs/INVENTORY.md"
+      ],
+      "checks": [
+        "js-syntax"
+      ],
+      "notes": "收藏/历史/继续"
+    },
+    {
+      "id": "mine",
+      "title": "我的",
+      "files": [
+        "app/src/main/assets/js/pages/mine.js",
+        "app/src/main/assets/js/pages/downloads.js"
+      ],
+      "dependsOn": [
+        "data",
+        "core",
+        "apps"
+      ],
+      "consumedBy": [
+        "settings",
+        "home"
+      ],
+      "docs": [
+        "docs/UI.md",
+        "docs/INVENTORY.md"
+      ],
+      "checks": [
+        "js-syntax"
+      ],
+      "notes": "个人中心/下载/反馈"
+    },
+    {
+      "id": "settings",
+      "title": "设置",
+      "files": [
+        "app/src/main/assets/js/pages/settings-main.js",
+        "app/src/main/assets/js/pages/settings-kit.js",
+        "app/src/main/assets/js/pages/settings-site.js",
+        "app/src/main/assets/js/pages/settings-network.js",
+        "app/src/main/assets/js/pages/settings-ui.js",
+        "app/src/main/assets/js/pages/settings-play.js",
+        "app/src/main/assets/js/pages/settings-editor.js",
+        "app/src/main/assets/js/pages/settings-py.js",
+        "app/src/main/assets/js/pages/settings-packs.js",
+        "app/src/main/assets/js/pages/settings-storage.js",
+        "app/src/main/assets/js/pages/settings-logs.js",
+        "app/src/main/assets/js/pages/settings-dev.js",
+        "app/src/main/assets/js/pages/settings-about.js"
+      ],
+      "dependsOn": [
+        "core",
+        "data",
+        "net",
+        "terminal",
+        "mcp"
+      ],
+      "consumedBy": [
+        "home",
+        "mine",
+        "scripts"
+      ],
+      "docs": [
+        "docs/UI.md",
+        "docs/SITE-CONFIG.md",
+        "docs/MCP.md",
+        "docs/INVENTORY.md"
+      ],
+      "checks": [
+        "js-syntax",
+        "regression"
+      ],
+      "notes": "站点/网络/外观/播放/编辑器/Python/包/存储/日志/开发/关于"
+    },
+    {
+      "id": "scripts",
+      "title": "脚本管理",
+      "files": [
+        "app/src/main/assets/js/pages/scripts-list.js",
+        "app/src/main/assets/js/pages/scripts-meta.js",
+        "app/src/main/assets/js/pages/scripts-utils.js",
+        "app/src/main/assets/js/pages/newscript.js",
+        "app/src/main/assets/js/pages/script-detail.js",
+        "app/src/main/assets/js/pages/script-edit.js"
+      ],
+      "dependsOn": [
+        "core",
+        "data",
+        "engine",
+        "editor-shell",
+        "net"
+      ],
+      "consumedBy": [
+        "settings",
+        "browse"
+      ],
+      "docs": [
+        "docs/SCRIPT_API.md",
+        "docs/RULE_API.md",
+        "docs/INVENTORY.md"
+      ],
+      "checks": [
+        "js-syntax",
+        "regression"
+      ],
+      "notes": "新建/导入/编辑/删除/重命名；站点脚本是运行时数据"
+    },
+    {
+      "id": "apps",
+      "title": "应用库/沙箱",
+      "files": [
+        "app/src/main/assets/js/pages/apps.js",
+        "app/src/main/assets/js/pages/app-run.js",
+        "app/src/main/assets/js/app-project.js",
+        "app/src/main/assets/js/kernel.js"
+      ],
+      "dependsOn": [
+        "core",
+        "data",
+        "file"
+      ],
+      "consumedBy": [
+        "home",
+        "mine"
+      ],
+      "docs": [
+        "docs/APP-RUNTIME.md",
+        "docs/APP_TREE.md",
+        "docs/INVENTORY.md"
+      ],
+      "checks": [
+        "js-syntax",
+        "regression"
+      ],
+      "notes": "WebApp/内嵌运行/文件来源"
+    },
+    {
+      "id": "files",
+      "title": "文件系统",
+      "files": [
+        "app/src/main/assets/js/pages/file-explorer.js",
+        "app/src/main/assets/js/pages/doc.js",
+        "app/src/main/assets/js/pages/packdocs.js",
+        "app/src/main/java/com/rou/parser/TermBridge.java"
+      ],
+      "dependsOn": [
+        "native",
+        "core"
+      ],
+      "consumedBy": [
+        "editor",
+        "apps",
+        "settings"
+      ],
+      "docs": [
+        "docs/EDITOR-FILES.md",
+        "docs/INVENTORY.md"
+      ],
+      "checks": [
+        "js-syntax",
+        "regression"
+      ],
+      "notes": "读写/编码/zip/MIME/文档"
+    },
+    {
+      "id": "modules",
+      "title": "模块/扩展",
+      "files": [
+        "app/src/main/assets/js/pages/modules.js",
+        "app/src/main/assets/js/plugins.js",
+        "app/src/main/assets/js/pyr.js"
+      ],
+      "dependsOn": [
+        "data",
+        "net",
+        "native"
+      ],
+      "consumedBy": [
+        "settings",
+        "engine"
+      ],
+      "docs": [
+        "docs/MODULES.md",
+        "docs/SCRIPT_MODULES.md",
+        "docs/PLUGINS.md"
+      ],
+      "checks": [
+        "js-syntax",
+        "regression"
+      ],
+      "notes": "Pip/模块/扩展包"
+    },
+    {
+      "id": "mcp",
+      "title": "MCP/截图",
+      "files": [
+        "app/src/main/assets/js/mcp.js",
+        "app/src/main/assets/js/screenshot.js",
+        "app/src/main/java/com/rou/parser/McpServer.java",
+        "app/src/main/java/com/rou/parser/MainActivity.java"
+      ],
+      "dependsOn": [
+        "core",
+        "data",
+        "net"
+      ],
+      "consumedBy": [
+        "settings-dev",
+        "external"
+      ],
+      "docs": [
+        "docs/MCP.md",
+        "docs/MCP_QUICKSTART.md"
+      ],
+      "checks": [
+        "js-syntax",
+        "regression"
+      ],
+      "notes": "data_*/ui_*；完全权限/截图"
+    },
+    {
+      "id": "native",
+      "title": "原生桥",
+      "files": [
+        "app/src/main/java/com/rou/parser/MainActivity.java",
+        "app/src/main/java/com/rou/parser/JsBridge.java",
+        "app/src/main/java/com/rou/parser/TermBridge.java",
+        "app/src/main/java/com/rou/parser/NetClient.java",
+        "app/src/main/java/com/rou/parser/ApkFileProvider.java",
+        "app/src/main/java/com/rou/parser/UpdateService.java"
+      ],
+      "dependsOn": [
+        "android"
+      ],
+      "consumedBy": [
+        "net",
+        "files",
+        "terminal",
+        "mcp",
+        "editor"
+      ],
+      "docs": [
+        "docs/ARCHITECTURE.md",
+        "docs/SCRIPT_API.md",
+        "docs/SECURITY.md"
+      ],
+      "checks": [
+        "gradle-build",
+        "smoke"
+      ],
+      "notes": "WebView/JS bridge/更新/下载/权限"
+    },
+    {
+      "id": "release",
+      "title": "发布",
+      "files": [
+        "scripts/release.ps1",
+        "scripts/audit-info.ps1",
+        ".dsh/project-compass.json"
+      ],
+      "dependsOn": [
+        "version",
+        "docs"
+      ],
+      "consumedBy": [
+        "external"
+      ],
+      "docs": [
+        "docs/RELEASE.md",
+        "docs/RELEASE_CHECKLIST.md",
+        "docs/RELEASE_AUTOMATION.md"
+      ],
+      "checks": [
+        "audit",
+        "sha256"
+      ],
+      "notes": "3 APK/哈希/GitHub Release/Pages"
+    },
+    {
+      "id": "docs",
+      "title": "文档/思维导图",
+      "files": [
+        "README.md",
+        "docs/MINDMAP.md",
+        "docs/INVENTORY.md",
+        "docs/CONTEXT-MAP.json",
+        "docs/mindmap.html"
+      ],
+      "dependsOn": [
+        "version",
+        "all"
+      ],
+      "consumedBy": [
+        "users",
+        "release"
+      ],
+      "docs": [
+        "docs/DOCS_MAP.md"
+      ],
+      "checks": [
+        "docs-check",
+        "links"
+      ],
+      "notes": "改功能必须同步清单/导图"
+    },
+    {
+      "id": "runtime-sites",
+      "title": "运行时站点脚本",
+      "files": [],
+      "dependsOn": [
+        "scripts",
+        "data"
+      ],
+      "consumedBy": [
+        "browse"
+      ],
+      "docs": [
+        "docs/INVENTORY.md"
+      ],
+      "checks": [
+        "runtime-only"
+      ],
+      "notes": "用户 localStorage 数据；删除后仓库和 APK 不会知道，必须读设备 data_sites 或 App 内站点列表"
+    }
+  ],
+  "rules": [
+    {
+      "glob": "app/src/main/assets/js/editor*.js|app/src/main/assets/js/language-service.js|app/src/main/assets/js/code-intel.js",
+      "mustSync": [
+        "docs/EDITOR.md",
+        "docs/EDITOR-INTEL.md",
+        "docs/EDITOR-QA-LIST.md",
+        "docs/INVENTORY.md"
+      ]
+    },
+    {
+      "glob": "app/src/main/assets/js/pages/terminal.js|app/src/main/java/com/rou/parser/TermBridge.java",
+      "mustSync": [
+        "docs/TERMINAL.md",
+        "docs/INVENTORY.md"
+      ]
+    },
+    {
+      "glob": "app/src/main/assets/js/pages/home*.js",
+      "mustSync": [
+        "docs/CUSTOMIZE.md",
+        "docs/INVENTORY.md",
+        "docs/MINDMAP.md"
+      ]
+    },
+    {
+      "glob": "app/src/main/assets/js/pages/mine.js|app/src/main/assets/js/pages/fav.js",
+      "mustSync": [
+        "docs/INVENTORY.md",
+        "docs/MINDMAP.md"
+      ]
+    },
+    {
+      "glob": "app/src/main/assets/js/pages/settings-*.js",
+      "mustSync": [
+        "docs/UI.md",
+        "docs/INVENTORY.md",
+        "docs/MINDMAP.md"
+      ]
+    },
+    {
+      "glob": "app/src/main/java/**",
+      "mustSync": [
+        "docs/ARCHITECTURE.md",
+        "docs/SCRIPT_API.md",
+        "docs/INVENTORY.md"
+      ]
+    },
+    {
+      "glob": "app/src/main/AndroidManifest.xml|app/build.gradle|app/src/main/assets/js/core.js",
+      "mustSync": [
+        "docs/RELEASE.md",
+        "docs/PROJECT_HEALTH.md",
+        "releases/version.json",
+        "docs/version.json",
+        "README.md"
+      ]
+    },
+    {
+      "glob": "app/src/main/assets/parsers/**",
+      "mustSync": [
+        "docs/INVENTORY.md",
+        "docs/MINDMAP.md",
+        "docs/SCRIPT_API.md"
+      ]
+    }
+  ]
+}

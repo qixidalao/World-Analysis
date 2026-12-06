@@ -376,6 +376,7 @@ const Engine = {
     const netOpt = { site: opts.site || id, headers: Net.headersFor(opts.site || id) };
     if (opts.signal) netOpt.signal = opts.signal;
     const target = String(url == null ? '' : url);
+    const wantIntent = opts.intent || '';
     const fetchHtml = async function () {
       const r = await engineTimeout(Net.request('GET', target, netOpt), timeoutMs, '网络请求超时（' + target + '）', target);
       Log.info('GET ' + target.slice(0, 90) + ' → ' + r.status + ' ' + ((r.txt || '').length) + 'B ' + (Date.now() - t0) + 'ms');
@@ -526,7 +527,7 @@ const Engine = {
       }
       if (!offline && isEmptyData(data)) {
         try {
-          const g = this.genericExtract(html, finalUrl);
+          const g = this.genericExtract(html, finalUrl, wantIntent);
           if (g && !isEmptyData(g)) data = g;
         } catch (e) { }
       }
@@ -542,71 +543,185 @@ const Engine = {
 
   /* 通用 DOM 兜底：站点解析器没给出内容时，从已渲染 HTML 提取可见卡片/视频。
      不针对某个站点写死；失败返回空结构，由调用方决定是否报错。 */
-  genericExtract(html, url) {
+  /* 通用页面提取：不按站点名写死。
+     目标：普通列表页/详情页即使没有专用解析器，也能出卡片与播放源。
+     intent 由调用方传入：home | list | detail；缺省按 URL/结构推断。 */
+  genericExtract(html, url, intent) {
     const h = String(html || '');
     const base = (String(url || '').match(/^https?:\/\/[^\/]+/) || [''])[0];
     const abs = function (u) {
       u = String(u || '').trim();
-      if (!u) return '';
+      if (!u || /^(?:javascript:|data:|#)/i.test(u)) return '';
       if (/^https?:\/\//i.test(u)) return u;
       if (u.indexOf('//') === 0) return 'https:' + u;
       if (u.charAt(0) === '/') return base + u;
       return base + '/' + u.replace(/^\/+/, '');
     };
     const text = function (s) {
-      return String(s || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      return String(s || '').replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
+        .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
+        .replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     };
     const attr = function (tag, name) {
       const m = new RegExp(name + '\\s*=\\s*["\\\']([^"\\\']*)["\\\']', 'i').exec(String(tag || ''));
       return m ? m[1] : '';
     };
-    let title = '';
-    const tm = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(h);
-    if (tm) title = text(tm[1]);
-    const ogt = /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']*)["']/i.exec(h);
-    if (!title && ogt) title = ogt[1];
-    const v = (/<video\b[\s\S]*?>/i.exec(h) || [''])[0];
-    let play = attr(v, 'data-source') || attr(v, 'src');
-    const ogv = /<meta[^>]+property=["']og:video(?::url)?["'][^>]+content=["']([^"']*)["']/i.exec(h);
-    if (!play && ogv) play = ogv[1];
-    const pic = attr(v, 'poster') || (/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']*)["']/i.exec(h) || [])[1] || '';
-    if (play && (/\/t\/\d+|\/video\/|\/watch\//i.test(url))) {
-      return { type: 'detail', detail: { kind: 'video', title: title || '视频', pic: pic, desc: '', play: play } };
-    }
-    const cards = [], seen = {};
     let doc = null;
     try { if (typeof DOMParser !== 'undefined') doc = new DOMParser().parseFromString(h, 'text/html'); } catch (e) { }
-    if (doc && doc.body) {
-      const as = Array.prototype.slice.call(doc.querySelectorAll('a[href]'));
-      as.forEach(function (a) {
+    const meta = function (prop) {
+      if (doc) {
+        const el = doc.querySelector('meta[property="' + prop + '"],meta[name="' + prop + '"]');
+        if (el) return el.getAttribute('content') || '';
+      }
+      const re = new RegExp('<meta[^>]+(?:property|name)=["\\\']' + prop + '["\\\'][^>]+content=["\\\']([^"\\\']*)["\\\']', 'i');
+      return (re.exec(h) || [])[1] || '';
+    };
+    let title = meta('og:title');
+    if (!title && doc) {
+      const h1 = doc.querySelector('h1');
+      if (h1) title = text(h1.textContent);
+    }
+    if (!title) {
+      const tm = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(h);
+      if (tm) title = text(tm[1]).replace(/\s*[-–—|｜].*$/, '').trim();
+    }
+    const ogImage = meta('og:image') || meta('twitter:image');
+    const ogVideo = meta('og:video') || meta('og:video:url') || meta('twitter:player:stream');
+
+    /* JSON-LD：VideoObject / Movie / Article 的通用字段。 */
+    let ld = null;
+    if (doc) {
+      const scripts = Array.prototype.slice.call(doc.querySelectorAll('script[type="application/ld+json"]'));
+      for (let i = 0; i < scripts.length && !ld; i++) {
+        try {
+          const j = JSON.parse(scripts[i].textContent || '{}');
+          const arr = Array.isArray(j) ? j : (j['@graph'] || [j]);
+          for (let k = 0; k < arr.length; k++) {
+            const x = arr[k] || {};
+            const ty = String(x['@type'] || '');
+            if (/VideoObject|Movie|TVEpisode|Article|NewsArticle/i.test(ty)) { ld = x; break; }
+          }
+        } catch (e) { }
+      }
+    }
+    let play = '';
+    let pic = ogImage;
+    if (ld) {
+      play = String(ld.contentUrl || ld.embedUrl || '');
+      pic = pic || String(ld.thumbnailUrl || (ld.image && (ld.image.url || ld.image)) || '');
+      title = title || String(ld.name || ld.headline || '');
+    }
+    if (!play && doc) {
+      const vs = Array.prototype.slice.call(doc.querySelectorAll('video,source'));
+      for (let i = 0; i < vs.length; i++) {
+        const v = vs[i];
+        const src = v.getAttribute('data-source') || v.getAttribute('src') || v.getAttribute('data-src') || '';
+        if (src && !/^blob:/i.test(src)) { play = abs(src); pic = pic || abs(v.getAttribute('poster') || ''); if (play) break; }
+      }
+    }
+    if (!play) play = ogVideo ? abs(ogVideo) : '';
+    if (!play) {
+      const m = /https?:\/\/[^"'\s<>]+\.(?:m3u8|mp4)(?:\?[^"'\s<>]*)?/i.exec(h);
+      if (m) play = m[0];
+    }
+    const path = String(url || '').replace(/[?#].*$/, '');
+    const detailPath = /\/t\/\d+|\/video\/|\/watch\/|\/post\/\d+|\/p\/\d+/i.test(path);
+    const wantDetail = intent === 'detail' || (intent !== 'home' && intent !== 'list' && detailPath);
+    if (wantDetail && (play || (ld && /VideoObject|Movie/i.test(String(ld['@type'] || ''))))) {
+      return { type: 'detail', detail: {
+        kind: 'video', title: title || '视频', pic: pic || '', desc: meta('description') || '',
+        play: play || '', url: url
+      } };
+    }
+
+    /* 卡片：先看重复结构，再看普通链接；按“标题 + 图 + 重复容器”打分。 */
+    const cards = [], seen = {};
+    const skipText = /^(?:首页|主页|登录|注册|更多|下一页|上一页|下载|评论|分享|收藏|搜索|设置|菜单|返回|展开|收起|广告|APP|客户端)$/i;
+    const skipUrl = /(?:login|signin|signup|register|passport|account|user|search|tag|category|cat\/|sort|page\/|about|privacy|terms|download|share|comment|javascript)/i;
+    const extBad = /\.(?:css|js|png|jpe?g|gif|webp|svg|ico|zip|rar|7z|pdf|apk)(?:$|\?)/i;
+    const addCard = function (u, t, p, score) {
+      u = abs(u);
+      if (!u || !/^https?:/i.test(u) || seen[u] || extBad.test(u)) return;
+      const k = u.replace(/#.*$/, '');
+      if (seen[k]) return;
+      const tt = String(t || '').replace(/\s+/g, ' ').trim();
+      if (!tt || tt.length < 2 || tt.length > 120 || skipText.test(tt)) return;
+      if (skipUrl.test(u)) return;
+      seen[u] = seen[k] = 1;
+      cards.push({ title: tt, url: u, pic: p ? abs(p) : '', desc: '', _score: score || 0 });
+    };
+    if (doc) {
+      const anchors = Array.prototype.slice.call(doc.querySelectorAll('a[href]'));
+      anchors.forEach(function (a) {
         const u = abs(a.getAttribute('href'));
-        if (!u || seen[u]) return;
-        if (!/\/(?:t|post|article|video|p)\//i.test(u) && !/\/t\/\d+/i.test(u)) return;
-        const t = text(a.textContent) || a.getAttribute('title') || attr(a.outerHTML, 'title') || '';
-        if (!t || t.length < 2) return;
-        const im = a.querySelector('img');
-        seen[u] = 1;
-        cards.push({ title: t, url: u, pic: im ? abs(im.getAttribute('src') || im.getAttribute('data-src')) : '', desc: '' });
+        if (!u) return;
+        const img = a.querySelector('img');
+        const t = text(a.textContent) || a.getAttribute('title') || (img && (img.getAttribute('alt') || img.getAttribute('title'))) || '';
+        const p = img ? (img.getAttribute('src') || img.getAttribute('data-src') || img.getAttribute('data-original') || img.getAttribute('data-echo') || '') : '';
+        let score = 1;
+        const par = a.parentElement;
+        if (par) {
+          const cls = String(par.className || '');
+          if (/(?:card|item|post|video|twi|midcol|list|entry|article|media|thumb)/i.test(cls)) score += 3;
+          if (par.parentElement && par.parentElement.children && par.parentElement.children.length > 2) score += 2;
+        }
+        if (img) score += 2;
+        if (a.getAttribute('title')) score += 1;
+        if (/\d{2,}/.test(u)) score += 1;
+        addCard(u, t, p, score);
+      });
+      /* 一些站点把标题放在容器里，链接只包图片；用容器整体文本补标题。 */
+      const blocks = Array.prototype.slice.call(doc.querySelectorAll('article,li,.card,.item,.post,.video,.twi,.entry,[data-id]'));
+      blocks.forEach(function (b) {
+        const a = b.querySelector('a[href]');
+        const img = b.querySelector('img');
+        if (!a) return;
+        const t = text(b.querySelector('h1,h2,h3,h4,.title,.name,.nm') ? b.querySelector('h1,h2,h3,h4,.title,.name,.nm').textContent : b.textContent);
+        const p = img ? (img.getAttribute('src') || img.getAttribute('data-src') || img.getAttribute('data-original') || '') : '';
+        addCard(a.getAttribute('href'), t, p, 4);
       });
     }
     if (!cards.length) {
       const re = /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
       let m;
       while ((m = re.exec(h)) !== null) {
-        const u = abs(m[1]);
-        if (!u || seen[u] || !/\/t\/\d+|\/post\/|\/article\//i.test(u)) continue;
         const t = text(m[2]);
-        if (!t || t.length < 2) continue;
-        seen[u] = 1;
-        cards.push({ title: t, url: u, pic: '', desc: '' });
-        if (cards.length >= 100) break;
+        addCard(m[1], t, '', 0);
+        if (cards.length >= 60) break;
       }
     }
+    cards.sort(function (a, b) { return (b._score || 0) - (a._score || 0); });
+    const cleanCards = cards.slice(0, 60).map(function (x) { return { title: x.title, pic: x.pic, desc: x.desc, url: x.url }; });
+
+    /* 分类/筛选：导航里的短链接。 */
+    const cats = [], catSeen = {};
+    if (doc) {
+      Array.prototype.slice.call(doc.querySelectorAll('nav a[href],header a[href],[class*="nav"] a[href],[class*="channel"] a[href],[class*="filter"] a[href]')).forEach(function (a) {
+        const u = abs(a.getAttribute('href'));
+        const t = text(a.textContent);
+        if (!u || !t || t.length > 12 || catSeen[t]) return;
+        if (!/(?:\/tag|\/category|\/cat\/|\/sort|type=|\/channel|\/filter)/i.test(u)) return;
+        catSeen[t] = 1;
+        cats.push({ title: t, url: u });
+      });
+    }
+    let more = '';
+    if (doc) {
+      const nx = doc.querySelector('a[rel="next"],link[rel="next"]');
+      if (nx) more = abs(nx.getAttribute('href'));
+      if (!more) {
+        const as = Array.prototype.slice.call(doc.querySelectorAll('a[href]'));
+        const hit = as.find(function (a) { return /^(?:下一页|下页|next|more|更多)$/i.test(text(a.textContent)); });
+        if (hit) more = abs(hit.getAttribute('href'));
+      }
+    }
+    const listIntent = intent === 'list' || (intent !== 'home' && cleanCards.length >= 3 && /\/(?:list|page|category|cat|tag|search|sort)\b|[?&](?:page|p|cat|type)=/i.test(url));
+    if (listIntent) {
+      return { type: 'list', title: title || '列表', cards: cleanCards, more: more };
+    }
     return {
-      type: 'home',
-      heroes: [],
-      cats: [],
-      sections: cards.length ? [{ title: '页面内容', cards: cards }] : []
+      type: 'home', heroes: [], cats: cats.slice(0, 12),
+      sections: cleanCards.length ? [{ title: '页面内容', cards: cleanCards, more: more }] : []
     };
   },
 

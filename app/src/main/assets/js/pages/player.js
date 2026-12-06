@@ -1243,7 +1243,7 @@
       if (!state.play) {
         if (!state.url) throw new Error('缺少播放地址');
         setLoading('解析播放页…');
-        const r = await Engine.run(site, state.url);
+        const r = await Engine.run(site, state.url, { intent: 'detail' });
         if (!r.ok) throw new Error('解析失败：' + firstLine(r.error));
         const d = (r.data && (r.data.detail || r.data)) || {};
         state.play = d.play || '';

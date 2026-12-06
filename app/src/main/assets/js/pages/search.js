@@ -271,7 +271,7 @@
       }
       let res;
       try {
-        res = await Engine.run(siteId, home);
+        res = await Engine.run(siteId, home, { intent: 'list' });
       } catch (e) {
         res = { ok: false, error: e && e.message ? e.message : String(e) };
       }

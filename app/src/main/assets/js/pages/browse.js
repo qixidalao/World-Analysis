@@ -275,7 +275,7 @@ App.tabs['browse'] = function (root) {
     else if (!body.children.length) body.innerHTML = UI.skeleton('hero');
 
     const home = Engine.homeUrl(siteId) || site.site;
-    const res = await Engine.run(siteId, home);
+    const res = await Engine.run(siteId, home, { intent: 'home' });
     if (killed) return;
 
     if (res.ok && res.data && res.data.type) {

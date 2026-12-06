@@ -264,7 +264,7 @@
       if (cached) res = { ok: true, data: cached };
       else {
         try {
-          res = await Engine.run(siteId, listUrl);
+          res = await Engine.run(siteId, listUrl, { intent: 'list' });
           if (res && res.ok && res.data) App.cachePagePut(siteId, listUrl, res.data);
         } catch (e) {
           res = { ok: false, error: e && e.message ? e.message : String(e) };
@@ -310,7 +310,7 @@
       const u = nextPageUrl(listUrl, pageParamOf(siteId), n);
       let res;
       try {
-        res = await Engine.run(siteId, u);
+        res = await Engine.run(siteId, u, { intent: 'list' });
       } catch (e) {
         res = { ok: false, error: e && e.message ? e.message : String(e) };
       }

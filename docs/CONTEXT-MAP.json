@@ -95,7 +95,8 @@
       "files": [
         "app/src/main/assets/js/net.js",
         "app/src/main/java/com/rou/parser/NetClient.java",
-        "app/src/main/java/com/rou/parser/JsBridge.java"
+        "app/src/main/java/com/rou/parser/JsBridge.java",
+        "app/src/main/java/com/rou/parser/MediaProxy.java"
       ],
       "dependsOn": [
         "native"
@@ -352,7 +353,8 @@
       "files": [
         "app/src/main/assets/js/pages/player.js",
         "app/src/main/assets/js/pages/media.js",
-        "app/src/main/java/com/rou/parser/HlsDownloader.java"
+        "app/src/main/java/com/rou/parser/HlsDownloader.java",
+        "app/src/main/java/com/rou/parser/MediaProxy.java"
       ],
       "dependsOn": [
         "net",

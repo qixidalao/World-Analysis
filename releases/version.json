@@ -1,7 +1,7 @@
 {
-  "versionName": "3.1.41",
-  "versionCode": 351,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v3.1.41/SourceVerse-3.1.41-arm64.apk",
-  "notes": "3.1.41：通用页面提取支持 intent=home/list/detail，列表/详情/分类不再只靠站点专用解析器。",
+  "versionName": "3.1.43",
+  "versionCode": 353,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v3.1.43/SourceVerse-3.1.43-arm64.apk",
+  "notes": "3.1.43：通用 navTree 任意层级（1-N），移除 parser 分类写死；通用硬约束检查。",
   "at": "2026-12-04"
 }

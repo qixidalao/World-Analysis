@@ -132,6 +132,27 @@ def print_impact(nodes, paths=None, label='变更'):
     return hits
 
 
+def universal_failures():
+    """通用优先硬约束：引擎/页面不得写死某个站点；分类必须支持任意层级。"""
+    out = []
+    engine = (ROOT / 'app/src/main/assets/js/engine.js').read_text(encoding='utf-8', errors='ignore')
+    browse = (ROOT / 'app/src/main/assets/js/pages/browse.js').read_text(encoding='utf-8', errors='ignore')
+    if 'navTree(' not in engine:
+        out.append('engine.js: 缺少通用分类树 navTree')
+    if 'children' not in engine:
+        out.append('engine.js: 分类树没有 children 层级')
+    if 'catRow(' not in browse:
+        out.append('browse.js: 缺少递归分类渲染 catRow')
+    for p in (ROOT / 'app/src/main/assets/js').rglob('*.js'):
+        if 'parsers' in p.parts:
+            continue
+        t = p.read_text(encoding='utf-8', errors='ignore')
+        for bad in ('example.com', 'site'):
+            if bad in t:
+                out.append(f'{p.relative_to(ROOT)}: 通用层写死了 {bad}')
+    return out
+
+
 def check(watch=False):
     try:
         data, nodes, _ = load()
@@ -142,6 +163,7 @@ def check(watch=False):
     vf, ver = version_failures()
     fails += vf
     fails += check_docs(nodes)
+    fails += universal_failures()
     warns = check_index(nodes)
     print(f'CONTEXT MAP {data.get("version")}/{data.get("code")} · {len(nodes)} 节点 · 版本 {ver[0]}/{ver[1]}')
     if warns:

@@ -519,6 +519,14 @@ const Engine = {
           try { data = await parseHtml(wr.txt, wr.url || target); } catch (e) { }
         }
       }
+      /* 首页分类统一交给通用导航树；站点解析器只负责内容，不决定分类层级。 */
+      if (data && data.type === 'home' && !offline) {
+        try {
+          const doc = (typeof DOMParser !== 'undefined') ? new DOMParser().parseFromString(html, 'text/html') : null;
+          const tree = this.navTree(doc, finalUrl || target);
+          if (tree && tree.length) data.cats = tree;
+        } catch (e) { }
+      }
       if (!offline && isEmptyData(data)) {
         const mr = await manualFetch();
         if (mr) {
@@ -543,6 +551,98 @@ const Engine = {
 
   /* 通用 DOM 兜底：站点解析器没给出内容时，从已渲染 HTML 提取可见卡片/视频。
      不针对某个站点写死；失败返回空结构，由调用方决定是否报错。 */
+  /* 通用分类树：从页面导航/筛选区提取任意层级，不写死站点和层数。
+     顶层来自 nav2/nav-head/header/menu；其余导航按 URL 路径前缀挂到父节点。
+     没有父路径的 /tag/ 链接归到当前页的“标签”组，作为第三级。 */
+  navTree(doc, url) {
+    if (!doc) return [];
+    const base = (String(url || '').match(/^https?:\/\/[^\/]+/) || [''])[0];
+    const abs = function (u) {
+      u = String(u || '').trim();
+      if (!u || /^(?:javascript:|data:|#)/i.test(u)) return '';
+      if (/^https?:\/\//i.test(u)) return u;
+      if (u.indexOf('//') === 0) return 'https:' + u;
+      if (u.charAt(0) === '/') return base + u;
+      return base + '/' + u.replace(/^\/+/, '');
+    };
+    const txt = function (el) { return String(el && el.textContent || '').replace(/\s+/g, ' ').trim(); };
+    const pathOf = function (u) { try { return new URL(u, base).pathname.replace(/\/+$/, '') || '/'; } catch (e) { return '/'; } };
+    const skip = /^(?:首页|主页|登录|注册|更多|下一页|上一页|下载|评论|分享|收藏|搜索|设置|菜单|返回|展开|收起|广告|APP|客户端|全部|按热度|按时间|按得分|精选|排序)$/i;
+    const seen = {}, records = [];
+    const add = function (container, top) {
+      if (!container) return;
+      Array.prototype.slice.call(container.querySelectorAll('a[href]')).forEach(function (a) {
+        const u = abs(a.getAttribute('href')), t = txt(a);
+        if (!u || !t || t.length > 14 || skip.test(t) || /\/page-\d+|page=\d+|\/sort-|sort=|[#]/.test(u)) return;
+        const path = pathOf(u);
+        if (!path || path === '/' || path.length > 90) return;
+        if (seen[u]) return;
+        seen[u] = 1;
+        records.push({ title: t, url: u, path: path, children: [], top: !!top });
+      });
+    };
+    /* 主分类优先 nav2，其次 header/nav；nav-head 是排序筛选，不能当顶层。 */
+    const top = doc.querySelector('.nav2') || doc.querySelector('header nav') || doc.querySelector('header') ||
+      doc.querySelector('nav') || doc.querySelector('[class*="menu"]') || doc.querySelector('[class*="channel"]');
+    add(top, true);
+    Array.prototype.slice.call(doc.querySelectorAll('nav,[class*="nav"],[class*="menu"],[class*="channel"],[class*="filter"],[class*="cat"]')).forEach(function (c) {
+      if (c !== top) add(c, false);
+    });
+    if (!records.length) return [];
+    let roots = records.filter(function (r) { return r.top; });
+    if (!roots.length) roots = records.filter(function (r) { return r.path.split('/').filter(Boolean).length <= 1; });
+    if (!roots.length) roots = [records[0]];
+    const inTree = {};
+    roots.forEach(function (r) { inTree[r.url] = r; });
+    const pagePath = pathOf(String(url || ''));
+    const pageRoot = roots.find(function (r) { return pagePath === r.path || pagePath.indexOf(r.path + '/') === 0; }) || roots[0];
+    const findParent = function (r) {
+      let best = null;
+      const walk = function (nodes) {
+        (nodes || []).forEach(function (p) {
+          if (!p || p === r || !p.path || p.path === '/') return;
+          if (r.path !== p.path && r.path.indexOf(p.path + '/') === 0) {
+            if (!best || p.path.length > best.path.length) best = p;
+          }
+          if (p.children && p.children.length) walk(p.children);
+        });
+      };
+      walk(roots);
+      return best;
+    };
+    const addNode = function (parent, r) {
+      if (!parent || parent === r) return;
+      if (parent.children.some(function (x) { return x.url === r.url || x.path === r.path; })) return;
+      // 限制异常深/异常宽的导航，防止把整站地图塞进来
+      let depth = 1, p = parent;
+      while (p && depth < 8) { p = p._parent; depth++; }
+      if (depth >= 8 || parent.children.length >= 40) return;
+      r._parent = parent;
+      parent.children.push({ title: r.title, url: r.url, path: r.path, children: r.children, _parent: parent });
+    };
+    const rest = records.filter(function (r) { return !r.top; });
+    // 先按路径短的挂，保证父节点已经进树
+    rest.sort(function (a, b) { return a.path.split('/').length - b.path.split('/').length; });
+    rest.forEach(function (r) {
+      let parent = findParent(r);
+      if (!parent && /\/tag\//i.test(r.path) && pageRoot) {
+        let tag = pageRoot.children.find(function (x) { return /标签|tag/i.test(x.title); });
+        if (!tag) {
+          tag = { title: '标签', url: '', path: pageRoot.path + '/tag', children: [], _parent: pageRoot };
+          pageRoot.children.push(tag);
+          inTree[tag.url || ('tag:' + pageRoot.path)] = tag;
+        }
+        parent = tag;
+      }
+      if (!parent) parent = pageRoot;
+      addNode(parent, r);
+    });
+    function clean(n) {
+      return { title: n.title, url: n.url || '', children: (n.children || []).map(clean) };
+    }
+    return roots.map(clean);
+  },
+
   /* 通用页面提取：不按站点名写死。
      目标：普通列表页/详情页即使没有专用解析器，也能出卡片与播放源。
      intent 由调用方传入：home | list | detail；缺省按 URL/结构推断。 */
@@ -714,18 +814,8 @@ const Engine = {
     cards.sort(function (a, b) { return (b._score || 0) - (a._score || 0); });
     const cleanCards = cards.slice(0, 30).map(function (x) { return { title: x.title, pic: x.pic, desc: x.desc, url: x.url }; });
 
-    /* 分类/筛选：导航里的短链接。 */
-    const cats = [], catSeen = {};
-    if (doc) {
-      Array.prototype.slice.call(doc.querySelectorAll('nav a[href],header a[href],[class*="nav"] a[href],[class*="channel"] a[href],[class*="filter"] a[href]')).forEach(function (a) {
-        const u = abs(a.getAttribute('href'));
-        const t = text(a.textContent);
-        if (!u || !t || t.length > 12 || catSeen[t]) return;
-        if (!/(?:\/tag|\/category|\/cat\/|\/sort|type=|\/channel|\/filter)/i.test(u)) return;
-        catSeen[t] = 1;
-        cats.push({ title: t, url: u });
-      });
-    }
+    /* 分类/筛选：通用导航树，任意层级。 */
+    const cats = this.navTree(doc, url);
     let more = '';
     if (doc) {
       const nx = doc.querySelector('a[rel="next"],link[rel="next"]');

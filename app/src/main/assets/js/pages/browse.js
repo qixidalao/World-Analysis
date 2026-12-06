@@ -185,9 +185,23 @@ App.tabs['browse'] = function (root) {
            ${x.title || x.desc ? `<div class="cap">${x.title ? `<h2>${esc(x.title)}</h2>` : ''}${x.desc ? `<p>${esc(x.desc)}</p>` : ''}</div>` : ''}</div>`).join('') +
         `<div class="dots">` + d.heroes.map((_, i) => `<i class="${i === 0 ? 'on' : ''}"></i>`).join('') + `</div></div>`;
     }
+    function catRow(list, level, parentKey, parentUrl) {
+      const rowKey = parentKey ? parentKey + '>' : 'root';
+      let out = `<div class="channels cat-row${level ? ' cat-sub' : ''}" data-row-key="${esc(rowKey)}"` +
+        (parentKey ? ` data-parent="${esc(parentKey)}" style="display:none"` : '') + '>';
+      if (!level) out += `<b class="on" data-key="${esc(rowKey + ':home')}" data-u="" data-expand="0">首页</b>`;
+      else if (parentUrl) out += `<b data-key="${esc(rowKey + ':all')}" data-u="${esc(parentUrl)}" data-expand="0">全部</b>`;
+      let subs = '';
+      (list || []).forEach(function (c, i) {
+        const key = rowKey + ':' + i;
+        const has = Array.isArray(c.children) && c.children.length;
+        out += `<b data-key="${esc(key)}" data-u="${esc(c.url || '')}" data-expand="${has ? '1' : '0'}">${esc(c.title || '')}</b>`;
+        if (has) subs += catRow(c.children, level + 1, key, c.url || '');
+      });
+      return out + '</div>' + subs;
+    }
     if (d.cats && d.cats.length) {
-      h += `<div class="channels" id="channels"><b class="on" data-u="">首页</b>` +
-        d.cats.map(c => `<b data-u="${esc(c.url)}">${esc(c.title)}</b>`).join('') + `</div>`;
+      h += catRow(d.cats, 0, '', '');
     }
     const secs = d.sections || [];
     h += secs.map((s, i) => `<div class="sec" data-sec="${i}">
@@ -247,11 +261,22 @@ App.tabs['browse'] = function (root) {
       hero.addEventListener('pointercancel', () => { swiping = false; restart(); });
       restart();
     }
-    const ch = $('#channels', body);
-    if (ch) $$('b', ch).forEach(b => b.onclick = () => {
-      $$('b', ch).forEach(x => x.classList.remove('on')); b.classList.add('on');
-      if (!b.dataset.u) { load(true); return }
-      App.go('list', { site: siteId, url: b.dataset.u, title: b.textContent });
+    function hideSubCats() { $$('.cat-row[data-parent]', body).forEach(r => { r.style.display = 'none' }); }
+    $$('.cat-row', body).forEach(function (row) {
+      $$(':scope > b', row).forEach(function (b) {
+        b.onclick = function () {
+          $$(':scope > b', row).forEach(x => x.classList.remove('on'));
+          b.classList.add('on');
+          hideSubCats();
+          const key = b.dataset.key || '';
+          if (b.dataset.expand === '1') {
+            $$('.cat-row[data-parent="' + key.replace(/"/g, '\"') + '"]', body).forEach(r => { r.style.display = '' });
+            return;
+          }
+          if (!b.dataset.u) { load(true); return; }
+          App.go('list', { site: siteId, url: b.dataset.u, title: b.textContent });
+        };
+      });
     });
     $$('[data-more]', body).forEach(el => el.onclick = () => App.go('list', { site: siteId, url: el.dataset.more, title: '' }));
   }

@@ -46,6 +46,10 @@ def version_failures():
     c2 = one(gradle, r'versionCode\s+(\d+)', 'build.gradle')
     v3 = one(core, r"version:\s*'([^']+)'", 'core.js')
     c3 = one(core, r'versionCode:\s*(\d+)', 'core.js')
+    v4 = one(core, r"App\.info\s*=\s*\{[^}]*version:\s*'([^']+)'", 'core.js App.info')
+    c4 = one(core, r"App\.info\s*=\s*\{[^}]*versionCode:\s*(\d+)", 'core.js App.info')
+    if v4 != v1 or c4 != c1:
+        out.append(f'App.info 不一致: {v4}/{c4} != {v1}/{c1}')
     vals = [v1, v2, v3]
     if len(set(vals)) != 1:
         out.append('版本名不一致: ' + repr(vals))

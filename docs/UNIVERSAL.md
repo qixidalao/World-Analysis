@@ -25,6 +25,31 @@ browse.js   catRow() 递归渲染 children，层数不写死
 site.js  只做内容/详情；cats 返回 []，分类交给通用 navTree
 ```
 
+## 2.1 运行时请求参数
+
+实现细节：[REQUEST-PROFILE.md](REQUEST-PROFILE.md)。
+
+站点脚本可以声明：
+
+```js
+net: {
+  ua: 'Mozilla/5.0 ...',
+  headers: { Referer: '...' },
+  proxy: 'http://127.0.0.1:7890',
+  timeout: 30
+}
+```
+
+合并顺序：
+
+```text
+站点配置 site.net
+→ 脚本 mod.net 覆盖
+→ Engine 传给原生请求和 WebView 兜底
+```
+
+因此 UA、Referer、代理、超时不再触发 APK 编译。
+
 ## 3. 验收门槛
 
 任何改动必须同时满足：
@@ -36,6 +61,10 @@ site.js  只做内容/详情；cats 返回 []，分类交给通用 navTree
 [ ] parser 不决定分类层级
 [ ] 无专用解析器的列表页/详情页仍能出内容
 ```
+
+发布冻结：
+
+[FREEZE.md](FREEZE.md)：只保留 3.1.43 候选，245 个历史 APK 已归档；脚本/参数变化不再发 APK。
 
 自动检查：
 

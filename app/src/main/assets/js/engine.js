@@ -373,7 +373,7 @@ const Engine = {
     if (opts.signal && opts.signal.aborted) {
       return this.errObj({ code: 'cancel', message: '请求已取消（页面已离开）' }, { ms: 0 });
     }
-    const netOpt = { site: opts.site || id, headers: Net.headersFor(opts.site || id) };
+    let netOpt = { site: opts.site || id, headers: Net.headersFor(opts.site || id) };
     if (opts.signal) netOpt.signal = opts.signal;
     const target = String(url == null ? '' : url);
     const wantIntent = opts.intent || '';
@@ -419,6 +419,14 @@ const Engine = {
     }
     try {
       const mod = this.get(id);
+      /* 运行时请求参数：脚本 net 覆盖站点配置，不再把 UA/代理/超时写进 APK。 */
+      const scriptNet = (mod && (mod.net || (mod.meta && mod.meta.net))) || {};
+      const profileUa = scriptNet.ua || (site && site.ua) || '';
+      if (site && profileUa) site.ua = profileUa;
+      netOpt.headers = Object.assign({}, netOpt.headers || {}, scriptNet.headers || {});
+      if (profileUa) netOpt.headers['User-Agent'] = profileUa;
+      netOpt.net = Object.assign({}, (site && site.net) || {}, scriptNet);
+      if (Number(scriptNet.timeout) > 0) netOpt.timeout = Number(scriptNet.timeout);
       /* offline/demo 解析器：首页、详情都由脚本本地返回，不请求网络。
          用于示例脚本、离线数据包和可复现测试；普通站点不设置即可。 */
       const offline = !!(mod && (mod.offline === true || mod.demo === true));
@@ -432,7 +440,7 @@ const Engine = {
       const webFetchHtml = async function () {
         if (usedWeb || offline || !Net.webFetch) return null;
         try {
-          const wr = await Net.webFetch(target, { timeout: 9000 });
+          const wr = await Net.webFetch(target, { timeout: 22000, ua: site && site.ua });
           if (wr && wr.txt) {
             usedWeb = true;
             Log.info('WebView GET ' + target.slice(0, 90) + ' → ' + wr.txt.length + 'B');
@@ -458,11 +466,19 @@ const Engine = {
         return null;
       };
       if (html == null && !offline) {
-        const r = await fetchHtml();
-        html = r.txt; finalUrl = r.url || target;
-        if (looksBlocked(html)) {
+        try {
+          const r = await fetchHtml();
+          html = r.txt; finalUrl = r.url || target;
+          if (looksBlocked(html)) {
+            const wr = await webFetchHtml();
+            if (wr) { html = wr.txt; finalUrl = wr.url || target; }
+          }
+        } catch (e) {
+          /* 原生请求 TLS/连接失败时，仍要用 WebView 兜底，而不是直接报错。 */
+          Log.err('原生抓取失败，尝试 WebView ' + String((e && e.message) || e));
           const wr = await webFetchHtml();
           if (wr) { html = wr.txt; finalUrl = wr.url || target; }
+          else throw e;
         }
       }
       if (html == null) html = '';
@@ -470,7 +486,7 @@ const Engine = {
       const isEmptyData = function (d) {
         if (!d || !d.type) return true;
         if (d.type === 'home') return !(d.sections || []).some(function (s) { return s && s.cards && s.cards.length; });
-        if (d.type === 'list') return !(d.cards || []).length;
+        if (d.type === 'list') return !(d.cards || []).length && !(d.cats || []).length;
         if (d.type === 'detail') return !(d.detail && (d.detail.play || (d.detail.blocks || []).length));
         return false;
       };
@@ -519,12 +535,31 @@ const Engine = {
           try { data = await parseHtml(wr.txt, wr.url || target); } catch (e) { }
         }
       }
+      /* 列表页的子分类：从当前页导航提取，渲染在列表上方。 */
+      if (data && data.type === 'list' && !offline) {
+        try {
+          const doc = (typeof DOMParser !== 'undefined') ? new DOMParser().parseFromString(html, 'text/html') : null;
+          const tree = this.navTree(doc, finalUrl || target) || [];
+          const pagePath = (function (u) { try { return new URL(u, target).pathname.replace(/\/+$/, '') || '/'; } catch (e) { return '/'; } })(finalUrl || target);
+          let node = tree.find(function (x) { try { return new URL(x.url, target).pathname.replace(/\/+$/, '') === pagePath; } catch (e) { return false; } });
+          if (!node) node = tree.find(function (x) { return x.url && pagePath.indexOf((function (u) { try { return new URL(u, target).pathname.replace(/\/+$/, ''); } catch (e) { return ''; } })(x.url) + '/') === 0; });
+          const nextCats = (node && node.children) || [];
+          if (!Array.isArray(data.cats) || !data.cats.length) data.cats = nextCats;
+        } catch (e) { data.cats = []; }
+      }
       /* 首页分类统一交给通用导航树；站点解析器只负责内容，不决定分类层级。 */
       if (data && data.type === 'home' && !offline) {
         try {
           const doc = (typeof DOMParser !== 'undefined') ? new DOMParser().parseFromString(html, 'text/html') : null;
-          const tree = this.navTree(doc, finalUrl || target);
-          if (tree && tree.length) data.cats = tree;
+          const tree = this.navTree(doc, finalUrl || target) || [];
+          /* 顶级导航可由脚本声明（站点数据），层级仍由通用 navTree 提供。 */
+          const tabs = (mod && mod.tabs) || [];
+          if (tabs && tabs.length) {
+            data.cats = tabs.map(function (t) {
+              const m = tree.find(function (x) { return x.url === t.url || x.title === t.title; });
+              return { title: t.title, url: t.url, children: (m && m.children) || [] };
+            });
+          } else if (tree && tree.length) data.cats = tree;
         } catch (e) { }
       }
       if (!offline && isEmptyData(data)) {
@@ -585,13 +620,20 @@ const Engine = {
     const top = doc.querySelector('.nav2') || doc.querySelector('header nav') || doc.querySelector('header') ||
       doc.querySelector('nav') || doc.querySelector('[class*="menu"]') || doc.querySelector('[class*="channel"]');
     add(top, true);
-    Array.prototype.slice.call(doc.querySelectorAll('nav,[class*="nav"],[class*="menu"],[class*="channel"],[class*="filter"],[class*="cat"]')).forEach(function (c) {
+    Array.prototype.slice.call(doc.querySelectorAll('nav,[class*="nav"],[class*="menu"],[class*="channel"],[class*="filter"],[class*="cat"],.tabmenu,[class*="tabmenu"],[role="tablist"]')).forEach(function (c) {
       if (c !== top) add(c, false);
     });
     if (!records.length) return [];
-    let roots = records.filter(function (r) { return r.top; });
-    if (!roots.length) roots = records.filter(function (r) { return r.path.split('/').filter(Boolean).length <= 1; });
+    let roots = records.filter(function (r) {
+      return r.top || r.path.split('/').filter(Boolean).length <= 1;
+    });
     if (!roots.length) roots = [records[0]];
+    /* 顶级链接之间如果存在父子关系，只保留父级为 root。 */
+    roots = roots.filter(function (r) {
+      return !roots.some(function (p) {
+        return p !== r && p.path && r.path.indexOf(p.path + '/') === 0;
+      });
+    });
     const inTree = {};
     roots.forEach(function (r) { inTree[r.url] = r; });
     const pagePath = pathOf(String(url || ''));
@@ -620,7 +662,7 @@ const Engine = {
       r._parent = parent;
       parent.children.push({ title: r.title, url: r.url, path: r.path, children: r.children, _parent: parent });
     };
-    const rest = records.filter(function (r) { return !r.top; });
+    const rest = records.filter(function (r) { return roots.indexOf(r) < 0; });
     // 先按路径短的挂，保证父节点已经进树
     rest.sort(function (a, b) { return a.path.split('/').length - b.path.split('/').length; });
     rest.forEach(function (r) {

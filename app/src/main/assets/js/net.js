@@ -145,7 +145,8 @@ const Net = {
           reject(self.err('timeout', '请求超时 ' + target, { url: target, ms: Date.now() - t0 }));
         }, timeoutMs);
         try {
-          var _p = (_site && _site.net && _site.net.mode === 'proxy') ? String(_site.net.proxy || '') : '';
+          var _net = (opt && opt.net) || (_site && _site.net) || {};
+          var _p = (_net.mode === 'proxy') ? String(_net.proxy || '') : '';
           const hj = JSON.stringify(headers);
           if (_p && n.reqProxy) n.reqProxy(id, method, target, hj, _p);
           else n.req(id, method, target, hj);
@@ -337,7 +338,7 @@ const Net = {
           rec.resolve({ txt: String(html || ''), url: String(finalUrl || rec.url), status: 200, webview: true, ms: Date.now() - rec.t0 });
         };
       }
-      try { n.webFetch(target, id); } catch (e) {
+      try { if (n.webFetchUa) n.webFetchUa(target, id, opt.ua || ''); else n.webFetch(target, id); } catch (e) {
         delete this._wf[id]; clearTimeout(timer); reject(this.err('webview', e.message || String(e), { url: target }));
       }
     });

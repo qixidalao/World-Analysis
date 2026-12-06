@@ -1,7 +1,7 @@
 {
   "schema": "sourceverse-context-map/1",
-  "version": "3.1.43",
-  "code": 353,
+  "version": "3.1.44",
+  "code": 354,
   "updated": "2026-12-06",
   "nodes": [
     {
@@ -712,6 +712,33 @@
         "runtime-only"
       ],
       "notes": "用户 localStorage 数据；删除后仓库和 APK 不会知道，必须读设备 data_sites 或 App 内站点列表"
+    },
+    {
+      "id": "request-profile",
+      "title": "运行时请求参数",
+      "files": [
+        "app/src/main/assets/js/engine.js",
+        "app/src/main/assets/js/net.js",
+        "app/src/main/assets/js/pages/list.js",
+        "app/src/main/java/com/rou/parser/JsBridge.java"
+      ],
+      "dependsOn": [
+        "core",
+        "net"
+      ],
+      "consumedBy": [
+        "engine",
+        "browse",
+        "scripts"
+      ],
+      "docs": [
+        "docs/REQUEST-PROFILE.md",
+        "docs/UNIVERSAL.md"
+      ],
+      "checks": [
+        "request-profile",
+        "js-syntax"
+      ]
     }
   ],
   "rules": [

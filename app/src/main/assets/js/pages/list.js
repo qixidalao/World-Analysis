@@ -148,6 +148,7 @@
     let lastErr = '';
     let autoFills = 0;
     let title = params.title || '列表';
+    let subcats = [];
 
     root.innerHTML = '';
     const bar = Kit.topbar({ title: esc(params.title || '列表') });
@@ -220,10 +221,19 @@
         body.innerHTML = '<div class="cb-wrap">' + UI.blocks(blocksList) + '</div><div class="p1-foot" id="listFoot"></div>';
         UI.bindBlocks(body, { open: function (u) { if (u) App.go('detail', { url: u, site: siteId }); } });
       } else {
-        body.innerHTML = '<div class="pad">' +
+        const catHTML = subcats.length ? '<div class="channels" id="listCats">' +
+          subcats.map(function (c) { return '<b data-u="' + esc(c.url || '') + '">' + esc(c.title || '') + '</b>'; }).join('') +
+          '</div>' : '';
+        body.innerHTML = '<div class="pad">' + catHTML +
           '<div class="p1-meta"><b>' + esc(title) + '</b><span>·</span><span>' + cards.length + ' 个结果</span></div>' +
           UI.grid(cards) +
           '</div><div class="p1-foot" id="listFoot"></div>';
+        $$('#listCats b', body).forEach(function (b) {
+          b.onclick = function () {
+            if (!b.dataset.u) return;
+            App.go('list', { site: siteId, url: b.dataset.u, title: b.textContent });
+          };
+        });
         UI.bindCards(body);
         /* bindCards 默认用 App.siteId 跳详情；这里显式带上本页的 site，避免跨站点串味 */
         $$('.card[data-u]', body).forEach(function (el) {
@@ -246,6 +256,7 @@
       blocksList = [];
       blocksStyles = null;
       pageNo = 0;
+      subcats = [];
       loading = true;
       ended = false;
       failedPage = 0;
@@ -264,7 +275,7 @@
       if (cached) res = { ok: true, data: cached };
       else {
         try {
-          res = await Engine.run(siteId, listUrl, { intent: 'list' });
+          res = await Engine.run(siteId, listUrl, { intent: 'list', timeout: 45000 });
           if (res && res.ok && res.data) App.cachePagePut(siteId, listUrl, res.data);
         } catch (e) {
           res = { ok: false, error: e && e.message ? e.message : String(e) };
@@ -275,6 +286,7 @@
       if (!res || !res.ok) return renderFail(res);
 
       const d = res.data || {};
+      subcats = Array.isArray(d.cats) ? d.cats : [];
       if (Array.isArray(d.blocks) && d.blocks.length) {
         blocksMode = true;
         blocksList = d.blocks;
@@ -292,7 +304,10 @@
 
       mergeCards(cards, Array.isArray(d.cards) ? d.cards : [], seen);
       pageNo = 1;
-      if (!cards.length && !blocksMode) return renderEmpty();
+      if (!cards.length && !blocksMode) {
+        if (subcats.length) { renderReady(); return; }
+        return renderEmpty();
+      }
 
       renderReady();
       if (blocksMode) { ended = true; renderFoot('end'); return; }
@@ -310,7 +325,7 @@
       const u = nextPageUrl(listUrl, pageParamOf(siteId), n);
       let res;
       try {
-        res = await Engine.run(siteId, u, { intent: 'list' });
+        res = await Engine.run(siteId, u, { intent: 'list', timeout: 45000 });
       } catch (e) {
         res = { ok: false, error: e && e.message ? e.message : String(e) };
       }

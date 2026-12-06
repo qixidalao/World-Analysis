@@ -1875,6 +1875,11 @@ public class JsBridge {
 
     @JavascriptInterface
     public String webFetch(final String url, final String id) {
+        return webFetchUa(url, id, null);
+    }
+
+    @JavascriptInterface
+    public String webFetchUa(final String url, final String id, final String ua) {
         JSONObject o = new JSONObject();
         try {
             if (url == null || !(url.startsWith("https://") || url.startsWith("http://"))) {
@@ -1902,7 +1907,8 @@ public class JsBridge {
                         wv.getSettings().setDatabaseEnabled(true);
                         wv.getSettings().setLoadsImagesAutomatically(false);
                         wv.getSettings().setBlockNetworkImage(true);
-                        wv.getSettings().setUserAgentString("Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Mobile Safari/537.36");
+                        String uaStr = (ua == null || ua.trim().isEmpty()) ? "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Mobile Safari/537.36" : ua;
+                        wv.getSettings().setUserAgentString(uaStr);
                         CookieManager cm = CookieManager.getInstance();
                         cm.setAcceptCookie(true);
                         try { cm.setAcceptThirdPartyCookies(wv, true); } catch (Throwable ignored) { }
@@ -1971,7 +1977,7 @@ public class JsBridge {
                                 } catch (Throwable ignored) { }
                                 finish.run();
                             }
-                        }, 20000);
+                        }, 30000);
                         wv.loadUrl(url);
                     } catch (Throwable e) {
                         done[0] = true;

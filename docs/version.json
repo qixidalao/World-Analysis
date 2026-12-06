@@ -1,7 +1,7 @@
 {
-  "versionName": "3.1.39",
-  "versionCode": 349,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v3.1.39/SourceVerse-3.1.39-arm64.apk",
-  "notes": "3.1.39：示例站点 分类/精选列表 type=list、移动版 /t/ 回退、详情默认模板、保存脚本清理详情缓存。",
+  "versionName": "3.1.40",
+  "versionCode": 350,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v3.1.40/SourceVerse-3.1.40-arm64.apk",
+  "notes": "3.1.40：BLOB 播放源隐藏解析遮罩、加载完成隐藏大播放按钮。",
   "at": "2026-12-04"
 }

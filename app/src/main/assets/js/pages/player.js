@@ -1312,8 +1312,11 @@
       blobUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
       video.src = blobUrl;
       video.load();
+      hideLoading();
       const p = video.play();
-      if (p && p.catch) p.catch(function () { showBigPlay() });
+      if (p && p.then) p.then(function () { hideLoading(); hideBigPlay(); }).catch(function () { showBigPlay() });
+      else if (p && p.catch) p.catch(function () { showBigPlay() });
+      video.addEventListener('loadeddata', function () { hideLoading(); hideBigPlay(); }, { once: true });
       if (kind === 'ts' || mime === 'video/mp2t') {
         /* 纯 TS 分片：Chromium 通常不支持直接播，失败时给明确原因（真 HLS 走 hls.js） */
         toast('该源是 TS 分片');

@@ -271,6 +271,13 @@
         if (el) el.focus();
         return;
       }
+      const dup = DB.nameTaken ? DB.nameTaken(name, W.id) : null;
+      if (dup) {
+        UI.toast('站点名称已存在：' + String(dup.name || dup.id));
+        const el = $('input[data-f="name"]', scroll);
+        if (el) { el.focus(); el.select && el.select(); }
+        return;
+      }
       if (!normSite(W.site)) {
         UI.toast('站点地址需 http(s)');
         const el = $('input[data-f="site"]', scroll);

@@ -504,12 +504,24 @@ const DB = {
   /* ---------------- 站点（脚本） ---------------- */
   sites() { return this._get('sites', []) },
   site(id) { return this.sites().find(s => s && s.id === id) || null },
+  _nameKey(name) {
+    return String(name == null ? '' : name).normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
+  },
+  nameTaken(name, excludeId) {
+    const key = this._nameKey(name);
+    if (!key) return null;
+    return this.sites().find(s => s && s.id !== excludeId && this._nameKey(s.name) === key) || null;
+  },
   saveSite(s) {
     if (!s || typeof s !== 'object' || s.id == null) {
       this._warn('saveSite 参数无效（缺少 id）');
       return s;
     }
     const list = this.sites();
+    if (s.name != null) {
+      const dup = this.nameTaken(s.name, s.id);
+      if (dup) throw new Error('站点名称已存在：' + String(dup.name || dup.id));
+    }
     const i = list.findIndex(x => x && x.id === s.id);
     s.updatedAt = now();
     if (i < 0) { s.createdAt = s.createdAt || now(); list.push(s) } else list[i] = Object.assign(list[i], s);

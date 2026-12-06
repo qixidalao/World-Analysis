@@ -241,3 +241,31 @@ try {
     __tapRipple(b.left + b.width / 2, b.top + b.height / 2, hit);
   }, true);
 } catch (e) { }
+
+/* 崩溃/进程被杀后的“继续上次”入口：不自动跳转，先给用户选择。 */
+(function () {
+  setTimeout(function () {
+    try {
+      if (location.hash) return;
+      if (App.stacks[App.tab] && App.stacks[App.tab].length) return;
+      var sh0 = document.getElementById('sheet');
+      if (sh0 && sh0.classList.contains('on')) return;
+      var raw = localStorage.getItem(DB.NS + 'resume');
+      if (!raw) return;
+      var r = JSON.parse(raw);
+      if (!r || !r.name || !App.pages[r.name] || Date.now() - r.at > 6 * 3600 * 1000) return;
+      if (document.getElementById('sv-resume')) return;
+      var labels = { scriptEdit: '脚本编辑', scriptDetail: '脚本详情', detail: '内容详情', player: '播放器', terminal: '终端', settings: '设置', apps: '应用', modules: '模块', downloads: '下载' };
+      var label = labels[r.name] || r.name;
+      var bar = document.createElement('div');
+      bar.id = 'sv-resume';
+      bar.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(var(--tabbar-h,60px) + 12px);z-index:900;display:flex;align-items:center;gap:8px;background:var(--surface,#1b1720);border:1px solid var(--line,#3a3242);border-radius:14px;padding:10px 12px;color:var(--txt,#f4eef7);box-shadow:0 8px 28px rgba(0,0,0,.35)';
+      bar.innerHTML = '<div style="flex:1;min-width:0"><div style="font:600 12px var(--sans,system-ui)">继续上次页面</div><div style="font:10px var(--mono,monospace);color:var(--txt3,#a99fae);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + String(label) + '</div></div>' +
+        '<button type="button" data-r-go style="padding:7px 12px;border-radius:9px;border:0;background:#ff6f91;color:#1a1117;font-weight:700">继续</button>' +
+        '<button type="button" data-r-x style="padding:7px 9px;border-radius:9px;border:1px solid #51485a;background:transparent;color:#f4eef7">×</button>';
+      document.body.appendChild(bar);
+      bar.querySelector('[data-r-x]').onclick = function () { bar.remove(); try { localStorage.removeItem(DB.NS + 'resume'); } catch (e) { } };
+      bar.querySelector('[data-r-go]').onclick = function () { bar.remove(); try { App.go(r.name, r.params || {}); } catch (e) { } };
+    } catch (e) { }
+  }, 350);
+})();

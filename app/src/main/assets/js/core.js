@@ -126,6 +126,7 @@ const App = {
     }
     this._seq++;
     st.push({ name, params: params || {}, key: this._seq, scroll: 0 });
+    try { localStorage.setItem(DB.NS + 'resume', JSON.stringify({ at: Date.now(), tab: this.tab, name: name, params: params || {} })); } catch (e) { }
     Log.info('→ ' + name + (params && (params.url || params.id) ? ' ' + (params.url || ('#' + params.id)) : ''));
     this.renderPage();
   },
@@ -133,6 +134,10 @@ const App = {
   back() {
     /* 编辑器未保存守卫：返回 true 表示它已经处理（弹确认框） */
     if (typeof window.__editGuard === 'function' && window.__editGuard()) return true;
+    const dlg = $('#dialog');
+    if (dlg && dlg.classList.contains('on')) { this.closeDialog(); return true; }
+    const sheet = $('#sheet');
+    if (sheet && sheet.classList.contains('on')) { UI.closeSheet(); return true; }
     if (typeof window.__pageBack === 'function' && window.__pageBack()) return true;
     const st = this.stacks[this.tab];
     if (!st.length) return false;
@@ -142,7 +147,7 @@ const App = {
     if (st.length) st[st.length - 1].cleanup = null;
     st.pop();
     this.renderPage();
-    if (!st.length) this.renderTab();
+    if (!st.length) { try { localStorage.removeItem(DB.NS + 'resume'); } catch (e) { } this.renderTab(); }
     return true;
   },
   /* 替换栈顶（详情→另一详情 之类） */
@@ -546,13 +551,30 @@ const UI = {
   /* ---------- 浮层 / 弹窗 / Toast ---------- */
   sheet(html, o = {}) {
     const s = $('#sheet');
+    if (s.classList.contains('on')) {
+      (this._sheetStack || (this._sheetStack = [])).push({ html: $('.pbody', s).innerHTML, o: this._sheetOpt || {} });
+    }
+    this._sheetOpt = o;
     $('.pbody', s).innerHTML = html;
     s.classList.add('on');
     $('.mask', s).onclick = () => this.closeSheet();
     if (o.onOpen) setTimeout(() => o.onOpen($('.pbody', s)), 30);
     return $('.pbody', s);
   },
-  closeSheet() { $('#sheet').classList.remove('on') },
+  closeSheet() {
+    const s = $('#sheet');
+    const stack = this._sheetStack || [];
+    if (stack.length) {
+      const prev = stack.pop();
+      this._sheetOpt = prev.o || {};
+      $('.pbody', s).innerHTML = prev.html;
+      s.classList.add('on');
+      if (this._sheetOpt.onOpen) setTimeout(() => this._sheetOpt.onOpen($('.pbody', s)), 30);
+      return;
+    }
+    s.classList.remove('on');
+    this._sheetOpt = null;
+  },
 
   dialog(o = {}) {
     const d = $('#dialog');
@@ -1060,7 +1082,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '3.1.10', versionCode: 320, packageName: 'com.rou.parser' };
+App.info = { version: '3.1.32', versionCode: 342, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

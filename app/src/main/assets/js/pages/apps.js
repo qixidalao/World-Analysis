@@ -19,10 +19,22 @@
     UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">导入源码工程</div>' +
       '<div class="d1-note">粘贴 sourceverse-app/1 工程 JSON。只导入源码工程，不安装 APK、不执行 native。</div>' +
       '<textarea class="input" data-imp rows="8" placeholder="{&quot;format&quot;:&quot;sourceverse-app/1&quot;,...}"></textarea>' +
-      '<div class="d1-steprow"><button class="btn ghost" data-c>取消</button><button class="btn pri" data-ok>导入</button></div></div>', {
+      '<div class="d1-steprow"><button class="btn ghost" data-file>从文件选择</button><button class="btn ghost" data-c>取消</button><button class="btn pri" data-ok>导入</button></div></div>', {
       onOpen: function (pb) {
         var ta = pb.querySelector('[data-imp]');
         pb.querySelector('[data-c]').onclick = function () { UI.closeSheet(); };
+        pb.querySelector('[data-file]').onclick = function () {
+          window.__docPicked = function (uri, req) {
+            if (req !== 1003 || !uri) return;
+            try {
+              var st = JSON.parse(Native.readTextUri(uri) || '{}');
+              if (!st.ok) { UI.toast('读取失败：' + (st.err || '未知错误')); return; }
+              ta.value = st.text || '';
+              UI.toast('已读取，点击导入');
+            } catch (e) { UI.toast('读取失败'); }
+          };
+          try { Native.pickFile(); } catch (e) { UI.toast('无法打开文件选择器'); }
+        };
         pb.querySelector('[data-ok]').onclick = function () {
           try {
             var rec = AppProjects.importProject(ta.value);

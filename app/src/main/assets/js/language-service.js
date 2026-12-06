@@ -115,12 +115,18 @@
         .sort(function (a, b) { return b.s - a.s; })
         .slice(0, 30);
       if (!out.length) { list.innerHTML = '<div class="st-note" style="padding:18px 10px">没有匹配项</div>'; return; }
-      list.innerHTML = out.map(function (x, i) {
-        var it = x.it;
-        return '<button type="button" class="row tap" data-cp-i="' + i + '">' +
-          '<div class="t"><div class="nm">' + esc(it.label) + '</div>' +
-          '<div class="ds">' + esc((it.kind || '') + (it.detail ? ' · ' + it.detail : '')) + '</div></div>' +
-          '<div class="arw">›</div></button>';
+      var order = ['文件', '符号', '命令'];
+      out.forEach(function (x) { var k = x.it.kind || '其他'; if (order.indexOf(k) < 0) order.push(k); });
+      list.innerHTML = order.map(function (kind) {
+        var rows = out.map(function (x, i) { return { x: x, i: i }; }).filter(function (r) { return (r.x.it.kind || '其他') === kind; });
+        if (!rows.length) return '';
+        return '<div class="cp-group">' + esc(kind) + '</div>' + rows.map(function (r) {
+          var it = r.x.it;
+          return '<button type="button" class="row tap" data-cp-i="' + r.i + '">' +
+            '<div class="t"><div class="nm">' + esc(it.label) + '</div>' +
+            '<div class="ds">' + esc(it.detail || '') + '</div></div>' +
+            '<div class="arw">›</div></button>';
+        }).join('');
       }).join('');
       Array.prototype.forEach.call(list.querySelectorAll('[data-cp-i]'), function (b) {
         b.onclick = function () {

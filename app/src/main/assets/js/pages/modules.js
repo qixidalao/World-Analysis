@@ -279,7 +279,16 @@
       /* 失败隔离：清空后续队列与待加载列表，避免半安装状态继续扩散 */
       RT.queue = [];
       RT.pendingLoads = [];
-      RT.status = '安装失败：' + (e.error || '未知错误');
+      var rollbackMsg = '';
+      try {
+        var before = RT.installBefore || {};
+        loadInstalled();
+        var added = RT.installed.filter(function (p) { return p && p.pkg && !before[normId(p.pkg)]; });
+        added.forEach(function (p) { try { call('pipRemove', [p.pkg]); } catch (x) { } });
+        if (added.length) rollbackMsg = '；已回滚 ' + added.map(function (p) { return p.pkg; }).join('、');
+      } catch (x) { }
+      RT.installBefore = null;
+      RT.status = '安装失败：' + (e.error || '未知错误') + rollbackMsg;
       toast(RT.status);
       notify();
     }
@@ -430,17 +439,29 @@
           : ('没有适配 ' + abi() + ' 的轮子'));
         return;
       }
-      var steps = [], loads = [];
-      (mod.deps || []).forEach(function (d) {
-        var a = abi();
-        var dbase = (typeof d.__base === 'string' ? d.__base : '') || (typeof mod.__base === 'string' ? mod.__base : '');
-        var df = (d.files || []).filter(function (x) { return x && x.abi === a && x.wheel; })[0];
-        if (df) { steps.push(dbase + df.wheel); loads.push(d.name || d.id || df.wheel); }
-      });
-      steps.push(f.url);
-      loads.push(mod.id);
-      steps.forEach(function (u, i) {
-        pipCall(u, { deps: false }, i === steps.length - 1 ? loads : null);
+      var doInstall = function () {
+        RT.installBefore = {};
+        (RT.installed || []).forEach(function (p) { if (p && p.pkg) RT.installBefore[normId(p.pkg)] = 1; });
+        var steps = [], loads = [];
+        (mod.deps || []).forEach(function (d) {
+          var a = abi();
+          var dbase = (typeof d.__base === 'string' ? d.__base : '') || (typeof mod.__base === 'string' ? mod.__base : '');
+          var df = (d.files || []).filter(function (x) { return x && x.abi === a && x.wheel; })[0];
+          if (df) { steps.push(dbase + df.wheel); loads.push(d.name || d.id || df.wheel); }
+        });
+        steps.push(f.url);
+        loads.push(mod.id);
+        steps.forEach(function (u, i) {
+          pipCall(u, { deps: false }, i === steps.length - 1 ? loads : null);
+        });
+      };
+      UI.dialog({
+        title: '安装模块',
+        msg: '模块：' + (mod.name || mod.id) + (mod.version ? ' ' + mod.version : '') +
+          '\n来源：PyPI / 本地模块清单\n依赖：' + ((mod.deps || []).length ? (mod.deps || []).map(function (d) { return d.name || d.id; }).join('、') : '无') +
+          '\n安装后可在 Python 会话中加载；卸载不会自动回滚依赖。',
+        okText: '安装',
+        onOk: doInstall
       });
     }
 

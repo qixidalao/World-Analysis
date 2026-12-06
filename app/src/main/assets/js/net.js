@@ -127,6 +127,12 @@ const Net = {
     if (!target) {
       return Promise.reject(this.err('unknown', 'URL 为空', { url: target }));
     }
+    if (n && n.webCookies && !headers.Cookie && !headers.cookie) {
+      try {
+        const c = this.cookies(target);
+        if (c) headers.Cookie = c;
+      } catch (e) { }
+    }
     if (n) {
       let id = '';
       const p = new Promise((resolve, reject) => {
@@ -268,6 +274,73 @@ const Net = {
     const CH = 0x8000;
     for (let i = 0; i < u8.length; i += CH) s += String.fromCharCode.apply(null, u8.subarray(i, i + CH));
     return btoa(s);
+  },
+
+  webOpen(url) {
+    const n = this.native();
+    if (!n || typeof n.webOpen !== 'function') {
+      return Promise.reject(this.err('unsupported', '当前安装包不支持登录窗口', { url: String(url || '') }));
+    }
+    const target = String(url == null ? '' : url);
+    const self = this;
+    const id = 'wo' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    this._wo = this._wo || {};
+    return new Promise((resolve, reject) => {
+      this._wo[id] = { resolve: resolve, reject: reject, url: target, t0: Date.now() };
+      if (!window.__svWebOpenResult) {
+        window.__svWebOpenResult = function (wid, finalUrl, cookie) {
+          const rec = self._wo && self._wo[wid];
+          if (!rec) return;
+          delete self._wo[wid];
+          rec.resolve({ url: String(finalUrl || rec.url), cookie: String(cookie || ''), ms: Date.now() - rec.t0 });
+        };
+      }
+      try { n.webOpen(target, id); } catch (e) {
+        delete this._wo[id];
+        reject(this.err('webview', e.message || String(e), { url: target }));
+      }
+    });
+  },
+
+  cookies(url) {
+    const n = this.native();
+    if (!n || typeof n.webCookies !== 'function') return '';
+    try {
+      const r = JSON.parse(n.webCookies(String(url || '')) || '{}');
+      return r && r.ok ? String(r.cookie || '') : '';
+    } catch (e) { return ''; }
+  },
+
+  webFetch(url, opt = {}) {
+    const n = this.native();
+    if (!n || typeof n.webFetch !== 'function') {
+      return Promise.reject(this.err('unsupported', '当前安装包不支持 WebView 抓取', { url: String(url || '') }));
+    }
+    const target = String(url == null ? '' : url);
+    const self = this;
+    const id = 'wf' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    this._wf = this._wf || {};
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        if (!this._wf[id]) return;
+        delete this._wf[id];
+        reject(this.err('timeout', 'WebView 抓取超时', { url: target }));
+      }, Number(opt.timeout) > 0 ? Number(opt.timeout) : 22000);
+      this._wf[id] = { resolve: resolve, reject: reject, timer: timer, url: target, t0: Date.now() };
+      if (!window.__svWebFetchResult) {
+        window.__svWebFetchResult = function (wid, html, finalUrl, err) {
+          const rec = self._wf && self._wf[wid];
+          if (!rec) return;
+          delete self._wf[wid];
+          clearTimeout(rec.timer);
+          if (err) { rec.reject(self.err('webview', String(err), { url: rec.url })); return; }
+          rec.resolve({ txt: String(html || ''), url: String(finalUrl || rec.url), status: 200, webview: true, ms: Date.now() - rec.t0 });
+        };
+      }
+      try { n.webFetch(target, id); } catch (e) {
+        delete this._wf[id]; clearTimeout(timer); reject(this.err('webview', e.message || String(e), { url: target }));
+      }
+    });
   },
 
   async get(url, opt = {}) {

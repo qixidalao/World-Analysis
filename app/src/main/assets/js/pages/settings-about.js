@@ -112,12 +112,13 @@
     }
     function runUpdate(url) {
       if (!url || !window.Native || !Native.updateApk) { UI.toast('当前安装包不支持应用内安装'); return; }
-      UI.sheet('<div class="sheet-hd">应用内更新</div>' +
-        '<div class="st-note">内置下载器 · 不经过系统下载器<br><span data-upd-msg>正在连接…</span></div>' +
+      try { if (Native.requestNotificationPermission) Native.requestNotificationPermission(); } catch (e) { }
+      UI.sheet('<div class="sheet-hd">更新下载</div>' +
+        '<div class="st-note">内置下载器 · 可退到后台继续，通知栏显示进度<br><span data-upd-msg>正在连接…</span></div>' +
         '<div style="margin:12px 0;height:8px;border-radius:999px;background:var(--surface2);overflow:hidden">' +
         '<div data-upd-bar style="height:100%;width:0;background:var(--accent);transition:width .25s"></div></div>' +
         '<div class="st-note" data-upd-sub>0 B · 等待服务器响应</div>' +
-        '<div class="btn-row"><button class="btn ghost" data-upd-close>关闭</button></div>', {
+        '<div class="btn-row"><button class="btn ghost" data-upd-close>后台继续</button></div>', {
         onOpen: function (pb) {
           var msg = pb.querySelector('[data-upd-msg]');
           var bar = pb.querySelector('[data-upd-bar]');
@@ -154,7 +155,7 @@
               clearInterval(timer);
               if (msg) msg.textContent = '下载失败：' + (st.err || '未知错误');
             } else if (msg) {
-              msg.textContent = '内置下载器正在下载…';
+              msg.textContent = '内置下载器正在后台下载…';
             }
           }, 600);
         }

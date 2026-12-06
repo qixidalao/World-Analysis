@@ -2205,7 +2205,7 @@ App.pages['terminal'] = function (root, params, st) {
       add('dimx', '  当前只有 js 可用：输入 1+1 试试。');
     }
     if (prefillLines) {
-      add('hint', '已从脚本页带入 ' + prefillLines + ' 行，确认后按 Enter 执行');
+      add('hint', (params.autoRun || params.autoPy) ? '已从脚本页带入并自动执行 ' + prefillLines + ' 行' : '已从脚本页带入 ' + prefillLines + ' 行，确认后按 Enter 执行');
     }
   }
 
@@ -2251,6 +2251,11 @@ App.pages['terminal'] = function (root, params, st) {
         if (!KEEP.probed) add('dimx', 'Python 未内置（安装 -WithPython 包后可用）。');
       }
       KEEP.probed = true;
+      if (params.autoPy && S.pyOK && !KEEP.autoPyDone) {
+        KEEP.autoPyDone = true;
+        add('hint', '已从脚本页带入 Python 脚本，自动执行：');
+        pyRunCode(String(params.autoPy), []);
+      }
       flush();
     }, 0);
   }
@@ -2310,6 +2315,13 @@ App.pages['terminal'] = function (root, params, st) {
     add('dimx', '上一条命令仍在后台运行（输出会继续出现在这里）');
   }
   flush();
+  if (params.autoRun && params.prefill) {
+    setTimeout(function () {
+      if (!alive || S.busy) return;
+      ta.value = String(params.prefill);
+      submit();
+    }, 900);
+  }
   setTimeout(function () { if (alive) caretEnd() }, 120);
 
   /* 离开页面：停任务、清事件、取消待渲染帧；状态留在 KEEP 里供下次挂载恢复 */

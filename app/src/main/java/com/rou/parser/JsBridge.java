@@ -2,6 +2,16 @@ package com.rou.parser;
 
 import android.content.Context;
 import android.app.DownloadManager;
+import android.app.Dialog;
+import android.graphics.drawable.ColorDrawable;
+import android.view.Gravity;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
@@ -16,6 +26,12 @@ import android.os.Build;
 import android.util.Base64;
 import android.util.Log;
 import android.webkit.JavascriptInterface;
+import android.webkit.CookieManager;
+import android.webkit.WebViewClient;
+import android.webkit.ValueCallback;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.ViewGroup;
 import android.webkit.WebView;
 
 import org.json.JSONObject;
@@ -1718,6 +1734,8 @@ public class JsBridge {
     private static volatile long apkUpdTotal = 0L;
     private static volatile String apkUpdErr = "";
     private static volatile String apkUpdPath = "";
+    private static volatile long apkUpdId = -1L;
+    private static volatile boolean apkUpdInstalled = false;
 
     private static HttpURLConnection openUpdateConn(String raw) throws Exception {
         String u = raw;
@@ -1745,6 +1763,232 @@ public class JsBridge {
         throw new Exception("重定向次数过多");
     }
 
+    private static final String UPD_CHANNEL = "sourceverse_update";
+
+    private void notifyUpdate(String title, String text, int pct, boolean ongoing) {
+        try {
+            NotificationManager nm = (NotificationManager) act.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(UPD_CHANNEL) == null) {
+                NotificationChannel ch = new NotificationChannel(UPD_CHANNEL, "应用更新", NotificationManager.IMPORTANCE_LOW);
+                ch.setDescription("更新包下载进度");
+                ch.setShowBadge(false);
+                nm.createNotificationChannel(ch);
+            }
+            Intent open = new Intent(act, MainActivity.class);
+            open.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            int flags = Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE : PendingIntent.FLAG_UPDATE_CURRENT;
+            PendingIntent pi = PendingIntent.getActivity(act, 0x5702, open, flags);
+            Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(act, UPD_CHANNEL) : new Notification.Builder(act);
+            b.setSmallIcon(android.R.drawable.stat_sys_download)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setContentIntent(pi)
+                .setOnlyAlertOnce(true)
+                .setOngoing(ongoing)
+                .setProgress(100, Math.max(0, Math.min(100, pct)), false);
+            if (!ongoing) b.setAutoCancel(true);
+            nm.notify(0x5702, b.build());
+        } catch (Throwable ignored) { }
+    }
+
+    @JavascriptInterface
+    public String webOpen(final String url, final String id) {
+        JSONObject o = new JSONObject();
+        try {
+            if (url == null || !(url.startsWith("https://") || url.startsWith("http://"))) {
+                return jsonFail("url", "地址必须是 http(s)");
+            }
+            final String cbId = id == null ? "" : id;
+            act.runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    final WebView wv = new WebView(act);
+                    final Dialog dlg = new Dialog(act);
+                    try {
+                        wv.getSettings().setJavaScriptEnabled(true);
+                        wv.getSettings().setDomStorageEnabled(true);
+                        wv.getSettings().setDatabaseEnabled(true);
+                        CookieManager cm = CookieManager.getInstance();
+                        cm.setAcceptCookie(true);
+                        try { cm.setAcceptThirdPartyCookies(wv, true); } catch (Throwable ignored) { }
+                        FrameLayout root = new FrameLayout(act);
+                        root.setBackgroundColor(0xFFFFFFFF);
+                        root.addView(wv, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+                        android.widget.Button close = new android.widget.Button(act);
+                        close.setText("完成");
+                        close.setTextSize(14);
+                        close.setTextColor(0xFFFFFFFF);
+                        close.setBackgroundColor(0xCC222222);
+                        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(150, 90);
+                        lp.gravity = Gravity.TOP | Gravity.END;
+                        lp.setMargins(0, 24, 24, 0);
+                        root.addView(close, lp);
+                        close.setOnClickListener(new android.view.View.OnClickListener() {
+                            @Override public void onClick(android.view.View v) { dlg.dismiss(); }
+                        });
+                        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+                        dlg.setContentView(root);
+                        Window win = dlg.getWindow();
+                        if (win != null) {
+                            win.setBackgroundDrawable(new ColorDrawable(0xFFFFFFFF));
+                            win.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
+                        }
+                        dlg.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
+                            @Override public void onDismiss(android.content.DialogInterface d) {
+                                try {
+                                    CookieManager.getInstance().flush();
+                                    String cookie = CookieManager.getInstance().getCookie(url);
+                                    web.evaluateJavascript("window.__svWebOpenResult&&window.__svWebOpenResult(" +
+                                        JSONObject.quote(cbId) + "," + JSONObject.quote(wv.getUrl() == null ? url : wv.getUrl()) + "," +
+                                        JSONObject.quote(cookie == null ? "" : cookie) + ");", null);
+                                } catch (Throwable ignored) { }
+                                try { wv.destroy(); } catch (Throwable ignored) { }
+                            }
+                        });
+                        dlg.show();
+                        wv.loadUrl(url);
+                    } catch (Throwable e) { Log.e(TAG, "webOpen: " + e); try { dlg.dismiss(); } catch (Throwable ignored) { } }
+                }
+            });
+            o.put("ok", true);
+            o.put("pending", true);
+            return o.toString();
+        } catch (Throwable e) {
+            return jsonFail("webview", String.valueOf(e.getMessage()));
+        }
+    }
+
+    @JavascriptInterface
+    public String webCookies(final String url) {
+        JSONObject o = new JSONObject();
+        try {
+            CookieManager cm = CookieManager.getInstance();
+            try { cm.flush(); } catch (Throwable ignored) { }
+            String c = cm.getCookie(url == null ? "" : url);
+            o.put("ok", true);
+            o.put("cookie", c == null ? "" : c);
+            return o.toString();
+        } catch (Throwable e) {
+            return jsonFail("cookies", String.valueOf(e.getMessage()));
+        }
+    }
+
+    @JavascriptInterface
+    public String webFetch(final String url, final String id) {
+        JSONObject o = new JSONObject();
+        try {
+            if (url == null || !(url.startsWith("https://") || url.startsWith("http://"))) {
+                return jsonFail("url", "地址必须是 http(s)");
+            }
+            final String cbId = id == null ? "" : id;
+            act.runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    final WebView wv = new WebView(act);
+                    final Dialog dlg = new Dialog(act);
+                    final boolean[] done = {false};
+                    final Handler handler = new Handler(Looper.getMainLooper());
+                    final Runnable finish = new Runnable() {
+                        @Override public void run() {
+                            if (done[0]) return;
+                            done[0] = true;
+                            try { wv.stopLoading(); wv.loadUrl("about:blank"); } catch (Throwable ignored) { }
+                            try { dlg.dismiss(); } catch (Throwable ignored) { }
+                            try { wv.destroy(); } catch (Throwable ignored) { }
+                        }
+                    };
+                    try {
+                        wv.getSettings().setJavaScriptEnabled(true);
+                        wv.getSettings().setDomStorageEnabled(true);
+                        wv.getSettings().setDatabaseEnabled(true);
+                        wv.getSettings().setLoadsImagesAutomatically(false);
+                        wv.getSettings().setBlockNetworkImage(true);
+                        wv.getSettings().setUserAgentString("Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Mobile Safari/537.36");
+                        CookieManager cm = CookieManager.getInstance();
+                        cm.setAcceptCookie(true);
+                        try { cm.setAcceptThirdPartyCookies(wv, true); } catch (Throwable ignored) { }
+                        try {
+                            dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+                            dlg.setContentView(wv);
+                            Window win = dlg.getWindow();
+                            if (win != null) {
+                                win.setBackgroundDrawable(new ColorDrawable(0));
+                                win.setLayout(3, 3);
+                                win.setGravity(Gravity.TOP | Gravity.START);
+                                win.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+                            }
+                            dlg.show();
+                            Log.i(TAG, "webFetch show " + url);
+                        } catch (Throwable e) { Log.e(TAG, "webFetch attach: " + e); }
+                        wv.setWebViewClient(new WebViewClient() {
+                            @Override public void onPageStarted(WebView view, String u, android.graphics.Bitmap favicon) {
+                                Log.i(TAG, "webFetch started " + u);
+                            }
+                            @Override public void onPageFinished(WebView view, String u) {
+                                Log.i(TAG, "webFetch finished " + u);
+                                handler.postDelayed(new Runnable() {
+                                    @Override public void run() {
+                                        if (done[0]) return;
+                                        view.evaluateJavascript("(function(){try{return document.documentElement.outerHTML||''}catch(e){return ''}})()", new ValueCallback<String>() {
+                                            @Override public void onReceiveValue(String value) {
+                                                if (done[0]) return;
+                                                done[0] = true;
+                                                String html = "";
+                                                try { html = new JSONArray("[" + value + "]").getString(0); } catch (Throwable ignored) { }
+                                                Log.i(TAG, "webFetch value=" + (value == null ? "null" : value.length()) + " html=" + html.length() + " web=" + (web == null ? "null" : "ok"));
+                                                try {
+                                                    web.evaluateJavascript("window.__svWebFetchResult&&window.__svWebFetchResult(" +
+                                                        JSONObject.quote(cbId) + "," + JSONObject.quote(html) + "," +
+                                                        JSONObject.quote(view.getUrl() == null ? "" : view.getUrl()) + ", '');", null);
+                                                } catch (Throwable ignored) { }
+                                                handler.post(finish);
+                                            }
+                                        });
+                                    }
+                                }, 2200);
+                            }
+                            @Override public void onReceivedError(WebView view, int code, String desc, String failingUrl) {
+                                if (done[0]) return;
+                                done[0] = true;
+                                try {
+                                    web.evaluateJavascript("window.__svWebFetchResult&&window.__svWebFetchResult(" +
+                                        JSONObject.quote(cbId) + ",''," + JSONObject.quote(failingUrl == null ? "" : failingUrl) + "," +
+                                        JSONObject.quote(desc == null ? "加载失败" : desc) + ");", null);
+                                } catch (Throwable ignored) { }
+                                handler.post(finish);
+                            }
+                        });
+                        handler.postDelayed(new Runnable() {
+                            @Override public void run() {
+                                if (done[0]) return;
+                                done[0] = true;
+                                try {
+                                    web.evaluateJavascript("window.__svWebFetchResult&&window.__svWebFetchResult(" +
+                                        JSONObject.quote(cbId) + ",''," + JSONObject.quote(url) + ",'WebView 加载超时');", null);
+                                } catch (Throwable ignored) { }
+                                finish.run();
+                            }
+                        }, 20000);
+                        wv.loadUrl(url);
+                    } catch (Throwable e) {
+                        done[0] = true;
+                        try {
+                            web.evaluateJavascript("window.__svWebFetchResult&&window.__svWebFetchResult(" +
+                                JSONObject.quote(cbId) + ",''," + JSONObject.quote(url) + "," +
+                                JSONObject.quote(String.valueOf(e.getMessage())) + ");", null);
+                        } catch (Throwable ignored) { }
+                        try { dlg.dismiss(); } catch (Throwable ignored) { }
+                        try { wv.destroy(); } catch (Throwable ignored) { }
+                    }
+                }
+            });
+            o.put("ok", true);
+            o.put("pending", true);
+            return o.toString();
+        } catch (Throwable e) {
+            return jsonFail("webview", String.valueOf(e.getMessage()));
+        }
+    }
+
     @JavascriptInterface
     public String updateApk(final String url) {
         JSONObject o = new JSONObject();
@@ -1752,75 +1996,14 @@ public class JsBridge {
             if (url == null || !(url.startsWith("https://") || url.startsWith("http://"))) {
                 return jsonFail("url", "下载地址必须是 http(s)");
             }
-            synchronized (JsBridge.class) {
-                if ("downloading".equals(apkUpdState)) return jsonFail("busy", "更新包正在下载");
-                apkUpdState = "downloading";
-                apkUpdBytes = 0L;
-                apkUpdTotal = 0L;
-                apkUpdErr = "";
-                apkUpdPath = "";
-            }
-            new Thread(new Runnable() {
-                @Override public void run() {
-                    HttpURLConnection conn = null;
-                    File part = null;
-                    try {
-                        File dir = act.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-                        if (dir == null) dir = act.getFilesDir();
-                        if (dir == null || (!dir.exists() && !dir.mkdirs())) throw new Exception("无法创建下载目录");
-                        File out = new File(dir, "SourceVerse-update.apk");
-                        part = new File(dir, "SourceVerse-update.apk.part");
-                        if (part.exists() && !part.delete()) throw new Exception("无法清理旧临时文件");
-                        conn = openUpdateConn(url);
-                        long total = conn.getContentLength();
-                        apkUpdTotal = total > 0 ? total : 0L;
-                        InputStream in = conn.getInputStream();
-                        FileOutputStream fo = new FileOutputStream(part);
-                        byte[] buf = new byte[16384];
-                        int n;
-                        long got = 0;
-                        while ((n = in.read(buf)) > 0) {
-                            fo.write(buf, 0, n);
-                            got += n;
-                            apkUpdBytes = got;
-                        }
-                        fo.flush();
-                        fo.close();
-                        in.close();
-                        if (got <= 0) throw new Exception("下载内容为空");
-                        if (apkUpdTotal > 0 && got < apkUpdTotal) throw new Exception("下载不完整");
-                        PackageManager pm = act.getPackageManager();
-                        PackageInfo pi = pm.getPackageArchiveInfo(part.getAbsolutePath(), PackageManager.GET_META_DATA);
-                        if (pi == null || !act.getPackageName().equals(pi.packageName)) {
-                            throw new Exception("下载的不是源界安装包");
-                        }
-                        long cur = pm.getPackageInfo(act.getPackageName(), 0).versionCode;
-                        if (pi.versionCode < cur) throw new Exception("拒绝降级安装");
-                        if (out.exists()) out.delete();
-                        if (!part.renameTo(out)) throw new Exception("保存安装包失败");
-                        apkUpdPath = out.getAbsolutePath();
-                        apkUpdState = "done";
-                        act.runOnUiThread(new Runnable() {
-                            @Override public void run() {
-                                try { act.installApk(apkUpdPath); }
-                                catch (Throwable e) { apkUpdErr = String.valueOf(e.getMessage()); }
-                            }
-                        });
-                    } catch (Throwable e) {
-                        apkUpdErr = String.valueOf(e.getMessage());
-                        apkUpdState = "failed";
-                        Log.e(TAG, "updateApk download: " + e);
-                    } finally {
-                        if (conn != null) conn.disconnect();
-                    }
-                }
-            }, "apk-update-download").start();
+            Intent it = new Intent(act, UpdateService.class);
+            it.putExtra(UpdateService.EXTRA_URL, url);
+            if (Build.VERSION.SDK_INT >= 26) act.startForegroundService(it);
+            else act.startService(it);
             o.put("ok", true);
             o.put("state", "downloading");
             return o.toString();
         } catch (Throwable e) {
-            apkUpdState = "failed";
-            apkUpdErr = String.valueOf(e.getMessage());
             return jsonFail("unknown", String.valueOf(e.getMessage()));
         }
     }
@@ -1829,16 +2012,16 @@ public class JsBridge {
     public String updateApkStatus() {
         JSONObject o = new JSONObject();
         try {
+            android.content.SharedPreferences p = act.getSharedPreferences("sourceverse_update", Context.MODE_PRIVATE);
             o.put("ok", true);
-            o.put("state", apkUpdState);
-            o.put("bytes", apkUpdBytes);
-            o.put("total", apkUpdTotal);
-            o.put("err", apkUpdErr == null ? "" : apkUpdErr);
-            o.put("path", apkUpdPath == null ? "" : apkUpdPath);
+            o.put("state", p.getString("state", "idle"));
+            o.put("bytes", p.getLong("bytes", 0L));
+            o.put("total", p.getLong("total", 0L));
+            o.put("err", p.getString("err", ""));
+            o.put("path", p.getString("path", ""));
             return o.toString();
         } catch (Throwable e) {
             return jsonFail("unknown", String.valueOf(e.getMessage()));
         }
     }
-
 }

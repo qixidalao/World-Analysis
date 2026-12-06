@@ -527,13 +527,19 @@ const RULE_FORM = [
           onFilesChange: function (map) {
             Object.keys(map || {}).forEach(function (k) { files[k] = map[k]; });
             src = files[activeFile] || '';
+            showErr('');
             renderMode();
           },
           onChange: function () {
             src = ceShell.getValue();
             files[activeFile] = src;
             dirtyFiles[activeFile] = true;
+            showErr('');
             setDirty(true);
+          },
+          onFocus: function () {
+            hideResult();
+            showErr('');
           },
           onAutoSave: function () {
             src = ceShell.getValue();
@@ -558,7 +564,7 @@ const RULE_FORM = [
       };
       nums();
       ta.addEventListener('input', function () {
-        src = ta.value; files[activeFile] = ta.value; dirtyFiles[activeFile] = true; nums(); setDirty(true);
+        src = ta.value; files[activeFile] = ta.value; dirtyFiles[activeFile] = true; showErr(''); nums(); setDirty(true);
       });
       ta.addEventListener('scroll', function () { gut.scrollTop = ta.scrollTop; });
       ceEd = { getValue: function () { return ta.value }, setValue: function (v) { ta.value = v }, focus: function () { ta.focus(); } };
@@ -1070,8 +1076,49 @@ const RULE_FORM = [
         });
       }
 
+      function blocksRange(text) {
+        text = String(text || '');
+        var m = /["']?blocks["']?\s*:\s*\[/g, best = null, x;
+        while ((m = x = m.exec(text)) !== null) {
+          var start = text.indexOf('[', x.index);
+          if (start < 0) continue;
+          var depth = 0, quote = '', esc = false, end = -1;
+          for (var i = start; i < text.length; i++) {
+            var c = text.charAt(i);
+            if (quote) {
+              if (esc) { esc = false; continue; }
+              if (c === '\\') { esc = true; continue; }
+              if (c === quote) quote = '';
+              continue;
+            }
+            if (c === '"' || c === "'") { quote = c; continue; }
+            if (c === '[') depth++;
+            else if (c === ']') { depth--; if (depth === 0) { end = i; break; } }
+          }
+          if (end > start) best = { start: start, end: end, lineStart: text.lastIndexOf('\n', start) + 1 };
+        }
+        return best;
+      }
+      function insertBlock(def) {
+        var text = String(ceEd.getValue() || '');
+        var r = blocksRange(text);
+        if (!r) {
+          UI.toast('没找到 detail.blocks 数组，先把 blocks: [ ... ] 写在 detail 里', 3200);
+          return;
+        }
+        var line = text.slice(r.lineStart, r.start);
+        var indent = (line.match(/^\s*/) || [''])[0];
+        var inner = text.slice(r.start + 1, r.end);
+        var body = pretty(def.full);
+        var add = (inner.trim() ? ',\n' : '\n') + indent + '  ' + body.split('\n').join('\n' + indent + '  ') + '\n' + indent;
+        var next = text.slice(0, r.end) + add + text.slice(r.end);
+        try { ceEd.setValue(next); } catch (e) { UI.toast('插入失败'); return; }
+        setDirty(true);
+        UI.closeSheet();
+        UI.toast('已插入 detail.blocks 末尾，点测试运行预览');
+      }
       let h = '<div class="d1-pad"><div class="d1-sheet-h">组件库（插入到 detail.blocks）</div>' +
-        '<div class="d1-note">轻点插入完整示例；<b>长按</b>查看参数：必填、可选默认值、中文说明和最小/完整示例。JS 对象与 Python dict 字段一致。</div>' +
+        '<div class="d1-note"><b>怎么用</b>：文件里先有 <span class="mono">detail.blocks = [ ... ]</span>（或 <span class="mono">detail: { blocks: [ ... ] }</span>）。轻点组件会自动插入数组末尾；长按查看参数。JS 对象与 Python dict 字段一致。</div>' +
         '<div class="rows">';
       for (let i = 0; i < defs.length; i++) {
         h += '<div class="row tap" data-blk="' + i + '"><div class="t"><div class="nm">' + defs[i].name +
@@ -1102,8 +1149,7 @@ const RULE_FORM = [
             el.addEventListener('pointercancel', function () { down = false; cancel() });
             el.onclick = function () {
               if (el._lpAt && Date.now() - el._lpAt < 900) return;
-              try { ceEd.insert('\n' + pretty(def.full) + ','); } catch (e) { UI.toast('插入失败'); return }
-              UI.closeSheet(); setDirty(true);
+              insertBlock(def);
             };
           });
         }
@@ -1391,12 +1437,14 @@ const RULE_FORM = [
       let prefill;
       if (type === 'py') {
         prefill = 'python';
+        App.go('terminal', { prefill: prefill, autoPy: src });
+        return;
       } else if (type === 'rule') {
         prefill = 'rou parse ' + id + ' ' + home;
       } else {
         prefill = 'rou parse ' + id + ' ' + home;
       }
-      App.go('terminal', { prefill: prefill });
+      App.go('terminal', { prefill: prefill, autoRun: true });
     }
 
     const st = curStack();

@@ -70,6 +70,27 @@
       return;
     }
 
+    var perms = Array.isArray(app.permissions) ? app.permissions.filter(Boolean) : [];
+    var consentKey = DB.NS + 'appconsent.' + id + '|' + perms.join(',');
+    if (perms.length && localStorage.getItem(consentKey) !== '1') {
+      var labels = { storage: '本地存储', network: '网络访问', files: '文件读取', terminal: '终端命令', python: 'Python 运行', notifications: '通知' };
+      UI.sheet('<div class="sheet-hd">应用权限</div><div class="d1-note" style="padding:0 14px 10px">运行前确认这个应用需要的能力。拒绝后不会加载应用。</div>' +
+        '<div class="rows">' + perms.map(function (p) {
+          return '<div class="row"><div class="t"><div class="nm">' + esc(labels[p] || p) + '</div><div class="ds">' + esc(p) + '</div></div><div class="arw">✓</div></div>';
+        }).join('') + '</div>' +
+        '<div class="d1-steprow"><button class="btn ghost" data-perm-no>返回</button><button class="btn pri" data-perm-ok>允许并运行</button></div>', {
+        onOpen: function (pb) {
+          pb.querySelector('[data-perm-no]').onclick = function () { UI.closeSheet(); App.back(); };
+          pb.querySelector('[data-perm-ok]').onclick = function () {
+            try { localStorage.setItem(consentKey, '1'); } catch (e) { }
+            UI.closeSheet();
+            renderApp(root, params);
+          };
+        }
+      });
+      return;
+    }
+
     var frame = document.createElement('iframe');
     frame.className = 'app-frame';
     frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals allow-pointer-lock allow-popups');

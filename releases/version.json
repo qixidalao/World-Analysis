@@ -1,7 +1,7 @@
 {
-  "versionName": "3.1.10",
-  "versionCode": 320,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v3.1.10/SourceVerse-3.1.10-arm64.apk",
-  "notes": "3.1.10：解析器错误诊断（code/url/trace）、可重试无效站点状态。",
+  "versionName": "3.1.32",
+  "versionCode": 342,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v3.1.32/SourceVerse-3.1.32-arm64.apk",
+  "notes": "3.1.32：WebView 抓取/Cookie/可见验证窗口、通用 DOM 兜底、示例站点 解析器。",
   "at": "2026-12-04"
 }

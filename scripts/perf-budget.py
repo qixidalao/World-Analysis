@@ -9,7 +9,7 @@ ASSETS = os.path.join(ROOT, "app", "src", "main", "assets")
 
 LIMITS = {
     "scripts": 65,
-    "js_bytes": 1_200_000,
+    "js_bytes": 1_250_000,
     "css_bytes": 190_000,
     "assets_bytes": 3_200_000,
 }

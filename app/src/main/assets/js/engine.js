@@ -423,18 +423,188 @@ const Engine = {
       const offline = !!(mod && (mod.offline === true || mod.demo === true));
       let html = opts.html;
       let finalUrl = target;
+      let usedWeb = false;
+      const looksBlocked = function (h) {
+        h = String(h || '');
+        return !h || h.length < 240 || /Just a moment|cf-chl|challenge-platform|Enable JavaScript|Attention Required|请稍候|访问验证/i.test(h);
+      };
+      const webFetchHtml = async function () {
+        if (usedWeb || offline || !Net.webFetch) return null;
+        try {
+          const wr = await Net.webFetch(target, { timeout: 9000 });
+          if (wr && wr.txt) {
+            usedWeb = true;
+            Log.info('WebView GET ' + target.slice(0, 90) + ' → ' + wr.txt.length + 'B');
+            return wr;
+          }
+        } catch (e) {
+          Log.err('WebView 抓取失败 ' + String((e && e.message) || e));
+        }
+        try {
+          const cookie = Net.cookies ? Net.cookies(target) : '';
+          if (cookie) {
+            const h = Object.assign({}, netOpt.headers || {}, { Cookie: cookie });
+            const r = await engineTimeout(Net.request('GET', target, Object.assign({}, netOpt, { headers: h })), timeoutMs, 'Cookie 重试超时', target);
+            if (r && r.txt && !looksBlocked(r.txt)) {
+              usedWeb = true;
+              Log.info('Cookie GET ' + target.slice(0, 90) + ' → ' + r.txt.length + 'B');
+              return r;
+            }
+          }
+        } catch (e2) {
+          Log.err('Cookie 重试失败 ' + String((e2 && e2.message) || e2));
+        }
+        return null;
+      };
       if (html == null && !offline) {
         const r = await fetchHtml();
         html = r.txt; finalUrl = r.url || target;
+        if (looksBlocked(html)) {
+          const wr = await webFetchHtml();
+          if (wr) { html = wr.txt; finalUrl = wr.url || target; }
+        }
       }
       if (html == null) html = '';
       window.CFG = (site && site.config) || {};
-      const data = await Promise.resolve(mod.parse(finalUrl, html, window.CFG));
-      return { ok: true, data, ms: Date.now() - t0, mod };
+      const isEmptyData = function (d) {
+        if (!d || !d.type) return true;
+        if (d.type === 'home') return !(d.sections || []).some(function (s) { return s && s.cards && s.cards.length; });
+        if (d.type === 'list') return !(d.cards || []).length;
+        if (d.type === 'detail') return !(d.detail && (d.detail.play || (d.detail.blocks || []).length));
+        return false;
+      };
+      const parseHtml = function (h, u) { return Promise.resolve(mod.parse(u, h, window.CFG)); };
+      let manualTried = false;
+      const manualFetch = async function () {
+        if (manualTried || offline || !Net.webOpen) return null;
+        manualTried = true;
+        try {
+          await Net.webOpen(target);
+          const cookie = Net.cookies ? Net.cookies(target) : '';
+          const h = Object.assign({}, netOpt.headers || {}, cookie ? { Cookie: cookie } : {});
+          const r = await engineTimeout(Net.request('GET', target, Object.assign({}, netOpt, { headers: h })), timeoutMs, '登录后重试超时', target);
+          if (r && r.txt && !looksBlocked(r.txt)) {
+            usedWeb = true;
+            Log.info('手动验证后 GET ' + target.slice(0, 90) + ' → ' + r.txt.length + 'B');
+            return r;
+          }
+        } catch (e) {
+          Log.err('手动验证失败 ' + String((e && e.message) || e));
+        }
+        return null;
+      };
+      let data;
+      try {
+        data = await parseHtml(html, finalUrl);
+      } catch (e) {
+        if (!usedWeb && !offline) {
+          const wr = await webFetchHtml();
+          if (wr) {
+            html = wr.txt; finalUrl = wr.url || target;
+            data = await parseHtml(html, finalUrl);
+          } else {
+            const mr = await manualFetch();
+            if (mr) { html = mr.txt; finalUrl = mr.url || target; data = await parseHtml(html, finalUrl); }
+            else throw e;
+          }
+        } else throw e;
+      }
+      if (!usedWeb && !offline && isEmptyData(data)) {
+        const wr = await webFetchHtml();
+        if (wr) {
+          try { data = await parseHtml(wr.txt, wr.url || target); } catch (e) { }
+        }
+      }
+      if (!offline && isEmptyData(data)) {
+        const mr = await manualFetch();
+        if (mr) {
+          try { data = await parseHtml(mr.txt, mr.url || target); } catch (e) { }
+        }
+      }
+      if (!offline && isEmptyData(data)) {
+        try {
+          const g = this.genericExtract(html, finalUrl);
+          if (g && !isEmptyData(g)) data = g;
+        } catch (e) { }
+      }
+      if (!offline && isEmptyData(data)) {
+        throw this._tag(new Error('页面已抓取但未识别到内容（HTML ' + String(html || '').length + ' 字节）；可能被反爬页/登录页拦截'), 'parse');
+      }
+      return { ok: true, data, ms: Date.now() - t0, mod, webview: usedWeb };
     } catch (e) {
       Log.err('解析失败 ' + (id || '') + ': ' + ((e && e.message) || e));
       return this.errObj(e, { ms: Date.now() - t0 });
     }
+  },
+
+  /* 通用 DOM 兜底：站点解析器没给出内容时，从已渲染 HTML 提取可见卡片/视频。
+     不针对某个站点写死；失败返回空结构，由调用方决定是否报错。 */
+  genericExtract(html, url) {
+    const h = String(html || '');
+    const base = (String(url || '').match(/^https?:\/\/[^\/]+/) || [''])[0];
+    const abs = function (u) {
+      u = String(u || '').trim();
+      if (!u) return '';
+      if (/^https?:\/\//i.test(u)) return u;
+      if (u.indexOf('//') === 0) return 'https:' + u;
+      if (u.charAt(0) === '/') return base + u;
+      return base + '/' + u.replace(/^\/+/, '');
+    };
+    const text = function (s) {
+      return String(s || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    };
+    const attr = function (tag, name) {
+      const m = new RegExp(name + '\\s*=\\s*["\\\']([^"\\\']*)["\\\']', 'i').exec(String(tag || ''));
+      return m ? m[1] : '';
+    };
+    let title = '';
+    const tm = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(h);
+    if (tm) title = text(tm[1]);
+    const ogt = /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']*)["']/i.exec(h);
+    if (!title && ogt) title = ogt[1];
+    const v = (/<video\b[\s\S]*?>/i.exec(h) || [''])[0];
+    let play = attr(v, 'data-source') || attr(v, 'src');
+    const ogv = /<meta[^>]+property=["']og:video(?::url)?["'][^>]+content=["']([^"']*)["']/i.exec(h);
+    if (!play && ogv) play = ogv[1];
+    const pic = attr(v, 'poster') || (/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']*)["']/i.exec(h) || [])[1] || '';
+    if (play && (/\/t\/\d+|\/video\/|\/watch\//i.test(url))) {
+      return { type: 'detail', detail: { kind: 'video', title: title || '视频', pic: pic, desc: '', play: play } };
+    }
+    const cards = [], seen = {};
+    let doc = null;
+    try { if (typeof DOMParser !== 'undefined') doc = new DOMParser().parseFromString(h, 'text/html'); } catch (e) { }
+    if (doc && doc.body) {
+      const as = Array.prototype.slice.call(doc.querySelectorAll('a[href]'));
+      as.forEach(function (a) {
+        const u = abs(a.getAttribute('href'));
+        if (!u || seen[u]) return;
+        if (!/\/(?:t|post|article|video|p)\//i.test(u) && !/\/t\/\d+/i.test(u)) return;
+        const t = text(a.textContent) || a.getAttribute('title') || attr(a.outerHTML, 'title') || '';
+        if (!t || t.length < 2) return;
+        const im = a.querySelector('img');
+        seen[u] = 1;
+        cards.push({ title: t, url: u, pic: im ? abs(im.getAttribute('src') || im.getAttribute('data-src')) : '', desc: '' });
+      });
+    }
+    if (!cards.length) {
+      const re = /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+      let m;
+      while ((m = re.exec(h)) !== null) {
+        const u = abs(m[1]);
+        if (!u || seen[u] || !/\/t\/\d+|\/post\/|\/article\//i.test(u)) continue;
+        const t = text(m[2]);
+        if (!t || t.length < 2) continue;
+        seen[u] = 1;
+        cards.push({ title: t, url: u, pic: '', desc: '' });
+        if (cards.length >= 100) break;
+      }
+    }
+    return {
+      type: 'home',
+      heroes: [],
+      cats: [],
+      sections: cards.length ? [{ title: '页面内容', cards: cards }] : []
+    };
   },
 
   config(id) {

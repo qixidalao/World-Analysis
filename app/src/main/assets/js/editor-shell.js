@@ -635,39 +635,72 @@ function toggleComment() {
       return window.CodeIntel ? CodeIntel.extractSymbols(ta ? ta.value : '', lang) : [];
     }
 
-    function openProblems() {
-      function show(list) {
-        var html = '<div class="sheet-hd">问题</div><div class="rows">' +
-          (list.length ? list.map(function (p, i) {
-            return '<button type="button" class="row tap" data-prob="' + i + '"><div class="t">' +
-              '<div class="nm">' + esc(p.message || '错误') + '</div>' +
-              '<div class="ds">第 ' + (p.line || 1) + ' 行</div></div><div class="arw">›</div></button>';
-          }).join('') : '<div class="st-note" style="padding:18px 10px">没有发现问题</div>') +
-          '</div>';
-        UI.sheet(html, {
-          onOpen: function (pb) {
-            Array.prototype.forEach.call(pb.querySelectorAll('[data-prob]'), function (b) {
-              b.onclick = function () {
-                var p = list[+b.dataset.prob];
-                UI.closeSheet();
-                gotoOffset(lineOffset(ta.value, p.line || 1, 0));
-              };
-            });
-          }
-        });
-      }
+    let problemList = [];
+    let problemTimer = 0;
+    let problemSeq = 0;
+
+    function updateProblemBadge() {
+      const b = $('[data-ed-problems]', bottom);
+      if (!b) return;
+      const n = problemList.length;
+      b.textContent = n ? '问题 ' + n : '问题 0';
+      b.classList.toggle('bad', n > 0);
+    }
+
+    function scheduleProblemCheck() {
+      clearTimeout(problemTimer);
+      problemTimer = setTimeout(function () { checkProblems(true); }, 550);
+    }
+
+    function checkProblems(silent, onDone) {
+      const seq = ++problemSeq;
+      const finish = function (list) {
+        if (seq !== problemSeq) return;
+        problemList = list || [];
+        updateProblemBadge();
+        if (typeof onDone === 'function') onDone(problemList);
+      };
       if (lang === 'py' && window.Py && Py.available && Py.available()) {
         Py.check(ta ? ta.value : '').then(function (j) {
-          show(j && j.ok === false ? [{ message: j.err || 'Python 语法错误', line: j.line || 1 }] : []);
-        }, function () { show([]); });
+          finish(j && j.ok === false ? [{ message: j.err || j.error || 'Python 语法错误', line: j.line || 1 }] : []);
+        }, function () { finish([]); });
         return;
       }
       try {
         if (window.Engine) Engine.compile(ta ? ta.value : '', 'editor-check');
-        show([]);
+        finish([]);
       } catch (e) {
-        show([{ message: (e && e.message) || '语法错误', line: 1 }]);
+        finish([{ message: (e && e.message) || '语法错误', line: 1 }]);
       }
+    }
+
+    function openProblems() {
+      UI.toast('正在检查当前文件…');
+      checkProblems(false, function (list) {
+        const rows = list.length ? list.map(function (p, i) {
+          const line = Math.max(1, p.line || 1);
+          const src = (ta ? ta.value : '').split('\n')[line - 1] || '';
+          return '<button type="button" class="row tap" data-prob="' + i + '"><div class="t">' +
+            '<div class="nm">' + esc(p.message || '错误') + '</div>' +
+            '<div class="ds">第 ' + line + ' 行 · ' + esc(src.trim().slice(0, 60)) + '</div></div><div class="arw">›</div></button>';
+        }).join('') : '<div class="st-note" style="padding:18px 10px">没有发现问题 · 已检查当前文件</div>';
+        UI.sheet('<div class="sheet-hd">问题 · ' + list.length + '</div><div class="rows">' + rows + '</div>' +
+          '<div class="btn-row"><button class="btn ghost" data-prob-recheck>重新检查</button><button class="btn ghost" data-prob-close>关闭</button></div>', {
+          onOpen: function (pb) {
+            Array.prototype.forEach.call(pb.querySelectorAll('[data-prob]'), function (b) {
+              b.onclick = function () {
+                const p = list[+b.dataset.prob];
+                UI.closeSheet();
+                gotoOffset(lineOffset(ta.value, p.line || 1, 0));
+              };
+            });
+            const rc = pb.querySelector('[data-prob-recheck]');
+            if (rc) rc.onclick = function () { UI.closeSheet(); setTimeout(openProblems, 120); };
+            const cl = pb.querySelector('[data-prob-close]');
+            if (cl) cl.onclick = function () { UI.closeSheet(); };
+          }
+        });
+      });
     }
 
     function openOutline() {
@@ -697,6 +730,23 @@ function toggleComment() {
       return String((window.CodeIntel ? CodeIntel.wordAt(ta.value, ta.selectionStart).word : '') || '');
     }
 
+    function langOfFile(file) { return /\.py$/i.test(String(file || '')) ? 'py' : 'js'; }
+    function codeOnly(file, text, offset) {
+      try { return !window.CodeIntel || CodeIntel.inCode(String(text || ''), offset, langOfFile(file)); } catch (e) { return true; }
+    }
+    function replaceCodeOnly(file, text, re, replacement) {
+      text = String(text || '');
+      re.lastIndex = 0;
+      var out = '', last = 0, m;
+      while ((m = re.exec(text)) !== null) {
+        if (!codeOnly(file, text, m.index)) continue;
+        out += text.slice(last, m.index) + replacement;
+        last = m.index + m[0].length;
+        if (!re.global) break;
+      }
+      return out + text.slice(last);
+    }
+
     function openReferences() {
       var name = currentWord();
       if (!name || !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name)) { UI.toast('先选中一个符号或把光标放在符号上'); return; }
@@ -705,14 +755,19 @@ function toggleComment() {
       var re = new RegExp('\\b' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g');
       var hits = [];
       Object.keys(files).forEach(function (file) {
-        var lines = String(files[file] || '').split('\n');
+        var full = String(files[file] || '');
+        var lines = full.split('\n');
+        var base = 0;
         lines.forEach(function (line, i) {
           re.lastIndex = 0;
           var m;
           while ((m = re.exec(line)) !== null) {
+            var abs = base + m.index;
+            if (!codeOnly(file, full, abs)) continue;
             hits.push({ file: file, line: i + 1, col: m.index, text: line.trim().slice(0, 80) });
             if (hits.length > 200) break;
           }
+          base += line.length + 1;
         });
       });
       var html = '<div class="sheet-hd">引用 · ' + esc(name) + '</div><div class="rows">' +
@@ -752,7 +807,7 @@ function toggleComment() {
             var re = new RegExp('\\b' + oldName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g');
             var files = (opt.getFiles && opt.getFiles()) || {};
             if (!Object.prototype.hasOwnProperty.call(files, currentFileName())) files[currentFileName()] = ta ? ta.value : '';
-            Object.keys(files).forEach(function (f) { files[f] = String(files[f] || '').replace(re, nn); });
+            Object.keys(files).forEach(function (f) { files[f] = replaceCodeOnly(f, files[f], re, nn); });
             UI.closeSheet();
             if (typeof opt.onFilesChange === 'function') {
               opt.onFilesChange(files);
@@ -883,6 +938,13 @@ function toggleComment() {
         var CM = window.SourceVerseCM;
         var old = document.querySelector('.cm-adv');
         if (old) old.remove();
+        var fnames = (opt.fileTabs && typeof opt.fileTabs.files === 'function') ? (opt.fileTabs.files() || []) : [];
+        var curFile = currentFileName();
+        if (!fnames.length) fnames = [curFile];
+        if (fnames.indexOf(curFile) < 0) fnames.unshift(curFile);
+        var fileOptions = fnames.map(function (f) {
+          return '<option value="' + esc(f) + '"' + (f === curFile ? ' selected' : '') + '>' + esc(f) + '</option>';
+        }).join('');
         var layer = document.createElement('div');
         layer.className = 'cm-adv';
         layer.style.cssText = 'position:fixed;inset:0;z-index:120;background:var(--bg);display:flex;flex-direction:column';
@@ -892,6 +954,10 @@ function toggleComment() {
           '.cm-adv-sub{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:10px var(--mono);color:var(--txt3)}' +
           '.cm-adv-actions{display:flex;gap:8px;flex:0 0 auto}' +
           '.cm-adv-actions .btn{white-space:nowrap;min-width:54px;min-height:34px;padding:5px 12px}' +
+          '.cm-adv-subbar{display:flex;align-items:center;gap:6px;padding:5px 10px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.02);min-height:36px;box-sizing:border-box;white-space:nowrap;overflow:hidden}' +
+          '.cm-adv-file{font:11px var(--mono);color:var(--txt);overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0;background:transparent;border:0;outline:0;appearance:none;padding:2px 0}' +
+          '.cm-adv-dirty{font:10px var(--mono);color:#ffb3c8;flex:0 0 auto;display:none}' +
+          '.cm-adv-subbar .mini{border:1px solid var(--line);background:transparent;color:var(--txt2);border-radius:7px;padding:3px 8px;font:10px var(--mono);flex:0 0 auto}' +
           '.cm-fold-card{display:inline-flex;align-items:center;gap:6px;max-width:calc(100vw - 96px);' +
           'padding:2px 8px;margin:0 2px;border:1px solid rgba(255,110,150,.45);border-radius:8px;' +
           'background:rgba(255,110,150,.10);color:#ffb3c8;font:11px/1.5 var(--mono);vertical-align:middle;cursor:pointer}' +
@@ -901,6 +967,8 @@ function toggleComment() {
           '<div class="cm-adv-bar">' +
           '<b class="cm-adv-title">高级编辑</b><span class="cm-adv-sub">结构折叠 · 点折叠卡展开</span>' +
           '<div class="cm-adv-actions"><button type="button" data-cm-fold class="btn ghost">折叠</button><button type="button" data-cm-cancel class="btn ghost">取消</button><button type="button" data-cm-save class="btn pri">保存</button></div></div>' +
+          '<div class="cm-adv-subbar"><select class="cm-adv-file" data-cm-file>' + fileOptions + '</select><span class="cm-adv-dirty" data-cm-dirty>● 未保存</span>' +
+          '<button type="button" class="mini" data-cm-undo>撤销</button><button type="button" class="mini" data-cm-redo>重做</button><button type="button" class="mini" data-cm-find>查找</button><button type="button" class="mini" data-cm-history>历史</button></div>' +
           '<div data-cm-host style="flex:1;min-height:0;overflow:auto"></div>';
         document.body.appendChild(layer);
         var host = layer.querySelector('[data-cm-host]');
@@ -925,6 +993,9 @@ function toggleComment() {
             return el;
           }
         });
+        var cmDirty = false;
+        var dirtyEl = layer.querySelector('[data-cm-dirty]');
+        function markDirty() { cmDirty = true; if (dirtyEl) dirtyEl.style.display = 'inline'; }
         var view = new CM.EditorView({
           parent: host,
           state: CM.EditorState.create({
@@ -933,24 +1004,127 @@ function toggleComment() {
               CM.basicSetup,
               langExt,
               semanticFold,
+              CM.autocompletion({
+                override: [function (ctx) {
+                  try {
+                    if (localStorage.getItem('rouparser.editor.complete') === '0') return null;
+                    if (!window.CodeIntel) return null;
+                    var text = ctx.state.doc.toString();
+                    var p = ctx.pos;
+                    if (!CodeIntel.inCode(text, p, lang)) return null;
+                    var word = ctx.matchBefore(/[A-Za-z_$][A-Za-z0-9_$]*/);
+                    if (!word || word.from === word.to) return null;
+                    var files = (opt.getFiles && opt.getFiles()) || {};
+                    files[currentFileName()] = text;
+                    var res = CodeIntel.complete(text, p, lang, files);
+                    if (!res || !res.items || !res.items.length) return null;
+                    return {
+                      from: res.start,
+                      options: res.items.slice(0, 30).map(function (it) {
+                        return { label: it.label, detail: it.detail || '', info: it.doc || '', type: it.kind || 'text', apply: it.label };
+                      })
+                    };
+                  } catch (e) { return null; }
+                }]
+              }),
+              CM.EditorView.updateListener.of(function (u) { if (u.docChanged) markDirty(); }),
               CM.EditorView.theme({
                 '&': { height: '100%', background: 'var(--bg)', color: 'var(--txt)' },
-                '.cm-content': { font: '13px/1.7 var(--mono)' },
-                '.cm-gutters': { background: 'var(--surface)', color: 'var(--txt3)', border: '0' },
+                '.cm-content': { font: '12.5px/1.65 var(--mono)', padding: '10px 0' },
+                '.cm-line': { padding: '0 10px' },
+                '.cm-gutters': { background: 'var(--surface)', color: 'var(--txt3)', border: '0', minWidth: '42px', font: '10px/1.65 var(--mono)' },
                 '.cm-activeLine': { background: 'rgba(255,255,255,.04)' },
-                '.cm-scroller': { overflow: 'auto' }
+                '.cm-activeLineGutter': { background: 'rgba(255,255,255,.04)' },
+                '.cm-scroller': { overflow: 'auto', overscrollBehavior: 'contain' }
               }, { dark: true })
             ]
           })
         });
-        function close() { try { view.destroy(); } catch (e) { } layer.remove(); }
+        var prevBack = window.__pageBack;
+        var foldKey = 'rouparser.folds.' + draftKey;
+        function saveFolds() {
+          try {
+            var ranges = [];
+            var set = CM.foldedRanges(view.state);
+            if (set && set.between) {
+              set.between(0, view.state.doc.length, function (from, to) {
+                ranges.push([view.state.doc.lineAt(from).number, view.state.doc.lineAt(to).number]);
+              });
+            }
+            if (ranges.length) localStorage.setItem(foldKey, JSON.stringify(ranges.slice(0, 50)));
+            else localStorage.removeItem(foldKey);
+          } catch (e) { }
+        }
+        function restoreFolds() {
+          try {
+            var raw = localStorage.getItem(foldKey);
+            if (!raw) return;
+            var ranges = JSON.parse(raw);
+            ranges.forEach(function (r) {
+              var a = Number(r[0]), b = Number(r[1]);
+              if (!(a >= 1 && b >= a && b <= view.state.doc.lines)) return;
+              var from = view.state.doc.line(a).from;
+              var to = view.state.doc.line(b).to;
+              view.dispatch({ effects: CM.foldEffect.of({ from: from, to: to }) });
+            });
+          } catch (e) { }
+        }
+        setTimeout(restoreFolds, 80);
+        function closeNow() {
+          try { saveFolds(); } catch (e) { }
+          try { if (window.__pageBack === backHook) window.__pageBack = prevBack; } catch (e) { }
+          try { view.destroy(); } catch (e) { }
+          layer.remove();
+        }
+        function requestClose() {
+          if (!cmDirty) { closeNow(); return; }
+          UI.dialog({
+            title: '放弃修改？', msg: '高级编辑里还有未保存的修改。',
+            okText: '放弃', danger: true, onOk: closeNow
+          });
+        }
+        function backHook() { requestClose(); return true; }
+        window.__pageBack = backHook;
+        var fileSel = layer.querySelector('[data-cm-file]');
+        if (fileSel) fileSel.onchange = function () {
+          var target = this.value;
+          if (!target || target === curFile) return;
+          var doSwitch = function () {
+            var files = (opt.getFiles && opt.getFiles()) || {};
+            files[curFile] = view.state.doc.toString();
+            if (typeof opt.onFilesChange === 'function') opt.onFilesChange(files);
+            closeNow();
+            if (opt.fileTabs && typeof opt.fileTabs.onSelect === 'function') opt.fileTabs.onSelect(target);
+            setTimeout(function () { openAdvancedEditor(); }, 420);
+          };
+          if (!cmDirty) { doSwitch(); return; }
+          fileSel.value = curFile;
+          UI.dialog({
+            title: '切换文件', msg: '先保存当前修改，再切换到 ' + target + '？',
+            okText: '保存并切换', onOk: doSwitch
+          });
+        };
         var foldBtn = layer.querySelector('[data-cm-fold]');
         if (foldBtn) foldBtn.onclick = function () { try { CM.foldAll(view); } catch (e) { UI.toast('当前文件不可折叠'); } };
-        layer.querySelector('[data-cm-cancel]').onclick = close;
+        var undoBtn = layer.querySelector('[data-cm-undo]');
+        if (undoBtn) undoBtn.onclick = function () { try { CM.undo(view); } catch (e) { } };
+        var redoBtn = layer.querySelector('[data-cm-redo]');
+        if (redoBtn) redoBtn.onclick = function () { try { CM.redo(view); } catch (e) { } };
+        var findBtn = layer.querySelector('[data-cm-find]');
+        if (findBtn) findBtn.onclick = function () { try { CM.openSearchPanel(view); } catch (e) { UI.toast('查找不可用'); } };
+        var histBtn = layer.querySelector('[data-cm-history]');
+        if (histBtn) histBtn.onclick = function () {
+          var goHist = function () { closeNow(); openHistory(); };
+          if (!cmDirty) { goHist(); return; }
+          UI.dialog({ title: '查看历史', msg: '高级编辑里有未保存修改，放弃并查看历史？', okText: '放弃', danger: true, onOk: goHist });
+        };
+        layer.querySelector('[data-cm-cancel]').onclick = requestClose;
         layer.querySelector('[data-cm-save]').onclick = function () {
           var v = view.state.doc.toString();
-          close();
+          var caret = view.state.selection.main.head;
+          closeNow();
           setAll(v);
+          setTimeout(function () { try { gotoOffset(caret); } catch (e) { } }, 0);
           dirty = true;
           status('已从高级编辑更新');
           UI.toast('已更新内容，记得保存');
@@ -1002,7 +1176,7 @@ function toggleComment() {
           '<div class="ed-menu-row"><button data-mo="problems">问题</button><button data-mo="history">本地历史</button><button data-mo="refs">引用</button><button data-mo="rename">重命名</button></div>' +
           '<div class="ed-menu-row"><button data-mo="dup">复制当前行</button><button data-mo="comment">切换注释</button></div>' +
         '<div class="ed-menu-row"><button data-mo="in">增加缩进</button><button data-mo="out">减少缩进</button></div>' +
-        '<div class="ed-menu-row"><button data-mo="all">全选</button><button data-ed-diag2>屏幕诊断</button></div>';
+        '<div class="ed-menu-row"><button data-mo="intel">语法补全：' + (completionEnabled() ? '开' : '关') + '</button><button data-ed-diag2>屏幕诊断</button></div>';
       if (opt.extraActions && opt.extraActions.length) {
         html += '<div class="ed-menu-h">脚本</div><div class="ed-menu-row">' +
           opt.extraActions.map(function (a, i) { return '<button data-extra="' + i + '">' + esc(a.label) + '</button>'; }).join('') +
@@ -1026,7 +1200,12 @@ function toggleComment() {
               else if (b.dataset.mo === 'comment') toggleComment();
               else if (b.dataset.mo === 'in') indentBlock(false);
               else if (b.dataset.mo === 'out') indentBlock(true);
-              else if (b.dataset.mo === 'all') { if (ta) { ta.focus(); ta.select(); } }
+              else if (b.dataset.mo === 'intel') {
+                var on = !completionEnabled();
+                try { localStorage.setItem('rouparser.editor.complete', on ? '1' : '0'); } catch (e) { }
+                if (!on) hideIntel();
+                UI.toast(on ? '语法补全已开启' : '语法补全已关闭');
+              }
             };
           });
           const dg2 = $('[data-ed-diag2]', menu); if (dg2) dg2.onclick = function () { closeMenu(); openDiag(); };
@@ -1104,12 +1283,18 @@ function toggleComment() {
 
     function renderBottom() {
       const picked = bottomIds.map(bottomDef).filter(Boolean);
-      bottom.innerHTML = '<div class="ed-symbols">' +
+      bottom.innerHTML = '<div class="ed-symrow"><button type="button" class="ed-scroll" data-scroll="-1" aria-label="向左滚动">‹</button><div class="ed-symbols">' +
         picked.map(function (d) { return '<b data-b="' + d.id + '">' + esc(d.label) + '</b>'; }).join('') +
-        '<b class="ed-custom" data-e="customize" title="自定义底部栏">⚙</b></div>' +
-        '<div class="ed-status"><span data-ed-pos>行 1 · 列 1</span><i></i><span>' + esc(lang.toUpperCase()) + '</span><i></i><span data-ed-state>' + (autoOn ? '自动保存 开' : '手动保存') + '</span><button type="button" class="ed-diag" data-ed-diag title="屏幕诊断">ⓘ</button></div>';
+        '<b class="ed-custom" data-e="customize" title="自定义底部栏">⚙</b></div><button type="button" class="ed-scroll" data-scroll="1" aria-label="向右滚动">›</button></div>' +
+        '<div class="ed-status"><span data-ed-pos>行 1 · 列 1</span><i></i><span>' + esc(lang.toUpperCase()) + '</span><i></i><span data-ed-state>' + (autoOn ? '自动保存 开' : '手动保存') + '</span><button type="button" class="ed-problem" data-ed-problems title="检查问题">问题 0</button><button type="button" class="ed-diag" data-ed-diag title="屏幕诊断">ⓘ</button></div>';
       $$('[data-b]', bottom).forEach(function (b) { b.onclick = function () { doBottom(bottomDef(b.dataset.b)); }; });
       const symbols = $('.ed-symbols', bottom);
+      $$('[data-scroll]', bottom).forEach(function (b) {
+        b.onclick = function () {
+          if (!symbols) return;
+          symbols.scrollBy({ left: Number(b.dataset.scroll) * Math.max(120, symbols.clientWidth * 0.7), behavior: 'smooth' });
+        };
+      });
       if (symbols) symbols.addEventListener('wheel', function (e) {
         if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
         symbols.scrollLeft += e.deltaY;
@@ -1155,6 +1340,8 @@ function toggleComment() {
       }
       const c = $('[data-e=customize]', bottom); if (c) c.onclick = openBottomCustomize;
       const dg = $('[data-ed-diag]', bottom); if (dg) dg.onclick = openDiag;
+      const pb = $('[data-ed-problems]', bottom); if (pb) pb.onclick = openProblems;
+      updateProblemBadge();
       caret();
     }
     function openBottomCustomize() {
@@ -1230,10 +1417,6 @@ function toggleComment() {
       intelbar.innerHTML = '<div class="ed-intel-doc"><b>' + esc(word) + '</b><span>' + esc(doc) + '</span>' +
         '<em>' + esc(file || '') + (sym && sym.line ? ':' + sym.line : '') + '</em></div>' +
         '<div class="ed-intel-actions">' +
-        '<button type="button" data-intel-all>全选</button>' +
-        '<button type="button" data-intel-cut>剪切</button>' +
-        '<button type="button" data-intel-copy>复制</button>' +
-        '<button type="button" data-intel-paste>粘贴</button>' +
         '<button type="button" data-intel-find>查找</button>' +
         '<button type="button" data-intel-comment>注释</button>' +
         '<button type="button" data-intel-indent>缩进</button>' +
@@ -1245,12 +1428,6 @@ function toggleComment() {
       if (d) d.onclick = function () { jumpIntel(word); };
       var c = $('[data-intel-close]', intelbar);
       if (c) c.onclick = function () { hideIntel(); try { ta.focus() } catch (e) { } };
-      var cut = $('[data-intel-cut]', intelbar);
-      if (cut) cut.onclick = function () { copySelection(true); };
-      var cp = $('[data-intel-copy]', intelbar);
-      if (cp) cp.onclick = function () { copySelection(false); };
-      var pa = $('[data-intel-paste]', intelbar);
-      if (pa) pa.onclick = function () { pasteAtCaret(); };
       var fi = $('[data-intel-find]', intelbar);
       if (fi) fi.onclick = function () { hideIntel(); openFind(); };
       var cm = $('[data-intel-comment]', intelbar);
@@ -1426,13 +1603,29 @@ function toggleComment() {
     }
     ta = host.querySelector('textarea');
     if (ta) ['keyup', 'click', 'select', 'input'].forEach(function (ev) { ta.addEventListener(ev, caret); });
+    if (ta) {
+      const editorRefocus = function () {
+        closeMenu();
+        hideIntel();
+        scheduleProblemCheck();
+        if (typeof opt.onFocus === 'function') { try { opt.onFocus(); } catch (e) { } }
+      };
+      ta.addEventListener('pointerdown', editorRefocus);
+      ta.addEventListener('click', editorRefocus);
+      ta.addEventListener('focus', editorRefocus);
+    }
 
     /* 轻量代码智能：输入补全 / 选中说明 / 当前文件与跨文件定义 */
     let intelTimer = 0;
     let composing = false;
+    function completionEnabled() {
+      try { return localStorage.getItem('rouparser.editor.complete') !== '0'; } catch (e) { return true; }
+    }
     function onIntelInput() {
       if (!ta || composing) return;
+      if (!completionEnabled()) { hideIntel(); return; }
       clearTimeout(intelTimer);
+      scheduleProblemCheck();
       intelTimer = setTimeout(function () {
         if (!ta || composing || ta.selectionStart !== ta.selectionEnd) return;
         var v = ta.value, p = ta.selectionStart;
@@ -1442,6 +1635,8 @@ function toggleComment() {
         showCompletion(false);
       }, 140);
     }
+    setTimeout(function () { try { checkProblems(true); } catch (e) { } }, 700);
+
     function onIntelSelect() {
       if (!ta) return;
       var a = ta.selectionStart, b = ta.selectionEnd;

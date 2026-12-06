@@ -6,6 +6,66 @@
     return Kit.row({ title: title, desc: desc, right: right, arrow: !!onClick, onClick: onClick });
   }
 
+  function backupEntries() {
+    var out = {};
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k || k.indexOf(DB.NS) !== 0) continue;
+        if (k.indexOf(DB.NS + 'cache.') === 0 || k.indexOf(DB.NS + 'hls') === 0) continue;
+        out[k] = localStorage.getItem(k);
+      }
+    } catch (e) { }
+    return out;
+  }
+
+  function exportBackup() {
+    try {
+      var data = { app: 'sourceverse', version: K.VERSION || '', exportedAt: new Date().toISOString(), keys: backupEntries() };
+      var name = 'sourceverse-backup-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) + '.json';
+      var text = JSON.stringify(data, null, 2);
+      var r = null;
+      try { r = Native.writePublicText(name, text); } catch (e) { }
+      var ok = false;
+      try { ok = !!(JSON.parse(r || '{}').ok); } catch (e) { }
+      if (ok) UI.toast('备份已导出到公共目录');
+      else {
+        UI.sheet('<div class="sheet-hd">导出备份</div><textarea class="input" rows="10" readonly>' + esc(text) + '</textarea><div class="d1-note">保存失败，可手动复制上面的 JSON。</div><div class="d1-pad"><button class="btn ghost" data-bk-close>关闭</button></div>', {
+          onOpen: function (pb) { var b = pb.querySelector('[data-bk-close]'); if (b) b.onclick = function () { UI.closeSheet(); }; }
+        });
+      }
+    } catch (e) { UI.toast('导出失败：' + (e.message || e)); }
+  }
+
+  function importBackup() {
+    UI.sheet('<div class="sheet-hd">导入备份</div>' +
+      '<div class="d1-note" style="padding:0 14px 8px">粘贴 SourceVerse 备份 JSON。会覆盖同名的本地数据，缓存不导入。</div>' +
+      '<textarea class="input" data-bk-json rows="8" placeholder="{&quot;app&quot;:&quot;sourceverse&quot;,...}"></textarea>' +
+      '<div class="d1-pad"><button class="btn ghost" data-bk-c>取消</button><button class="btn pri" data-bk-ok>导入</button></div>', {
+      onOpen: function (pb) {
+        pb.querySelector('[data-bk-c]').onclick = function () { UI.closeSheet(); };
+        pb.querySelector('[data-bk-ok]').onclick = function () {
+          var raw = pb.querySelector('[data-bk-json]').value || '';
+          var data;
+          try { data = JSON.parse(raw); } catch (e) { UI.toast('JSON 格式错误'); return; }
+          if (!data || data.app !== 'sourceverse' || !data.keys) { UI.toast('不是 SourceVerse 备份'); return; }
+          var keys = Object.keys(data.keys);
+          UI.closeSheet();
+          UI.dialog({
+            title: '导入备份', msg: '将覆盖 ' + keys.length + ' 项本地数据，然后重载应用。', danger: true, okText: '导入并重载',
+            onOk: function () {
+              try {
+                keys.forEach(function (k) { if (k.indexOf(DB.NS) === 0 && k.indexOf(DB.NS + 'cache.') !== 0) localStorage.setItem(k, String(data.keys[k])); });
+                UI.toast('已导入，正在重载');
+                setTimeout(function () { location.reload(); }, 600);
+              } catch (e) { UI.toast('导入失败：' + (e.message || e)); }
+            }
+          });
+        };
+      }
+    });
+  }
+
   function renderSettings(root) {
     var c = DB.cfg();
     var sites = DB.sites();
@@ -37,6 +97,8 @@
     runtimeRows.appendChild(row('扩展包', '语法 · 组件 · 主题 · 解析器', (window.Packs ? Packs.list().filter(function (x) { return x.enabled; }).length : 0) + ' 个启用', function () { App.go('settings.packs'); }));
     runtimeRows.appendChild(row('下载记录', '文件 · 大小 · 时间 · 分享', DB.downloads().length + ' 条', function () { App.go('downloads'); }));
     runtimeRows.appendChild(row('存储', '占用 · 清理 · 导出', K.fmtSize(t.total), function () { App.go('settings.storage'); }));
+    runtimeRows.appendChild(row('导出备份', '站点 · 配置 · 收藏 · 历史 → JSON', '导出', exportBackup));
+    runtimeRows.appendChild(row('导入备份', '粘贴备份 JSON 恢复本地数据', '导入', importBackup));
     runtimeRows.appendChild(row('开发者选项', '站点日志 · 控制台 · 悬浮入口', '设置', function () { App.go('settings.dev'); }));
     runtimeRows.appendChild(row('关于', '版本 · 引擎 · 开源许可', K.VERSION, function () { App.go('settings.about'); }));
 

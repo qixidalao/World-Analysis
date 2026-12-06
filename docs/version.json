@@ -1,7 +1,7 @@
 {
-  "versionName": "3.1.37",
-  "versionCode": 347,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v3.1.37/SourceVerse-3.1.37-arm64.apk",
-  "notes": "3.1.37：首次启动种子标记，删空站点后不再自动种回；全量清单与上下文监测。",
+  "versionName": "3.1.38",
+  "versionCode": 348,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v3.1.38/SourceVerse-3.1.38-arm64.apk",
+  "notes": "3.1.38：导入时明确拒绝 project-compass.json/CONTEXT-MAP.json，提示它们不是站点脚本。",
   "at": "2026-12-04"
 }

@@ -1015,8 +1015,14 @@
       if (raw.charAt(0) === '{' || raw.charAt(0) === '[') {
         let obj;
         try { obj = JSON.parse(raw) } catch (e) { return { ok: false, error: 'JSON 解析失败：' + e.message } }
+        /* 明确区分：项目配置 / 上下文图不是站点脚本，不能导入脚本库。 */
+        if (obj && typeof obj === 'object' && (obj.auditScript || obj.mindmap || obj.legacy ||
+            String(obj.schema || '').indexOf('sourceverse-context-map') === 0 ||
+            (Array.isArray(obj.rules) && Array.isArray(obj.nodes)))) {
+          return { ok: false, error: '这是源界项目配置（project-compass.json / CONTEXT-MAP.json），不是站点脚本。它属于开发配置，应放在 .dsh/ 或 docs/，不要导入脚本库；导入规则请使用含 name、site、list 的站点 JSON。' };
+        }
         const rule = mapRule(obj);
-        if (!rule) return { ok: false, error: 'JSON 里没有 name / site / list 字段，不是可识别的硬解规则' };
+        if (!rule) return { ok: false, error: 'JSON 里没有 name / site / list 字段；这里只接受站点规则/脚本，不接受项目配置。' };
         W.type = 'rule';
         W.rule = rule;
         W.name = rule.name;
@@ -1068,7 +1074,7 @@
     function openImportSheet() {
       UI.sheet(
         '<div class="d1-pad"><div class="d1-sheet-h">导入现成脚本</div>' +
-        '<div class="d1-note">支持 URL 原文、剪贴板、文本文件、内置示例；兼容海阔视界规则 JSON（含 name/site/list 时转成硬解规则）。</div>' +
+        '<div class="d1-note">只导入站点脚本：URL 原文、剪贴板、文本文件、内置示例；兼容海阔规则 JSON（含 name/site/list）。<b>project-compass.json / CONTEXT-MAP.json 是项目配置，不是脚本，不能在这里导入。</b></div>' +
         '<div class="d1-note" style="color:var(--danger)">第三方脚本等同于在本机执行代码：可读取 App 文件、网络与 Python 能力。只导入你信任的来源。</div>' +
         '<div class="rows">' +
         '<div class="row tap" data-src="url"><div class="t"><div class="nm">从 URL 读取</div><div class="ds">脚本原文或规则 JSON 地址</div></div><div class="arw">›</div></div>' +

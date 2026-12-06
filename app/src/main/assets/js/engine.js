@@ -636,8 +636,8 @@ const Engine = {
 
     /* 卡片：先看重复结构，再看普通链接；按“标题 + 图 + 重复容器”打分。 */
     const cards = [], seen = {};
-    const skipText = /^(?:首页|主页|登录|注册|更多|下一页|上一页|下载|评论|分享|收藏|搜索|设置|菜单|返回|展开|收起|广告|APP|客户端)$/i;
-    const skipUrl = /(?:login|signin|signup|register|passport|account|user|search|tag|category|cat\/|sort|page\/|about|privacy|terms|download|share|comment|javascript)/i;
+    const skipText = /^(?:首页|主页|登录|注册|更多|下一页|上一页|下载|评论|分享|收藏|搜索|设置|菜单|返回|展开|收起|广告|APP|客户端|site stats|stats|统计|关于我们|联系方式|隐私政策|使用条款)$/i;
+    const skipUrl = /(?:login|signin|signup|register|passport|account|user|search|tag|category|cat\/|sort|page\/|about|privacy|terms|download|share|comment|javascript|stats|statistics|domain|\/site\/|contact|dmca|faq)/i;
     const extBad = /\.(?:css|js|png|jpe?g|gif|webp|svg|ico|zip|rar|7z|pdf|apk)(?:$|\?)/i;
     const addCard = function (u, t, p, score) {
       u = abs(u);
@@ -645,8 +645,18 @@ const Engine = {
       const k = u.replace(/#.*$/, '');
       if (seen[k]) return;
       const tt = String(t || '').replace(/\s+/g, ' ').trim();
-      if (!tt || tt.length < 2 || tt.length > 120 || skipText.test(tt)) return;
+      if (!tt || tt.length < 3 || tt.length > 120 || skipText.test(tt)) return;
       if (skipUrl.test(u)) return;
+      if (/^https?:\/\/[^/]+\/?$/i.test(u)) return;
+      const host = base.replace(/^https?:\/\//i, '').replace(/^www\./i, '').split('/')[0].toLowerCase();
+      if (host && tt.toLowerCase() === host) return;
+      if (/\/(?:t|p|post|video|article|watch)\/\d+/i.test(u)) score = (score || 0) + 4;
+      const old = cards.find(function (x) { return x.url === u; });
+      if (old) {
+        if (tt.length > old.title.length) old.title = tt;
+        if (!old.pic && p) old.pic = abs(p);
+        return;
+      }
       seen[u] = seen[k] = 1;
       cards.push({ title: tt, url: u, pic: p ? abs(p) : '', desc: '', _score: score || 0 });
     };
@@ -656,8 +666,19 @@ const Engine = {
         const u = abs(a.getAttribute('href'));
         if (!u) return;
         const img = a.querySelector('img');
-        const t = text(a.textContent) || a.getAttribute('title') || (img && (img.getAttribute('alt') || img.getAttribute('title'))) || '';
+        let t = text(a.textContent) || a.getAttribute('title') || (img && (img.getAttribute('alt') || img.getAttribute('title'))) || '';
         const p = img ? (img.getAttribute('src') || img.getAttribute('data-src') || img.getAttribute('data-original') || img.getAttribute('data-echo') || '') : '';
+        /* 图片链接的可见文本常常是站点名；向上找同卡片的标题链接，取更长的文本。 */
+        if (t.length < 5) {
+          let box = a;
+          for (let up = 0; up < 3 && box; up++) {
+            box = box.parentElement;
+            if (!box) break;
+            const cand = Array.prototype.slice.call(box.querySelectorAll('a[href]')).map(function (x) { return text(x.textContent); })
+              .filter(function (x) { return x && x.length > t.length && x.length <= 120 && !/^(?:首页|更多|下载|评论|分享|Lvv2|site stats)$/i.test(x); });
+            if (cand.length) { cand.sort(function (x, y) { return y.length - x.length; }); t = cand[0]; break; }
+          }
+        }
         let score = 1;
         const par = a.parentElement;
         if (par) {
@@ -691,7 +712,7 @@ const Engine = {
       }
     }
     cards.sort(function (a, b) { return (b._score || 0) - (a._score || 0); });
-    const cleanCards = cards.slice(0, 60).map(function (x) { return { title: x.title, pic: x.pic, desc: x.desc, url: x.url }; });
+    const cleanCards = cards.slice(0, 30).map(function (x) { return { title: x.title, pic: x.pic, desc: x.desc, url: x.url }; });
 
     /* 分类/筛选：导航里的短链接。 */
     const cats = [], catSeen = {};

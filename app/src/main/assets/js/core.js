@@ -277,6 +277,16 @@ const App = {
       return c.d;
     } catch (e) { return null; }
   },
+  cachePageClear(site) {
+    var sid = String(site == null ? '' : site);
+    if (!sid) return 0;
+    var pre = DB.NS + 'cache.page.' + sid + '.';
+    var n = 0;
+    Object.keys(localStorage).forEach(function (k) {
+      if (k.indexOf(pre) === 0) { try { localStorage.removeItem(k); n++ } catch (e) { } }
+    });
+    return n;
+  },
   cachePagePut(site, url, d) {
     try {
       if (!d) return;
@@ -1082,7 +1092,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '3.1.38', versionCode: 348, packageName: 'com.rou.parser' };
+App.info = { version: '3.1.39', versionCode: 349, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

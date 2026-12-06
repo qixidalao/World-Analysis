@@ -1304,6 +1304,7 @@ const RULE_FORM = [
           else window.Py.put(id, text).then(syncPyMeta).catch(function () { });
         }
         Engine.invalidate(id);
+        try { App.cachePageClear(id) } catch (e) { }
         App.siteId = id;
         DB._set('lastSite', id);
         UI.toast('已保存并启用');
@@ -1317,6 +1318,7 @@ const RULE_FORM = [
         else window.Py.put(id, text).then(function (w) { if (!w.ok) showErr('保存到 Python 目录失败：' + (w.err || '')); syncPyMeta(); });
       }
       Engine.invalidate(id);
+      try { App.cachePageClear(id) } catch (e) { }
       src = text;
       dirtyFiles[activeFile] = false;
       Object.keys(dirtyFiles).forEach(function (k) { delete dirtyFiles[k] });

@@ -1,7 +1,7 @@
 {
-  "versionName": "0.0.8",
-  "versionCode": 8,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.0.8/SourceVerse-0.0.8-arm64.apk",
-  "notes": "0.0.8：blocks 支持 action 回调（JS actions / Python action_<name>），纯 blocks 页面也能交互。",
+  "versionName": "0.0.9",
+  "versionCode": 9,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.0.9/SourceVerse-0.0.9-arm64.apk",
+  "notes": "0.0.9：chips 支持 action/选中态；修复带参数 URL 被当作首页走缓存导致筛选不刷新。",
   "at": "2026-12-07"
 }

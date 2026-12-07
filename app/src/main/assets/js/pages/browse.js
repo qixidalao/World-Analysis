@@ -612,7 +612,11 @@ App.tabs['browse'] = function (root) {
     if (!keepFilters) filterState = {};
     curUrl = u || homeUrl();
     App._browseUrl = curUrl;
-    const isHome = pathKey(curUrl) === pathKey(homeUrl());
+    /* 带参数的地址（如 ?tags=a）不能当成首页走缓存，否则会一直渲染旧数据 */
+    const isHome = (function () {
+      try { return new URL(curUrl, homeUrl()).href === new URL(homeUrl(), homeUrl()).href; }
+      catch (e) { return curUrl === homeUrl(); }
+    })();
 
     if (!force && isHome) {
       const ttl = Number(DB.cfg().browseCache);

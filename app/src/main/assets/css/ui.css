@@ -365,3 +365,28 @@ textarea.input{height:auto;padding:var(--s3);line-height:1.6;resize:vertical}
 .cb-tree-node[open] > summary::before{content:"▾"}
 .cb-tree-label{padding:2px 0}
 .cb-tree-leaf{padding:4px 0 4px 14px;color:var(--txt2);font:var(--cap)}
+
+/* ---------- 日历 / 分页 / 下拉菜单 / 面包屑 / 卡片 ---------- */
+.cb-cal{border:1px solid var(--line);border-radius:12px;padding:10px;margin:0 0 var(--s2)}
+.cb-cal-h{color:var(--txt);font-weight:600;margin-bottom:8px}
+.cb-cal-w{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;color:var(--txt3);font:var(--cap);text-align:center;margin-bottom:4px}
+.cb-cal-g{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cb-cal-day{height:34px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--txt2);font:inherit}
+.cb-cal-day.on{background:var(--accent);color:#fff}
+.cb-cal-day.today{border-color:var(--accent)}
+.cb-pager{display:flex;align-items:center;gap:8px;justify-content:center;margin:0 0 var(--s2)}
+.cb-page-btn{min-width:34px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--txt)}
+.cb-page-btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.cb-page-btn:disabled{opacity:.4}
+.cb-menu{display:inline-block}
+.cb-menu summary{cursor:pointer;list-style:none;padding:6px 10px;border:1px solid var(--line);border-radius:8px;color:var(--txt2);font:var(--cap)}
+.cb-menu summary::-webkit-details-marker{display:none}
+.cb-menu-items{position:absolute;z-index:5;min-width:140px;margin-top:4px;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:0 6px 18px #0006}
+.cb-menu-item{padding:8px 10px;border-radius:8px;color:var(--txt2);font:var(--cap)}
+.cb-menu-item:active{background:var(--line)}
+.cb-crumb{display:flex;align-items:center;flex-wrap:wrap;gap:6px;color:var(--txt2);font:var(--cap);margin:0 0 var(--s2)}
+.cb-crumb-sep{color:var(--txt3)}
+.cb-crumb-i[data-cb-url]{color:var(--accent)}
+.cb-card{border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 var(--s2);background:var(--surface)}
+.cb-card-h{font-weight:600;color:var(--txt);margin-bottom:8px}
+.cb-card-f{margin-top:8px;color:var(--txt2);font:var(--cap);border-top:1px solid var(--line);padding-top:8px}

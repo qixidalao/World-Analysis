@@ -52,6 +52,13 @@
     out.on[ev] = args == null ? { fn: fn } : { fn: fn, args: args };
     return out;
   };
+  /* ---- 通用组件（补充） ---- */
+  S.calendar = (year, month, o) => mk('calendar', Object.assign({ year: year, month: month }, o || {}));
+  S.pagination = (page, total, o) => mk('pagination', Object.assign({ page: page, total: total }, o || {}));
+  S.menu = (items, o) => mk('menu', Object.assign({ items: items || [] }, o || {}));
+  S.breadcrumb = (items, o) => mk('breadcrumb', Object.assign({ items: items || [] }, o || {}));
+  S.card = (title, children, o) => mk('card', Object.assign({ title: str(title), children: children || [] }, o || {}));
+
   /* ---- Qt6 风格组件（type 用 Qt 名，渲染层按别名映射） ---- */
   S.label = (text, o) => mk('label', Object.assign({ text: str(text) }, o || {}));
   S.pushButton = (text, o) => mk('pushButton', Object.assign({ text: str(text) }, o || {}));
@@ -90,7 +97,6 @@
   S.tree = (items, o) => mk('tree', Object.assign({ items: items || [] }, o || {}));
   S.toolbar = (items, o) => mk('toolbar', Object.assign({ items: items || [] }, o || {}));
   S.statusbar = (text, o) => mk('statusbar', Object.assign({ text: str(text) }, o || {}));
-  S.menu = (items, o) => mk('menubar', Object.assign({ items: items || [] }, o || {}));
   S.table = (headers, rows, o) => mk('table', Object.assign({ headers: headers || [], rows: rows || [] }, o || {}));
   S.icon = (text, o) => mk('icon', Object.assign({ text: str(text) }, o || {}));
   S.iconbutton = (text, o) => mk('iconbutton', Object.assign({ text: str(text) }, o || {}));

@@ -199,13 +199,18 @@ def gridLayout(cols, items, **kw): return _mk('gridLayout', cols=cols, items=_b.
 def form(items, **kw): return _mk('form', items=_b.list(items or []), **kw)
 def formLayout(items, **kw): return _mk('formLayout', items=_b.list(items or []), **kw)
 
+def calendar(year=0, month=-1, **kw): return _mk('calendar', year=year, month=month, **kw)
+def pagination(page=1, total=0, **kw): return _mk('pagination', page=page, total=total, **kw)
+def menu(items, **kw): return _mk('menu', items=_b.list(items or []), **kw)
+def breadcrumb(items, **kw): return _mk('breadcrumb', items=_b.list(items or []), **kw)
+def card(title, children, **kw): return _mk('card', title=_str(title), children=_b.list(children or []), **kw)
+
 # ---- 通用组件名（与旧名/Qt 名互为别名） ----
 def checkbox(text, **kw): return _mk('checkbox', text=_str(text), **kw)
 def radio(items, **kw): return _mk('radio', items=_b.list(items or []), **kw)
 def tree(items, **kw): return _mk('tree', items=_b.list(items or []), **kw)
 def toolbar(items, **kw): return _mk('toolbar', items=_b.list(items or []), **kw)
 def statusbar(text, **kw): return _mk('statusbar', text=_str(text), **kw)
-def menu(items, **kw): return _mk('menubar', items=_b.list(items or []), **kw)
 def table(headers, rows, **kw): return _mk('table', headers=_b.list(headers or []), rows=_b.list(rows or []), **kw)
 
 def icon(text, **kw): return _mk('icon', text=_str(text), **kw)

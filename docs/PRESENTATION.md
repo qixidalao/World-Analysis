@@ -107,6 +107,11 @@ def parse(url, html):
 | menubar | 菜单条 |
 | dialog | 对话框（内联卡片） |
 | date / time | 日期/时间 |
+| calendar | 月历（点击天，事件 detail.day） |
+| pagination | 分页（事件 detail.page） |
+| menu | 下拉菜单（details，条目可带 url/action） |
+| breadcrumb | 面包屑 |
+| card | 卡片容器（title/children/footer） |
 | vstack / hstack | 纵/横布局 |
 | grid / form | 网格 / 表单行 |
 | spacer / divider | 间距 / 分隔线 |

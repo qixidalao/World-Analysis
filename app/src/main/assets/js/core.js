@@ -695,6 +695,8 @@ const UI = {
   },
   _cbAttrs(b) {
     const out = [];
+    if (b.tip) out.push('title="' + esc(String(b.tip)) + '"');
+    const out = [];
     const cid = String(b.cssId || b.styleId || '').trim();
     if (/^[-_a-zA-Z][-_a-zA-Z0-9]{0,48}$/.test(cid)) { out.push('data-css-id="' + esc(cid) + '"'); out.push('data-ui-css="' + esc(cid) + '"'); }
     if (b.id && /^[-_a-zA-Z][-_a-zA-Z0-9:.]{0,64}$/.test(String(b.id))) out.push('id="' + esc(b.id) + '"');
@@ -766,7 +768,7 @@ const UI = {
     progressbar: 'progress', listview: 'list', tableview: 'table', treeview: 'tree',
     tabwidget: 'tabs', frameset: 'frame', groupbox: 'group', stackedwidget: 'stack',
     scrollarea: 'scroll', messagebox: 'dialog', dateedit: 'date', timeedit: 'time',
-    menubar: 'menubar', menu: 'menubar', toolbar: 'toolbar', statusbar: 'statusbar',
+    menubar: 'menubar', toolbar: 'toolbar', statusbar: 'statusbar',
     hbox: 'row', vbox: 'vstack', column: 'vstack', gridlayout: 'grid', formlayout: 'form',
     radiobutton: 'radio', splitter: 'split', checkbox: 'checkbox', dialog: 'dialog'
   },
@@ -915,6 +917,55 @@ const UI = {
           return `<div class="cb-g"${linkAttr(typeof x === 'object' ? x.link : '')} style="border-radius:${this._num(b.radius, 0, 40, 8)}px;aspect-ratio:${this._num(b.ratio, 0.3, 4, 1)}"><img loading="lazy" src="${esc(u)}" alt=""></div>`;
         }).join('')}</div>`);
       }
+      case 'calendar': {
+        const now = new Date();
+        const year = Number(b.year) || now.getFullYear();
+        const month = b.month != null ? Number(b.month) : now.getMonth();
+        const first = new Date(year, month + 1, 0);
+        const start = new Date(year, month, 1).getDay();
+        const days = first.getDate();
+        const today = new Date();
+        const sel = String(b.value || '');
+        const cells = [];
+        for (let i = 0; i < start; i++) cells.push('<span class="cb-cal-pad"></span>');
+        for (let d = 1; d <= days; d++) {
+          const key = year + '-' + String(month + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+          const on = key === sel;
+          const isToday = year === today.getFullYear() && month === today.getMonth() && d === today.getDate();
+          cells.push('<button type="button" class="cb-cal-day' + (on ? ' on' : '') + (isToday ? ' today' : '') + '" data-day="' + key + '">' + d + '</button>');
+        }
+        return this._cbWrap('calendar', b, '<div class="cb-cal"><div class="cb-cal-h"><b>' + year + ' 年 ' + (month + 1) + ' 月</b></div><div class="cb-cal-w">' + ['日', '一', '二', '三', '四', '五', '六'].map(function (x) { return '<i>' + x + '</i>'; }).join('') + '</div><div class="cb-cal-g">' + cells.join('') + '</div></div>');
+      }
+      case 'pagination': {
+        const page = this._num(b.page, 1, 100000, 1);
+        const size = this._num(b.size, 1, 1000, 20);
+        const total = this._num(b.total, 0, 100000000, 0);
+        const pages = Math.max(1, Math.ceil(total / size));
+        const btn = function (n, label, on, dis) {
+          return '<button type="button" class="cb-page-btn' + (on ? ' on' : '') + '" data-page="' + n + '"' + (dis ? ' disabled' : '') + '>' + label + '</button>';
+        };
+        return this._cbWrap('pagination', b, '<div class="cb-pager">' + btn(page - 1, '‹', false, page <= 1) + btn(page, String(page), true) + '<span>/ ' + pages + '</span>' + btn(page + 1, '›', false, page >= pages) + '</div>');
+      }
+      case 'menu': {
+        const items = (b.items || []).map(function (it) {
+          const x = typeof it === 'string' ? { text: it } : (it || {});
+          const u = x.action || x.url || '';
+          const act = u ? ' data-cb-url="' + esc(u) + '"' : '';
+          return '<div class="cb-menu-item"' + act + '>' + esc(x.text || '') + '</div>';
+        }).join('');
+        return this._cbWrap('menu', b, '<details class="cb-menu"><summary>' + esc(b.text || b.title || '菜单') + '</summary><div class="cb-menu-items">' + items + '</div></details>');
+      }
+      case 'breadcrumb': {
+        const items = (b.items || []).map(function (it, i) {
+          const x = typeof it === 'string' ? { text: it } : (it || {});
+          const u = x.url || '';
+          const act = u ? ' data-cb-url="' + esc(u) + '"' : '';
+          return (i ? '<span class="cb-crumb-sep">/</span>' : '') + '<span class="cb-crumb-i"' + act + '>' + esc(x.text || '') + '</span>';
+        }).join('');
+        return this._cbWrap('breadcrumb', b, '<div class="cb-crumb">' + items + '</div>');
+      }
+      case 'card':
+        return this._cbWrap('card', b, '<div class="cb-card"><div class="cb-card-h">' + esc(b.title || '') + '</div><div class="cb-card-b">' + this.blocks(b.children || []) + '</div>' + (b.footer ? '<div class="cb-card-f">' + esc(b.footer) + '</div>' : '') + '</div>');
       case 'icon':
         return this._cbWrap('icon', b, `<span class="cb-icon" aria-hidden="true">${esc(b.text || b.icon || '')}</span>`);
       case 'frame':
@@ -1303,7 +1354,11 @@ const UI = {
             value: src.value != null ? src.value : (src.textContent || ''),
             checked: !!src.checked,
             key: e && e.key != null ? e.key : null,
-            detail: extra || null,
+            detail: extra || (function () {
+              const hit = e && e.target && e.target.closest ? e.target.closest('.cb-cal-day,.cb-page-btn') : null;
+              if (!hit) return null;
+              return hit.classList.contains('cb-page-btn') ? { page: Number(hit.dataset.page) } : { day: hit.dataset.day };
+            })(),
             data: (ctx && ctx.data) || null
           };
           const actx = UI.makeActionCtx(el, ctx);

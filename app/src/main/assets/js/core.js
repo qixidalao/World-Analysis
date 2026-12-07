@@ -759,9 +759,20 @@ const UI = {
     if (!Array.isArray(list)) return '';
     return list.map(b => this.block(b)).join('');
   },
+  /* Qt6 命名别名：同一套渲染，脚本可用 Qt 风格类型名 */
+  _aliases: {
+    label: 'text', pushbutton: 'button', combobox: 'select', lineedit: 'input', textedit: 'textarea',
+    progressbar: 'progress', listview: 'list', tableview: 'table', tabwidget: 'tabs', frameset: 'frame',
+    hbox: 'row', vbox: 'column', gridlayout: 'grid', formlayout: 'form', radiobutton: 'radio',
+    stackedwidget: 'stacked', groupbox: 'groupbox', scrollarea: 'scrollarea', spinbox: 'spinbox',
+    slider: 'slider', treeview: 'treeview', dateedit: 'dateedit', timeedit: 'timeedit',
+    messagebox: 'messagebox', menubar: 'menubar', toolbar: 'toolbar', statusbar: 'statusbar',
+    toolbutton: 'toolbutton', checkbox: 'checkbox'
+  },
   block(b) {
     if (!b || typeof b !== 'object') return '';
-    const t = String(b.type || 'text');
+    const raw = String(b.type || 'text');
+    const t = this._aliases[raw.toLowerCase()] || raw;
     if (this.components[t] && typeof this.components[t].render === 'function') {
       try {
         const inner = this.components[t].render(b);
@@ -851,9 +862,9 @@ const UI = {
       case 'spacer':
         return `<div style="height:${this._num(b.height, 0, 300, 12)}px"></div>`;
       case 'row':
-        return this._cbWrap('row', b, `<div class="cb-row" style="--gap:${this._num(b.gap, 0, 40, 8)}px">${this.blocks(b.items)}</div>`);
+        return this._cbWrap('row', b, `<div class="cb-row" style="--gap:${this._num(b.gap, 0, 40, 8)}px">${this.blocks(b.items || b.children || [])}</div>`);
       case 'grid':
-        return this._cbWrap('grid', b, `<div class="cb-grid" style="--cols:${this._num(b.cols, 1, 6, 2)};--gap:${this._num(b.gap, 0, 40, 8)}px">${this.blocks(b.items)}</div>`);
+        return this._cbWrap('grid', b, `<div class="cb-grid" style="--cols:${this._num(b.cols, 1, 6, 2)};--gap:${this._num(b.gap, 0, 40, 8)}px">${this.blocks(b.items || b.children || [])}</div>`);
       case 'button': {
         const style = ['pri', 'ghost', 'soft', 'danger'].includes(b.style) ? b.style : 'ghost';
         const size = ['sm', 'md', 'lg'].includes(b.size) ? b.size : 'md';
@@ -906,6 +917,97 @@ const UI = {
       case 'frame':
         /* 容器：内部内容可被回调整体替换（frame/region/slot），不重载页面 */
         return this._cbWrap('frame', b, `<div class="cb-frame">${this.blocks(b.children || b.blocks || [])}</div>`);
+      case 'groupbox':
+        return this._cbWrap('groupbox', b, `<fieldset class="cb-groupbox"><legend>${esc(b.title || '')}</legend>${this.blocks(b.children || [])}</fieldset>`);
+      case 'column':
+        return this._cbWrap('column', b, `<div class="cb-col" style="--gap:${this._num(b.gap, 0, 40, 8)}px">${this.blocks(b.children || b.items || [])}</div>`);
+      case 'form': {
+        const rows = (b.items || []).map(function (it) {
+          if (!it || it.label == null) return '';
+          return `<div class="cb-form-row"><span>${esc(it.label)}</span><div>${this.blocks(it.children || (Array.isArray(it.items) ? it.items : []))}</div></div>`;
+        }, this).join('');
+        return this._cbWrap('form', b, `<div class="cb-form">${rows}</div>`);
+      }
+      case 'checkbox':
+        return this._cbWrap('checkbox', b, `<label class="cb-check"><input type="checkbox"${b.checked ? ' checked' : ''}${b.disabled ? ' disabled' : ''}><span>${esc(b.text || '')}</span></label>`);
+      case 'radio': {
+        const name = 'cb-radio-' + (b.id || 'x');
+        const items = (b.items || []).map(function (it) {
+          const x = typeof it === 'string' ? { text: it, value: it } : (it || {});
+          const v = x.value == null ? (x.text || '') : x.value;
+          const on = String(v) === String(b.value == null ? '' : b.value);
+          return `<label class="cb-check cb-radio"><input type="radio" name="${esc(name)}" value="${esc(v)}"${on ? ' checked' : ''}${b.disabled ? ' disabled' : ''}><span>${esc(x.text || x.label || '')}</span></label>`;
+        }).join('');
+        return this._cbWrap('radio', b, `<div class="cb-radio-group">${items}</div>`);
+      }
+      case 'spinbox': {
+        const v = b.value == null ? 0 : b.value;
+        const min = b.min == null ? '' : ' min="' + esc(b.min) + '"';
+        const max = b.max == null ? '' : ' max="' + esc(b.max) + '"';
+        return this._cbWrap('spinbox', b, `<div class="cb-spin"><button type="button" data-spin="-1">−</button><input type="number" value="${esc(v)}" step="${esc(b.step || 1)}"${min}${max}${b.disabled ? ' disabled' : ''}><button type="button" data-spin="1">+</button></div>`);
+      }
+      case 'slider':
+        return this._cbWrap('slider', b, `<input class="cb-slider" type="range" min="${this._num(b.min, 0, 1000000, 0)}" max="${this._num(b.max, 0, 1000000, 100)}" step="${this._num(b.step, 1, 1000, 1)}" value="${this._num(b.value, 0, 1000000, 0)}"${b.disabled ? ' disabled' : ''}>`);
+      case 'stacked': {
+        const idx = this._num(b.index, 0, 50, 0);
+        const panes = (b.children || b.panes || []).map(function (p, i) {
+          const list = Array.isArray(p) ? p : ((p && (p.blocks || p.children)) || []);
+          return `<div class="cb-pane${i === idx ? ' on' : ''}" data-pane="${i}">${this.blocks(list)}</div>`;
+        }, this).join('');
+        return this._cbWrap('stacked', b, `<div class="cb-stacked">${panes}</div>`);
+      }
+      case 'scrollarea': {
+        const h = b.maxHeight != null ? 'max-height:' + this._num(b.maxHeight, 20, 4000, 300) + 'px;' : 'max-height:320px;';
+        return this._cbWrap('scrollarea', b, `<div class="cb-scroll" style="${h}">${this.blocks(b.children || [])}</div>`);
+      }
+      case 'splitter': {
+        const vert = b.orientation === 'vertical';
+        const ratio = this._num(b.ratio, 0.1, 0.9, 0.5);
+        const part = function (p) { return Array.isArray(p) ? p : ((p && (p.blocks || p.children)) || []); };
+        const kids = b.children || [];
+        return this._cbWrap('splitter', b, `<div class="cb-split${vert ? ' vert' : ''}" data-split="${ratio}"><div class="cb-split-a" style="flex:${ratio}">${this.blocks(part(kids[0]))}</div><div class="cb-split-bar"></div><div class="cb-split-b" style="flex:${1 - ratio}">${this.blocks(part(kids[1]))}</div></div>`);
+      }
+      case 'toolbar': {
+        const items = (b.items || []).map(function (it) {
+          if (it && it.type) return this.block(it);
+          return `<span class="cb-tool">${esc(typeof it === 'string' ? it : (it && (it.text || it.title)) || '')}</span>`;
+        }, this).join('');
+        return this._cbWrap('toolbar', b, `<div class="cb-toolbar">${items}</div>`);
+      }
+      case 'statusbar':
+        return this._cbWrap('statusbar', b, `<div class="cb-statusbar">${esc(b.text || '')}</div>`);
+      case 'menubar': {
+        const items = (b.items || []).map(function (it) {
+          const x = typeof it === 'string' ? { text: it } : (it || {});
+          const act = x.action ? ' data-act="' + esc(x.action) + '"' : '';
+          return `<span class="cb-menu"${act}>${esc(x.text || '')}</span>`;
+        }).join('');
+        return this._cbWrap('menubar', b, `<div class="cb-menubar">${items}</div>`);
+      }
+      case 'treeview': {
+        const render = function (nodes, depth) {
+          return (nodes || []).map(function (n) {
+            const x = typeof n === 'string' ? { text: n } : (n || {});
+            return '<div class="cb-tree" style="padding-left:' + (depth * 16) + 'px">' + esc(x.text || x.title || '') + '</div>' +
+              (x.children && x.children.length ? render(x.children, depth + 1) : '');
+          }).join('');
+        };
+        return this._cbWrap('treeview', b, `<div class="cb-treeview">${render(b.items || [], 0)}</div>`);
+      }
+      case 'dateedit':
+        return this._cbWrap('dateedit', b, `<input class="cb-input" type="date" value="${esc(b.value || '')}"${b.disabled ? ' disabled' : ''}>`);
+      case 'timeedit':
+        return this._cbWrap('timeedit', b, `<input class="cb-input" type="time" value="${esc(b.value || '')}"${b.disabled ? ' disabled' : ''}>`);
+      case 'messagebox': {
+        const btns = (b.buttons || ['确定']).map(function (x) {
+          const it = typeof x === 'string' ? { text: x } : (x || {});
+          const act = it.action ? ' data-act="' + esc(it.action) + '"' : '';
+          return `<button type="button" class="btn ghost"${act}>${esc(it.text || '')}</button>`;
+        }).join('');
+        return this._cbWrap('messagebox', b, `<div class="cb-msgbox"><div class="cb-msg-t">${esc(b.title || '')}</div><div class="cb-msg-b">${esc(b.text || '')}</div><div class="cb-msg-actions">${btns}</div></div>`);
+      }
+      case 'toolbutton':
+        return this._cbWrap('toolbutton', b, `<button type="button" class="btn ghost cb-toolbtn"${b.disabled ? ' disabled' : ''}>${esc(b.icon || '')} ${esc(b.text || '')}</button>`);
       case 'quote':
         return this._cbWrap('quote', b, `<div class="cb-quote">${txt}${b.author ? `<s>— ${esc(b.author)}</s>` : ''}</div>`);
       case 'input': {
@@ -988,6 +1090,11 @@ const UI = {
     try { el = document.querySelector('[data-bid="' + String(id).replace(/"/g, '\\"') + '"]'); } catch (e) { el = document.querySelector('[data-bid="' + String(id) + '"]'); }
     if (!el) return false;
     props = props || {};
+    if (props.index != null) {
+      Array.prototype.forEach.call(el.querySelectorAll('[data-pane]'), function (p, i) {
+        p.classList.toggle('on', i === Number(props.index));
+      });
+    }
     if (props.text != null) {
       const target = el.querySelector('.cb-text,.cb-btn,.cb-quote,.cb-title,button,span') || el;
       target.textContent = String(props.text);
@@ -1089,6 +1196,38 @@ const UI = {
   },
   bindBlocks(root, ctx) {
     this._blockCtx = ctx || {};
+    /* Qt 风格控件：splitter 拖动、spinbox 加减 */
+    $$('[data-split]', root).forEach(function (sp) {
+      const bar = sp.querySelector('.cb-split-bar');
+      if (!bar) return;
+      let dragging = false;
+      const setFrom = function (e) {
+        const r = sp.getBoundingClientRect();
+        const vert = sp.classList.contains('vert');
+        const p = vert ? (e.clientY - r.top) / (r.height || 1) : (e.clientX - r.left) / (r.width || 1);
+        const ratio = Math.max(0.15, Math.min(0.85, p));
+        sp.dataset.split = ratio;
+        const a = sp.querySelector('.cb-split-a'), b = sp.querySelector('.cb-split-b');
+        if (a) a.style.flex = ratio;
+        if (b) b.style.flex = 1 - ratio;
+      };
+      bar.addEventListener('pointerdown', function (e) { dragging = true; if (bar.setPointerCapture) { try { bar.setPointerCapture(e.pointerId); } catch (x) { } } });
+      bar.addEventListener('pointermove', function (e) { if (dragging) setFrom(e); });
+      bar.addEventListener('pointerup', function () { dragging = false; });
+      bar.addEventListener('pointercancel', function () { dragging = false; });
+    });
+    $$('.cb-spin button', root).forEach(function (btn) {
+      btn.onclick = function () {
+        const inp = btn.parentNode.querySelector('input');
+        if (!inp) return;
+        const step = Number(inp.step) || 1;
+        let v = (Number(inp.value) || 0) + Number(btn.dataset.spin || 0) * step;
+        if (inp.min !== '') v = Math.max(Number(inp.min), v);
+        if (inp.max !== '') v = Math.min(Number(inp.max), v);
+        inp.value = v;
+        inp.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+    });
     $$('[data-cb-url]', root).forEach(el => {
       el.onclick = () => {
         const u = el.dataset.cbUrl;

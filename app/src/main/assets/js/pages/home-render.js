@@ -1,0 +1,822 @@
+(function () {
+  const VER = (window.App && App.info && App.info.version) || '0.0.0';
+  const NOTICE_KEY = 'rouparser.noticeClosed';   // 公告条「已关闭」记忆（docs/07：记住关闭状态）
+  const FAV_SEG_KEY = 'rouparser.favSeg';        // 与 fav.js 共用：进 T-3 时默认落到哪一段
+  const LONG_MS = 500;                           // 长按判定阈值（ms），docs/07 手势规范
+  const MOVE_PX = 10;                            // 位移超过 10px 视为滑动，不触发长按
+  const SUPPRESS_MS = 700;                       // 长按后吞掉 click 的时间窗（防止又跳页）
+
+  /* 只存 UI 小状态，不进 DB 配置（避免污染 cfg） */
+  const LS = {
+    get(k) { try { return localStorage.getItem(k) } catch (e) { return null } },
+    set(k, v) { try { localStorage.setItem(k, v) } catch (e) { } },
+    del(k) { try { localStorage.removeItem(k) } catch (e) { } }
+  };
+
+  function firstLine(s) { return String(s == null ? '' : s).split('\n')[0].slice(0, 120) }
+  function el(tag, cls, content) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (content != null && typeof content === 'object') {
+      Object.keys(content).forEach(function (k) {
+        if (k === 'text') n.textContent = content[k];
+        else if (k === 'html') n.innerHTML = content[k];
+        else if (k === 'onClick') n.addEventListener('click', content[k]);
+        else if (content[k] != null) n.setAttribute(k, content[k]);
+      });
+    } else if (content != null) {
+      n.innerHTML = content;
+    }
+    return n;
+  }
+  function hostOf(u) { return String(u || '').replace(/^https?:\/\//, '').replace(/\/+$/, '') }
+  function idOfUrl(u) {
+    const m = String(u || '').match(/\/(?:v|hls)\/([0-9a-zA-Z_-]{6,48})/);
+    return m ? m[1] : '';
+  }
+  function iconHTML(s) {
+    const ic = String((s && s.icon) || '');
+    if (/^(https?:|data:)/.test(ic)) return '<img src="' + esc(ic) + '" alt="" onerror="this.remove()">';
+    return esc(ic || '🌐');
+  }
+  function netModeName(m) {
+    return { direct: '直连', doh: 'DoH', proxy: '代理', both: 'DoH+代理' }[m] || '直连';
+  }
+
+  /* 缓存大小估算：页面缓存 key 为 rouparser.cache.<site>.<name>（browse.js 写入），
+     按 UTF-16 字符数 × 2 估算字节，只用于展示与「清理」提示。 */
+  function cacheBytes() {
+    let n = 0;
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || k.indexOf(DB.NS + 'cache.') !== 0) continue;
+        const v = localStorage.getItem(k) || '';
+        n += (k.length + v.length) * 2;
+      }
+    } catch (e) { Log.err('统计缓存失败: ' + e.message) }
+    return n;
+  }
+
+  /* 播放进度：历史条目自带 pos/dur 优先，否则查 progress 表（DB.lastProgress） */
+  function progressOf(it) {
+    if (!it) return null;
+    try {
+      if (it.pos > 0) return { pos: it.pos, dur: it.dur || 0 };
+      const site = it.site || App.siteId;
+      const id = it.id || idOfUrl(it.url);
+      if (!site || !id) return null;
+      const p = DB.lastProgress(site, id);
+      return p && p.pos > 0 ? p : null;
+    } catch (e) { return null }
+  }
+
+
+  function renderHome(root) {
+    const cfg = DB.cfg();
+    const hc = cfg.home || {};
+    const sid = App.siteId || null;
+    const site = sid ? DB.site(sid) : null;
+    const offline = navigator.onLine === false;
+    const preset = hc.stylePreset || 'aurora';
+    const presets = ['default', 'aurora', 'glass', 'minimal', 'xuanye', 'qingci', 'sakura', 'starry', 'cyber'];
+    root.classList.remove.apply(root.classList, presets.map(function (p) { return 'home-preset-' + p; }));
+    root.classList.add('home-preset-' + preset);
+
+    /* ---------- 顶栏：左「解析器 v1.0」，右「站点名 ▾」+ 🎨 ---------- */
+    const siteLabel = (site ? site.name : '选择站点') + ' ▾';
+    const offDot = site && site.enabled === false ? ' <i class="dot off"></i>' : '';
+    const bar = Kit.topbar({
+      back: false,
+      title: '源界 v' + VER,
+      right: [
+        { i: esc(siteLabel) + offDot, act: 'site', cls: 'sitepick' },
+        { i: '🎨', act: 'custom' }
+      ]
+    });
+    root.appendChild(bar);
+    $('[data-act=site]', bar).onclick = openSitePicker;
+    $('[data-act=custom]', bar).onclick = function () { if (window.HomeCustomize) window.HomeCustomize(); };
+
+    const body = el('div', 'home-body');
+    root.appendChild(body);
+    try {
+      if (window.Packs && Packs.layouts) {
+        Packs.layouts().forEach(function (l) {
+          const box = el('div', 'pack-layout');
+          body.insertBefore(box, body.firstChild);
+          try { l.render(box); if (UI.externalLinks) UI.externalLinks(box); } catch (e) { Log.err('layout ' + l.name + ': ' + e.message); }
+        });
+      }
+    } catch (e) { }
+
+    /* 区块级降级（partial）：单个区块异常只降级该区块，不整页报错 */
+    function safe(name, fn) {
+      try {
+        fn(body);
+      } catch (e) {
+        Log.err('主页区块「' + name + '」失败: ' + e.message);
+        body.appendChild(UI.errbar('「' + name + '」加载失败：' + firstLine(e.message), () => App.renderTab()));
+      }
+    }
+
+    /* 自定义顺序：home.order，未配置时用默认顺序 */
+    const DEFAULT_ORDER = ['welcome', 'tiles', 'sites', 'cont', 'custom', 'notice'];
+    const order = Array.isArray(hc.order) && hc.order.length
+      ? hc.order.filter(k => DEFAULT_ORDER.indexOf(k) >= 0).concat(DEFAULT_ORDER.filter(k => hc.order.indexOf(k) < 0))
+      : DEFAULT_ORDER;
+    const blocks = {
+      welcome: () => { if (hc.welcome) safe('欢迎语', renderWelcome) },
+      tiles: () => { if (hc.tiles) safe('功能卡', renderTiles) },
+      sites: () => { if (hc.sites) safe('我的站点', renderSites) },
+      cont: () => { if (hc.cont) safe('继续观看', renderCont) },
+      custom: () => {
+        const code = String(hc.customCode || hc.customHtml || '').trim();
+        if (!code) return;
+        safe('自定义区块', function () {
+          var box = el('div', 'home-custom');
+          box.id = 'home-custom-block';
+          body.appendChild(box);
+          if (hc.customCss) {
+            var st = document.createElement('style');
+            st.textContent = scopeCustomCss(hc.customCss);
+            box.appendChild(st);
+          }
+          var mode = '';
+          var codeBody = code;
+          var mm = code.match(/^\s*(js|javascript|py|python|html)\s*:\s*/i);
+          if (mm) { mode = mm[1].toLowerCase(); codeBody = code.slice(mm[0].length); }
+          else if (/^\s*return\b/i.test(code)) mode = 'js';
+          if (mode === 'py' || mode === 'python') {
+            if (!window.Py || !Py.available || !Py.available()) { box.innerHTML = '<div class="st-note">py 区块需要内置 Python。</div>'; return; }
+            Py.eval(codeBody).then(function (r) {
+              if (!r || !r.ok) { box.innerHTML = '<div class="st-note">py 区块失败：' + esc((r && r.err) || 'unknown') + '</div>'; return; }
+              var v = String(r.repr || '');
+              if ((v[0] === '"' && v[v.length-1] === '"') || (v[0] === "'" && v[v.length-1] === "'")) v = v.slice(1, -1);
+              if (!v) { box.innerHTML = '<div class="st-note">py 区块执行成功但返回空字符串。</div>'; return; }
+              box.innerHTML += v;
+              if (UI.externalLinks) UI.externalLinks(box);
+            });
+          } else if (mode === 'js' || mode === 'javascript') {
+            try {
+              var fn = new Function('ctx', codeBody + '\n');
+              var out = fn({ cfg: DB.cfg(), home: hc });
+              if (out == null || String(out).trim() === '') {
+                box.innerHTML += '<div class="st-note">JS 执行成功，但返回空字符串。</div>';
+              } else {
+                box.innerHTML += String(out);
+              }
+              if (UI.externalLinks) UI.externalLinks(box);
+            } catch (e) {
+              box.innerHTML += '<div class="st-note">js 区块失败：' + esc(e.message || e) + '</div>';
+            }
+          } else {
+            box.innerHTML += codeBody.replace(/<h>([\s\S]*?)<\/h>/gi, '<h3>$1</h3>');
+            if (UI.externalLinks) UI.externalLinks(box);
+          }
+        });
+      },
+      notice: () => {
+        if (!hc.notice || noticeClosed()) return;
+        if (offline) safe('公告', renderNotice);
+        else safe('公告', renderNotice);
+      }
+    };
+    order.forEach(k => { if (blocks[k]) blocks[k]() });
+
+    const foot = el('div', 'home-foot', '源界 v' + VER + ' · 解析规则与扩展包由用户自行配置');
+    foot.id = 'home-foot';
+    body.appendChild(foot);
+    body.appendChild(el('div', 'tab-end'));
+  }
+
+  function noticeClosed() { return LS.get(NOTICE_KEY) === '1' }
+
+  /* ---------------- 欢迎语 ---------- */
+  function renderWelcome(body) {
+    const hc = DB.cfg().home || {};
+    const code = String(hc.welcomeCode || '').trim();
+    if (code) {
+      const box = el('div', 'home-wel home-wel-custom');
+      box.id = 'home-welcome-custom';
+      if (hc.welcomeBg) {
+        try { box.style.backgroundImage = 'url("' + String(hc.welcomeBg).replace(/"/g, '%22') + '")'; box.style.backgroundSize = 'cover'; box.style.backgroundPosition = 'center'; } catch (e) { }
+      }
+      body.appendChild(box);
+      if (hc.welcomeCss) {
+        const st = document.createElement('style');
+        st.textContent = scopeCustomCss(hc.welcomeCss, '#home-welcome-custom');
+        box.appendChild(st);
+      }
+      let mode = ''; let codeBody = code;
+      const mm = code.match(/^\s*(js|javascript|py|python|html)\s*:\s*/i);
+      if (mm) { mode = mm[1].toLowerCase(); codeBody = code.slice(mm[0].length); }
+      else if (/^\s*return\b/i.test(code)) mode = 'js';
+      if (mode === 'py' || mode === 'python') {
+        if (!window.Py || !Py.available || !Py.available()) { box.innerHTML += '<div class="st-note">py 欢迎语需要内置 Python。</div>'; return; }
+        Py.eval(codeBody).then(function (r) {
+          if (!r || !r.ok) { box.innerHTML += '<div class="st-note">py 欢迎语失败：' + esc((r && r.err) || 'unknown') + '</div>'; return; }
+          var v = String(r.repr || '');
+          if ((v[0] === '"' && v[v.length - 1] === '"') || (v[0] === "'" && v[v.length - 1] === "'")) v = v.slice(1, -1);
+          box.innerHTML += v;
+          if (UI.externalLinks) UI.externalLinks(box);
+        });
+      } else if (mode === 'js' || mode === 'javascript') {
+        try {
+          var fn = new Function('ctx', codeBody + '\n');
+          var out = fn({ cfg: DB.cfg(), home: hc });
+          box.innerHTML += (out == null ? '' : String(out));
+          if (UI.externalLinks) UI.externalLinks(box);
+        } catch (e) { box.innerHTML += '<div class="st-note">js 欢迎语失败：' + esc(e.message || e) + '</div>'; }
+      } else {
+        box.innerHTML += codeBody;
+        if (UI.externalLinks) UI.externalLinks(box);
+      }
+      return;
+    }
+    /* 兼容旧数据：没有自定义代码时使用旧标题/文本 */
+    const txt = String(hc.welcomeText || '').trim()
+      .replace(/^可编程解析客户端\s*·\s*/, '');
+    const box = el('div', 'home-wel');
+    box.id = 'home-welcome';
+    var title = String(hc.welcomeTitle || '可编程解析客户端').trim() || '可编程解析客户端';
+    const kicker = el('div', 'hw-kicker');
+    kicker.appendChild(el('i'));
+    kicker.appendChild(el('span', '', { text: 'PROGRAMMABLE PARSER' }));
+    kicker.appendChild(el('b', '', { text: 'v' + VER }));
+    box.appendChild(kicker);
+    box.appendChild(el('h1', '', { text: title }));
+    if (txt) box.appendChild(el('p', '', { text: txt }));
+    const chips = el('div', 'hw-chips');
+    ['规则', 'JS', 'Python', '本地优先'].forEach(function (x) { chips.appendChild(el('span', '', { text: x })); });
+    box.appendChild(chips);
+    body.appendChild(box);
+  }
+
+  /* ---------------- 功能卡宫格（固定 6 格：终端/模块/脚本/设置/缓存/日志） ---------------- */
+  function renderTiles(body) {
+    const hc = DB.cfg().home || {};
+    const layout = hc.tilesLayout || '3x2';
+    const cls = layout === 'cols4' ? ' cols4' : (layout === 'cols2' ? ' cols2' : '');
+    let moduleN = 0;
+    try {
+      const r = window.Native && Native.pipList ? JSON.parse(Native.pipList()) : null;
+      moduleN = (r && r.packages) ? r.packages.length : DB.installed().length;
+    } catch (e) {
+      try { moduleN = DB.installed().length } catch (_) { }
+    }
+    let scriptN = 0;
+    try { scriptN = DB.stats().scripts } catch (e) { }
+    const cacheN = fmtSize(cacheBytes());
+
+    const tiles = [
+      { k: 'apps', i: '🧩', n: '应用' },
+      { k: 'player', i: '▶️', n: '播放器' },
+      { k: 'terminal', i: '🐍', n: '终端' },
+      { k: 'module', i: '📦', n: '模块', c: String(moduleN) },
+      { k: 'script', i: '📜', n: '脚本', c: String(scriptN) },
+      { k: 'files', i: '📁', n: '文件系统' },
+      { k: 'settings', i: '⚙️', n: '设置' },
+      { k: 'cache', i: '🧹', n: '缓存', c: cacheN },
+      { k: 'log', i: '📋', n: '日志' },
+    ];
+    const box = el('div', 'tiles' + cls);
+    box.id = 'home-tiles';
+    tiles.forEach(function (t) {
+      const tile = el('div', 'tile');
+      tile.dataset.tile = t.k;
+      tile.appendChild(el('div', 'i', { text: t.i }));
+      tile.appendChild(el('div', 'n', { text: t.n }));
+      if (t.c != null) tile.appendChild(el('div', 'cnt', { text: String(t.c) }));
+      box.appendChild(tile);
+    });
+    body.appendChild(box);
+
+    $$('[data-tile]', box).forEach(node => {
+      node.onclick = () => {
+        const k = node.dataset.tile;
+        if (k === 'apps') return App.go('apps');
+        if (k === 'player') return App.go('player');
+        if (k === 'terminal') return App.go('terminal');
+        if (k === 'module') return App.go('module');
+        if (k === 'script') return App.go('scripts');
+        if (k === 'files') return App.go('files');
+        if (k === 'settings') return App.go('settings');
+        if (k === 'log') return App.go('logs');
+        if (k === 'cache') return clearCache(node);
+      };
+    });
+  }
+
+  /* 缓存格：直接清理（docs/07 功能卡：点进对应页；缓存格直接清理并 Toast） */
+  function clearCache(tileNode) {
+    const before = cacheBytes();
+    try {
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf(DB.NS + 'cache.') === 0) keys.push(k);
+      }
+      keys.forEach(k => localStorage.removeItem(k));
+    } catch (e) {
+      Log.err('清理缓存失败: ' + e.message);
+      return UI.toast('清理缓存失败');
+    }
+    const cnt = $('.cnt', tileNode);
+    if (cnt) cnt.textContent = fmtSize(cacheBytes());
+    UI.toast(before > 0 ? '已清理 ' + fmtSize(before) : '无可清理缓存');
+  }
+
+  /* ---------------- 我的站点 ---------------- */
+  function renderSites(body) {
+    const hc = DB.cfg().home || {};
+    const sites = DB.sites();
+    const grid = hc.siteLayout === 'grid';
+
+    const sec = el('div', 'sec');
+    sec.id = 'home-sites';
+    const head = el('div', 'sec-h');
+    head.appendChild(el('h3', '', { text: '我的站点' }));
+    const more = el('s', 'more', { text: '管理 ›' });
+    more.dataset.manage = '1';
+    head.appendChild(more);
+    sec.appendChild(head);
+
+    const wrap = el('div', grid ? 'site-grid' : 'site-list');
+    wrap.id = 'home-sites-list';
+    sites.forEach(function (s) { wrap.appendChild(siteCard(s)); });
+    sec.appendChild(wrap);
+
+    const add = el('div', 'site-add' + (sites.length ? '' : ' big'));
+    add.dataset.add = '1';
+    add.appendChild(document.createTextNode('＋ 添加站点'));
+    if (!sites.length) add.appendChild(el('small', '', { text: '新建脚本后，站点会出现在这里' }));
+    sec.appendChild(add);
+    body.appendChild(sec);
+
+    $$('[data-site]', sec).forEach(card => {
+      card.onclick = () => {
+        const s = DB.site(card.dataset.site);
+        if (!s) return UI.toast('站点已删除');
+        if (s.enabled === false) return UI.toast('已停用');
+        openSite(s.id);
+      };
+    });
+    bindLongPress($$('[data-site]', sec), card => openSiteMenu(card.dataset.site));
+    const mgr = $('[data-manage]', sec);
+    if (mgr) mgr.onclick = () => App.go('scripts');
+    const addBtn = $('[data-add]', sec);
+    if (addBtn) addBtn.onclick = () => App.go('newscript');
+  }
+
+  function siteCard(s) {
+    const on = s.enabled !== false;
+    const card = el('div', 'site' + (on ? '' : ' off'));
+    card.dataset.site = s.id;
+    const ic = el('div', 'ic');
+    ic.innerHTML = iconHTML(s);
+    card.appendChild(ic);
+    const t = el('div', 't');
+    t.appendChild(el('div', 'nm', { text: s.name || s.id }));
+    t.appendChild(el('div', 'ds', { text: hostOf(s.site) || '未设置域名' }));
+    card.appendChild(t);
+    card.appendChild(el('div', 'st' + (on ? ' on' : ''), { text: on ? '启用' : '已停用' }));
+    card.appendChild(el('div', 'arw', { text: '›' }));
+    return card;
+  }
+
+  function openSite(id) {
+    DB._set('lastSite', id);
+    App.siteId = id;
+    App.stacks.browse = [];        // 回浏览根，避免停在上一个站点的详情页
+    App.setTab('browse');
+  }
+
+  /* V-01 站点切换浮层 */
+  function openSitePicker() {
+    const all = DB.sites();
+    const sites = all.filter(s => s.enabled !== false);
+    if (!all.length) return App.go('newscript');
+    if (!sites.length) {
+      UI.sheet('<div class="sheet-hd">切换站点</div><div class="d1-note" style="padding:12px">没有启用中的站点；停用站点不会出现在快捷切换里。</div>' +
+        '<div class="row tap" data-pick="__manage"><div class="t"><div class="nm">管理脚本</div><div class="ds">启用站点</div></div><div class="arw">›</div></div>',
+        { onOpen: pb => { const x = $('[data-pick]', pb); if (x) x.onclick = () => { UI.closeSheet(); App.go('scripts') }; } });
+      return;
+    }
+    const rows = sites.map(s => {
+      return '<div class="row tap" data-pick="' + esc(s.id) + '">' +
+        '<div class="ico sico">' + iconHTML(s) + '</div>' +
+        '<div class="t"><div class="nm">' + esc(s.name || s.id) + '</div>' +
+        '<div class="ds">' + esc(hostOf(s.site) || '未设置域名') + '</div></div>' +
+        '<div class="tag">启用</div>' +
+        '<div class="arw">' + (s.id === App.siteId ? '✓' : '') + '</div></div>';
+    }).join('');
+    UI.sheet('<div class="sheet-hd">切换站点</div>' + rows +
+      '<div class="row tap" data-pick="__manage"><div class="t"><div class="nm">管理脚本</div>' +
+      '<div class="ds">新建 / 启停 / 编辑站点脚本</div></div><div class="arw">›</div></div>',
+      {
+        onOpen: pb => {
+          $$('[data-pick]', pb).forEach(node => {
+            node.onclick = () => {
+              const id = node.dataset.pick;
+              UI.closeSheet();
+              if (id === '__manage') return App.go('scripts');
+              openSite(id);
+            };
+          });
+        }
+      });
+  }
+
+  /* ---------------- 长按手势（站点卡 / 历史卡通用） ----------------
+     判定：touchstart 记时；按住 ≥500ms 触发；位移 >10px 或 500ms 内抬起 → 不触发。
+     触发后立刻打 suppressClick 标记，让随后的 click 被吞掉（否则会又切站点 / 又进详情）。
+     桌面与无头验收：右键 contextmenu 打开同一菜单。 */
+  function bindLongPress(nodes, onLong) {
+    (nodes || []).forEach(node => {
+      /* 包一层 click：先看长按标记，再走原来的点击逻辑 */
+      const orig = node.onclick;
+      node.onclick = () => {
+        if (node._lpSuppress) { node._lpSuppress = false; clearTimeout(node._lpTimer); return }
+        if (orig) orig.call(node);
+      };
+      let timer = null;
+      let sx = 0, sy = 0, fired = false;
+
+      const cancel = () => { if (timer) { clearTimeout(timer); timer = null } };
+      const pointOf = e => {
+        const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]) || null;
+        return t ? { x: t.clientX || 0, y: t.clientY || 0 } : null;
+      };
+
+      node.addEventListener('touchstart', e => {
+        cancel();
+        fired = false;
+        const p = pointOf(e);
+        sx = p ? p.x : 0; sy = p ? p.y : 0;
+        timer = setTimeout(() => {
+          timer = null;
+          fired = true;
+          suppressClick(node);
+          try { if (navigator.vibrate) navigator.vibrate(10) } catch (err) { }   // 轻震反馈（无桥静默）
+          Log.info('长按: ' + (node.dataset.site || node.dataset.url || ''));
+          onLong(node);
+        }, LONG_MS);
+      }, { passive: true });
+
+      /* move 用 passive 监听：只判断位移，不抢滚动手势 */
+      node.addEventListener('touchmove', e => {
+        if (fired || !timer) return;
+        const p = pointOf(e);
+        if (!p) return;
+        if (Math.abs(p.x - sx) > MOVE_PX || Math.abs(p.y - sy) > MOVE_PX) cancel();
+      }, { passive: true });
+
+      node.addEventListener('touchend', e => {
+        if (fired) { fired = false; try { e.preventDefault() } catch (err) { } return }   // 已触发：压掉合成 click
+        cancel();      // 500ms 内抬起 → 视为点击，交给原 click
+      });
+      node.addEventListener('touchcancel', () => { cancel(); fired = false });
+
+      /* 桌面调试 / 右键：等价长按 */
+      node.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        cancel();
+        suppressClick(node);
+        onLong(node);
+      });
+    });
+  }
+
+  function suppressClick(node) {
+    node._lpSuppress = true;
+    clearTimeout(node._lpTimer);
+    node._lpTimer = setTimeout(() => { node._lpSuppress = false }, SUPPRESS_MS);
+  }
+
+  /* ---------------- 站点操作菜单（我的站点 → 长按） ---------------- */
+  function openSiteMenu(id) {
+    const s = DB.site(id);
+    if (!s) return UI.toast('站点已删除');
+    const on = s.enabled !== false;
+    UI.closeSheet();      // 每次打开前先关，避免叠层
+
+    const rowsArr = [
+      UI.row({ icon: '▶', title: '打开站点', desc: '进入浏览页并加载该站内容', arrow: true, act: 'open' }),
+      UI.row({
+        icon: on ? '⏸' : '✓',
+        title: on ? '停用站点' : '启用站点',
+        desc: on ? '停用后点卡不再加载' : '重新启用该站点',
+        arrow: true, act: 'toggle'
+      }),
+      UI.row({ icon: '✎', title: '编辑脚本', desc: '修改该站点的解析脚本', arrow: true, act: 'edit' }),
+      UI.row({ icon: '⚙', title: '站点配置', desc: '查看站点参数与运行状态', arrow: true, act: 'cfg' })
+    ];
+    if (DB.cfg().dev && DB.cfg().dev.siteTools) {
+      rowsArr.push(UI.row({ icon: '🖥', title: '站点控制台', desc: '只看该站点的日志，运行 home/search/parse 调试', arrow: true, act: 'console' }));
+    }
+    rowsArr.push(
+      UI.row({
+        icon: '★', title: '设为默认站点',
+        desc: '下次启动自动载入该站点',
+        right: s.id === (DB._get('defaultSite', null) || DB._get('lastSite', null)) ? '当前' : '',
+        arrow: true, act: 'default'
+      }),
+      UI.row({ icon: '🧹', title: '清理该站点缓存', desc: cacheDesc(s.id), act: 'clear' }),
+      UI.row({ icon: '🗑', title: '删除站点', desc: '删除脚本与缓存，不可恢复', danger: true, act: 'del' })
+    );
+    const rows = rowsArr.join('');
+
+    UI.sheet(
+      '<div class="sheet-hd lp-hd">' +
+      '<div class="lp-ic">' + iconHTML(s) + '</div>' +
+      '<div class="lp-t"><div class="lp-nm">' + esc(s.name || s.id) + '</div>' +
+      '<div class="lp-ds">' + esc(hostOf(s.site) || '未设置域名') + ' · ' + (on ? '启用中' : '已停用') + '</div></div>' +
+      '<div class="lp-tag">' + (on ? '启用' : '停用') + '</div></div>' +
+      '<div class="rows">' + rows + '</div>' +
+      '<div class="lp-cancel">' + UI.row({ icon: '✕', title: '取消', desc: '关闭菜单', act: 'close' }) + '</div>',
+      {
+        onOpen: pb => {
+          /* 统一加 tap 反馈（UI.row 只在 arrow 时自带 tap） */
+          $$('.row', pb).forEach(r => r.classList.add('tap'));
+          $$('[data-act]', pb).forEach(row => {
+            row.onclick = () => {
+              const act = row.dataset.act;
+              if (act === 'close') return UI.closeSheet();
+              UI.closeSheet();
+              if (act === 'open') return openSite(s.id);
+              if (act === 'toggle') {
+                App.siteToggle(s.id);
+                const nowOn = (DB.site(s.id) || {}).enabled !== false;
+                UI.toast(nowOn ? '已启用' : '已停用');
+                return;
+              }
+              if (act === 'edit') return App.go('scriptEdit', { id: s.id });
+              if (act === 'cfg') return App.go('scriptDetail', { id: s.id });
+              if (act === 'console') return App.go('site-console', { site: s.id });
+              if (act === 'default') {
+                DB._set('defaultSite', s.id);
+                return UI.toast('已设为默认');
+              }
+              if (act === 'clear') return clearSiteCache(s.id);
+              if (act === 'del') return askDelSite(s);
+            };
+          });
+        }
+      });
+  }
+
+  function cacheDesc(id) {
+    const n = siteCacheBytes(id);
+    return n > 0 ? '当前缓存 ' + fmtSize(n) : '暂无缓存';
+  }
+
+  /* 该站点缓存 key：rouparser.cache.<id>.<name>（browse.js 写入） */
+  function siteCacheKeys(id) {
+    const out = [];
+    try {
+      const pre = DB.NS + 'cache.' + id + '.';
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf(pre) === 0) out.push(k);
+      }
+    } catch (e) { Log.err('枚举站点缓存失败: ' + e.message) }
+    return out;
+  }
+
+  function siteCacheBytes(id) {
+    let n = 0;
+    try {
+      siteCacheKeys(id).forEach(k => { n += (k.length + (localStorage.getItem(k) || '').length) * 2 });
+    } catch (e) { Log.err('统计站点缓存失败: ' + e.message) }
+    return n;
+  }
+
+  /* 只清这个站点的缓存；顺手刷新首页「缓存」格数字 */
+  function clearSiteCache(id) {
+    const keys = siteCacheKeys(id);
+    let bytes = 0;
+    try {
+      keys.forEach(k => {
+        bytes += (k.length + (localStorage.getItem(k) || '').length) * 2;
+        localStorage.removeItem(k);
+      });
+    } catch (e) { Log.err('清理站点缓存失败: ' + e.message) }
+
+    const cnt = $('.tile[data-tile=cache] .cnt');
+    if (cnt) cnt.textContent = fmtSize(cacheBytes());
+
+    if (!keys.length) return UI.toast('没有缓存');
+    UI.toast('已清理 ' + fmtSize(bytes));
+  }
+
+  function askDelSite(s) {
+    const nm = s.name || s.id;
+    UI.dialog({
+      title: '删除站点',
+      msg: '「' + nm + '」的脚本和缓存会被一并删除，删除后不可恢复。',
+      okText: '删除',
+      danger: true,
+      onOk: () => {
+        App.siteRemove(s.id);
+        UI.toast('已删除');
+      }
+    });
+  }
+
+  /* ---------------- 继续观看（128px 横滑卡 + 进度条） ---------------- */
+  function renderCont(body) {
+    /* 取历史前 6 条，其中带播放进度的排前面（ES2019 起 sort 稳定，同组保持时间顺序） */
+    const rows = DB.hist().slice(0, 6).map(it => ({ it: it, p: progressOf(it) }));
+    rows.sort((a, b) => (b.p ? 1 : 0) - (a.p ? 1 : 0));
+    if (!rows.length) return;      // 无历史 → 隐藏整块（docs/07）
+
+    const head = el('div', 'sec');
+    head.id = 'home-cont';
+    const hd = el('div', 'sec-h');
+    hd.appendChild(el('h3', '', { text: '继续观看' }));
+    const all = el('s', 'more', { text: '全部 ›' });
+    all.dataset.all = '1';
+    all.onclick = () => { LS.set(FAV_SEG_KEY, 'hist'); App.setTab('fav'); };
+    hd.appendChild(all);
+    head.appendChild(hd);
+    body.appendChild(head);
+
+    const box = el('div', 'hscroll');
+    rows.forEach(function (r) { box.appendChild(contCard(r)); });
+    body.appendChild(box);
+
+    $$('[data-url]', box).forEach(node => {
+      node.onclick = () => {
+        const url = node.dataset.url;
+        if (!url) return UI.toast('缺少详情地址');
+        App.go('detail', { url: url, site: node.dataset.site || App.siteId, resume: true });
+      };
+    });
+    /* 长按历史卡 → 历史操作菜单；右键等价 */
+    bindLongPress($$('[data-url]', box), node => openHistMenu(node.dataset.url));
+  }
+
+  /* ---------------- 历史操作菜单（继续观看 → 长按） ---------------- */
+  function openHistMenu(url) {
+    if (!url) return UI.toast('缺少详情地址');
+    const it = DB.hist().filter(x => x.url === url)[0];
+    if (!it) return UI.toast('记录已删除');
+    const site = it.site || App.siteId || '';
+
+    /* 进度：优先 DB.lastProgress(site, id || url)，历史条目自带的 pos 兜底 */
+    let p = null;
+    const cid = it.id || it.url || '';
+    try { p = (site && cid) ? DB.lastProgress(site, cid) : null } catch (e) { p = null }
+    const pos = (p && p.pos) || it.pos || 0;
+    const faved = DB.isFav(it.url);
+    UI.closeSheet();      // 每次打开前先关，避免叠层
+
+    const rows = [
+      UI.row({
+        icon: '▶', title: '继续播放',
+        desc: pos > 0 ? '从 ' + fmtTime(pos) + ' 继续' : '从头开始播放',
+        arrow: true, act: 'play'
+      }),
+      UI.row({ icon: 'ℹ', title: '查看详情', desc: '打开详情页再选集', arrow: true, act: 'detail' }),
+      UI.row({
+        icon: faved ? '♥' : '♡',
+        title: faved ? '取消收藏' : '收藏',
+        desc: faved ? '从收藏里移除' : '加入我的收藏',
+        arrow: true, act: 'fav'
+      }),
+      UI.row({ icon: '🗑', title: '删除这条历史', desc: '只删这一条记录', danger: true, act: 'delone' }),
+      UI.row({ icon: '🧹', title: '清空全部历史', desc: '共 ' + DB.hist().length + ' 条，不可恢复', danger: true, act: 'clear' })
+    ].join('');
+
+    UI.sheet(
+      '<div class="sheet-hd lp-hd">' +
+      (it.pic ? '<div class="lp-ic"><img src="' + esc(it.pic) + '" alt="" onerror="this.remove()"></div>' : '') +
+      '<div class="lp-t"><div class="lp-nm">' + esc(it.title || '未命名') + '</div>' +
+      '<div class="lp-ds">' + esc(pos > 0 ? '看到 ' + fmtTime(pos) : '未开始') + ' · ' +
+      esc(ago(it.at) || '观看记录') + '</div></div></div>' +
+      '<div class="rows">' + rows + '</div>' +
+      '<div class="lp-cancel">' + UI.row({ icon: '✕', title: '取消', desc: '关闭菜单', act: 'close' }) + '</div>',
+      {
+        onOpen: pb => {
+          $$('.row', pb).forEach(r => r.classList.add('tap'));
+          $$('[data-act]', pb).forEach(row => {
+            row.onclick = () => {
+              const act = row.dataset.act;
+              if (act === 'close') return UI.closeSheet();
+              UI.closeSheet();
+              if (act === 'play') {
+                return App.go('player', {
+                  site: site, url: it.url, id: it.id || it.url,
+                  title: it.title || '视频', startPos: pos
+                });
+              }
+              if (act === 'detail') {
+                return App.go('detail', { url: it.url, site: site, resume: true });
+              }
+              if (act === 'fav') {
+                const added = DB.toFav({
+                  site: site, title: it.title || '', pic: it.pic || '', url: it.url
+                });
+                return UI.toast(added ? '已收藏' : '已取消收藏');
+              }
+              if (act === 'delone') {
+                /* 只删这一条：过滤后整表写回（不用 clearHist） */
+                DB._set('hist', DB.hist().filter(x => x.url !== it.url));
+                App.renderTab();
+                return UI.toast('已删除');
+              }
+              if (act === 'clear') return askClearAllHist();
+            };
+          });
+        }
+      });
+  }
+
+  function askClearAllHist() {
+    const n = DB.hist().length;
+    UI.dialog({
+      title: '清空全部历史',
+      msg: '共 ' + n + ' 条观看记录，清空后不可恢复。',
+      okText: '清空',
+      danger: true,
+      onOk: () => {
+        DB.clearHist();
+        App.renderTab();
+        UI.toast('已清空');
+      }
+    });
+  }
+
+  function contCard(r) {
+    const it = r.it || {};
+    const p = r.p;
+    const pct = p ? (p.dur ? Math.min(100, Math.round(p.pos / p.dur * 100)) : 0) : 0;
+    const card = el('div', 'cont');
+    card.dataset.url = it.url || '';
+    card.dataset.site = it.site || '';
+    const ph = el('div', 'ph');
+    if (it.pic) {
+      const img = el('img');
+      img.loading = 'lazy';
+      img.src = it.pic;
+      img.alt = '';
+      img.onerror = function () { img.style.display = 'none'; };
+      ph.appendChild(img);
+    } else {
+      ph.appendChild(el('div', 'phg phg-full'));
+    }
+    card.appendChild(ph);
+    card.appendChild(el('div', 'tt', { text: it.title || '未命名' }));
+    if (p) {
+      const prog = el('div', 'prog');
+      const bar = el('i');
+      bar.style.width = pct + '%';
+      prog.appendChild(bar);
+      card.appendChild(prog);
+      card.appendChild(el('div', 'pt', { text: '看到 ' + fmtTime(p.pos) }));
+    } else {
+      card.appendChild(el('div', 'pt', { text: ago(it.at) }));
+    }
+    return card;
+  }
+
+  /* ---------------- 公告条 ---------------- */
+  function renderNotice(body) {
+    const offline = navigator.onLine === false;
+    const txt = offline
+      ? '网络不可用 · 点此去设置网络'
+      : '站点网络：' + netModeName((DB.cfg().net || {}).mode) + ' · 网络异常时点此调整';
+    const box = el('div', 'notice');
+    box.id = 'home-notice';
+    box.appendChild(el('div', 'ni', { text: '📡' }));
+    const nt = el('div', 'nt', { text: txt });
+    nt.dataset.net = '1';
+    nt.onclick = () => App.go('settings.net');
+    box.appendChild(nt);
+    const nx = el('div', 'nx', { text: '✕' });
+    nx.dataset.close = '1';
+    nx.onclick = () => {
+      LS.set(NOTICE_KEY, '1');
+      box.remove();
+      UI.toast('已隐藏公告');
+    };
+    box.appendChild(nx);
+    body.appendChild(box);
+  }
+
+  function scopeCustomCss(css, scopeSel) {
+    var base = scopeSel || '#home-custom-block';
+    return String(css || '').replace(/(^|\})\s*([^{}@]+?)\s*\{/g, function (all, pre, sel) {
+      if (/^\s*@/.test(sel) || /:root|^html|^body/.test(sel)) return all;
+      var parts = sel.split(',').map(function (x) {
+        x = x.trim().replace(/^\.home-custom\b/, '');
+        return x ? base + ' ' + x : base;
+      });
+      return pre + ' ' + parts.join(', ') + ' {';
+    });
+  }
+
+
+  window.HomeRender = { render: renderHome, firstLine: firstLine };
+})();

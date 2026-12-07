@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 6–11（API 23–30）的自动备份规则，对应 manifest 的 android:fullBackupContent。
+
+  后台里存的是站点 token / Cookie / API 配置 / 本地数据（WebView localStorage、SQLite、
+  终端与 Python 目录等），一律不进云备份，也不做 restore。manifest 里已经
+  android:allowBackup="false"，这份规则是第二道闸：即使以后有人把 allowBackup 改回 true，
+  也不会把 token 备份到云端。路径 "." 表示整个 domain。
+
+  注意：domain="external" 指向 App 自己的外部私有目录（getExternalFilesDir）。
+-->
+<full-backup-content>
+    <exclude domain="root" path="." />
+    <exclude domain="file" path="." />
+    <exclude domain="database" path="." />
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="external" path="." />
+    <exclude domain="device_root" path="." />
+    <exclude domain="device_file" path="." />
+    <exclude domain="device_database" path="." />
+    <exclude domain="device_sharedpref" path="." />
+</full-backup-content>

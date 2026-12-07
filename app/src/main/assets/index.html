@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0B1116">
+<title>源界</title>
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/ui.css">
+<link rel="stylesheet" href="css/extra-a.css">
+<link rel="stylesheet" href="css/extra-b.css">
+<link rel="stylesheet" href="css/extra-c.css">
+<link rel="stylesheet" href="css/extra-d.css">
+<link rel="stylesheet" href="css/extra-d1.css">
+<link rel="stylesheet" href="css/extra-d2.css">
+<link rel="stylesheet" href="css/home-preset.css">
+<link rel="stylesheet" href="css/pages-lead.css">
+<link rel="stylesheet" href="css/skins.css">
+</head>
+<body>
+
+<!-- 第 1 层：Tab 内容（T-1~T-4） -->
+<div id="tabview" class="screen on scroll"></div>
+<!-- 第 2 层：压栈页面（P-*） -->
+<div id="pageview" class="screen scroll"></div>
+
+<!-- 第 1 层：底部 4 Tab -->
+<div id="tabbar">
+  <div class="tb on" data-tab="home"><span class="i"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/></svg></span><span>主页</span></div>
+  <div class="tb" data-tab="browse"><span class="i"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></span><span>浏览</span></div>
+  <div class="tb" data-tab="fav"><span class="i"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 20s-7-4.5-7-9a4 4 0 0 1 7-2.5A4 4 0 0 1 19 11c0 4.5-7 9-7 9Z"/></svg></span><span>收藏</span></div>
+  <div class="tb" data-tab="mine"><span class="i"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg></span><span>个人中心</span></div>
+</div>
+
+<!-- 第 3 层：浮层 -->
+<div id="sheet"><div class="mask"></div><div class="pane"><div class="grab"><i></i></div><div class="pbody"></div></div></div>
+<div id="dialog"></div>
+<div id="toast"></div>
+
+<!-- ============ 内置脚本（P-04 内置示例；也可在 App 内编辑覆盖） ============ -->
+<script type="text/plain" data-script="runoob" id="src-runoob">
+/* ============================================================================
+ * 菜鸟教程解析器（Runoob Parser）—— 教学注释版
+ * ----------------------------------------------------------------------------
+ * 这个文件是给源界（com.rou.parser）使用的站点脚本。
+ * 源界会读取 export default 暴露的对象，并调用它的 home / search / parse。
+ * 本文件刻意把每一行都写清楚，方便第一次学习“解析器怎么写”的人。
+ * 它不抓登录内容，不绕过付费/权限，只解析菜鸟教程公开的教程页面。
+ * ========================================================================== */
+
+/* 站点根地址：所有相对链接最终都会拼到它后面。 */
+const SITE = 'https://www.runoob.com';
+
+/* 把 HTML 变成人可以阅读的纯文本；解析标题、简介时都复用这个函数。 */
+function T(s) {
+  /* String(...) 防止传入 null/undefined 时直接抛错。 */
+  return String(s == null ? '' : s)
+    /* 删除脚本，避免把 JS 源码当成正文。 */
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    /* 删除样式，避免把 CSS 当成正文。 */
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    /* 删除 HTML 注释。 */
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    /* 去掉所有标签，只留下标签之间的文字。 */
+    .replace(/<[^>]+>/g, ' ')
+    /* 还原最常见的 HTML 实体。 */
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    /* 把连续空白压成一个空格。 */
+    .replace(/\s+/g, ' ')
+    /* 去掉首尾空格。 */
+    .trim();
+}
+
+/* 把相对地址转成绝对地址；解析器返回给源界的 URL 必须是绝对地址。 */
+function abs(u, base) {
+  /* 没有地址就返回空字符串，调用方可以安全地判断。 */
+  if (!u) return '';
+  /* 已经是 http/https 的地址直接使用。 */
+  if (/^https?:\/\//i.test(u)) return u;
+  /* 以 // 开头的地址补上 https:。 */
+  if (u.startsWith('//')) return 'https:' + u;
+  /* 以 / 开头的地址拼到站点根地址后面。 */
+  if (u.startsWith('/')) return base + u;
+  /* 其他相对地址拼到当前页所在目录。 */
+  return base.replace(/\/[^/]*$/, '/') + u;
+}
+
+/* 统一解码 HTML 属性中的实体，尤其是中文标题里的 &#...;。 */
+function H(s) {
+  /* 先转成字符串，避免 null。 */
+  return String(s == null ? '' : s)
+    /* 十进制实体。 */
+    .replace(/&#(\d+);/g, function (_, n) { return String.fromCharCode(+n); })
+    /* 十六进制实体。 */
+    .replace(/&#x([0-9a-f]+);/gi, function (_, n) { return String.fromCharCode(parseInt(n, 16)); })
+    /* 常见命名实体。 */
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&nbsp;/g, ' ');
+}
+
+/* 从一段 HTML 中提取教程卡片；首页 codelist 区块和列表页都用它。 */
+function cards(html, base) {
+  /* 结果数组。 */
+  const out = [];
+  /* 已经出现过的 URL 集合，用来去重。 */
+  const seen = {};
+  /* 匹配 item-top 卡片；这是菜鸟教程首页教程卡片的主 class。 */
+  const re = /<a[^>]+class="[^"]*item-top[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]{0,30000}?)<\/a>/gi;
+  /* 保存正则的每次匹配。 */
+  let m;
+  /* 用 exec 循环读取所有卡片。 */
+  while ((m = re.exec(html))) {
+    /* 取出卡片地址。 */
+    const href = H(m[1]);
+    /* 取出卡片内部 HTML。 */
+    const inner = m[2];
+    /* 只接受菜鸟教程站内链接，避免把广告外链当教程。 */
+    if (!/^https?:\/\/(www\.)?runoob\.com\//i.test(abs(href, base)) && !/^\//.test(href)) continue;
+    /* 绝对化地址。 */
+    const url = abs(href, base);
+    /* 同一个地址只保留一次。 */
+    if (seen[url]) continue;
+    /* 提取 h4 标题；卡片通常用 h4 放教程名。 */
+    const h4 = inner.match(/<h4[^>]*>([\s\S]{0,200}?)<\/h4>/i);
+    /* 提取 strong 简介；没有 strong 就用空字符串。 */
+    const sm = inner.match(/<strong[^>]*>([\s\S]{0,400}?)<\/strong>/i);
+    /* 提取 alt 作为标题兜底。 */
+    const alt = inner.match(/<img[^>]+alt="([^"]*)"/i);
+    /* 标题优先 h4，其次 img alt，最后用 URL 末段兜底。 */
+    const title = T(h4 ? h4[1] : '') || T(alt ? alt[1] : '') || url.split('/').pop().replace(/\.html?$/i, '');
+    /* 标题为空就跳过，避免空卡片。 */
+    if (!title) continue;
+    /* 记录已见地址。 */
+    seen[url] = 1;
+    /* 生成源界卡片对象；pic 留空，菜鸟卡片图标是 base64，不适合塞进列表。 */
+    out.push({ title: title, pic: '', desc: T(sm ? sm[1] : ''), url: url, id: url });
+    /* 每个区块最多 40 张，避免首页过大。 */
+    if (out.length >= 40) break;
+  }
+  /* 返回卡片数组。 */
+  return out;
+}
+
+/* 从首页提取 codelist 区块；每个区块代表一个技术方向。 */
+function sections(html, base) {
+  /* 所有区块。 */
+  const out = [];
+  /* 用 codelist 出现的位置切开页面，避免复杂嵌套 div 的正则陷阱。 */
+  const marks = [];
+  /* 匹配每一个 codelist 开始标签的位置。 */
+  const re = /<div[^>]+class="[^"]*codelist[^"]*"[^>]*>/gi;
+  /* 保存匹配。 */
+  let m;
+  /* 收集区块起点。 */
+  while ((m = re.exec(html))) marks.push(m.index);
+  /* 逐个区块处理。 */
+  for (let i = 0; i < marks.length; i++) {
+    /* 当前区块起点。 */
+    const start = marks[i];
+    /* 下一个区块起点，最后一个区块一直取到页面末尾。 */
+    const end = i + 1 < marks.length ? marks[i + 1] : html.length;
+    /* 截取当前区块；限制长度，防止异常页面拖慢解析。 */
+    const seg = html.slice(start, Math.min(end, start + 80000));
+    /* 提取区块标题 h2；去掉其中的图标。 */
+    const h2 = seg.match(/<h2[^>]*>([\s\S]{0,200}?)<\/h2>/i);
+    /* 标题为空时用“教程”兜底。 */
+    const title = T(h2 ? h2[1] : '') || '教程';
+    /* 提取本区块卡片。 */
+    const list = cards(seg, base);
+    /* 没有卡片就跳过，避免空分区。 */
+    if (!list.length) continue;
+    /* 放入分区数组。 */
+    out.push({ title: title, cards: list });
+  }
+  /* 返回分区数组。 */
+  return out;
+}
+
+/* 提取教程详情页的正文 HTML；book 页面需要它作为第一段正文。 */
+function articleHtml(html) {
+  /* 不同设备/UA 下菜鸟可能返回不同模板；先用 DOM 选正文，避免正则错位。 */
+  if (typeof DOMParser !== 'undefined') {
+    try {
+      const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+      const sels = ['.article-intro', '#content', '.article-body', 'article'];
+      for (let i = 0; i < sels.length; i++) {
+        const el = doc.querySelector(sels[i]);
+        if (!el || T(el.textContent).length < 30) continue;
+        const clone = el.cloneNode(true);
+        clone.querySelectorAll('script,style,ins,nav,footer,.adsbygoogle,.sidebar-box,.previous-next-links,.article-footer,.article-heading-ad').forEach(function (n) { n.remove(); });
+        const out = clone.innerHTML;
+        if (T(out).length > 30) return out;
+      }
+    } catch (e) { }
+  }
+  /* 旧 WebView 没有 DOMParser 时保留正则兜底。 */
+  const starts = [
+    /<div[^>]+class="[^"]*article-intro[^"]*"[^>]*>/i,
+    /<div[^>]+id="content"[^>]*>/i,
+    /<div[^>]+class="[^"]*article-body[^"]*"[^>]*>/i
+  ];
+  for (let i = 0; i < starts.length; i++) {
+    const m = starts[i].exec(html);
+    if (!m) continue;
+    const endMarks = ['<div class="previous-next-links"', '<div class="sidebar-box', '<div class="article-footer"', '<footer'];
+    let end = html.length;
+    endMarks.forEach(function (mk) {
+      const at = html.indexOf(mk, m.index + m[0].length);
+      if (at > m.index && at < end) end = at;
+    });
+    const body = html.slice(m.index + m[0].length, Math.min(end, m.index + 240000));
+    if (T(body).length > 30) return body;
+  }
+  return '';
+}
+
+/* 从左侧目录提取章节；菜鸟教程的教程目录在 #leftcolumn。 */
+function chapters(html, base) {
+  /* 结果数组。 */
+  const out = [];
+  /* 去重集合。 */
+  const seen = {};
+  /* 定位 #leftcolumn 容器。 */
+  const box = html.match(/<div[^>]+id="leftcolumn"[^>]*>([\s\S]*?)<\/div>/i);
+  /* 没有目录就返回空数组。 */
+  if (!box) return out;
+  /* 匹配目录中的每个链接，title 属性或链接文字都可能是标题。 */
+  const re = /<a[^>]+href="([^"]+)"[^>]*(?:title="([^"]*)")?[^>]*>([\s\S]{0,200}?)<\/a>/gi;
+  /* 保存匹配。 */
+  let m;
+  /* 循环读取目录链接。 */
+  while ((m = re.exec(box[1]))) {
+    /* 绝对化章节地址。 */
+    const url = abs(H(m[1]), base);
+    /* 只保留站内教程链接。 */
+    if (!/^https?:\/\/(www\.)?runoob\.com\//i.test(url)) continue;
+    /* 标题优先 title 属性，其次链接文字。 */
+    const title = T(H(m[2] || '')) || T(m[3]);
+    /* 空标题跳过。 */
+    if (!title) continue;
+    /* 去重。 */
+    if (seen[url]) continue;
+    /* 记录地址。 */
+    seen[url] = 1;
+    /* 加入章节数组；id 让 book 页面有稳定标识。 */
+    out.push({ title: title, url: url, id: url });
+  }
+  /* 返回章节数组。 */
+  return out;
+}
+
+/* 解析首页：源界 home 页面需要 heroes、cats、sections 三部分。 */
+function home(html, base) {
+  /* 提取所有教程区块。 */
+  const secs = sections(html, base);
+  /* 把所有区块卡片摊平，作为首页推荐。 */
+  const all = [];
+  /* 遍历区块。 */
+  secs.forEach(function (s) { s.cards.forEach(function (c) { all.push(c) }); });
+  /* 取前 6 个作为轮播/推荐卡片。 */
+  const heroes = all.slice(0, 6);
+  /* 通用布局：脚本自己决定首页长什么样，不依赖浏览页硬编码模板。
+     title/text/list/section 都是 UI.blocks 的通用组件。 */
+  const blocks = [
+    { type: 'image', url: SITE + '/pwa/icon-192.png', height: 54, fit: 'contain', alt: '菜鸟教程' },
+    { type: 'title', text: '菜鸟教程', size: 'xl' },
+    { type: 'banner', kicker: 'RUNOOB', title: '公开编程教程', desc: secs.length + ' 个分类 · ' + all.length + ' 篇教程', color: '#63b35a', cssId: 'runoob-brand' },
+    { type: 'chips', items: secs.map(function (s) { return s.title; }) },
+    { type: 'text', text: '点击分类目录进入阅读；代码示例可在本地终端运行。', muted: true },
+    { type: 'spacer', height: 4 }
+  ];
+  /* 每个技术分区变成一个 section，里面用 list 逐条展示教程。 */
+  secs.forEach(function (sec) {
+    blocks.push({
+      type: 'section',
+      title: sec.title,
+      items: [{
+        type: 'list',
+        items: sec.cards.map(function (c) {
+          return { title: c.title, desc: c.desc, url: c.url };
+        })
+      }]
+    });
+  });
+  /* 返回 home；blocks 优先，sections 仅作为其他客户端的兼容字段。 */
+  return { type: 'home', heroes: heroes, cats: [], sections: secs, blocks: blocks, styles: { 'runoob-brand': '.cb-banner{border:1px solid rgba(255,116,86,.18)}' } };
+}
+
+/* 解析列表页/搜索结果：把页面里的教程链接整理成卡片。 */
+function listPage(html, base) {
+  /* 先尝试 item-top 卡片。 */
+  let list = cards(html, base);
+  /* 没有卡片时退回通用 article 链接。 */
+  if (!list.length) {
+    /* 结果数组。 */
+    const out = [];
+    /* 去重集合。 */
+    const seen = {};
+    /* 匹配常见文章/教程链接。 */
+    const re = /<a[^>]+href="([^"]+)"[^>]*>([\s\S]{0,300}?)<\/a>/gi;
+    /* 保存匹配。 */
+    let m;
+    /* 循环读取链接。 */
+    while ((m = re.exec(html))) {
+      /* 绝对化地址。 */
+      const url = abs(H(m[1]), base);
+      /* 只收菜鸟站内 HTML 页面。 */
+      if (!/^https?:\/\/(www\.)?runoob\.com\//i.test(url)) continue;
+      /* 跳过导航/登录/广告链接。 */
+      if (/\/(aboutus|disclaimer|archives|commentslist|quiz)\b/i.test(url)) continue;
+      /* 提取标题。 */
+      const title = T(m[2]);
+      /* 标题太短通常是“更多”之类的按钮。 */
+      if (!title || title.length < 2) continue;
+      /* 去重。 */
+      if (seen[url]) continue;
+      /* 记录地址。 */
+      seen[url] = 1;
+      /* 加入卡片。 */
+      out.push({ title: title, pic: '', desc: '', url: url, id: url });
+      /* 最多 60 条。 */
+      if (out.length >= 60) break;
+    }
+    /* 使用通用结果。 */
+    list = out;
+  }
+  /* 返回 list 结构；blocks 让列表页也能使用通用文档布局。 */
+  return {
+    type: 'list', title: '搜索结果', cards: list,
+    blocks: [
+      { type: 'title', text: '搜索 / 列表', size: 'lg' },
+      { type: 'list', items: list.map(function (c) { return { title: c.title, desc: c.desc, url: c.url }; }) }
+    ]
+  };
+}
+
+/* 解析详情：菜鸟教程是“教程书”结构，因此返回 kind=novel。 */
+function detailOf(url, html, base) {
+  /* 取 h1 作为标题；菜鸟教程每页都有 h1。 */
+  const h1 = html.match(/<h1[^>]*>([\s\S]{0,300}?)<\/h1>/i);
+  /* 取 title 作为兜底。 */
+  const ttl = html.match(/<title>([\s\S]{0,200}?)<\/title>/i);
+  /* 清理标题：优先 h1，其次 title，并去掉“菜鸟教程”后缀。 */
+  let title = T(ttl ? ttl[1] : (h1 ? h1[1] : '')).replace(/\s*[|｜-]\s*菜鸟教程.*$/i, '').trim();
+  /* 标题为空时用 URL 末段兜底。 */
+  if (!title) title = url.split('/').pop().replace(/\.html?$/i, '');
+  /* 提取左侧章节目录。 */
+  const chs = chapters(html, base);
+  /* 提取正文 HTML。 */
+  const body = articleHtml(html);
+  /* 从正文第一张图片取封面；没有就留空。 */
+  const img = body.match(/<img[^>]+src="([^"]+)"/i);
+  /* 返回源界详情结构；kind=novel 会交给 book 阅读器。 */
+  return {
+    type: 'detail',
+    detail: {
+      kind: 'doc',
+      title: title,
+      pic: img ? abs(H(img[1]), base) : '',
+      desc: T(body).slice(0, 180),
+      author: '菜鸟教程',
+      content: body,
+      terminal: { langs: ['py', 'js'], default: 'py' },
+      chapters: chs,
+      tags: [],
+      related: []
+    }
+  };
+}
+
+/* 导出给源界引擎的对象；名字、图标、分组会显示在站点列表里。 */
+export default {
+  name: '菜鸟教程',                 // 站点显示名
+  icon: '📘',                      // 站点图标
+  site: SITE,                      // 站点根地址
+  group: '学习',                   // 站点分组
+
+  /* 首页地址；源界打开站点时先请求这里。 */
+  home() { return SITE + '/'; },
+
+  /* 搜索地址；菜鸟教程首页表单使用 ?s= 参数。 */
+  search(kw) { return SITE + '/?s=' + encodeURIComponent(String(kw || '')); },
+
+  /* 解析入口：根据 URL 判断首页 / 列表 / 详情。 */
+  parse(url, html) {
+    /* 当前页面地址。 */
+    const u = String(url || '');
+    /* 站点根地址；所有解析都用它拼绝对链接。 */
+    const base = SITE;
+    /* 根路径或空地址视为首页。 */
+    if (!u || /^https?:\/\/(www\.)?runoob\.com\/?$/i.test(u)) return home(html, base);
+    /* 带 ?s= 的页面视为搜索结果。 */
+    if (/[?&]s=/.test(u)) return listPage(html, base);
+    /* 归档页视为列表页。 */
+    if (/\/archives\/?$/i.test(u)) return listPage(html, base);
+    /* 其他教程页面一律按详情/教程书解析。 */
+    return detailOf(u, html, base);
+  },
+
+  /* 阅读器按章节请求正文时调用；返回正文 HTML 即可。 */
+  parse_chapter(url, html) {
+    /* 复用详情页的正文提取逻辑。 */
+    return articleHtml(html);
+  }
+};
+
+</script>
+
+<script type="text/plain" data-script="demo_site" id="src-demo_site">
+/* 示例站点 · 内置解析脚本（JS 后端） */
+const SITE = 'https://example.com';
+function T(s) { return String(s || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() }
+function abs(u, base) { if (!u) return ''; if (/^https?:/.test(u)) return u; if (u.startsWith('//')) return 'https:' + u; return base + (u[0] === '/' ? u : '/' + u) }
+export default {
+  name: '示例站点', icon: '🌐', site: SITE, group: '示例',
+  home() { return SITE + '/'; },
+  search(kw) { return SITE + '/search?q=' + encodeURIComponent(kw); },
+  parse(url, html) {
+    const base = (String(url).match(/^https?:\/\/[^\/]+/) || [SITE])[0];
+    const links = [];
+    const re = /<a[^>]+href="([^"]+)"[^>]*>([\s\S]{0,300}?)<\/a>/g;
+    let m;
+    while ((m = re.exec(html)) && links.length < 12) {
+      const u = abs(m[1], base), t = T(m[2]);
+      if (u && t) links.push({ title: t, pic: '', desc: '', url: u });
+    }
+    return { type: 'home', heroes: [], cats: [], sections: [{ title: '示例内容', cards: links }] };
+  }
+}
+</script>
+
+<script src="hls.min.js"></script>
+<script src="js/kernel.js"></script>
+<script src="js/core.js"></script>
+<script src="js/component-lib.js"></script>
+<script src="js/mcp.js"></script>
+<script src="js/screenshot.js"></script>
+<script src="js/ui/dom.js"></script>
+<script src="js/ui/layout.js"></script>
+<script src="js/ui/overlay.js"></script>
+<script src="js/ui/kit.js"></script>
+<script src="js/net.js"></script>
+<script src="js/data.js"></script>
+<script src="js/themes.js"></script>
+<script src="js/pyr.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/code-intel.js"></script>
+<script src="js/language-service.js"></script>
+<script src="js/editor-shell.js"></script>
+<script src="js/plugins.js"></script>
+<script src="js/home-presets.js"></script>
+<script src="js/pages/home-bg.js"></script>
+<script src="js/pages/home-render.js"></script>
+<script src="js/pages/home.js"></script>
+<script src="js/pages/home-customize.js"></script>
+<script src="js/pages/browse.js"></script>
+<script src="js/pages/fav.js"></script>
+<script src="js/pages/mine.js"></script>
+<script src="js/pages/list.js"></script>
+<script src="js/pages/detail.js"></script>
+<script src="js/pages/search.js"></script>
+<script src="js/pages/doc.js"></script>
+<script src="js/pages/tryit.js"></script>
+<script src="js/pages/player.js"></script>
+<script src="js/pages/downloads.js"></script>
+<script src="js/pages/media.js"></script>
+<script src="js/pages/scripts-meta.js"></script>
+<script src="js/pages/scripts-utils.js"></script>
+<script src="js/pages/scripts-list.js"></script>
+<script src="js/pages/script-detail.js"></script>
+<script src="js/pages/newscript.js"></script>
+<script src="js/pages/script-edit.js"></script>
+<script src="js/pages/modules.js"></script>
+<script src="js/pages/terminal.js"></script>
+<script src="js/pages/settings-kit.js"></script>
+<script src="js/css-reference.js"></script>
+<script src="js/pages/settings-about.js"></script>
+<script src="js/pages/settings-editor.js"></script>
+<script src="js/app-project.js"></script>
+<script src="js/pages/apps.js"></script>
+<script src="js/pages/app-run.js"></script>
+<script src="js/pages/settings-play.js"></script>
+<script src="js/pages/settings-network.js"></script>
+<script src="js/pages/settings-ui.js"></script>
+<script src="js/pages/settings-main.js"></script>
+<script src="js/pages/settings-dev.js"></script>
+<script src="js/pages/settings-site.js"></script>
+<script src="js/pages/settings-logs.js"></script>
+<script src="js/pages/site-console.js"></script>
+<script src="js/pages/settings-packs.js"></script>
+<script src="js/pages/settings-py.js"></script>
+<script src="js/pages/settings-storage.js"></script>
+<script src="js/pages/file-explorer.js"></script>
+<script src="js/pages/packdocs.js"></script>
+<script type="text/plain" data-script="tetris_demo" id="src-tetris_demo">
+/* 内置“俄罗斯方块”脚本站点示例
+ *
+ * 这是解析器/站点示例，不是 App 功能页。
+ * 首页返回一个入口，详情页通过通用 detail.embed 在 sandbox iframe 中运行游戏。
+ * offline:true：不需要网络，也不会访问任何站点。
+ */
+const SITE = 'https://tetris-demo.invalid';
+
+const GAME_HTML = `<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0b1118;color:#e8f1ff;font:14px -apple-system,"Microsoft YaHei",sans-serif;overflow:hidden}
+.wrap{height:100%;display:flex;flex-direction:column;align-items:center;padding:8px 10px;touch-action:none}
+.hud{width:100%;max-width:320px;display:flex;gap:6px;margin-bottom:6px}
+.hud div{flex:1;text-align:center;background:#111b27;border:1px solid #26384c;border-radius:9px;padding:4px}
+.hud b{display:block;color:#55f7d2;font:700 16px ui-monospace,monospace}.hud span{font-size:10px;color:#8ca3bd}
+.stage{position:relative;width:min(300px,78vw);aspect-ratio:1/2;background:#070c12;border:1px solid #26384c;border-radius:10px;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+.over{position:absolute;inset:0;display:flex;flex-direction:column;gap:7px;align-items:center;justify-content:center;background:#05090ee6;text-align:center;padding:14px}
+.over.hide{display:none}.over b{font-size:19px;color:#ff7456}.over span{font-size:11px;color:#9db0c6}
+button{border:1px solid #2b4057;background:#172332;color:#e8f1ff;border-radius:8px;padding:9px 12px;font:600 13px inherit}
+button.pri{background:#ff7456;border-color:#ff7456;color:#111}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;width:min(300px,78vw)}
+.keys button{height:34px;padding:0;font-size:12px}
+</style></head><body><div class="wrap">
+<div class="hud"><div><b id="s">0</b><span>分数</span></div><div><b id="l">0</b><span>消行</span></div><div><b id="b">0</b><span>最高</span></div></div>
+<div class="stage"><canvas id="c" width="300" height="600"></canvas><div class="over" id="o"><b>俄罗斯方块</b><span>脚本站点示例 · 本地运行</span><button class="pri" id="go">开始游戏</button></div></div>
+<div class="keys"><button data-k="left">←</button><button data-k="rot">↻</button><button data-k="right">→</button>
+<button data-k="down">↓</button><button class="pri" data-k="drop">落下</button><button data-k="pause">暂停</button></div>
+</div><script>
+(function(){
+var C=10,R=20,S=[['I',[[1,1,1,1]]],['O',[[1,1],[1,1]]],['T',[[0,1,0],[1,1,1]]],['S',[[0,1,1],[1,1,0]]],['Z',[[1,1,0],[0,1,1]]],['J',[[1,0,0],[1,1,1]]],['L',[[0,0,1],[1,1,1]]]];
+var K={I:'#55f7d2',O:'#ffd166',T:'#c77dff',S:'#7bdff2',Z:'#ff6b6b',J:'#5b8cff',L:'#ff9f43'};
+var cv=document.getElementById('c'),cx=cv.getContext('2d'),SE=cv.width/C;
+var over=document.getElementById('o'),go=document.getElementById('go'),sEl=document.getElementById('s'),lEl=document.getElementById('l'),bEl=document.getElementById('b');
+var board,cur,score,lines,running,paused,drop,acc,last,raf=0,best=0;
+try{best=parseInt(localStorage.getItem('tetris.best'),10)||0}catch(e){}
+bEl.textContent=best;
+function empty(){var a=[];for(var y=0;y<R;y++){a.push(Array(C).fill(0))}return a}
+function pick(){var q=S[Math.floor(Math.random()*S.length)];return{k:q[0],m:q[1].map(function(r){return r.slice()}),x:3,y:0}}
+function cell(x,y,col,a){cx.globalAlpha=a==null?1:a;cx.fillStyle=col;cx.fillRect(Math.round(x*SE+1),Math.round(y*SE+1),Math.ceil(SE-2),Math.ceil(SE-2));cx.globalAlpha=1}
+function draw(){cx.clearRect(0,0,cv.width,cv.height);cx.fillStyle='#070c12';cx.fillRect(0,0,cv.width,cv.height);cx.strokeStyle='#ffffff10';for(var x=1;x<C;x++){cx.beginPath();cx.moveTo(x*SE,0);cx.lineTo(x*SE,cv.height);cx.stroke()}for(var y=1;y<R;y++){cx.beginPath();cx.moveTo(0,y*SE);cx.lineTo(cv.width,y*SE);cx.stroke()}for(var yy=0;yy<R;yy++)for(var xx=0;xx<C;xx++)if(board[yy][xx])cell(xx,yy,board[yy][xx]);if(cur){var g=gy();cur.m.forEach(function(row,dy){row.forEach(function(v,dx){if(v)cell(cur.x+dx,g+dy,K[cur.k],.16)})});cur.m.forEach(function(row,dy){row.forEach(function(v,dx){if(v)cell(cur.x+dx,cur.y+dy,K[cur.k])})})}}
+function hit(p,dx,dy,m){var a=m||p.m;for(var y=0;y<a.length;y++)for(var x=0;x<a[y].length;x++){if(!a[y][x])continue;var nx=p.x+x+(dx||0),ny=p.y+y+(dy||0);if(nx<0||nx>=C||ny>=R)return true;if(ny>=0&&board[ny][nx])return true}return false}
+function gy(){var y=cur.y;while(!hit({x:cur.x,y:y,m:cur.m},0,1))y++;return y}
+function merge(){cur.m.forEach(function(row,y){row.forEach(function(v,x){if(v)board[cur.y+y][cur.x+x]=K[cur.k]})});var n=0;for(var y=R-1;y>=0;y--){if(board[y].every(Boolean)){board.splice(y,1);board.unshift(Array(C).fill(0));n++;y++}}if(n){lines+=n;score+=[0,100,300,500,800][n]||0;drop=Math.max(120,620-lines*22);if(score>best){best=score;try{localStorage.setItem('tetris.best',best)}catch(e){}}sEl.textContent=score;lEl.textContent=lines;bEl.textContent=best}cur=next();if(hit(cur,0,0)){running=false;over.classList.remove('hide');over.innerHTML='<b>游戏结束</b><span>分数 '+score+' · 最高 '+best+'</span><button class="pri" id="again">再来一局</button>';document.getElementById('again').onclick=start}}
+function next(){return pick()}
+function tick(){if(!running||paused)return;if(!hit(cur,0,1))cur.y++;else merge();draw()}
+function move(d){if(!running||paused)return;if(!hit(cur,d,0)){cur.x+=d;draw()}}
+function rot(){if(!running||paused)return;var moved=false;var m=cur.m[0].map(function(_,i){return cur.m.map(function(r){return r[i]}).reverse()});[0,-1,1,-2,2].forEach(function(d){if(!moved&&!hit(cur,d,0,m)){cur.x+=d;cur.m=m;moved=true;draw()}})}
+function soft(){if(!running||paused)return;if(!hit(cur,0,1))cur.y++;else merge();draw()}
+function hard(){if(!running||paused)return;while(!hit(cur,0,1))cur.y++;merge();draw()}
+function loop(t){raf=requestAnimationFrame(loop);if(!running||paused){last=t;return}if(!last)last=t;acc+=t-last;last=t;if(acc>=drop){acc=0;tick()}}
+function start(){board=empty();cur=pick();score=0;lines=0;drop=620;acc=0;last=0;running=true;paused=false;sEl.textContent=0;lEl.textContent=0;over.classList.add('hide');draw();if(!raf)raf=requestAnimationFrame(loop)}
+function pause(){if(!running)return;paused=!paused;over.classList.toggle('hide',!paused);if(paused){over.innerHTML='<b>已暂停</b><span>点击继续</span><button class="pri" id="resume">继续</button>';document.getElementById('resume').onclick=pause}last=0}
+go.onclick=start;
+document.querySelectorAll('[data-k]').forEach(function(b){b.onclick=function(){var k=b.getAttribute('data-k');if(k==='left')move(-1);else if(k==='right')move(1);else if(k==='rot')rot();else if(k==='down')soft();else if(k==='drop')hard();else if(k==='pause')pause()}});
+document.addEventListener('keydown',function(e){if(e.key==='ArrowLeft'){e.preventDefault();move(-1)}else if(e.key==='ArrowRight'){e.preventDefault();move(1)}else if(e.key==='ArrowDown'){e.preventDefault();soft()}else if(e.key==='ArrowUp'){e.preventDefault();rot()}else if(e.code==='Space'){e.preventDefault();hard()}else if(e.key==='p'||e.key==='P'){pause()}});
+board=empty();cur=pick();score=0;lines=0;drop=620;draw();
+})();
+<\/script></body></html>`;
+
+export default {
+  name: '俄罗斯方块示例',
+  icon: '🧩',
+  site: SITE,
+  group: '示例',
+  offline: true,
+
+  home() { return SITE + '/'; },
+
+  parse(url) {
+    if (String(url || '').replace(/\/+$/, '') === SITE) return {
+      type: 'home',
+      embed: { html: GAME_HTML, height: '86vh' }
+    };
+    return {
+      type: 'detail',
+      detail: {
+        kind: 'doc',
+        title: '俄罗斯方块 · 脚本站点示例',
+        content: '',
+        chapters: [],
+        embed: { html: GAME_HTML, height: '82vh' }
+      }
+    };
+  }
+};
+
+</script>
+<script src="js/boot.js"></script>
+</body>
+</html>

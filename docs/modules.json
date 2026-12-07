@@ -1,0 +1,1607 @@
+{
+  "generatedFrom": "app/src/main",
+  "indexOrder": [
+    "js/kernel.js",
+    "js/core.js",
+    "js/ui/dom.js",
+    "js/ui/layout.js",
+    "js/ui/overlay.js",
+    "js/ui/kit.js",
+    "js/net.js",
+    "js/data.js",
+    "js/pyr.js",
+    "js/engine.js",
+    "js/editor.js",
+    "js/editor-shell.js",
+    "js/plugins.js",
+    "js/home-presets.js",
+    "js/pages/home-bg.js",
+    "js/pages/home-render.js",
+    "js/pages/home.js",
+    "js/pages/home-customize.js",
+    "js/pages/browse.js",
+    "js/pages/fav.js",
+    "js/pages/mine.js",
+    "js/pages/list.js",
+    "js/pages/detail.js",
+    "js/pages/search.js",
+    "js/pages/player.js",
+    "js/pages/media.js",
+    "js/pages/scripts-meta.js",
+    "js/pages/scripts-utils.js",
+    "js/pages/scripts-list.js",
+    "js/pages/script-detail.js",
+    "js/pages/newscript.js",
+    "js/pages/script-edit.js",
+    "js/pages/modules.js",
+    "js/pages/terminal.js",
+    "js/pages/settings-kit.js",
+    "js/pages/settings-about.js",
+    "js/pages/settings-editor.js",
+    "js/pages/settings-play.js",
+    "js/pages/settings-network.js",
+    "js/pages/settings-ui.js",
+    "js/pages/settings-main.js",
+    "js/pages/settings-site.js",
+    "js/pages/settings-logs.js",
+    "js/pages/settings-packs.js",
+    "js/pages/settings-py.js",
+    "js/pages/settings-storage.js",
+    "js/pages/file-explorer.js",
+    "js/pages/packdocs.js",
+    "js/boot.js"
+  ],
+  "dependencies": {
+    "core": [
+      "data"
+    ],
+    "data": [],
+    "net": [
+      "data"
+    ],
+    "engine": [
+      "data",
+      "pyr"
+    ],
+    "pyr": [
+      "net"
+    ],
+    "editor": [],
+    "editor-shell": [
+      "editor",
+      "core"
+    ],
+    "plugins": [
+      "core",
+      "data"
+    ],
+    "home-presets": [],
+    "pages/home": [
+      "core",
+      "data",
+      "home-presets",
+      "pages/home-bg",
+      "pages/home-customize"
+    ],
+    "pages/home-bg": [
+      "core",
+      "data"
+    ],
+    "pages/home-customize": [
+      "core",
+      "data",
+      "home-presets",
+      "pages/home-bg"
+    ],
+    "pages/settings": [
+      "core",
+      "data",
+      "net"
+    ],
+    "pages/settings-about": [
+      "core",
+      "data"
+    ],
+    "pages/settings-editor": [
+      "core",
+      "data",
+      "plugins"
+    ],
+    "pages/scripts": [
+      "core",
+      "data",
+      "engine",
+      "pyr",
+      "editor-shell"
+    ],
+    "pages/terminal": [
+      "core",
+      "data",
+      "pyr",
+      "net"
+    ],
+    "boot": [
+      "core",
+      "data",
+      "net"
+    ]
+  },
+  "modules": [
+    {
+      "id": "boot",
+      "file": "js/boot.js",
+      "methods": [],
+      "api": [
+        "window.__back()",
+        "window.__backRoot()",
+        "window.__audit()",
+        "window.__tree()"
+      ]
+    },
+    {
+      "id": "core",
+      "file": "js/core.js",
+      "methods": [
+        {
+          "name": "add",
+          "params": "level, msg"
+        },
+        {
+          "name": "ok",
+          "params": "m"
+        },
+        {
+          "name": "info",
+          "params": "m"
+        },
+        {
+          "name": "err",
+          "params": "m"
+        },
+        {
+          "name": "all",
+          "params": ""
+        },
+        {
+          "name": "clear",
+          "params": ""
+        },
+        {
+          "name": "go",
+          "params": "name, params"
+        },
+        {
+          "name": "back",
+          "params": ""
+        },
+        {
+          "name": "replace",
+          "params": "name, params"
+        },
+        {
+          "name": "tree",
+          "params": ""
+        },
+        {
+          "name": "ensureActiveSite",
+          "params": ""
+        },
+        {
+          "name": "afterSiteChange",
+          "params": "reason, preferId"
+        },
+        {
+          "name": "siteSetEnabled",
+          "params": "id, on"
+        },
+        {
+          "name": "siteToggle",
+          "params": "id"
+        },
+        {
+          "name": "siteRemove",
+          "params": "id"
+        },
+        {
+          "name": "auditState",
+          "params": ""
+        },
+        {
+          "name": "cachePageKey",
+          "params": "site, url"
+        },
+        {
+          "name": "cachePageGet",
+          "params": "site, url"
+        },
+        {
+          "name": "cachePagePut",
+          "params": "site, url, d"
+        },
+        {
+          "name": "refreshSites",
+          "params": "preferId"
+        },
+        {
+          "name": "invalidateHome",
+          "params": ""
+        },
+        {
+          "name": "home",
+          "params": ""
+        },
+        {
+          "name": "setTab",
+          "params": "t"
+        },
+        {
+          "name": "renderTab",
+          "params": ""
+        },
+        {
+          "name": "renderPage",
+          "params": ""
+        },
+        {
+          "name": "refresh",
+          "params": ""
+        },
+        {
+          "name": "registerComponent",
+          "params": "type, def"
+        },
+        {
+          "name": "skeleton",
+          "params": "kind"
+        },
+        {
+          "name": "stateHTML",
+          "params": "kind, o = {}"
+        },
+        {
+          "name": "state",
+          "params": "el, kind, o = {}"
+        },
+        {
+          "name": "errbar",
+          "params": "msg, retry, el"
+        },
+        {
+          "name": "topbar",
+          "params": "o = {}"
+        },
+        {
+          "name": "tabs",
+          "params": "active"
+        },
+        {
+          "name": "sheet",
+          "params": "html, o = {}"
+        },
+        {
+          "name": "closeSheet",
+          "params": ""
+        },
+        {
+          "name": "dialog",
+          "params": "o = {}"
+        },
+        {
+          "name": "closeDialog",
+          "params": ""
+        },
+        {
+          "name": "copyText",
+          "params": "text, okMsg, failMsg"
+        },
+        {
+          "name": "toast",
+          "params": "msg, ms = 1600"
+        },
+        {
+          "name": "avatarHTML",
+          "params": "v, fb"
+        },
+        {
+          "name": "avatarIsUrl",
+          "params": "v"
+        },
+        {
+          "name": "card",
+          "params": "it, i"
+        },
+        {
+          "name": "grid",
+          "params": "cards, cls = ''"
+        },
+        {
+          "name": "_num",
+          "params": "v, lo, hi, dflt"
+        },
+        {
+          "name": "_color",
+          "params": "v"
+        },
+        {
+          "name": "_cbCommon",
+          "params": "b"
+        },
+        {
+          "name": "_cbWrap",
+          "params": "t, b, inner"
+        },
+        {
+          "name": "blocks",
+          "params": "list"
+        },
+        {
+          "name": "block",
+          "params": "b"
+        },
+        {
+          "name": "bindBlocks",
+          "params": "root, ctx"
+        },
+        {
+          "name": "row",
+          "params": "o"
+        },
+        {
+          "name": "switchRow",
+          "params": "o"
+        },
+        {
+          "name": "badge",
+          "params": "t"
+        },
+        {
+          "name": "applyTheme",
+          "params": ""
+        },
+        {
+          "name": "applySyntaxColors",
+          "params": ""
+        },
+        {
+          "name": "withRestrictedNative",
+          "params": "fn"
+        },
+        {
+          "name": "externalLinks",
+          "params": "root"
+        },
+        {
+          "name": "openCodeEditor",
+          "params": "opt"
+        },
+        {
+          "name": "applyUserCss",
+          "params": ""
+        }
+      ]
+    },
+    {
+      "id": "data",
+      "file": "js/data.js",
+      "methods": [
+        {
+          "name": "_get",
+          "params": "k, dflt"
+        },
+        {
+          "name": "_set",
+          "params": "k, v"
+        },
+        {
+          "name": "cfg",
+          "params": ""
+        },
+        {
+          "name": "setCfg",
+          "params": "patch"
+        },
+        {
+          "name": "netCfg",
+          "params": ""
+        },
+        {
+          "name": "sites",
+          "params": ""
+        },
+        {
+          "name": "site",
+          "params": "id"
+        },
+        {
+          "name": "saveSite",
+          "params": "s"
+        },
+        {
+          "name": "delSite",
+          "params": "id"
+        },
+        {
+          "name": "toggleSite",
+          "params": "id"
+        },
+        {
+          "name": "enabledSites",
+          "params": ""
+        },
+        {
+          "name": "fav",
+          "params": ""
+        },
+        {
+          "name": "isFav",
+          "params": "url"
+        },
+        {
+          "name": "toFav",
+          "params": "it"
+        },
+        {
+          "name": "hist",
+          "params": ""
+        },
+        {
+          "name": "pushHist",
+          "params": "it"
+        },
+        {
+          "name": "clearHist",
+          "params": ""
+        },
+        {
+          "name": "progress",
+          "params": "site, id, ep = 0"
+        },
+        {
+          "name": "setProgress",
+          "params": "site, id, ep, pos, dur"
+        },
+        {
+          "name": "lastProgress",
+          "params": "site, id"
+        },
+        {
+          "name": "intro",
+          "params": "site, series, ep"
+        },
+        {
+          "name": "setIntro",
+          "params": "site, series, ep, v"
+        },
+        {
+          "name": "searchHist",
+          "params": ""
+        },
+        {
+          "name": "pushSearch",
+          "params": "kw"
+        },
+        {
+          "name": "clearSearch",
+          "params": ""
+        },
+        {
+          "name": "pushLog",
+          "params": "rec"
+        },
+        {
+          "name": "logs",
+          "params": ""
+        },
+        {
+          "name": "clearLogs",
+          "params": ""
+        },
+        {
+          "name": "installed",
+          "params": ""
+        },
+        {
+          "name": "setInstalled",
+          "params": "l"
+        },
+        {
+          "name": "stats",
+          "params": ""
+        },
+        {
+          "name": "exportAll",
+          "params": ""
+        },
+        {
+          "name": "importAll",
+          "params": "txt"
+        }
+      ]
+    },
+    {
+      "id": "editor-shell",
+      "file": "js/editor-shell.js",
+      "methods": [],
+      "api": [
+        "EditorShell(mount, opt) -> {editor,getValue,setValue,select,focus,setLang,destroy}"
+      ]
+    },
+    {
+      "id": "editor",
+      "file": "js/editor.js",
+      "methods": [],
+      "api": [
+        "CodeEditor(container, opts) -> {getValue,setValue,setLang,onChange,undo,redo,insert,wrap,focus,destroy}"
+      ]
+    },
+    {
+      "id": "engine",
+      "file": "js/engine.js",
+      "methods": [
+        {
+          "name": "init",
+          "params": ""
+        },
+        {
+          "name": "source",
+          "params": "id"
+        },
+        {
+          "name": "compile",
+          "params": "src, id"
+        },
+        {
+          "name": "compileBundle",
+          "params": "files, entry, noValidate"
+        },
+        {
+          "name": "configFromSource",
+          "params": "src, files, entry"
+        },
+        {
+          "name": "get",
+          "params": "id"
+        },
+        {
+          "name": "invalidate",
+          "params": "id"
+        },
+        {
+          "name": "ruleModule",
+          "params": "site"
+        },
+        {
+          "name": "ruleParse",
+          "params": "rule, url, html"
+        },
+        {
+          "name": "list",
+          "params": ""
+        },
+        {
+          "name": "config",
+          "params": "id"
+        },
+        {
+          "name": "homeUrl",
+          "params": "id"
+        },
+        {
+          "name": "searchUrl",
+          "params": "id, kw"
+        },
+        {
+          "name": "template",
+          "params": "type"
+        },
+        {
+          "name": "home",
+          "params": ""
+        },
+        {
+          "name": "parse",
+          "params": "url, html"
+        }
+      ]
+    },
+    {
+      "id": "home-presets",
+      "file": "js/home-presets.js",
+      "methods": [],
+      "api": [
+        "window.HOME_PRESETS: [{id,name,desc,code,css}]"
+      ]
+    },
+    {
+      "id": "kernel",
+      "file": "js/kernel.js",
+      "methods": []
+    },
+    {
+      "id": "net",
+      "file": "js/net.js",
+      "methods": [
+        {
+          "name": "native",
+          "params": ""
+        },
+        {
+          "name": "config",
+          "params": "patch"
+        },
+        {
+          "name": "cfg",
+          "params": ""
+        },
+        {
+          "name": "headersFor",
+          "params": "site"
+        },
+        {
+          "name": "request",
+          "params": "method, url, opt = {}"
+        },
+        {
+          "name": "_cb",
+          "params": "id, json"
+        },
+        {
+          "name": "b64bytes",
+          "params": "b64"
+        },
+        {
+          "name": "bytesb64",
+          "params": "u8"
+        },
+        {
+          "name": "roUd",
+          "params": "u8"
+        }
+      ]
+    },
+    {
+      "id": "plugins",
+      "file": "js/plugins.js",
+      "methods": [],
+      "api": [
+        "Packs: init/install/remove/syntaxes/addCustomSyntax/layouts/pages/audit"
+      ]
+    },
+    {
+      "id": "pyr",
+      "file": "js/pyr.js",
+      "methods": [
+        {
+          "name": "native",
+          "params": ""
+        },
+        {
+          "name": "info",
+          "params": "force"
+        },
+        {
+          "name": "available",
+          "params": ""
+        },
+        {
+          "name": "versionText",
+          "params": ""
+        },
+        {
+          "name": "_raw",
+          "params": "name, args"
+        },
+        {
+          "name": "eval",
+          "params": "code"
+        },
+        {
+          "name": "check",
+          "params": "src"
+        },
+        {
+          "name": "put",
+          "params": "id, src"
+        },
+        {
+          "name": "read",
+          "params": "id"
+        },
+        {
+          "name": "list",
+          "params": ""
+        },
+        {
+          "name": "run",
+          "params": "src, url, html"
+        },
+        {
+          "name": "reset",
+          "params": ""
+        },
+        {
+          "name": "repl",
+          "params": "code, cwd"
+        },
+        {
+          "name": "execFile",
+          "params": "path, argv, cwd"
+        },
+        {
+          "name": "execCode",
+          "params": "code, argv, cwd"
+        },
+        {
+          "name": "vars",
+          "params": ""
+        },
+        {
+          "name": "dispatch",
+          "params": "site, url, html"
+        },
+        {
+          "name": "setConfig",
+          "params": "site, cfg"
+        },
+        {
+          "name": "config",
+          "params": "site"
+        },
+        {
+          "name": "putFiles",
+          "params": "site, files, entry"
+        },
+        {
+          "name": "configFromSource",
+          "params": "src"
+        },
+        {
+          "name": "sysPath",
+          "params": ""
+        }
+      ]
+    },
+    {
+      "id": "pages/browse",
+      "file": "js/pages/browse.js",
+      "methods": []
+    },
+    {
+      "id": "pages/detail",
+      "file": "js/pages/detail.js",
+      "methods": []
+    },
+    {
+      "id": "pages/editor-test",
+      "file": "js/pages/editor-test.js",
+      "methods": []
+    },
+    {
+      "id": "pages/fav",
+      "file": "js/pages/fav.js",
+      "methods": []
+    },
+    {
+      "id": "pages/file-explorer",
+      "file": "js/pages/file-explorer.js",
+      "methods": []
+    },
+    {
+      "id": "pages/home-bg",
+      "file": "js/pages/home-bg.js",
+      "methods": []
+    },
+    {
+      "id": "pages/home-customize",
+      "file": "js/pages/home-customize.js",
+      "methods": []
+    },
+    {
+      "id": "pages/home-render",
+      "file": "js/pages/home-render.js",
+      "methods": []
+    },
+    {
+      "id": "pages/home",
+      "file": "js/pages/home.js",
+      "methods": []
+    },
+    {
+      "id": "pages/list",
+      "file": "js/pages/list.js",
+      "methods": []
+    },
+    {
+      "id": "pages/media",
+      "file": "js/pages/media.js",
+      "methods": []
+    },
+    {
+      "id": "pages/mine",
+      "file": "js/pages/mine.js",
+      "methods": []
+    },
+    {
+      "id": "pages/modules",
+      "file": "js/pages/modules.js",
+      "methods": []
+    },
+    {
+      "id": "pages/newscript",
+      "file": "js/pages/newscript.js",
+      "methods": []
+    },
+    {
+      "id": "pages/packdocs",
+      "file": "js/pages/packdocs.js",
+      "methods": []
+    },
+    {
+      "id": "pages/player",
+      "file": "js/pages/player.js",
+      "methods": []
+    },
+    {
+      "id": "pages/script-detail",
+      "file": "js/pages/script-detail.js",
+      "methods": []
+    },
+    {
+      "id": "pages/script-edit",
+      "file": "js/pages/script-edit.js",
+      "methods": []
+    },
+    {
+      "id": "pages/scripts-list",
+      "file": "js/pages/scripts-list.js",
+      "methods": []
+    },
+    {
+      "id": "pages/scripts-meta",
+      "file": "js/pages/scripts-meta.js",
+      "methods": []
+    },
+    {
+      "id": "pages/scripts-utils",
+      "file": "js/pages/scripts-utils.js",
+      "methods": []
+    },
+    {
+      "id": "pages/search",
+      "file": "js/pages/search.js",
+      "methods": []
+    },
+    {
+      "id": "pages/settings-about",
+      "file": "js/pages/settings-about.js",
+      "methods": []
+    },
+    {
+      "id": "pages/settings-editor",
+      "file": "js/pages/settings-editor.js",
+      "methods": []
+    },
+    {
+      "id": "pages/settings-kit",
+      "file": "js/pages/settings-kit.js",
+      "methods": []
+    },
+    {
+      "id": "pages/settings-logs",
+      "file": "js/pages/settings-logs.js",
+      "methods": []
+    },
+    {
+      "id": "pages/settings-main",
+      "file": "js/pages/settings-main.js",
+      "methods": []
+    },
+    {
+      "id": "pages/settings-network",
+      "file": "js/pages/settings-network.js",
+      "methods": []
+    },
+    {
+      "id": "pages/settings-packs",
+      "file": "js/pages/settings-packs.js",
+      "methods": []
+    },
+    {
+      "id": "pages/settings-play",
+      "file": "js/pages/settings-play.js",
+      "methods": []
+    },
+    {
+      "id": "pages/settings-py",
+      "file": "js/pages/settings-py.js",
+      "methods": []
+    },
+    {
+      "id": "pages/settings-site",
+      "file": "js/pages/settings-site.js",
+      "methods": []
+    },
+    {
+      "id": "pages/settings-storage",
+      "file": "js/pages/settings-storage.js",
+      "methods": []
+    },
+    {
+      "id": "pages/settings-ui",
+      "file": "js/pages/settings-ui.js",
+      "methods": []
+    },
+    {
+      "id": "pages/terminal",
+      "file": "js/pages/terminal.js",
+      "methods": []
+    },
+    {
+      "id": "ui/dom",
+      "file": "js/ui/dom.js",
+      "methods": []
+    },
+    {
+      "id": "ui/kit",
+      "file": "js/ui/kit.js",
+      "methods": []
+    },
+    {
+      "id": "ui/layout",
+      "file": "js/ui/layout.js",
+      "methods": []
+    },
+    {
+      "id": "ui/overlay",
+      "file": "js/ui/overlay.js",
+      "methods": []
+    }
+  ],
+  "pages": [
+    {
+      "page": "audio",
+      "params": "root, params, st",
+      "file": "js/pages/media.js"
+    },
+    {
+      "page": "book",
+      "params": "root, params, st",
+      "file": "js/pages/media.js"
+    },
+    {
+      "page": "browse",
+      "params": "root",
+      "file": "manual"
+    },
+    {
+      "page": "detail",
+      "params": "root, params",
+      "file": "js/pages/detail.js"
+    },
+    {
+      "page": "editortest",
+      "params": "root",
+      "file": "js/pages/editor-test.js"
+    },
+    {
+      "page": "fav",
+      "params": "root",
+      "file": "manual"
+    },
+    {
+      "page": "feedback",
+      "params": "root",
+      "file": "js/pages/mine.js"
+    },
+    {
+      "page": "files",
+      "params": "root",
+      "file": "js/pages/file-explorer.js"
+    },
+    {
+      "page": "home",
+      "params": "root",
+      "file": "manual"
+    },
+    {
+      "page": "images",
+      "params": "root, params, st",
+      "file": "js/pages/media.js"
+    },
+    {
+      "page": "list",
+      "params": "root, params, st",
+      "file": "js/pages/list.js"
+    },
+    {
+      "page": "logs",
+      "params": "root, params, st",
+      "file": "manual"
+    },
+    {
+      "page": "mine",
+      "params": "root",
+      "file": "manual"
+    },
+    {
+      "page": "module",
+      "params": "root, params",
+      "file": "js/pages/modules.js"
+    },
+    {
+      "page": "modules",
+      "params": "root, params, st",
+      "file": "manual"
+    },
+    {
+      "page": "newscript",
+      "params": "root, params",
+      "file": "js/pages/newscript.js"
+    },
+    {
+      "page": "packdocs",
+      "params": "root",
+      "file": "js/pages/packdocs.js"
+    },
+    {
+      "page": "player",
+      "params": "root, params, st",
+      "file": "js/pages/player.js"
+    },
+    {
+      "page": "scriptDetail",
+      "params": "root, params, st",
+      "file": "manual"
+    },
+    {
+      "page": "scriptEdit",
+      "params": "root, params, st",
+      "file": "manual"
+    },
+    {
+      "page": "scripts",
+      "params": "root",
+      "file": "js/pages/scripts-list.js"
+    },
+    {
+      "page": "search",
+      "params": "root, params, st",
+      "file": "js/pages/search.js"
+    },
+    {
+      "page": "settings",
+      "params": "root",
+      "file": "js/pages/settings-main.js"
+    },
+    {
+      "page": "settings.about",
+      "params": "root",
+      "file": "js/pages/settings-about.js"
+    },
+    {
+      "page": "settings.editor",
+      "params": "root, params, st",
+      "file": "manual"
+    },
+    {
+      "page": "settings.net",
+      "params": "root, params, st",
+      "file": "manual"
+    },
+    {
+      "page": "settings.packs",
+      "params": "root, params, st",
+      "file": "manual"
+    },
+    {
+      "page": "settings.play",
+      "params": "root, params, st",
+      "file": "manual"
+    },
+    {
+      "page": "settings.py",
+      "params": "root",
+      "file": "js/pages/settings-py.js"
+    },
+    {
+      "page": "settings.site",
+      "params": "root, params, st",
+      "file": "manual"
+    },
+    {
+      "page": "settings.storage",
+      "params": "root, params, st",
+      "file": "manual"
+    },
+    {
+      "page": "settings.ui",
+      "params": "root, params, st",
+      "file": "manual"
+    },
+    {
+      "page": "terminal",
+      "params": "root, params, st",
+      "file": "js/pages/terminal.js"
+    }
+  ],
+  "bridges": [
+    {
+      "file": "java/JsBridge.java",
+      "methods": [
+        {
+          "name": "pickFolder",
+          "params": ""
+        },
+        {
+          "name": "pickFile",
+          "params": ""
+        },
+        {
+          "name": "treeRootId",
+          "params": "String treeUri"
+        },
+        {
+          "name": "listDocJson",
+          "params": "String treeUri, String docId"
+        },
+        {
+          "name": "readDocJson",
+          "params": "String uri"
+        },
+        {
+          "name": "writeDocJson",
+          "params": "String uri, String text"
+        },
+        {
+          "name": "createDocInTreeJson",
+          "params": "String treeUri, String parentId, String name"
+        },
+        {
+          "name": "createDocJson",
+          "params": "String parentUri, String name"
+        },
+        {
+          "name": "pipList",
+          "params": ""
+        },
+        {
+          "name": "pipRemove",
+          "params": "String pkg"
+        },
+        {
+          "name": "pipIndex",
+          "params": "String url"
+        },
+        {
+          "name": "pipInstall",
+          "params": "String job, String spec, String optsJson"
+        },
+        {
+          "name": "pipLoad",
+          "params": "String pkg"
+        },
+        {
+          "name": "pipUnload",
+          "params": "String pkg"
+        },
+        {
+          "name": "termInfo",
+          "params": ""
+        },
+        {
+          "name": "termRun",
+          "params": "String job, String cmd, String cwd, String envJson, int timeoutMs"
+        },
+        {
+          "name": "termKill",
+          "params": "String job"
+        },
+        {
+          "name": "termKillAll",
+          "params": ""
+        },
+        {
+          "name": "termStat",
+          "params": "String path, String cwd"
+        },
+        {
+          "name": "termComplete",
+          "params": "String prefix, String cwd, boolean allowCmd"
+        },
+        {
+          "name": "termList",
+          "params": "String path, String cwd"
+        },
+        {
+          "name": "termRename",
+          "params": "String path, String newName, String cwd"
+        },
+        {
+          "name": "termDelete",
+          "params": "String path, String cwd"
+        },
+        {
+          "name": "termMkdir",
+          "params": "String path, String cwd"
+        },
+        {
+          "name": "termWrite",
+          "params": "String path, String text, String cwd"
+        },
+        {
+          "name": "termRead",
+          "params": "String path, String cwd, int maxBytes"
+        },
+        {
+          "name": "req",
+          "params": "String id, String method, String url, String headersJson"
+        },
+        {
+          "name": "cfg",
+          "params": "String json"
+        },
+        {
+          "name": "pyEval",
+          "params": "String code"
+        },
+        {
+          "name": "pyInfo",
+          "params": ""
+        },
+        {
+          "name": "pyDispatch",
+          "params": "String script, String url, String html"
+        },
+        {
+          "name": "pyPut",
+          "params": "String id, String src"
+        },
+        {
+          "name": "pyRead",
+          "params": "String id"
+        },
+        {
+          "name": "pyCheck",
+          "params": "String src"
+        },
+        {
+          "name": "pyRun",
+          "params": "String src, String url, String html"
+        },
+        {
+          "name": "pyReset",
+          "params": ""
+        },
+        {
+          "name": "pyList",
+          "params": ""
+        },
+        {
+          "name": "pyRepl",
+          "params": "String code, String cwd"
+        },
+        {
+          "name": "pyExecFile",
+          "params": "String path, String argvJson, String cwd"
+        },
+        {
+          "name": "pyExecCode",
+          "params": "String code, String argvJson, String cwd"
+        },
+        {
+          "name": "pyVars",
+          "params": ""
+        },
+        {
+          "name": "orient",
+          "params": "int mode"
+        },
+        {
+          "name": "depth",
+          "params": "int n"
+        },
+        {
+          "name": "ready",
+          "params": ""
+        },
+        {
+          "name": "hotfixStatus",
+          "params": ""
+        },
+        {
+          "name": "hotfixCheck",
+          "params": ""
+        },
+        {
+          "name": "pySetConfig",
+          "params": "String site, String json"
+        },
+        {
+          "name": "pyConfig",
+          "params": "String site"
+        },
+        {
+          "name": "pyPutFiles",
+          "params": "String site, String json"
+        },
+        {
+          "name": "pyConfigSrc",
+          "params": "String src"
+        },
+        {
+          "name": "imgData",
+          "params": "String url"
+        },
+        {
+          "name": "imgFetch",
+          "params": "String url, String name, String cb"
+        },
+        {
+          "name": "saveImageData",
+          "params": "String name, String dataUrl"
+        },
+        {
+          "name": "signatureInfo",
+          "params": ""
+        },
+        {
+          "name": "appInfo",
+          "params": ""
+        },
+        {
+          "name": "pySysPath",
+          "params": ""
+        },
+        {
+          "name": "reqProxy",
+          "params": "String id, String method, String url, String headersJson, String proxy"
+        },
+        {
+          "name": "updateApk",
+          "params": "final String url"
+        },
+        {
+          "name": "openUrl",
+          "params": "String url"
+        }
+      ]
+    },
+    {
+      "file": "java/TermBridge.java",
+      "methods": []
+    },
+    {
+      "file": "java/PipBridge.java",
+      "methods": []
+    }
+  ],
+  "python": [
+    {
+      "file": "python/engine.py",
+      "methods": [
+        {
+          "name": "set_user_dir",
+          "params": "path"
+        },
+        {
+          "name": "_site_root",
+          "params": ""
+        },
+        {
+          "name": "_preload_native",
+          "params": "path"
+        },
+        {
+          "name": "add_site_dir",
+          "params": "path"
+        },
+        {
+          "name": "remove_site_dir",
+          "params": "path"
+        },
+        {
+          "name": "load_site_dirs",
+          "params": ""
+        },
+        {
+          "name": "_builtin_dir",
+          "params": ""
+        },
+        {
+          "name": "_user_path",
+          "params": "script"
+        },
+        {
+          "name": "set_files",
+          "params": "script, payload_json"
+        },
+        {
+          "name": "_load",
+          "params": "script"
+        },
+        {
+          "name": "list_scripts",
+          "params": ""
+        },
+        {
+          "name": "home_url",
+          "params": "script"
+        },
+        {
+          "name": "set_config",
+          "params": "script, cfg_json"
+        },
+        {
+          "name": "config_from_source",
+          "params": "src"
+        },
+        {
+          "name": "config_of",
+          "params": "script"
+        },
+        {
+          "name": "parse",
+          "params": "script, url, html"
+        },
+        {
+          "name": "fetch_and_parse",
+          "params": "script, url"
+        },
+        {
+          "name": "detail",
+          "params": "script, url, html"
+        },
+        {
+          "name": "check",
+          "params": "src"
+        },
+        {
+          "name": "run_source",
+          "params": "src, url, html"
+        },
+        {
+          "name": "unwrap_b64",
+          "params": "b64"
+        },
+        {
+          "name": "dispatch",
+          "params": "script, url, html=''"
+        },
+        {
+          "name": "_new_repl_globals",
+          "params": ""
+        },
+        {
+          "name": "repl_reset",
+          "params": ""
+        },
+        {
+          "name": "_clip",
+          "params": "text, limit=_REPL_OUT_MAX"
+        },
+        {
+          "name": "_chdir",
+          "params": "cwd"
+        },
+        {
+          "name": "_fmt_syntax",
+          "params": "e"
+        },
+        {
+          "name": "repl",
+          "params": "code, cwd=''"
+        },
+        {
+          "name": "sys_path",
+          "params": ""
+        },
+        {
+          "name": "repl_vars",
+          "params": ""
+        },
+        {
+          "name": "_run_source",
+          "params": "src, filename, argv, cwd"
+        },
+        {
+          "name": "exec_file",
+          "params": "path, argv_json='[]', cwd=''"
+        },
+        {
+          "name": "exec_code",
+          "params": "src, argv_json='[]', cwd=''"
+        }
+      ]
+    },
+    {
+      "file": "python/pipinst.py",
+      "methods": [
+        {
+          "name": "pkg_dir",
+          "params": ""
+        },
+        {
+          "name": "_get",
+          "params": "url, timeout=40"
+        },
+        {
+          "name": "_pypi_meta",
+          "params": "pkg"
+        },
+        {
+          "name": "_pick_pure",
+          "params": "meta"
+        },
+        {
+          "name": "_pick_android",
+          "params": "pkg"
+        },
+        {
+          "name": "resolve",
+          "params": "pkg, ver=None"
+        },
+        {
+          "name": "_reqs",
+          "params": "info"
+        },
+        {
+          "name": "install",
+          "params": "pkg, ver=None, with_deps=True, pure_only=False, log=None"
+        },
+        {
+          "name": "_mark",
+          "params": "pkg, ver, path, level"
+        },
+        {
+          "name": "installed_list",
+          "params": ""
+        },
+        {
+          "name": "uninstall",
+          "params": "pkg"
+        },
+        {
+          "name": "load_installed",
+          "params": ""
+        }
+      ]
+    },
+    {
+      "file": "python/repl.py",
+      "methods": [
+        {
+          "name": "_st",
+          "params": ""
+        },
+        {
+          "name": "execute",
+          "params": "src"
+        },
+        {
+          "name": "run_file",
+          "params": "path"
+        },
+        {
+          "name": "reset",
+          "params": ""
+        },
+        {
+          "name": "vars_list",
+          "params": ""
+        },
+        {
+          "name": "history",
+          "params": ""
+        },
+        {
+          "name": "banner",
+          "params": ""
+        },
+        {
+          "name": "installed",
+          "params": ""
+        }
+      ]
+    }
+  ]
+}

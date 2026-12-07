@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Project compass",
+    "description": "Node/crosspoint guidance before edits, walk-back checklist after mutations, and the project-declared audit command.",
+    "detail": "docs/DETAIL.md"
+  }
+}

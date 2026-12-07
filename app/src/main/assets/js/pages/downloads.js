@@ -1,0 +1,139 @@
+/* downloads.js — 下载记录（只存元数据，文件本身在公共 Downloads 或 App 私有目录） */
+(function () {
+  function fmt(n) {
+    n = +n || 0;
+    if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB';
+    if (n >= 1024) return Math.round(n / 1024) + ' KB';
+    return n + ' B';
+  }
+  function ds(t) {
+    try {
+      const d = new Date(+t || 0);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') +
+        ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    } catch (e) { return ''; }
+  }
+
+  function render(root) {
+    root.innerHTML = '';
+    root.appendChild(Kit.topbar({ title: '下载记录' }));
+    const body = Kit.el('div', 'dl-page');
+    root.appendChild(body);
+    let list = DB.downloads();
+    try {
+      let changed = false;
+      if (window.Native && Native.downloadStatus) {
+        list.forEach(function (r) {
+          if (!r || !r.dmId) return;
+          const st = JSON.parse(Native.downloadStatus(r.dmId) || '{}');
+          if (!st.ok) return;
+          const next = { status: st.status, bytes: (+st.bytes || 0) || r.bytes };
+          if (st.total) next.total = +st.total;
+          if (r.status !== next.status || (+r.bytes || 0) !== (+next.bytes || 0)) {
+            DB.updateDownload(r.id, next); changed = true;
+          }
+        });
+        if (changed) list = DB.downloads();
+      }
+    } catch (e) { }
+    const total = list.reduce(function (a, x) { return a + (+x.bytes || 0); }, 0);
+    body.innerHTML = '<div class="st-note">' + (list.length ? (list.length + ' 条 · ' + fmt(total)) : '还没有下载记录。可以从导出文件导入。') + '</div>' +
+      '<div class="rows" id="dlRows"></div>' +
+      '<div class="btn-row"><button class="btn ghost" data-dl-import>导入记录</button>' +
+      '<button class="btn ghost" data-dl-export>导出记录</button>' +
+      '<button class="btn ghost block" data-dl-clear>清空记录</button></div>';
+    const rows = body.querySelector('#dlRows');
+    list.forEach(function (r) {
+      const row = document.createElement('div');
+      row.className = 'row dl-row';
+      row.innerHTML = '<div class="t"><div class="nm">' + esc(r.name || '未命名') + '</div>' +
+        '<div class="ds mono">' + esc(r.path || '') + '</div>' +
+        '<div class="ds">' + ds(r.at) + ' · ' + fmt(r.bytes) + ' · ' + esc(r.kind || '') + ' · ' +
+        (r.status === 'downloading' ? ('下载中 ' + (r.done || 0) + '/' + (r.total || '?') + ' 片') : (r.status === 'complete' ? '已完成' : esc(r.status || '已开始'))) + '</div></div>' +
+        '<button class="btn ghost" data-dl-copy>复制路径</button>' +
+        '<button class="btn ghost" data-dl-share>分享</button>' +
+        '<button class="btn ghost danger" data-dl-del>删除</button>';
+      row.querySelector('[data-dl-copy]').onclick = function () {
+        UI.copyText(r.path || r.name || '', '已复制路径');
+      };
+      row.querySelector('[data-dl-share]').onclick = function () {
+        try {
+          if (r.uri && Native.shareUri) Native.shareUri(r.uri);
+          else if (r.path && /^\//.test(r.path) && Native.shareFile) Native.shareFile(r.path);
+          else UI.toast('公共下载文件请到系统文件管理器打开');
+        } catch (e) { UI.toast('分享失败'); }
+      };
+      row.querySelector('[data-dl-del]').onclick = function () {
+        UI.dialog({
+          title: '删除记录', msg: '只删除记录，不会删除已下载文件。', danger: true,
+          okText: '删除', onOk: function () { DB.removeDownload(r.id); render(root); }
+        });
+      };
+      rows.appendChild(row);
+    });
+    const imp = body.querySelector('[data-dl-import]');
+    if (imp) imp.onclick = function () {
+      window.__docPicked = function (uri, req) {
+        if (req !== 1002 || !uri) return;
+        try {
+          const st = JSON.parse(Native.readTextUri(uri) || '{}');
+          if (!st.ok) { UI.toast('读取失败：' + (st.err || '未知错误')); return; }
+          const arr = JSON.parse(st.text || '[]');
+          if (!Array.isArray(arr)) { UI.toast('格式不是记录数组'); return; }
+          const seen = {};
+          DB.downloads().forEach(function (x) { if (x && x.id) seen[x.id] = 1; });
+          let n = 0;
+          arr.forEach(function (x) {
+            if (!x || !x.name) return;
+            if (x.id && seen[x.id]) return;
+            DB.addDownload(x); if (x.id) seen[x.id] = 1; n++;
+          });
+          UI.toast('已导入 ' + n + ' 条');
+          render(root);
+        } catch (e) { UI.toast('导入失败'); }
+      };
+      try { Native.pickFile(); } catch (e) { UI.toast('无法打开文件选择器'); }
+    };
+    const exp = body.querySelector('[data-dl-export]');
+    if (exp) exp.onclick = function () {
+      try {
+        const json = JSON.stringify(DB.downloads(), null, 2);
+        const name = 'downloads-' + Date.now() + '.json';
+        let raw = '';
+        if (window.Native && Native.writePublicText) raw = Native.writePublicText(name, json);
+        else { Native.termMkdir('exports', ''); raw = Native.termWrite('exports/' + name, json, ''); }
+        const r = JSON.parse(raw || '{}');
+        if (r.ok) UI.toast('已导出：' + (r.path || r.abs || ('exports/' + name)));
+        else UI.toast('导出失败：' + (r.err || r.error || '未知错误'));
+      } catch (e) { UI.toast('导出失败'); }
+    };
+    const clear = body.querySelector('[data-dl-clear]');
+    if (clear) clear.onclick = function () {
+      UI.dialog({
+        title: '清空下载记录', msg: '只清记录，不删除已下载文件。', danger: true,
+        okText: '清空', onOk: function () { DB.clearDownloads(); render(root); }
+      });
+    };
+  }
+
+  function page(root, params, st) {
+    let timer = 0;
+    function hasActive() {
+      return DB.downloads().some(function (r) {
+        return r && (r.status === 'downloading' || r.status === 'started' || r.status === 'paused');
+      });
+    }
+    function stop() { if (timer) { clearInterval(timer); timer = 0; } }
+    function tick() {
+      if (!root || !root.isConnected) { stop(); return; }
+      try { render(root); } catch (e) { stop(); return; }
+      if (!hasActive()) stop();
+    }
+    try { render(root); }
+    catch (e) { UI.state(root, 'error', { msg: e.message, retry: function () { App.go('downloads'); } }); return; }
+    if (hasActive()) timer = setInterval(tick, 2000);
+    if (st) st.cleanup = stop;
+  }
+  App.pages['downloads'] = page;
+  if (window.Kernel) Kernel.registerPage('downloads', page);
+})();

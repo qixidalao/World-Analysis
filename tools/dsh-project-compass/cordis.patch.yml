@@ -1,0 +1,8 @@
+- insert:
+    - id: project-compass
+      name: "@local/project-compass"
+      config:
+        projectRoot: "C:/Users/one/apkdev/repo-World-Analysis"
+        profileFile: ".dsh/project-compass.json"
+        annotateMutatingResults: true
+        strictFirstCheck: false

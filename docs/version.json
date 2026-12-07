@@ -1,7 +1,7 @@
 {
-  "versionName": "0.0.6",
-  "versionCode": 6,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.0.6/SourceVerse-0.0.6-arm64.apk",
-  "notes": "0.0.6：站点画面/交互可由脚本 HTML 完全接管（data-cb 点击协议）；通用轮播与菜单识别。",
+  "versionName": "0.0.7",
+  "versionCode": 7,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.0.7/SourceVerse-0.0.7-arm64.apk",
+  "notes": "0.0.7：JS/Python 同构组件库（Sui/sui.py）+ blocks 表现层标准化。",
   "at": "2026-12-07"
 }

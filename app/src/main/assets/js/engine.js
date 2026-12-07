@@ -499,8 +499,8 @@ const Engine = {
       window.CFG = (site && site.config) || {};
       const isEmptyData = function (d) {
         if (!d || !d.type) return true;
-        if (d.type === 'home') return !(d.sections || []).some(function (s) { return s && s.cards && s.cards.length; });
-        if (d.type === 'list') return !(d.cards || []).length && !(d.cats || []).length && !(d.tags || []).length;
+        if (d.type === 'home') return !(d.sections || []).some(function (s) { return s && s.cards && s.cards.length; }) && !(d.blocks || []).length;
+        if (d.type === 'list') return !(d.cards || []).length && !(d.cats || []).length && !(d.tags || []).length && !(d.blocks || []).length;
         if (d.type === 'detail') return !(d.detail && (d.detail.play || (d.detail.blocks || []).length));
         return false;
       };

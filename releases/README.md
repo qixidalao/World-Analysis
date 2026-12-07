@@ -1,5 +1,15 @@
 # 发布包
 
+## 0.0.7 / 7
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.0.7-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.0.7/SourceVerse-0.0.7-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `1FE88A00C4DF21BEFCF717B57D2416B617F8BB65857B9240051392456A6E8D44` |
+| [SourceVerse-0.0.7-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.0.7/SourceVerse-0.0.7-x86_64.apk) | x86_64 模拟器/设备，含 Python | `EEDBB0A9FCBA9234D3AF7FE9FC11BCCD7BF93E47E6E46E44DFF09423E356504E` |
+| [SourceVerse-0.0.7-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.0.7/SourceVerse-0.0.7-lean.apk) | 无 Python 运行时，体积小 | `2FC4A281219269C7539F586D2C6E6935FADE52D9C60532170DA63220F2B61937` |
+
+本轮变更：JS/Python 同构组件库（Sui / sui.py）+ blocks 表现层标准化。
+
 ## 0.0.6 / 6
 
 | 文件 | 用途 | SHA-256 |

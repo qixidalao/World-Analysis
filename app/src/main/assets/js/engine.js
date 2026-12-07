@@ -396,7 +396,16 @@ const Engine = {
     }
     let netOpt = { site: opts.site || id, headers: Net.headersFor(opts.site || id) };
     if (opts.signal) netOpt.signal = opts.signal;
-    const target = String(url == null ? '' : url);
+    let target = String(url == null ? '' : url);
+    /* 相对地址（脚本返回 /path 或空串）补成绝对地址，避免脚本按域名校验时误判 */
+    if (target && !/^[a-z][a-z0-9+.-]*:/i.test(target)) {
+      try {
+        const base = (site && site.site) || '';
+        if (base) target = new URL(target, base).href;
+      } catch (e) { }
+    } else if (!target) {
+      try { if (site && site.site) target = String(site.site); } catch (e) { }
+    }
     const wantIntent = opts.intent || '';
     let reqMethod = 'GET';   /* 脚本 net.method 可覆盖（下方 try 块里赋值） */
     const fetchHtml = async function () {

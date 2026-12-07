@@ -1,5 +1,16 @@
 # 发布包
 
+## 0.3.2 / 14
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.2-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.2/SourceVerse-0.3.2-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `E6AC4EC012D0E2461A1ACE3AC41C490233AE816B092824E0D14711F71825AB4F` |
+| [SourceVerse-0.3.2-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.2/SourceVerse-0.3.2-x86_64.apk) | x86_64 模拟器/设备，含 Python | `CDD5E2DC4F592E1599BFB463D546EC33B98D80C78C959A48B74C68B3E3EFE9B1` |
+| [SourceVerse-0.3.2-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.2/SourceVerse-0.3.2-lean.apk) | 无 Python 运行时，体积小 | `4EB874E3CF32455A18ED3D025469EFA89F65DD61F293719FB7B7BD45DF44170B` |
+
+本轮变更：相对地址补全、脚本域名校验容错、tpd 空列表兜底与明确报错。
+
+
 ## 0.3.1 / 13
 
 | 文件 | 用途 | SHA-256 |

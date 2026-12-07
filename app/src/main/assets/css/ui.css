@@ -390,3 +390,7 @@ textarea.input{height:auto;padding:var(--s3);line-height:1.6;resize:vertical}
 .cb-card{border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 var(--s2);background:var(--surface)}
 .cb-card-h{font-weight:600;color:var(--txt);margin-bottom:8px}
 .cb-card-f{margin-top:8px;color:var(--txt2);font:var(--cap);border-top:1px solid var(--line);padding-top:8px}
+
+.cb-menu{position:relative}
+.cb-cal-h{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--txt);font-weight:600;margin-bottom:8px}
+.cb-cal-nav{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--txt2)}

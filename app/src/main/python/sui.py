@@ -167,6 +167,36 @@ def on(comp, ev, fn, args=None):
     m[ev] = {'fn': fn} if args is None else {'fn': fn, 'args': args}
     out['on'] = m
     return out
+# ---- Qt6 风格组件（type 用 Qt 名，渲染层按别名映射） ----
+def label(text, **kw): return _mk('label', text=_str(text), **kw)
+def pushButton(text, **kw): return _mk('pushButton', text=_str(text), **kw)
+def toolButton(text, **kw): return _mk('toolButton', text=_str(text), **kw)
+def checkBox(text, **kw): return _mk('checkBox', text=_str(text), **kw)
+def radioButton(items, **kw): return _mk('radioButton', items=_b.list(items or []), **kw)
+def comboBox(value='', options=None, **kw): return _mk('comboBox', value=value, options=_b.list(options or []), **kw)
+def lineEdit(value='', **kw): return _mk('lineEdit', value=_str(value), **kw)
+def textEdit(value='', **kw): return _mk('textEdit', value=_str(value), **kw)
+def spinBox(value=0, **kw): return _mk('spinBox', value=value, **kw)
+def slider(value=0, **kw): return _mk('slider', value=value, **kw)
+def progressBar(value=0, **kw): return _mk('progressBar', value=value, **kw)
+def listView(items, **kw): return _mk('listView', items=_b.list(items or []), **kw)
+def tableView(headers, rows, **kw): return _mk('tableView', headers=_b.list(headers or []), rows=_b.list(rows or []), **kw)
+def treeView(items, **kw): return _mk('treeView', items=_b.list(items or []), **kw)
+def groupBox(title, children, **kw): return _mk('groupBox', title=_str(title), children=_b.list(children or []), **kw)
+def tabWidget(items, **kw): return _mk('tabWidget', items=_b.list(items or []), **kw)
+def stackedWidget(panes, **kw): return _mk('stackedWidget', children=_b.list(panes or []), **kw)
+def scrollArea(children, **kw): return _mk('scrollArea', children=_b.list(children or []), **kw)
+def splitter(a, b, **kw): return _mk('splitter', children=[_b.list(a or []), _b.list(b or [])], **kw)
+def toolBar(items, **kw): return _mk('toolBar', items=_b.list(items or []), **kw)
+def statusBar(text, **kw): return _mk('statusBar', text=_str(text), **kw)
+def menuBar(items, **kw): return _mk('menuBar', items=_b.list(items or []), **kw)
+def messageBox(title, text, buttons=None, **kw): return _mk('messageBox', title=_str(title), text=_str(text), buttons=_b.list(buttons or ['确定']), **kw)
+def dateEdit(value='', **kw): return _mk('dateEdit', value=_str(value), **kw)
+def timeEdit(value='', **kw): return _mk('timeEdit', value=_str(value), **kw)
+def vBox(children, **kw): return _mk('vBox', children=_b.list(children or []), **kw)
+def hBox(children, **kw): return _mk('hBox', children=_b.list(children or []), **kw)
+def gridLayout(cols, items, **kw): return _mk('gridLayout', cols=cols, items=_b.list(items or []), **kw)
+def formLayout(items, **kw): return _mk('formLayout', items=_b.list(items or []), **kw)
 
 def page(blocks, **kw):
     """list 页：{"type": "list", "blocks": [...]}。"""

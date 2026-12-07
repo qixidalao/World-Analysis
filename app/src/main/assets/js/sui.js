@@ -52,6 +52,37 @@
     out.on[ev] = args == null ? { fn: fn } : { fn: fn, args: args };
     return out;
   };
+  /* ---- Qt6 风格组件（type 用 Qt 名，渲染层按别名映射） ---- */
+  S.label = (text, o) => mk('label', Object.assign({ text: str(text) }, o || {}));
+  S.pushButton = (text, o) => mk('pushButton', Object.assign({ text: str(text) }, o || {}));
+  S.toolButton = (text, o) => mk('toolButton', Object.assign({ text: str(text) }, o || {}));
+  S.checkBox = (text, o) => mk('checkBox', Object.assign({ text: str(text) }, o || {}));
+  S.radioButton = (items, o) => mk('radioButton', Object.assign({ items: items || [] }, o || {}));
+  S.comboBox = (value, options, o) => mk('comboBox', Object.assign({ value: value == null ? '' : value, options: options || [] }, o || {}));
+  S.lineEdit = (value, o) => mk('lineEdit', Object.assign({ value: str(value) }, o || {}));
+  S.textEdit = (value, o) => mk('textEdit', Object.assign({ value: str(value) }, o || {}));
+  S.spinBox = (value, o) => mk('spinBox', Object.assign({ value: value == null ? 0 : value }, o || {}));
+  S.slider = (value, o) => mk('slider', Object.assign({ value: value == null ? 0 : value }, o || {}));
+  S.progressBar = (value, o) => mk('progressBar', Object.assign({ value: value == null ? 0 : value }, o || {}));
+  S.listView = (items, o) => mk('listView', Object.assign({ items: items || [] }, o || {}));
+  S.tableView = (headers, rows, o) => mk('tableView', Object.assign({ headers: headers || [], rows: rows || [] }, o || {}));
+  S.treeView = (items, o) => mk('treeView', Object.assign({ items: items || [] }, o || {}));
+  S.groupBox = (title, children, o) => mk('groupBox', Object.assign({ title: str(title), children: children || [] }, o || {}));
+  S.tabWidget = (items, o) => mk('tabWidget', Object.assign({ items: items || [] }, o || {}));
+  S.stackedWidget = (panes, o) => mk('stackedWidget', Object.assign({ children: panes || [] }, o || {}));
+  S.scrollArea = (children, o) => mk('scrollArea', Object.assign({ children: children || [] }, o || {}));
+  S.splitter = (a, b, o) => mk('splitter', Object.assign({ children: [a || [], b || []] }, o || {}));
+  S.toolBar = (items, o) => mk('toolBar', Object.assign({ items: items || [] }, o || {}));
+  S.statusBar = (text, o) => mk('statusBar', Object.assign({ text: str(text) }, o || {}));
+  S.menuBar = (items, o) => mk('menuBar', Object.assign({ items: items || [] }, o || {}));
+  S.messageBox = (title, text, buttons, o) => mk('messageBox', Object.assign({ title: str(title), text: str(text), buttons: buttons || ['确定'] }, o || {}));
+  S.dateEdit = (value, o) => mk('dateEdit', Object.assign({ value: str(value) }, o || {}));
+  S.timeEdit = (value, o) => mk('timeEdit', Object.assign({ value: str(value) }, o || {}));
+  S.vBox = (children, o) => mk('vBox', Object.assign({ children: children || [] }, o || {}));
+  S.hBox = (children, o) => mk('hBox', Object.assign({ children: children || [] }, o || {}));
+  S.gridLayout = (cols, items, o) => mk('gridLayout', Object.assign({ cols: cols || 2, items: items || [] }, o || {}));
+  S.formLayout = (items, o) => mk('formLayout', Object.assign({ items: items || [] }, o || {}));
+
   /* 页面容器：list 页 / home 页；blocks 之外可附带 cats / title 等标准字段 */
   S.page = (blocks, o) => Object.assign({ type: 'list', blocks: blocks || [] }, o || {});
   S.home = (blocks, o) => Object.assign({ type: 'home', blocks: blocks || [], sections: [] }, o || {});

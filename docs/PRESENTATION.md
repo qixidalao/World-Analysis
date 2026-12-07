@@ -76,6 +76,47 @@ def parse(url, html):
 所有组件都支持 `id`、`cssId`、`className`、`style`（与 JS 端 `_cbWrap` 一致）。
 `cssId` 对应 `styles: { <cssId>: 'css 文本' }`，由 App 注入并随站点切换清理。
 
+### Qt6 组件映射
+
+组件库按 Qt6 Widgets 命名（别名大小写不敏感），同一套渲染器；脚本可以用 Qt 名，也可以用本名：
+
+| Qt6 | block type（别名） | 说明 |
+|---|---|---|
+| QLabel | `label` → text | 文本/标题 |
+| QPushButton | `pushButton` → button | 按钮 |
+| QToolButton | `toolButton` | 工具按钮 |
+| QCheckBox | `checkBox` → checkbox | 复选 |
+| QRadioButton | `radioButton` → radio | 单选组（items + value） |
+| QComboBox | `comboBox` → select | 下拉 |
+| QLineEdit | `lineEdit` → input | 单行输入 |
+| QTextEdit | `textEdit` → textarea | 多行输入 |
+| QSpinBox | `spinBox` → spinbox | 数字加减 |
+| QSlider | `slider` | 滑块 |
+| QProgressBar | `progressBar` → progress | 进度 |
+| QListView | `listView` → list | 列表 |
+| QTableView | `tableView` → table | 表格 |
+| QTreeView | `treeView` → treeview | 树（缩进渲染） |
+| QGroupBox | `groupBox` → groupbox | 分组框 |
+| QTabWidget | `tabWidget` → tabs | 标签页 |
+| QStackedWidget | `stackedWidget` → stacked | 多面板（`index` 切换） |
+| QScrollArea | `scrollArea` → scrollarea | 滚动容器 |
+| QSplitter | `splitter` | 可拖动分栏（水平/垂直） |
+| QFrame | `frame` / `region` | 可局部替换内容的容器 |
+| QToolBar | `toolBar` → toolbar | 工具条 |
+| QStatusBar | `statusBar` → statusbar | 状态栏 |
+| QMenuBar | `menuBar` → menubar | 菜单条 |
+| QMessageBox | `messageBox` → messagebox | 消息框 |
+| QDateEdit / QTimeEdit | `dateEdit` / `timeEdit` | 日期/时间 |
+| QVBoxLayout | `vBox` → column | 纵向布局 |
+| QHBoxLayout | `hBox` → row | 横向布局 |
+| QGridLayout | `gridLayout` → grid | 网格 |
+| QFormLayout | `formLayout` → form | 表单行 |
+| QSpacerItem | `spacer` | 间距 |
+| QFrame::HLine | `divider` | 分隔线 |
+
+容器组件（frame/groupbox/tabs/stacked/scrollarea/splitter）都支持子 blocks；事件与回调见
+[COMPONENT_EVENTS](COMPONENT_EVENTS.md)。
+
 ## 4. 交互
 
 > 组件也支持完整事件模型（任意事件 → 命名回调，可局部 patch）：见 [COMPONENT_EVENTS](COMPONENT_EVENTS.md)。

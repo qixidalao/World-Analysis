@@ -394,3 +394,14 @@ textarea.input{height:auto;padding:var(--s3);line-height:1.6;resize:vertical}
 .cb-menu{position:relative}
 .cb-cal-h{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--txt);font-weight:600;margin-bottom:8px}
 .cb-cal-nav{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--txt2)}
+
+/* ---------- 提示 / 周视图 / 树图标 / 可编辑单元格 ---------- */
+.cb[data-tip]{position:relative}
+.cb[data-tip]:hover::after{content:attr(data-tip);position:absolute;left:0;top:100%;z-index:30;margin-top:4px;padding:6px 8px;border-radius:8px;background:#000d;color:#fff;font:var(--cap);white-space:nowrap;pointer-events:none}
+.cb-cal-g7{grid-template-columns:repeat(7,1fr)}
+.cb-cal-g7 .cb-cal-day{height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.cb-cal-day i{font:var(--cap);color:var(--txt3);font-style:normal}
+.cb-tree-icon{margin-right:4px}
+.cb-tree-node[draggable="true"],.cb-tree-leaf[draggable="true"]{cursor:grab}
+td[contenteditable="true"]{outline:none;border-bottom:1px dashed var(--line)}
+td[contenteditable="true"]:focus{background:var(--line)}

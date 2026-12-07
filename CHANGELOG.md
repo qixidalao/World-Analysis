@@ -1,5 +1,12 @@
 # 更新记录
 
+## 0.3.0
+
+- 通用组件库补全：calendar（月/周视图、翻月翻周）、pagination、table（行点击 + 单元格编辑）、
+  tree（展开/折叠 + 图标 + 拖拽）、menu（下拉，外点关闭）、breadcrumb、card、dialog、icon、tooltip（data-tip）；
+- 事件补充 drop/drag；结构性 props patch 时局部重渲染；
+- 通用名为主，Qt/旧名仅作别名。
+
 ## 0.2.0
 
 - 组件事件模型：`on:{click|longpress|change|input|submit|…}` → 脚本命名回调；

@@ -98,7 +98,7 @@
     o = o || {};
     return el('div', mix(o, 'ui-table-wrap'), '<table class="ui-table"><thead><tr>' +
       (headers || []).map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' +
-      (rows || []).map(r => '<tr>' + r.map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>').join('') +
+      (rows || []).map((r, i) => '<tr data-row="' + i + '" data-cells="' + esc(JSON.stringify(r)) + '">' + r.map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>').join('') +
       '</tbody></table>');
   };
 

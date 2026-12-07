@@ -773,6 +773,8 @@ const UI = {
   },
   block(b) {
     if (!b || typeof b !== 'object') return '';
+    this._blockDefs = this._blockDefs || {};
+    if (b.id) this._blockDefs[b.id] = b;
     const raw = String(b.type || 'text');
     const t = this._aliases[raw.toLowerCase()] || raw;
     if (this.components[t] && typeof this.components[t].render === 'function') {
@@ -933,7 +935,7 @@ const UI = {
           const isToday = year === today.getFullYear() && month === today.getMonth() && d === today.getDate();
           cells.push('<button type="button" class="cb-cal-day' + (on ? ' on' : '') + (isToday ? ' today' : '') + '" data-day="' + key + '">' + d + '</button>');
         }
-        return this._cbWrap('calendar', b, '<div class="cb-cal"><div class="cb-cal-h"><b>' + year + ' 年 ' + (month + 1) + ' 月</b></div><div class="cb-cal-w">' + ['日', '一', '二', '三', '四', '五', '六'].map(function (x) { return '<i>' + x + '</i>'; }).join('') + '</div><div class="cb-cal-g">' + cells.join('') + '</div></div>');
+        return this._cbWrap('calendar', b, '<div class="cb-cal"><div class="cb-cal-h"><button type="button" class="cb-cal-nav" data-nav="-1">‹</button><b>' + year + ' 年 ' + (month + 1) + ' 月</b><button type="button" class="cb-cal-nav" data-nav="1">›</button></div><div class="cb-cal-w">' + ['日', '一', '二', '三', '四', '五', '六'].map(function (x) { return '<i>' + x + '</i>'; }).join('') + '</div><div class="cb-cal-g">' + cells.join('') + '</div></div>');
       }
       case 'pagination': {
         const page = this._num(b.page, 1, 100000, 1);
@@ -1146,6 +1148,19 @@ const UI = {
     try { el = document.querySelector('[data-bid="' + String(id).replace(/"/g, '\\"') + '"]'); } catch (e) { el = document.querySelector('[data-bid="' + String(id) + '"]'); }
     if (!el) return false;
     props = props || {};
+    const STRUCT = ['year', 'month', 'items', 'children', 'rows', 'headers', 'options'];
+    const def = this._blockDefs && this._blockDefs[id];
+    if (def && STRUCT.some(function (k) { return props[k] != null; })) {
+      const nd = Object.assign({}, def, props);
+      const html = this.block(nd);
+      const tmp = document.createElement('div');
+      tmp.innerHTML = html;
+      if (tmp.firstElementChild && el.parentNode) {
+        el.parentNode.replaceChild(tmp.firstElementChild, el);
+        this.bindBlocks(el.parentNode, this._blockCtx || {});
+      }
+      return true;
+    }
     if (props.index != null) {
       Array.prototype.forEach.call(el.querySelectorAll('[data-pane]'), function (p, i) {
         p.classList.toggle('on', i === Number(props.index));
@@ -1354,9 +1369,20 @@ const UI = {
             checked: !!src.checked,
             key: e && e.key != null ? e.key : null,
             detail: extra || (function () {
-              const hit = e && e.target && e.target.closest ? e.target.closest('.cb-cal-day,.cb-page-btn') : null;
-              if (!hit) return null;
-              return hit.classList.contains('cb-page-btn') ? { page: Number(hit.dataset.page) } : { day: hit.dataset.day };
+              if (!e || !e.target || !e.target.closest) return null;
+              const nav = e.target.closest('.cb-cal-nav');
+              if (nav) return { nav: Number(nav.dataset.nav) };
+              const hit = e.target.closest('.cb-cal-day,.cb-page-btn');
+              if (hit) return hit.classList.contains('cb-page-btn') ? { page: Number(hit.dataset.page) } : { day: hit.dataset.day };
+              const tr = e.target.closest('tr[data-row]');
+              if (tr) {
+                let cells = [];
+                try { cells = JSON.parse(tr.getAttribute('data-cells') || '[]'); } catch (x) { }
+                return { row: Number(tr.dataset.row), cells: cells };
+              }
+              const tn = e.target.closest('.cb-tree-leaf, .cb-tree-node > summary');
+              if (tn) return { text: (tn.textContent || '').trim() };
+              return null;
             })(),
             data: (ctx && ctx.data) || null
           };

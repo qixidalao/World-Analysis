@@ -124,7 +124,18 @@ JS 回调可以是 `async`；Python 为同步。
 | `{data:{…}}` | 整页重渲染（返回新数据） |
 | `{sheet:{title,html}}` | 底部面板 |
 
-`props` 支持：`text / value / checked / disabled / hidden / className / style`。
+`props` 支持：`text / value / checked / disabled / hidden / className / style`；
+结构性属性（`year / month / items / children / rows / headers / options`）会触发该组件**局部重渲染**。
+
+### 内置组件的 detail
+
+| 组件 | 事件 | `evt.detail` |
+|---|---|---|
+| calendar | click | 点天：`{day:'2026-12-15'}`；翻月：`{nav:-1/1}` |
+| pagination | click | `{page:3}` |
+| table | click | `{row:1, cells:['3','4']}` |
+| tree | click | `{text:'子1'}`（节点文字） |
+| menu | 条目点击 | 条目自带 `url/action` 直接导航 |
 
 ## 4. 事件绑定与冒泡
 

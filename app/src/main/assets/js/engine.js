@@ -556,6 +556,8 @@ const Engine = {
           const tree = this.navTree(doc, finalUrl || target) || [];
           /* 完整分类树 + 当前地址：浏览页据此渲染 1..N 级分类行 */
           data.nav = { tree: tree, url: finalUrl || target };
+          /* 页面有汉堡/侧边菜单按钮时，额外给一个「☰ 全部分类」入口（通用启发式） */
+          if (tree.length && doc.querySelector('[aria-controls*="menu"],[aria-controls*="sidebar"],[aria-label*="menu"],[class*="hamburger"],[class*="menu-btn"],[class*="menu-toggle"],[class*="navbar-toggler"]')) data.menuAuto = true;
           const pagePath = (function (u) { try { return new URL(u, target).pathname.replace(/\/+$/, '') || '/'; } catch (e) { return '/'; } })(finalUrl || target);
           let node = tree.find(function (x) { try { return new URL(x.url, target).pathname.replace(/\/+$/, '') === pagePath; } catch (e) { return false; } });
           if (!node) node = tree.find(function (x) { return x.url && pagePath.indexOf((function (u) { try { return new URL(u, target).pathname.replace(/\/+$/, ''); } catch (e) { return ''; } })(x.url) + '/') === 0; });
@@ -582,6 +584,12 @@ const Engine = {
           } else if (!ownCats && tree && tree.length) data.cats = tree;
           /* 脚本只写了顶级 cats 时，用 navTree 给每一项补一层 children（多级分类） */
           if (ownCats) data.cats = this._fillCatChildren(data.cats, tree);
+          /* 首页没有轮播时，用通用轮播提取补上（不影响脚本自带 heroes） */
+          if (!Array.isArray(data.heroes) || !data.heroes.length) {
+            const gh = this.genericHeroes(doc, finalUrl || target);
+            if (gh.length) data.heroes = gh;
+          }
+          if (tree.length && doc.querySelector('[aria-controls*="menu"],[aria-controls*="sidebar"],[aria-label*="menu"],[class*="hamburger"],[class*="menu-btn"],[class*="menu-toggle"],[class*="navbar-toggler"]')) data.menuAuto = true;
         } catch (e) { }
       }
       if (!offline && isEmptyData(data)) {
@@ -658,7 +666,7 @@ const Engine = {
     const top = doc.querySelector('.nav2') || doc.querySelector('header nav') || doc.querySelector('header') ||
       doc.querySelector('nav') || doc.querySelector('[class*="menu"]') || doc.querySelector('[class*="channel"]');
     add(top, true);
-    Array.prototype.slice.call(doc.querySelectorAll('nav,[class*="nav"],[class*="menu"],[class*="channel"],[class*="filter"],[class*="cat"],.tabmenu,[class*="tabmenu"],[role="tablist"]')).forEach(function (c) {
+    Array.prototype.slice.call(doc.querySelectorAll('nav,[class*="nav"],[class*="menu"],[class*="channel"],[class*="filter"],[class*="cat"],.tabmenu,[class*="tabmenu"],[role="tablist"],aside,[class*="sidebar"],[id*="sidebar"],[class*="drawer"],[class*="offcanvas"]')).forEach(function (c) {
       if (c !== top) add(c, false);
     });
     if (!records.length) return [];
@@ -911,9 +919,75 @@ const Engine = {
       return { type: 'list', title: title || '列表', cards: cleanCards, more: more };
     }
     return {
-      type: 'home', heroes: [], cats: cats.slice(0, 12),
+      type: 'home', heroes: this.genericHeroes(doc, url), cats: cats.slice(0, 12),
       sections: cleanCards.length ? [{ title: '页面内容', cards: cleanCards, more: more }] : []
     };
+  },
+
+  /* 通用轮播/头图：从常见轮播容器（slider/swiper/carousel/banner/hero…）里提取
+     「图片 + 链接」，不认站点名；没有容器时退回 JSON-LD 的 image/url。 */
+  genericHeroes(doc, url) {
+    if (!doc) return [];
+    const base = (String(url || '').match(/^https?:\/\/[^\/]+/) || [''])[0];
+    const abs = function (u) {
+      u = String(u || '').trim();
+      if (!u || /^(?:javascript:|data:|#)/i.test(u)) return '';
+      if (/^https?:\/\//i.test(u)) return u;
+      if (u.indexOf('//') === 0) return 'https:' + u;
+      if (u.charAt(0) === '/') return base + u;
+      return base + '/' + u.replace(/^\/+/, '');
+    };
+    const avoid = /blank|placeholder|avatar|logo|icon|spacer|loading\.(?:gif|svg)|1x1/i;
+    const picOf = function (n) {
+      const img = n.querySelector('img');
+      if (img) {
+        const s = img.getAttribute('src') || img.getAttribute('data-src') || img.getAttribute('data-original') ||
+          img.getAttribute('data-lazy') || img.getAttribute('data-echo') || '';
+        if (s && !avoid.test(s)) return s;
+        const ss = img.getAttribute('srcset') || img.getAttribute('data-srcset') || '';
+        if (ss) { const first = ss.split(',')[0].trim().split(/\s+/)[0]; if (first && !avoid.test(first)) return first; }
+      }
+      const m = /url\(\s*['"]?([^'")]+)['"]?\s*\)/i.exec(String(n.getAttribute('style') || ''));
+      if (m && m[1] && !avoid.test(m[1])) return m[1];
+      const bg = n.querySelector('[style*="background"]');
+      if (bg) {
+        const m2 = /url\(\s*['"]?([^'")]+)['"]?\s*\)/i.exec(bg.getAttribute('style') || '');
+        if (m2 && m2[1] && !avoid.test(m2[1])) return m2[1];
+      }
+      return '';
+    };
+    const out = [], seen = {};
+    const push = function (a, pic) {
+      const u = abs(a.getAttribute('href') || '');
+      const p = abs(pic);
+      if (!u || !p || seen[u]) return;
+      seen[u] = 1;
+      const img = a.querySelector('img');
+      const t = String(a.getAttribute('title') || a.getAttribute('aria-label') ||
+        (img && img.getAttribute('alt')) || '').replace(/\s+/g, ' ').trim();
+      out.push({ title: t || '', url: u, pic: p, desc: '' });
+    };
+    const boxes = doc.querySelectorAll('[class*="slider"],[class*="swiper"],[class*="carousel"],[class*="banner"],[class*="hero"],[class*="slide"],[class*="glide"],[class*="owl"],[class*="slick"],[id*="slider"],[id*="banner"],[id*="carousel"],[id*="hero"],.hero,.banner,.swiper,.carousel,.slider');
+    Array.prototype.slice.call(boxes).slice(0, 12).forEach(function (c) {
+      Array.prototype.slice.call(c.querySelectorAll('a[href]')).slice(0, 12).forEach(function (a) {
+        const p = picOf(a);
+        if (p) push(a, p);
+      });
+    });
+    if (!out.length) {
+      try {
+        Array.prototype.slice.call(doc.querySelectorAll('script[type="application/ld+json"]')).forEach(function (s) {
+          let j = null; try { j = JSON.parse(s.textContent || '{}'); } catch (e) { return; }
+          const arr = Array.isArray(j) ? j : (j['@graph'] || [j]);
+          arr.forEach(function (x) {
+            if (!x || !x.image || !x.url) return;
+            const img = typeof x.image === 'string' ? x.image : (x.image && (x.image.url || x.image[0])) || '';
+            if (img) out.push({ title: String(x.name || x.headline || ''), url: abs(x.url), pic: abs(img), desc: '' });
+          });
+        });
+      } catch (e) { }
+    }
+    return out.filter(function (x) { return x && x.url && x.pic; }).slice(0, 8);
   },
 
   config(id) {

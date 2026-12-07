@@ -1,5 +1,15 @@
 # 发布包
 
+## 0.0.6 / 6
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.0.6-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.0.6/SourceVerse-0.0.6-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `FE3B03175C68DEA626E89ACCBC64991E83A4D6C1AE8B1E7BABFC35E5F69A3D3F` |
+| [SourceVerse-0.0.6-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.0.6/SourceVerse-0.0.6-x86_64.apk) | x86_64 模拟器/设备，含 Python | `8A7579C574E2740B04622C4D6E18C25D6763CEF14C88D47E16953322EC316ECB` |
+| [SourceVerse-0.0.6-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.0.6/SourceVerse-0.0.6-lean.apk) | 无 Python 运行时，体积小 | `AD2DA598A015B84B472EBA6AD888BE1BACB60892D989B0730B547125A782B908` |
+
+本轮变更：脚本 HTML 接管（data-cb 点击协议 + actions 回调）+ 通用轮播/菜单识别。
+
 ## 0.0.5 / 5
 
 | 文件 | 用途 | SHA-256 |

@@ -1,5 +1,13 @@
 # 更新记录
 
+## 0.0.6
+
+- 站点画面/点击交互可由脚本 HTML 完全接管（复杂站点首选）：
+  `d.html` + `d.css`，list 类型也走 html；点击协议 `data-cb="detail|list|load|fn|external|back"`，
+  `data-cb="fn"` 调脚本 `actions[name](ctx)`，ctx 提供 load/go/detail/external/toast/rerender；
+- 通用轮播 `genericHeroes`（slider/swiper/carousel/banner 容器 + JSON-LD 兜底），首页 heroes 为空自动补；
+- 导航树纳入 aside/sidebar/drawer/offcanvas；检出汉堡菜单按钮时 `menuAuto`，浏览页多「☰ 全部分类」。
+
 ## 0.0.5
 
 - 分类/筛选/菜单交互完全由解析脚本决定（docs/FILTER_UI.md）：

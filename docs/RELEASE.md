@@ -1,5 +1,18 @@
 # 发布记录
 
+## SourceVerse 0.0.5 / 5
+
+```text
+分类 / 筛选 / 菜单交互全部由解析脚本决定（docs/FILTER_UI.md）：
+- filters：单选 single / 多选 multi，点开底部面板，勾选后「确定」生效；
+- actions：脚本自定义按钮，onAction 可返回 URL 或再弹一个面板（panel 描述）；
+- menu:true：分类收进「☰ 分类」弹层，按层级缩进，原地加载；
+- 没有 onFilter 时用 apply.url 模板（${id} 替换、数组按 join 拼接）；
+- 选中值经 onFilter(values, ctx) 回传脚本，脚本决定最终地址。
+实测：单选排序 → sort=hot；多选标签 → tags=3d,doujin；action 面板 → extra=a+c；
+menu 模式点 A-1 → /a1。全部原地刷新，不压栈。
+```
+
 ## SourceVerse 0.0.4 / 4
 
 ```text

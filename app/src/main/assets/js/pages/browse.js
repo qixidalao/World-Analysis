@@ -168,6 +168,7 @@ App.tabs['browse'] = function (root) {
   }
   /* 按当前 URL 渲染 1..N 级分类行：第 0 行是顶级 + 首页，之后逐级展开子分类 */
   function catRowsHTML(d, url) {
+    if (d && d.menu) return menuCatsHTML(d, url);
     const tree = navTreeOf(d);
     if (!tree.length) return '';
     const chain = catChain(tree, url);
@@ -212,12 +213,196 @@ App.tabs['browse'] = function (root) {
     if (on) body.classList.add('is-loading');
     else body.classList.remove('is-loading');
   }
+
+  /* ---------------- 脚本驱动的筛选 UI ----------------
+     脚本 parse() 可以返回：
+       filters: [{ id, label, type:'single'|'multi', options:[{label,value}], value? }]
+       actions: [{ id, label }]
+       menu: true            // 分类收进「☰ 分类」弹层
+       apply: { url:'https://x/list?sort=${sort}&tags=${tags}', join?: ',' }
+     交互在脚本里决定：mod.onFilter(values, ctx) / mod.onAction(id, ctx) 返回 url 或 {url}
+     / {panel:{title,options,apply:{url}}}；不返回时用 apply.url 模板。 */
+  let filterState = {};
+
+  function closeSheets() {
+    try { UI._sheetStack = []; } catch (e) { }
+    const s = document.querySelector('#sheet');
+    if (s && s.classList.contains('on')) UI.closeSheet();
+  }
+  function modOf() {
+    try { return Engine.get(siteId); } catch (e) { return null; }
+  }
+  function filterKey(f, i) { return String((f && f.id) || ('f' + i)); }
+  function fromVal(v) { return v == null ? [] : (Array.isArray(v) ? v.slice() : [v]); }
+  function filtersHTML(d) {
+    const fs = Array.isArray(d.filters) ? d.filters : [];
+    if (!fs.length) return '';
+    return '<div class="channels cat-row" data-level="filters">' + fs.map(function (f, i) {
+      const k = filterKey(f, i);
+      const n = fromVal(filterState[k]).length;
+      return '<b data-filter="' + i + '">' + esc(f.label || k) + (n ? ' · ' + n : '') + ' ▾</b>';
+    }).join('') + '</div>';
+  }
+  function actionsHTML(d) {
+    const as = Array.isArray(d.actions) ? d.actions : [];
+    if (!as.length) return '';
+    return '<div class="channels cat-row" data-level="actions">' + as.map(function (a, i) {
+      return '<b data-action="' + i + '">' + esc(a.label || a.id || '操作') + '</b>';
+    }).join('') + '</div>';
+  }
+  function fillTemplate(tpl, values, join) {
+    return String(tpl || '').replace(/\$\{([^}]+)\}/g, function (m, key) {
+      const v = values[key];
+      if (v == null || v === '') return '';
+      return encodeURIComponent(Array.isArray(v) ? v.join(join || ',') : String(v));
+    });
+  }
+  /* 统一入口：由脚本决定选完后跳到哪 */
+  function applyFilterValues(d, url, values) {
+    filterState = Object.assign({}, values);
+    const mod = modOf();
+    const ctx = { siteId: siteId, url: url, data: d, filters: Object.assign({}, filterState) };
+    let next = '';
+    try {
+      if (mod && typeof mod.onFilter === 'function') next = mod.onFilter(filterState, ctx) || '';
+    } catch (e) { Log.err('onFilter 失败 ' + ((e && e.message) || e)); }
+    if (next && typeof next === 'object') next = next.url || '';
+    if (!next && d.apply && d.apply.url) next = fillTemplate(d.apply.url, filterState, d.apply.join);
+    if (next) { loadUrl(String(next), false, true); return; }
+    try { UI.toast('脚本没有给出筛选后的地址'); } catch (e) { }
+  }
+  function openFilterPanel(d, idx) {
+    const f = (d.filters || [])[idx];
+    closeSheets();
+    if (!f) return;
+    const k = filterKey(f, idx);
+    const multi = f.type === 'multi';
+    const opts = Array.isArray(f.options) ? f.options : [];
+    const sel = new Set(fromVal(filterState[k]));
+    const rows = opts.map(function (o, i) {
+      return '<div class="row tap" data-opt="' + i + '"><div class="t"><div class="nm">' + esc(o.label || o.value) + '</div></div><div class="arw">' + (sel.has(o.value) ? '✓' : '') + '</div></div>';
+    }).join('');
+    UI.sheet(
+      '<div class="sheet-hd">' + esc(f.label || '筛选') + '</div><div class="rows">' + (rows || '<div class="d1-note" style="padding:12px">没有可选项</div>') + '</div>' +
+      '<div class="row tap" data-flt-reset><div class="t"><div class="nm">重置</div></div></div>' +
+      '<div class="row tap" data-flt-ok><div class="t"><div class="nm">确定</div></div><div class="arw">›</div></div>',
+      {
+        onOpen: function (pb) {
+          $$('[data-opt]', pb).forEach(function (row) {
+            row.onclick = function () {
+              const o = opts[parseInt(row.dataset.opt, 10)];
+              if (!o) return;
+              if (multi) { if (sel.has(o.value)) sel.delete(o.value); else sel.add(o.value); }
+              else { sel.clear(); sel.add(o.value); }
+              row.querySelector('.arw').textContent = sel.has(o.value) ? '✓' : '';
+            };
+          });
+          const rst = $('[data-flt-reset]', pb);
+          if (rst) rst.onclick = function () {
+            UI.closeSheet();
+            const v = Object.assign({}, filterState); v[k] = multi ? [] : '';
+            applyFilterValues(d, curUrl, v);
+          };
+          const ok = $('[data-flt-ok]', pb);
+          if (ok) ok.onclick = function () {
+            UI.closeSheet();
+            const v = Object.assign({}, filterState);
+            v[k] = multi ? Array.from(sel) : (Array.from(sel)[0] || '');
+            applyFilterValues(d, curUrl, v);
+          };
+        }
+      });
+  }
+  function bindFilterUI(d) {
+    $$('[data-filter]', body).forEach(function (b) {
+      b.onclick = function () { openFilterPanel(d, parseInt(b.dataset.filter, 10)); };
+    });
+    $$('[data-action]', body).forEach(function (b) {
+      b.onclick = function () {
+        const a = (d.actions || [])[parseInt(b.dataset.action, 10)];
+        if (!a) return;
+        const mod = modOf();
+        let r = '';
+        try { if (mod && typeof mod.onAction === 'function') r = mod.onAction(a.id, { siteId: siteId, url: curUrl, data: d }); } catch (e) { Log.err('onAction 失败 ' + ((e && e.message) || e)); }
+        if (typeof r === 'object' && r && r.panel) return openPanelFromSpec(d, r.panel);
+        if (r && typeof r === 'object') r = r.url || '';
+        if (r) loadUrl(String(r));
+        else UI.toast('脚本没有给出动作结果');
+      };
+    });
+  }
+  /* 脚本返回 {panel:{title, options, multi, apply:{url}}} 时，用同一个面板渲染 */
+  function openPanelFromSpec(d, spec) {
+    closeSheets();
+    const key = spec.id || 'panel';
+    const fake = { id: key, label: spec.title, type: spec.multi ? 'multi' : 'single', options: spec.options || [] };
+    const tmp = { filters: [fake] };
+    const multi = !!spec.multi;
+    const sel = new Set(fromVal(spec.value));
+    const rows = (spec.options || []).map(function (o, i) {
+      return '<div class="row tap" data-popt="' + i + '"><div class="t"><div class="nm">' + esc(o.label || o.value) + '</div></div><div class="arw">' + (sel.has(o.value) ? '✓' : '') + '</div></div>';
+    }).join('');
+    UI.sheet('<div class="sheet-hd">' + esc(spec.title || '筛选') + '</div><div class="rows">' + rows + '</div>' +
+      '<div class="row tap" data-pok><div class="t"><div class="nm">确定</div></div><div class="arw">›</div></div>', {
+      onOpen: function (pb) {
+        $$('[data-popt]', pb).forEach(function (row) {
+          row.onclick = function () {
+            const o = spec.options[parseInt(row.dataset.popt, 10)];
+            if (!o) return;
+            if (multi) { if (sel.has(o.value)) sel.delete(o.value); else sel.add(o.value); }
+            else { sel.clear(); sel.add(o.value); }
+            row.querySelector('.arw').textContent = sel.has(o.value) ? '✓' : '';
+          };
+        });
+        $('[data-pok]', pb).onclick = function () {
+          UI.closeSheet();
+          const v = multi ? Array.from(sel) : (Array.from(sel)[0] || '');
+          const mod = modOf();
+          let next = '';
+          try { if (mod && typeof mod.onAction === 'function') next = mod.onAction(spec.action || key, { siteId: siteId, url: curUrl, data: d, value: v }) || ''; } catch (e) { }
+          if (next && typeof next === 'object') next = next.url || '';
+          if (!next && spec.apply && spec.apply.url) next = fillTemplate(spec.apply.url, { value: v }, spec.apply.join);
+          if (next) loadUrl(String(next));
+          else UI.toast('脚本没有给出筛选后的地址');
+        };
+      }
+    });
+  }
+  /* 菜单模式：分类收进「☰ 分类」弹层（深层再点会继续展开） */
+  function menuCatsHTML(d, url) {
+    if (!d.menu) return '';
+    return '<div class="channels cat-row" data-level="menu"><b data-menu="1">☰ 分类</b></div>';
+  }
+  function openCatMenu(d, url) {
+    closeSheets();
+    const tree = navTreeOf(d);
+    const rows = [];
+    (function walk(list, depth) {
+      (list || []).forEach(function (n) {
+        if (!n || !n.url) return;
+        const on = pathKey(n.url) === pathKey(url);
+        rows.push('<div class="row tap" data-menuu="' + esc(n.url) + '"><div class="t"><div class="nm">' + esc('　'.repeat(depth) + (n.title || '')) + '</div></div><div class="arw">' + (on ? '✓' : '') + '</div></div>');
+        if (n.children && n.children.length) walk(n.children, depth + 1);
+      });
+    })(tree, 0);
+    if (!rows.length) return;
+    UI.sheet('<div class="sheet-hd">分类</div><div class="rows">' + rows.join('') + '</div>', {
+      onOpen: function (pb) {
+        $$('[data-menuu]', pb).forEach(function (r) {
+          r.onclick = function () { UI.closeSheet(); loadUrl(r.dataset.menuu); };
+        });
+      }
+    });
+  }
   function renderCatBox(d, url) {
     catBox.innerHTML = catRowsHTML(d, url);
     bindCatRows(d, url);
   }
   function bindCatRows(d, url) {
-    $$('.cat-row b', catBox).forEach(function (b) {
+    $$('[data-menu]', catBox).forEach(function (b) {
+      b.onclick = function () { openCatMenu(d, url); };
+    });
+    $$('.cat-row b:not([data-menu])', catBox).forEach(function (b) {
       b.onclick = function () {
         const u = b.dataset.u;
         if (!u) { setLoading(true); loadUrl(homeUrl()); return; }
@@ -302,7 +487,7 @@ App.tabs['browse'] = function (root) {
     if (d && d.html) return renderCustomHtml(d);
     /* 脚本返回 blocks 时，使用通用组件布局；不再为某个站点写死模板。 */
     if (d && Array.isArray(d.blocks) && d.blocks.length) return renderBlocks(d);
-    let h = '';
+    let h = filtersHTML(d) + actionsHTML(d);
     if (d.heroes && d.heroes.length) {
       h += `<div class="hero" id="hero">` + d.heroes.map((x, i) =>
         `<div class="s${i === 0 ? ' on' : ''}" data-u="${esc(x.url)}">
@@ -320,6 +505,7 @@ App.tabs['browse'] = function (root) {
       h = UI.stateHTML('empty', { msg: '这个站点今天没内容', retry: () => load(true) });
     }
     body.innerHTML = h;
+    bindFilterUI(d);
     UI.bindCards(body);
 
     const hero = $('#hero', body);
@@ -375,8 +561,9 @@ App.tabs['browse'] = function (root) {
 
   /* ---------------- 加载 ---------------- */
   /* 原地加载某个地址：分类切换 / 首页刷新都走这里（不压栈、不进列表页） */
-  async function loadUrl(u, force) {
+  async function loadUrl(u, force, keepFilters) {
     if (killed) return;
+    if (!keepFilters) filterState = {};
     curUrl = u || homeUrl();
     App._browseUrl = curUrl;
     const isHome = pathKey(curUrl) === pathKey(homeUrl());
@@ -443,7 +630,7 @@ App.tabs['browse'] = function (root) {
     renderCatBox(d, url);
     const cards = d.cards || [];
     const hasTags = Array.isArray(d.tags) && d.tags.length;
-    let h = tagsRowHTML(d.tags, url);
+    let h = filtersHTML(d) + actionsHTML(d) + tagsRowHTML(d.tags, url);
     if (hasTags) {
       /* 标签索引页：只给标签行 + 一句提示，不显示“0 个结果” */
       h += '<div class="p1-meta"><b>' + esc(d.title || '标签') + '</b><span>·</span><span>点标签筛选内容</span></div>';
@@ -454,6 +641,7 @@ App.tabs['browse'] = function (root) {
         : '<div class="st-note">' + esc(d.emptyText || '这个分类暂无内容') + '</div>';
     }
     body.innerHTML = '<div class="pad">' + h + '</div><div class="p1-foot" id="listFoot"></div>';
+    bindFilterUI(d);
     bindTagChips(url);
     UI.bindCards(body);
     $$('.card[data-u]', body).forEach(function (el) {

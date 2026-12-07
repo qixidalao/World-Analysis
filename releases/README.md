@@ -1,5 +1,15 @@
 # 发布包
 
+## 0.0.5 / 5
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.0.5-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.0.5/SourceVerse-0.0.5-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `3AFE78A2457CAA1130042DC32B65543718E3C049C5A77DA24D81DA51D97CB3BD` |
+| [SourceVerse-0.0.5-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.0.5/SourceVerse-0.0.5-x86_64.apk) | x86_64 模拟器/设备，含 Python | `82E93211B73A4D8B2A500A40B2AD4F055FC4C2416F922F26136594BB1487C6F5` |
+| [SourceVerse-0.0.5-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.0.5/SourceVerse-0.0.5-lean.apk) | 无 Python 运行时，体积小 | `38FFDE5BB94CFE93220785EE3FC90401847A5C54B9A0E52EF43C4564D89D93AF` |
+
+本轮变更：分类/筛选/菜单完全由脚本决定（filters / actions / menu + onFilter / onAction）。
+
 ## 0.0.4 / 4
 
 | 文件 | 用途 | SHA-256 |

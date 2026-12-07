@@ -1,5 +1,18 @@
 # 发布记录
 
+## SourceVerse 0.3.1 / 13
+
+```text
+网络层修复（针对「五个站点 TLS 失败」）：
+- SOCKS5 代理真正生效：设置里选 SOCKS5 后，proxy 以 socks5:// 传给 Native（Proxy.Type.SOCKS）；
+  之前是“仅记录”，实际直连，被阻断站点就报 TLS 失败
+- 全局代理合并：脚本 net 只写 UA 时，也会继承 设置→网络 的 mode/proxy（不再只认站点级 proxy）
+- 代理模式下不再走 WebView 回退：WebView 不走应用代理，避免 ERR_CONNECTION_CLOSED 误导
+- TLS 错误追加提示：多为网络阻断，请用「代理」并确认代理可用
+实测（MuMu 0.3.1）：HTTP 代理与直连抓 bad.news 成功；SOCKS5 通过本地测试代理抓 example.com 成功。
+```
+
+
 ## SourceVerse 0.3.0 / 12
 
 ```text

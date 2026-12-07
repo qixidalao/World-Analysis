@@ -1,5 +1,16 @@
 # 发布包
 
+## 0.3.1 / 13
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.1-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.1/SourceVerse-0.3.1-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `9B43D2E690388801F10CB2DC7A7F67F54D37973E3FDB672A8D96542CCC0AFBCC` |
+| [SourceVerse-0.3.1-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.1/SourceVerse-0.3.1-x86_64.apk) | x86_64 模拟器/设备，含 Python | `D702F1D8F220C0C894FB03ED89F178671EDAF52A690246A5E2CAB8B2A6176C41` |
+| [SourceVerse-0.3.1-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.1/SourceVerse-0.3.1-lean.apk) | 无 Python 运行时，体积小 | `E5BF8D8DAE69F17E9B25E168A69D0A223A097DE8BF07FD9AFF582172508C8305` |
+
+本轮变更：SOCKS5/全局代理/TLS 提示。
+
+
 ## 0.3.0 / 12
 
 | 文件 | 用途 | SHA-256 |

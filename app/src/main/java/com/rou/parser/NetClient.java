@@ -207,6 +207,7 @@ public final class NetClient {
         Proxy proxy;
         String user;
         String pass;
+        boolean socks;
     }
 
     /** 支持 127.0.0.1:7890 / http://127.0.0.1:7890 / user:pass@host:port */
@@ -227,11 +228,9 @@ public final class NetClient {
         String low = hostPort.toLowerCase(Locale.US);
         if (low.startsWith("http://")) hostPort = hostPort.substring(7);
         else if (low.startsWith("https://")) hostPort = hostPort.substring(8);
-        else if (low.startsWith("socks5://") || low.startsWith("socks://")) {
-            // 只支持 HTTP CONNECT 代理；socks 走系统不现实，退化成直连并提示
-            Log.w(TAG, "不支持 socks 代理: " + s);
-            return null;
-        }
+        boolean socks = false;
+        if (low.startsWith("socks5://")) { hostPort = hostPort.substring(9); socks = true; }
+        else if (low.startsWith("socks://")) { hostPort = hostPort.substring(8); socks = true; }
         int slash = hostPort.indexOf('/');
         if (slash >= 0) hostPort = hostPort.substring(0, slash);
 
@@ -254,9 +253,10 @@ public final class NetClient {
         }
         if (addr.isUnresolved()) Log.w(TAG, "代理地址未解析: " + host + ":" + port);
         ProxyCfg p = new ProxyCfg();
-        p.proxy = new Proxy(Proxy.Type.HTTP, addr);
+        p.proxy = new Proxy(socks ? Proxy.Type.SOCKS : Proxy.Type.HTTP, addr);
         p.user = user;
         p.pass = pass;
+        p.socks = socks;
         return p;
     }
 

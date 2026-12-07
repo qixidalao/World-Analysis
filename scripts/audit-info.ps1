@@ -3,8 +3,8 @@
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $repo = Split-Path $PSScriptRoot -Parent
-$expectedVersion = '0.0.4'
-$expectedCode = '4'
+$expectedVersion = '0.0.5'
+$expectedCode = '5'
 $expectedBrand = '源界'
 $expectedEn = 'SourceVerse'
 $fail = New-Object System.Collections.Generic.List[string]

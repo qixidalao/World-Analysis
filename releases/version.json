@@ -1,7 +1,7 @@
 {
-  "versionName": "0.0.4",
-  "versionCode": 4,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.0.4/SourceVerse-0.0.4-arm64.apk",
-  "notes": "0.0.4：切分类不再整页重载；动漫筛选标签（标签索引 → 标签列表）补全。",
+  "versionName": "0.0.5",
+  "versionCode": 5,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.0.5/SourceVerse-0.0.5-arm64.apk",
+  "notes": "0.0.5：筛选/分类完全由解析脚本决定（单选/多选面板、actions、菜单式分类）。",
   "at": "2026-12-07"
 }

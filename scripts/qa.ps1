@@ -1,4 +1,4 @@
-# qa.ps1 — 构建 → 安装 → 按路由启动 → 截图（lead 的验收工具）
+﻿# qa.ps1 — 构建 → 安装 → 按路由启动 → 截图（lead 的验收工具）
 # 用法：
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\qa.ps1 -Shot home
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\qa.ps1 -Route "module" -Shot module

@@ -1,5 +1,15 @@
 # 发布记录
 
+## SourceVerse 0.0.2 / 2
+
+```text
+列表页顶部分类栏改为原地刷新（App.replace + 选中分类高亮 + 点当前分类不重载）
+脚本请求参数：net.method / net.body（POST/PUT/PATCH/DELETE 带请求体）
+脚本 UA/headers 仍由 site.net / 脚本 net 声明，不写进 APK
+build.ps1：d8 前先打 classes.jar，修 Windows 命令行超长
+文档：REQUEST-PROFILE 补 method/body，TEST_EVIDENCE 补分类栏实测记录
+```
+
 ## SourceVerse 0.0.1 / 1
 
 干净重建版本。

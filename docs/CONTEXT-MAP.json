@@ -674,10 +674,8 @@
       "title": "文档/思维导图",
       "files": [
         "README.md",
-        "docs/MINDMAP.md",
         "docs/INVENTORY.md",
-        "docs/CONTEXT-MAP.json",
-        "docs/mindmap.html"
+        "docs/CONTEXT-MAP.json"
       ],
       "dependsOn": [
         "version",
@@ -764,23 +762,20 @@
       "glob": "app/src/main/assets/js/pages/home*.js",
       "mustSync": [
         "docs/CUSTOMIZE.md",
-        "docs/INVENTORY.md",
-        "docs/MINDMAP.md"
+        "docs/INVENTORY.md"
       ]
     },
     {
       "glob": "app/src/main/assets/js/pages/mine.js|app/src/main/assets/js/pages/fav.js",
       "mustSync": [
-        "docs/INVENTORY.md",
-        "docs/MINDMAP.md"
+        "docs/INVENTORY.md"
       ]
     },
     {
       "glob": "app/src/main/assets/js/pages/settings-*.js",
       "mustSync": [
         "docs/UI.md",
-        "docs/INVENTORY.md",
-        "docs/MINDMAP.md"
+        "docs/INVENTORY.md"
       ]
     },
     {
@@ -805,7 +800,6 @@
       "glob": "app/src/main/assets/parsers/**",
       "mustSync": [
         "docs/INVENTORY.md",
-        "docs/MINDMAP.md",
         "docs/SCRIPT_API.md"
       ]
     }

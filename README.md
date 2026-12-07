@@ -74,7 +74,6 @@ APK 不打进 Git 工作树（`.gitignore` 排除 `*.apk`），文件在 **GitHu
 - [用户手册](docs/USER_GUIDE.md)
 - [示例索引](docs/EXAMPLES.md)
 - [全量功能清单与上下文同步表](docs/INVENTORY.md)
-- [全量思维导图](https://qixidalao.github.io/World-Analysis/mindmap.html)
 - [上下文地图 JSON](docs/CONTEXT-MAP.json)
 - [下载服务](docs/DOWNLOAD.md)
 - [FAQ](docs/FAQ.md)

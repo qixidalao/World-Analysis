@@ -89,7 +89,7 @@ def check_docs(nodes):
         for d in n.get('docs', []):
             if not (ROOT / d).exists():
                 out.append(f'{n["id"]}: 文档不存在 {d}')
-    for rel in ['docs/INVENTORY.md', 'docs/CONTEXT-MAP.json', 'docs/MINDMAP.md', 'docs/mindmap.html']:
+    for rel in ['docs/INVENTORY.md', 'docs/CONTEXT-MAP.json']:
         if not (ROOT / rel).exists():
             out.append(f'缺少 {rel}')
     return out

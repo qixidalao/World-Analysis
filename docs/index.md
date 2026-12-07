@@ -42,7 +42,6 @@ title: 源界 · SourceVerse 文档
 - [架构审查](ARCHITECTURE_AUDIT.md)
 - [代码模块与 API](CODE_MODULES.md)
 - [页面树](APP_TREE.md)
-- [思维导图](MINDMAP.md)
 - [状态](STATE.md)
 - [构建](BUILD.md)
 

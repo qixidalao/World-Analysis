@@ -1,5 +1,17 @@
 # 发布记录
 
+## SourceVerse 0.3.3 / 15
+
+```text
+Python 脚本兼容导入：
+- 引擎自动识别脚本语言：内容含 def parse(...) 且含 import/NAME/SITE 时，即使站点类型是 js 也走 Python 运行时；
+  修复「导入的 Python 脚本 → 未知错误」（实际是把 Python 当 JS 执行）
+- Python 站点脚本为空时明确报错「Python 脚本为空：请重新导入或编辑保存」
+- badnews.py：新增 Python 版（完整中文注释），并修 /dm 卡片解析；JS 版 /dm 同步修复
+实测（MuMu 0.3.3）：Python 脚本按 js 类型保存仍能正常解析（home 50 卡）；正常 py 站点 /dm 30 卡、详情 play。
+```
+
+
 ## SourceVerse 0.3.2 / 14
 
 ```text

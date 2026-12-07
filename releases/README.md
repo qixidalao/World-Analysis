@@ -1,5 +1,16 @@
 # 发布包
 
+## 0.3.3 / 15
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.3-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.3/SourceVerse-0.3.3-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `40CA8A129E2FEC9C072890C88A34CB2B77EA0EEE0114E0B6CAFD7FD6FA820BDD` |
+| [SourceVerse-0.3.3-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.3/SourceVerse-0.3.3-x86_64.apk) | x86_64 模拟器/设备，含 Python | `A444BA61E6B3A7F7C93E8CA18AC892294F70009D1D205DC9C8A6D3DC213AF253` |
+| [SourceVerse-0.3.3-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.3/SourceVerse-0.3.3-lean.apk) | 无 Python 运行时，体积小 | `9580204CAD4311A2F22038AB529D15E3EF01C8991AB8363A81B8D2A01CE7E3E0` |
+
+本轮变更：Python 脚本自动识别 + 空脚本明确报错。
+
+
 ## 0.3.2 / 14
 
 | 文件 | 用途 | SHA-256 |

@@ -221,8 +221,13 @@
         body.innerHTML = '<div class="cb-wrap">' + UI.blocks(blocksList) + '</div><div class="p1-foot" id="listFoot"></div>';
         UI.bindBlocks(body, { open: function (u) { if (u) App.go('detail', { url: u, site: siteId }); } });
       } else {
+        /* [inplace-cats] 分类键：去掉 hash 与尾部斜杠（保留 query，排序/标签靠它区分） */
+        const catKey = function (u) { return String(u || '').trim().split('#')[0].replace(/\/+$/, ''); };
+        const curKey = catKey(listUrl);
         const catHTML = subcats.length ? '<div class="channels" id="listCats">' +
-          subcats.map(function (c) { return '<b data-u="' + esc(c.url || '') + '">' + esc(c.title || '') + '</b>'; }).join('') +
+          subcats.map(function (c) {
+            return '<b data-u="' + esc(c.url || '') + '"' + (catKey(c.url) === curKey ? ' class="on"' : '') + '>' + esc(c.title || '') + '</b>';
+          }).join('') +
           '</div>' : '';
         const countText = cards.length ? (cards.length + ' 个结果') : (subcats.length + ' 个标签');
         body.innerHTML = '<div class="pad">' + catHTML +
@@ -231,8 +236,13 @@
           '</div><div class="p1-foot" id="listFoot"></div>';
         $$('#listCats b', body).forEach(function (b) {
           b.onclick = function () {
-            if (!b.dataset.u) return;
-            App.go('list', { site: siteId, url: b.dataset.u, title: b.textContent });
+            const u = b.dataset.u;
+            if (!u) return;
+            /* 点当前分类：不重复加载、不压栈 */
+            if (catKey(u) === curKey) return;
+            /* 分类之间是平级切换：替换当前页而不是压栈，返回一次即回到进入列表前 */
+            if (typeof App.replace === 'function') App.replace('list', { site: siteId, url: u, title: b.textContent });
+            else App.go('list', { site: siteId, url: u, title: b.textContent });   /* 旧版本兜底 */
           };
         });
         UI.bindCards(body);

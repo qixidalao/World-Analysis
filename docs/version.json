@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.1",
-  "versionCode": 13,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.1/SourceVerse-0.3.1-arm64.apk",
-  "notes": "0.3.1：SOCKS5 代理生效；全局代理合并；代理下跳过 WebView 回退；TLS 错误提示。",
+  "versionName": "0.3.2",
+  "versionCode": 14,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.2/SourceVerse-0.3.2-arm64.apk",
+  "notes": "0.3.2：相对地址自动补全；脚本域名校验容错；tpd 空列表兜底与明确报错。",
   "at": "2026-12-08"
 }

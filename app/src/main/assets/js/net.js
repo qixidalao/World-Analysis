@@ -76,6 +76,7 @@ const Net = {
     const out = { ok: false };
     out.error = (e && (e.message || e.err)) ? String(e.message || e.err) : String(e == null ? '未知错误' : e);
     out.code = this.classify(e);
+    if (out.code === 'tls' && !String(this._cfg.proxy || '')) out.error += '（TLS 被重置：多为网络阻断；请在 设置→网络 用「代理」并确认代理可用）';
     if (e && e.status != null) out.status = e.status;
     if (e && e.url) out.url = e.url;
     if (e && e.ms != null) out.ms = e.ms;
@@ -157,8 +158,10 @@ const Net = {
           reject(self.err('timeout', '请求超时 ' + target, { url: target, ms: Date.now() - t0 }));
         }, timeoutMs);
         try {
-          var _net = (opt && opt.net) || (_site && _site.net) || {};
-          var _p = (_net.mode === 'proxy') ? String(_net.proxy || '') : '';
+          const _gc = (typeof DB !== 'undefined' && DB.netCfg) ? DB.netCfg() : {};
+          var _net = Object.assign({}, _gc, (opt && opt.net) || (_site && _site.net) || {});
+          /* 全局/站点代理统一生效：mode=proxy|both 且代理非空时走代理（支持 socks5:// 前缀） */
+          var _p = (_net.mode === 'proxy' || _net.mode === 'both') ? String(_net.proxy || '') : '';
           const hj = JSON.stringify(headers);
           /* 请求体：opt.body 为字符串（脚本可用 net.body / net.method 声明）；
              原生桥按 base64 传，避免 head 里出现换行/非法字符。 */

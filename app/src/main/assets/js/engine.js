@@ -474,6 +474,16 @@ const Engine = {
       };
       const webFetchHtml = async function () {
         if (usedWeb || offline || !Net.webFetch) return null;
+        /* WebView 回退不走应用代理：代理模式下直接跳过，避免误导性失败 */
+        try {
+          const gc = (typeof DB !== 'undefined' && DB.netCfg) ? DB.netCfg() : {};
+          const sn = (site && site.net) || {};
+          const nm = (sn.mode && sn.mode !== 'global') ? sn.mode : (gc.mode || 'direct');
+          if ((nm === 'proxy' || nm === 'both') && (sn.proxy || gc.proxy)) {
+            Log.info('已启用代理，跳过 WebView 回退');
+            return null;
+          }
+        } catch (e) { }
         try {
           const wr = await Net.webFetch(target, { timeout: 22000, ua: site && site.ua });
           if (wr && wr.txt) {

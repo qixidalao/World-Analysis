@@ -498,7 +498,9 @@ const DB = {
   netCfg() {
     const c = this.cfg();
     const n = this._plain(c.net) ? c.net : this.DEFAULTS.net;
-    return { mode: n.mode, proxy: n.proxy, doh: n.doh, timeout: n.timeout, ua: c.ua || '' };
+    let proxy = String(n.proxy || '').trim();
+    if (n.proxyProtocol === 'socks5' && proxy && !/^socks5?:\/\//i.test(proxy)) proxy = 'socks5://' + proxy;
+    return { mode: n.mode, proxy: proxy, doh: n.doh, timeout: n.timeout, ua: c.ua || '' };
   },
 
   /* ---------------- 站点（脚本） ---------------- */

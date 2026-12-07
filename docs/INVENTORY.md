@@ -7,6 +7,7 @@
 编辑器 / 文件系统 / 终端 / 播放器
 通用页面提取（home / list / detail）
 1-N 级分类树
+列表页分类栏平级切换（原地刷新，不压栈）
 运行时请求参数（UA / headers / proxy / timeout）
 loopback 媒体代理
 ```

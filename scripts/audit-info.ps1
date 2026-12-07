@@ -75,18 +75,24 @@ Get-ChildItem (Join-Path $repo 'app/src/main'), (Join-Path $repo 'docs'), (Join-
   }
 if ($encBad.Count -eq 0) { Ok 'encoding.utf8' 'no replacement characters' } else { Bad 'encoding.utf8' ($encBad -join ', ') }
 
-# 思维导图必须与当前版本/包名同步，避免长期漂移。
-$mmMd = Get-Content (Join-Path $repo 'docs/MINDMAP.md') -Raw -Encoding UTF8
-$mmHtml = Get-Content (Join-Path $repo 'docs/mindmap.html') -Raw -Encoding UTF8
-if ($mmMd -match [regex]::Escape($expectedVersion) -and $mmMd -match [regex]::Escape($expectedCode) -and $mmMd -match [regex]::Escape('com.rou.parser')) {
-  Ok 'mindmap.md' ($expectedVersion + ' / ' + $expectedCode)
-} else {
-  Bad 'mindmap.md' 'version/code/package missing'
+# 思维导图（可选）：文件存在时才校验版本/包名；文档清理后不再强制要求
+$mmMdPath = Join-Path $repo 'docs/MINDMAP.md'
+$mmHtmlPath = Join-Path $repo 'docs/mindmap.html'
+if (Test-Path $mmMdPath) {
+  $mmMd = Get-Content $mmMdPath -Raw -Encoding UTF8
+  if ($mmMd -match [regex]::Escape($expectedVersion) -and $mmMd -match [regex]::Escape($expectedCode) -and $mmMd -match [regex]::Escape('com.rou.parser')) {
+    Ok 'mindmap.md' ($expectedVersion + ' / ' + $expectedCode)
+  } else {
+    Bad 'mindmap.md' 'version/code/package missing'
+  }
 }
-if ($mmHtml -match [regex]::Escape($expectedVersion) -and $mmHtml -match [regex]::Escape($expectedCode) -and $mmHtml -match [regex]::Escape('com.rou.parser')) {
-  Ok 'mindmap.html' ($expectedVersion + ' / ' + $expectedCode)
-} else {
-  Bad 'mindmap.html' 'version/code/package missing'
+if (Test-Path $mmHtmlPath) {
+  $mmHtml = Get-Content $mmHtmlPath -Raw -Encoding UTF8
+  if ($mmHtml -match [regex]::Escape($expectedVersion) -and $mmHtml -match [regex]::Escape($expectedCode) -and $mmHtml -match [regex]::Escape('com.rou.parser')) {
+    Ok 'mindmap.html' ($expectedVersion + ' / ' + $expectedCode)
+  } else {
+    Bad 'mindmap.html' 'version/code/package missing'
+  }
 }
 
 Write-Host ''

@@ -696,7 +696,6 @@ const UI = {
   _cbAttrs(b) {
     const out = [];
     if (b.tip) out.push('title="' + esc(String(b.tip)) + '"');
-    const out = [];
     const cid = String(b.cssId || b.styleId || '').trim();
     if (/^[-_a-zA-Z][-_a-zA-Z0-9]{0,48}$/.test(cid)) { out.push('data-css-id="' + esc(cid) + '"'); out.push('data-ui-css="' + esc(cid) + '"'); }
     if (b.id && /^[-_a-zA-Z][-_a-zA-Z0-9:.]{0,64}$/.test(String(b.id))) out.push('id="' + esc(b.id) + '"');

@@ -413,10 +413,17 @@ const Engine = {
       Log.info(reqMethod + ' ' + target.slice(0, 90) + ' → ' + r.status + ' ' + ((r.txt || '').length) + 'B ' + (Date.now() - t0) + 'ms');
       return r;
     };
-    if (site && site.type === 'py') {
+    /* 语言自动识别：导入的 Python 脚本即使被存成 js 站点，也按 Python 执行 */
+    const _src = String((site && site.script) || '');
+    const looksPy = /def\s+parse\s*\(/.test(_src) && /(^|\n)\s*(?:import\s+\w|from\s+\w|NAME\s*=|SITE\s*=)/.test(_src);
+    const isPy = !!site && (site.type === 'py' || looksPy);
+    if (isPy) {
       /* Python 站点：源码在 DB（用户在 P-05 编辑）→ 落到 filesDir/py/<id>.py → Native.pyDispatch */
       if (!window.Py || !window.Py.available()) {
         return { ok: false, error: 'Python 运行时未内置（请安装 with-python 包，或用 build.ps1 -WithPython 出包）', code: 'py', trace: '', ms: Date.now() - t0, py: true };
+      }
+      if (!String(site.script || '').trim()) {
+        return { ok: false, error: 'Python 脚本为空：请重新导入或编辑保存', code: 'py', trace: '', ms: Date.now() - t0, py: true };
       }
       try {
         if (site.script) {

@@ -911,4 +911,3 @@ Engine 会跳过网络请求，直接调用 `parse(url, ' ')`。要求安装含 
 - [终端](TERMINAL.md)
 - [安全模型](SECURITY.md)
 - [示例 parser](examples/generic-api.parser.js)
-- [思维导图](MINDMAP.md)

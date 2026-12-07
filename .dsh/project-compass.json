@@ -94,7 +94,6 @@
       "node": "editor/language",
       "mirrors": [
         "docs/INVENTORY",
-        "docs/MINDMAP",
         "docs/EDITOR",
         "docs/EDITOR-INTEL",
         "docs/EDITOR-QA-LIST",
@@ -106,7 +105,6 @@
       "node": "terminal",
       "mirrors": [
         "docs/INVENTORY",
-        "docs/MINDMAP",
         "docs/TERMINAL",
         "docs/SCRIPT_API"
       ]
@@ -116,7 +114,6 @@
       "node": "home",
       "mirrors": [
         "docs/INVENTORY",
-        "docs/MINDMAP",
         "docs/CUSTOMIZE",
         "docs/UI"
       ]
@@ -126,7 +123,6 @@
       "node": "mine",
       "mirrors": [
         "docs/INVENTORY",
-        "docs/MINDMAP",
         "docs/UI"
       ]
     },
@@ -135,7 +131,6 @@
       "node": "settings",
       "mirrors": [
         "docs/INVENTORY",
-        "docs/MINDMAP",
         "docs/UI",
         "docs/SITE-CONFIG",
         "docs/MCP"
@@ -146,7 +141,6 @@
       "node": "scripts",
       "mirrors": [
         "docs/INVENTORY",
-        "docs/MINDMAP",
         "docs/SCRIPT_API",
         "docs/RULE_API"
       ]
@@ -156,27 +150,21 @@
       "node": "parser assets",
       "mirrors": [
         "docs/INVENTORY",
-        "docs/MINDMAP",
         "docs/SCRIPT_API"
       ]
     },
     {
-      "match": "docs/INVENTORY\\.md|docs/CONTEXT-MAP\\.json|docs/MINDMAP\\.md|docs/mindmap\\.html",
       "node": "inventory/docs",
       "mirrors": [
         "docs/INVENTORY",
-        "docs/MINDMAP",
-        "docs/mindmap.html",
         "README"
       ]
     }
   ],
   "extra": [
-    "[全量思维导图](https://qixidalao.github.io/World-Analysis/mindmap.html)",
     "python scripts/context-sync.py --check",
     "python scripts/context-sync.py --watch",
     "After release changes verify GitHub asset / cloud version / SHA-256.",
     "After docs changes run the local link checker and UTF-8 check."
-  ],
-  "mindmap": "https://qixidalao.github.io/World-Analysis/mindmap.html"
+  ]
 }

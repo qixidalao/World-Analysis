@@ -798,6 +798,15 @@ public class JsBridge {
         return pyTimed(() -> py3("dispatchJson", script, url, html == null ? "" : html), "dispatch");
     }
 
+    /** blocks 按钮回调：Python 端 action_<name>(args)。 */
+    @JavascriptInterface
+    public String pyAction(String script, String name, String argsJson) {
+        return pyTimed(() -> py3("actionJson",
+                script == null ? "" : script,
+                name == null ? "" : name,
+                argsJson == null ? "{}" : argsJson), "action");
+    }
+
     /** 写入用户脚本 <filesDir>/py/<id>.py（App 内保存 py 脚本时调用）。 */
     @JavascriptInterface
     public String pyPut(String id, String src) {

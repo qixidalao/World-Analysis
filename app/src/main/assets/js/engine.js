@@ -224,6 +224,27 @@ const Engine = {
     } catch (e) { return { ok: false, err: e.message }; }
   },
 
+  /* blocks 按钮/交互回调：JS 脚本调 mod.actions[name](args, ctx)，Python 脚本调 action_<name>(args)。
+     返回 {ok, result}；result 可以是 URL 字符串、{url}、{data}（重新渲染）或任意值。 */
+  async callAction(id, name, args) {
+    const site = DB.site(id);
+    if (site && site.type === 'py') {
+      if (!window.Py || typeof Py.action !== 'function') return { ok: false, error: 'Python 运行时不可用' };
+      const r = Py.action(id, name, args || {});
+      if (!r || !r.ok) return { ok: false, error: (r && (r.error || r.err)) || 'Python action 失败' };
+      return { ok: true, result: r.result };
+    }
+    try {
+      const m = this.get(id);
+      const f = m && m.actions && m.actions[name];
+      if (typeof f !== 'function') return { ok: false, error: 'actions.' + name + ' 未定义' };
+      const r = await f(args || {}, { siteId: id });
+      return { ok: true, result: r };
+    } catch (e) {
+      return { ok: false, error: String((e && e.message) || e) };
+    }
+  },
+
   get(id) {
     if (this._mods[id]) return this._mods[id];
     const site = DB.site(id);

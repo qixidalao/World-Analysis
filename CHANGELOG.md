@@ -1,5 +1,12 @@
 # 更新记录
 
+## 0.0.8
+
+- blocks 支持 `action` 回调：`{type:'fn'|'load'|'detail'|'external', name?, args?, url?}`；
+- `type:'fn'`：JS 调 `actions[name](args)`，Python 调 `action_<name>(args)`（新增 `pyAction` 桥）；
+- 回调返回 URL / `{url}` → 原地加载；返回 `{data}` → 重新渲染；其它 → toast；
+- `button / link / list` 条目与组件库按钮都支持。
+
 ## 0.0.7
 
 - 表现层标准化：JS / Python 同构组件库（`window.Sui` / `import sui`），同名函数、同字段，只输出 blocks；

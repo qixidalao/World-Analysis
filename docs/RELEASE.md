@@ -1,5 +1,17 @@
 # 发布记录
 
+## SourceVerse 0.0.8 / 8
+
+```text
+blocks 支持 action 回调（表现层交互补齐）：
+- 组件字段 action: {type:'fn'|'load'|'detail'|'external', name?, args?, url?}
+- type='fn'：JS 脚本调 mod.actions[name] 并传 args，Python 脚本调 action_<name> 并传 args（新增 pyAction 桥）
+- 回调返回 {url} / 字符串 URL → 浏览页原地加载；返回 {data} → 重新渲染；其它 → toast
+- button / link / list 的条目都能挂 action；组件库按钮（C.button）同步支持
+实测（MuMu 0.0.8）：JS 与 Python 各 3 个 action 元素（2 按钮 + 1 列表项），
+点「最热」→ /list?sort=hot，两端结果一致。
+```
+
 ## SourceVerse 0.0.7 / 7
 
 ```text

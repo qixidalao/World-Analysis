@@ -1,7 +1,7 @@
 {
-  "versionName": "0.0.7",
-  "versionCode": 7,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.0.7/SourceVerse-0.0.7-arm64.apk",
-  "notes": "0.0.7：JS/Python 同构组件库（Sui/sui.py）+ blocks 表现层标准化。",
+  "versionName": "0.0.8",
+  "versionCode": 8,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.0.8/SourceVerse-0.0.8-arm64.apk",
+  "notes": "0.0.8：blocks 支持 action 回调（JS actions / Python action_<name>），纯 blocks 页面也能交互。",
   "at": "2026-12-07"
 }

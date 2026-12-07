@@ -267,6 +267,22 @@ def meta(script):
     except Exception as e:
         return json.dumps({'ok': False, 'error': str(e)}, ensure_ascii=False)
 
+def action(script, name, args_json='{}'):
+    """执行脚本里的 action_<name>(args) 回调（blocks 按钮/交互用）。"""
+    try:
+        m = _load(script)
+        fn = getattr(m, 'action_' + str(name), None)
+        if not callable(fn):
+            return json.dumps({'ok': False, 'error': 'action_' + str(name) + ' 未定义'}, ensure_ascii=False)
+        try:
+            args = json.loads(args_json or '{}')
+        except Exception:
+            args = {}
+        r = fn(args)
+        return json.dumps({'ok': True, 'result': r}, ensure_ascii=False, default=str)
+    except Exception as e:
+        return json.dumps({'ok': False, 'error': str(e)}, ensure_ascii=False)
+
 def parse(script, url, html):
     """纯解析：Java/JS 抓页面后把 html 传进来（便于接管 UA/Referer/代理）"""
     try:

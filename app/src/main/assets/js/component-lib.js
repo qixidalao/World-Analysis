@@ -118,7 +118,14 @@
   /* 按钮/链接 */
   C.button = (text, o) => {
     o = o || {};
-    return '<button type="button" data-ui-btn' + attrs(o, 'ui-btn') + (o.href ? ' data-ui-href="' + esc(o.href) + '"' : '') + '>' + esc(text) + '</button>';
+    let act = '';
+    if (o.action && o.action.type) {
+      act = ' data-act-type="' + esc(o.action.type) + '"';
+      if (o.action.url) act += ' data-act-url="' + esc(o.action.url) + '"';
+      if (o.action.name) act += ' data-act-name="' + esc(o.action.name) + '"';
+      if (o.action.args) { try { act += ' data-act-args="' + esc(JSON.stringify(o.action.args)) + '"'; } catch (e) { } }
+    }
+    return '<button type="button" data-ui-btn' + attrs(o, 'ui-btn') + act + (o.href ? ' data-ui-href="' + esc(o.href) + '"' : '') + '>' + esc(text) + '</button>';
   };
 
   /* 图片 */

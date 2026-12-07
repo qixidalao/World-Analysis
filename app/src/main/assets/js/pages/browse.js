@@ -506,7 +506,9 @@ App.tabs['browse'] = function (root) {
     /* 绑定 blocks 里的链接与播放按钮；链接统一进详情页。 */
     UI.bindBlocks(body, {
       open: function (u) { if (u) App.go('detail', { url: u, site: siteId }); },
-      play: function () { App.go('detail', { url: site && site.site ? site.site : '', site: siteId }); }
+      play: function () { App.go('detail', { url: site && site.site ? site.site : '', site: siteId }); },
+      load: function (u) { if (u) loadUrl(u, false, true); },
+      rerender: function (nd) { if (nd) renderData(nd, curUrl); }
     });
     /* 日志记录自定义布局，便于排查。 */
     try { Log.info('自定义首页 blocks=' + d.blocks.length); } catch (e) { }

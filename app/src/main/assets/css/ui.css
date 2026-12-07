@@ -36,6 +36,8 @@
 .channels b{flex:0 0 auto;padding:7px 13px;border-radius:var(--r-full);background:var(--surface);
   border:1px solid var(--line);color:#CBD5DB;font:500 13px/18px var(--font);transition:var(--fast)}
 .channels b.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+/* 浏览页切分类：分类栏保持不动，内容区淡出显示加载中 */
+body.is-loading, .is-loading{opacity:.45;pointer-events:none;transition:opacity .12s}
 
 /* ---------- 轮播 C-03 ---------- */
 .hero{position:relative;margin:var(--s1) var(--pad) 0;height:var(--hero-h,200px);border-radius:var(--r-l);touch-action:pan-y;

@@ -1,5 +1,21 @@
 # 发布记录
 
+## SourceVerse 0.0.6 / 6
+
+```text
+站点画面与点击交互可由脚本 HTML 完全接管（复杂站点首选这条路）：
+- d.html + d.css 整页渲染，list 类型同样走 html（renderData 优先 html>
+- 点击协议：data-cb="detail|list|load|fn|external|back"，data-u/data-fn
+- data-cb="fn" 调脚本 actions[name] 回调，参数 ctx（load/go/detail/external/toast/rerender）
+- 脚本 actions 与页面同上下文，可直接改 DOM（details/checkbox/select 等原生控件可用）
+通用能力补强：
+- genericHeroes：从 slider/swiper/carousel/banner/hero 等容器通用提取轮播（图片+链接）
+- 首页 heroes 为空时自动补通用轮播；navTree 纳入 aside/sidebar/drawer/offcanvas
+- 检测汉堡/侧边菜单按钮时 data.menuAuto=true，浏览页多一个「☰ 全部分类」入口
+实测：HTML 接管 demo（轮播 + details 面板 + checkbox/select + 确定 → actions.apply）通过；
+7 站巡检：脚本类站点 play 全通；example/example/example 检出 menuAuto。
+```
+
 ## SourceVerse 0.0.5 / 5
 
 ```text

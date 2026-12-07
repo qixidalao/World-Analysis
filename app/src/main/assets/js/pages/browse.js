@@ -169,6 +169,7 @@ App.tabs['browse'] = function (root) {
   /* 按当前 URL 渲染 1..N 级分类行：第 0 行是顶级 + 首页，之后逐级展开子分类 */
   function catRowsHTML(d, url) {
     if (d && d.menu) return menuCatsHTML(d, url);
+    const autoMenu = (d && d.menuAuto) ? '<div class="channels cat-row" data-level="menu"><b data-menu="1">☰ 全部分类</b></div>' : '';
     const tree = navTreeOf(d);
     if (!tree.length) return '';
     const chain = catChain(tree, url);
@@ -416,7 +417,16 @@ App.tabs['browse'] = function (root) {
     });
   }
 
-  /* 脚本完全接管：d.html + d.css；链接用 data-cb-url 或 a[href]。 */
+  /* 脚本完全接管：d.html + d.css。
+     点击协议（任意元素）：
+       data-cb="detail"   data-u/href → 详情
+       data-cb="list"     data-u     → 列表页
+       data-cb="load"     data-u     → 浏览页原地加载（分类/筛选最常用）
+       data-cb="fn"       data-fn    → 调脚本 actions[data-fn](ctx)
+       data-cb="external" data-u/href → 系统浏览器
+       data-cb="back"                → 返回
+     没有 data-cb 的 a[href]：站外→系统浏览器，站内→详情（老行为不变）。
+     脚本 actions 里可以用 ctx.load/go/detail/toast/rerender，也可以直接改 DOM。 */
   function renderCustomHtml(d) {
     if (UI.injectStyles) { try { UI.clearStyles('site-' + siteId); UI.injectStyles(d.styles, 'site-' + siteId); } catch (e) { } }
     const old = document.getElementById('site-layout-css');
@@ -429,17 +439,51 @@ App.tabs['browse'] = function (root) {
     }
     body.innerHTML = String(d.html);
     UI.bindBlocks(body, { open: function (u) { if (u) App.go('detail', { url: u, site: siteId }); } });
-    $$('a[href]', body).forEach(function (a) {
-      a.addEventListener('click', function (e) {
-        const href = a.getAttribute('href') || '';
-        if (!href || href.charAt(0) === '#') return;
+    const here = function () { return site && site.site ? String(site.site) : ''; };
+    const isExternal = function (u) {
+      const h = String(u || '');
+      return /^https?:\/\//i.test(h) && here() && h.indexOf(here()) !== 0;
+    };
+    const ctx = function (el) {
+      return {
+        el: el, siteId: siteId, url: curUrl, data: d,
+        load: function (u) { if (u) loadUrl(u, false, true); },
+        go: function (name, params) { App.go(name, Object.assign({ site: siteId }, params || {})); },
+        detail: function (u) { if (u) App.go('detail', { url: u, site: siteId }); },
+        external: function (u) { try { Native.openUrl ? Native.openUrl(u) : window.open(u, '_blank'); } catch (e) { } },
+        toast: function (m) { try { UI.toast(m); } catch (e) { } },
+        rerender: function (nd) { renderData(nd || d, curUrl); }
+      };
+    };
+    const run = function (el, e) {
+      const cb = el.getAttribute('data-cb');
+      const u = el.getAttribute('data-u') || el.getAttribute('href') || '';
+      if (!cb) {
+        if (!u || u.charAt(0) === '#') return;
         e.preventDefault();
-        if (/^https?:\/\//i.test(href) && href.indexOf(site && site.site ? site.site : '') !== 0) {
-          try { Native.openUrl ? Native.openUrl(href) : window.open(href, '_blank'); } catch (x) { }
-        } else {
-          App.go('detail', { url: href, site: siteId });
-        }
-      });
+        if (isExternal(u)) { try { Native.openUrl ? Native.openUrl(u) : window.open(u, '_blank'); } catch (x) { } }
+        else App.go('detail', { url: u, site: siteId });
+        return;
+      }
+      e.preventDefault();
+      if (cb === 'detail') return App.go('detail', { url: u, site: siteId });
+      if (cb === 'list') return App.go('list', { site: siteId, url: u, title: el.textContent });
+      if (cb === 'load') return loadUrl(u, false, true);
+      if (cb === 'external') return ctx(el).external(u);
+      if (cb === 'back') return App.back();
+      if (cb === 'fn') {
+        const fn = el.getAttribute('data-fn') || '';
+        let mod = null;
+        try { mod = Engine.get(siteId); } catch (err) { }
+        const f = mod && mod.actions && mod.actions[fn];
+        if (typeof f === 'function') {
+          try { f(ctx(el)); } catch (err) { Log.err('actions.' + fn + ' 失败 ' + ((err && err.message) || err)); }
+        } else { ctx(el).toast('脚本没有定义 actions.' + fn); }
+        return;
+      }
+    };
+    $$('[data-cb], a[href]', body).forEach(function (el) {
+      el.addEventListener('click', function (e) { run(el, e); });
     });
     try { Log.info('脚本自定义 HTML 布局'); } catch (e) { }
   }
@@ -622,6 +666,9 @@ App.tabs['browse'] = function (root) {
     }
   }
   function renderData(d, url) {
+    /* 脚本返回 html/blocks 时整页交给脚本（list 也一样），不再走内置列表渲染 */
+    if (d && d.html) return renderCustomHtml(d);
+    if (d && Array.isArray(d.blocks) && d.blocks.length) return renderBlocks(d);
     if (d && d.type === 'list') return renderList(d, url);
     return renderHome(d);
   }

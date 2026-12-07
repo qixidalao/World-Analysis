@@ -1,7 +1,7 @@
 {
-  "versionName": "0.0.9",
-  "versionCode": 9,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.0.9/SourceVerse-0.0.9-arm64.apk",
-  "notes": "0.0.9：chips 支持 action/选中态；修复带参数 URL 被当作首页走缓存导致筛选不刷新。",
-  "at": "2026-12-07"
+  "versionName": "0.1.0",
+  "versionCode": 10,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.1.0/SourceVerse-0.1.0-arm64.apk",
+  "notes": "0.1.0：分类/标签/卡片可声明 open（原地/压栈二级页/外部/直接播放），默认不变。",
+  "at": "2026-12-08"
 }

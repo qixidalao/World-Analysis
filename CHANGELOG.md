@@ -1,5 +1,11 @@
 # 更新记录
 
+## 0.1.0
+
+- 分类/标签 chip 支持 `open`：`inplace`（默认原地）/ `push`（压栈二级页）/ `external`（系统浏览器）；
+- 卡片支持 `open`：`detail`（默认）/ `external` / `play`（有 play 字段时直接起播）；
+- PROJECT_FLOW 改为「默认实现 + 可声明模式」，补扩展槽。
+
 ## 0.0.9
 
 - `chips` 支持 `action`（load/fn…）与 `on` 选中态：分类 chip、多选标签 chip 直接用 action.load；

@@ -377,9 +377,10 @@ const Engine = {
     if (opts.signal) netOpt.signal = opts.signal;
     const target = String(url == null ? '' : url);
     const wantIntent = opts.intent || '';
+    let reqMethod = 'GET';   /* 脚本 net.method 可覆盖（下方 try 块里赋值） */
     const fetchHtml = async function () {
-      const r = await engineTimeout(Net.request('GET', target, netOpt), timeoutMs, '网络请求超时（' + target + '）', target);
-      Log.info('GET ' + target.slice(0, 90) + ' → ' + r.status + ' ' + ((r.txt || '').length) + 'B ' + (Date.now() - t0) + 'ms');
+      const r = await engineTimeout(Net.request(reqMethod, target, netOpt), timeoutMs, '网络请求超时（' + target + '）', target);
+      Log.info(reqMethod + ' ' + target.slice(0, 90) + ' → ' + r.status + ' ' + ((r.txt || '').length) + 'B ' + (Date.now() - t0) + 'ms');
       return r;
     };
     if (site && site.type === 'py') {
@@ -427,6 +428,19 @@ const Engine = {
       if (profileUa) netOpt.headers['User-Agent'] = profileUa;
       netOpt.net = Object.assign({}, (site && site.net) || {}, scriptNet);
       if (Number(scriptNet.timeout) > 0) netOpt.timeout = Number(scriptNet.timeout);
+      /* 请求方法 / 请求体：脚本 net.method / net.body（对象自动 JSON），也可由站点 site.net 提供。
+         默认 GET；body 存在时按内容给一个 Content-Type，脚本里的 headers 优先。 */
+      const siteNetCfg = (site && site.net) || {};
+      reqMethod = String(scriptNet.method || siteNetCfg.method || 'GET').toUpperCase();
+      const bodyRaw = (scriptNet.body != null) ? scriptNet.body : siteNetCfg.body;
+      const reqBody = (bodyRaw == null) ? '' : (typeof bodyRaw === 'string' ? bodyRaw : JSON.stringify(bodyRaw));
+      netOpt.method = reqMethod;
+      netOpt.body = reqBody;
+      if (reqBody && !netOpt.headers['Content-Type'] && !netOpt.headers['content-type']) {
+        netOpt.headers['Content-Type'] = /^\s*[\{\[]/.test(reqBody)
+          ? 'application/json; charset=utf-8'
+          : 'application/x-www-form-urlencoded; charset=utf-8';
+      }
       /* offline/demo 解析器：首页、详情都由脚本本地返回，不请求网络。
          用于示例脚本、离线数据包和可复现测试；普通站点不设置即可。 */
       const offline = !!(mod && (mod.offline === true || mod.demo === true));

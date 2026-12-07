@@ -268,11 +268,16 @@ public final class NetClient {
      */
     public void req(final WebView web, final String id, final String method, final String url,
                     final String headersJson) {
-        req(web, id, method, url, headersJson, null);
+        req(web, id, method, url, headersJson, null, null);
     }
 
     public void req(final WebView web, final String id, final String method, final String url,
                     final String headersJson, final String proxy) {
+        req(web, id, method, url, headersJson, proxy, null);
+    }
+
+    public void req(final WebView web, final String id, final String method, final String url,
+                    final String headersJson, final String proxy, final String bodyB64) {
         pool.execute(new Runnable() {
             @Override
             public void run() {
@@ -281,7 +286,7 @@ public final class NetClient {
                 int status = 0;
                 long bytesLen = 0;
                 try {
-                    JSONObject out = doRequest(id, method, url, headersJson, t0, proxy);
+                    JSONObject out = doRequest(id, method, url, headersJson, t0, proxy, bodyB64);
                     status = out.optInt("status", 0);
                     bytesLen = out.has("b64") ? out.optString("b64", "").length() : out.optString("txt", "").length();
                     json = out.toString();
@@ -298,10 +303,14 @@ public final class NetClient {
     }
 
     private JSONObject doRequest(String method, String url, String headersJson, long t0) throws Exception {
-        return doRequest(null, method, url, headersJson, t0, null);
+        return doRequest(null, method, url, headersJson, t0, null, null);
     }
 
     private JSONObject doRequest(String id, String method, String url, String headersJson, long t0, String proxy) throws Exception {
+        return doRequest(id, method, url, headersJson, t0, proxy, null);
+    }
+
+    private JSONObject doRequest(String id, String method, String url, String headersJson, long t0, String proxy, String bodyB64) throws Exception {
         String forcedEnc = null;
         try {
             if (headersJson != null && headersJson.contains("X-Rou-Encoding")) {
@@ -321,9 +330,16 @@ public final class NetClient {
         boolean hasUa = applyHeaders(rb, headersJson);
 
         String m = method == null ? "GET" : method.trim().toUpperCase(Locale.US);
-        if ("POST".equals(m)) rb.post(RequestBody.create(null, new byte[0]));   // 空 body
+        /* 脚本可在 net.body 里声明请求体（UTF-8 → base64 由 JS 传入）。 */
+        byte[] reqBody = new byte[0];
+        if (bodyB64 != null && !bodyB64.isEmpty()) {
+            try { reqBody = Base64.decode(bodyB64, Base64.DEFAULT); } catch (Throwable ignored) { reqBody = new byte[0]; }
+        }
+        if ("POST".equals(m)) rb.post(RequestBody.create(null, reqBody));
         else if ("HEAD".equals(m)) rb.head();
-        else if ("PUT".equals(m)) rb.put(RequestBody.create(null, new byte[0]));
+        else if ("PUT".equals(m)) rb.put(RequestBody.create(null, reqBody));
+        else if ("PATCH".equals(m)) rb.patch(RequestBody.create(null, reqBody));
+        else if ("DELETE".equals(m)) rb.delete(reqBody.length > 0 ? RequestBody.create(null, reqBody) : null);
         else rb.get();
 
         Call call = clientForProxy(proxy).newCall(rb.build());

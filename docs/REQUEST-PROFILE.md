@@ -10,16 +10,29 @@
 ```js
 export default {
   net: {
-    ua: 'Mozilla/5.0 ...',
+    ua: 'Mozilla/5.0 (Linux; Android 15; ABL-AL00) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
     headers: { Referer: 'https://example.com/' },
     proxy: 'http://127.0.0.1:7890',
-    timeout: 30
+    timeout: 30,
+    method: 'POST',                 // 可选，默认 GET
+    body: JSON.stringify({ k: 1 })  // 可选；对象会自动 JSON.stringify
   },
   // home/search/parse...
 }
 ```
 
-站点配置里也可以写同名 `site.net`。
+请求体说明：
+
+```text
+method   GET / POST / PUT / PATCH / DELETE（大小写不敏感）
+body     字符串，或对象（自动 JSON）；GET/HEAD 不发送请求体
+headers  里的 Content-Type 优先；未声明时按 body 形态给
+         JSON → application/json; charset=utf-8
+         其它 → application/x-www-form-urlencoded; charset=utf-8
+桥接     JS 侧 UTF-8 → base64 → Native.reqBody / reqProxyBody → OkHttp RequestBody
+```
+
+站点配置里也可以写同名 `site.net`（脚本 net 覆盖站点 net）。
 
 ## 2. 合并顺序
 

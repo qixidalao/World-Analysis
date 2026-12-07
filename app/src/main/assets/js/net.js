@@ -111,6 +111,18 @@ const Net = {
     return Math.max(1000, Math.round(t * 1000) + 2000);
   },
 
+  /* UTF-8 字符串 → base64（桥用 base64 传请求体，避免换行/非法头字符）。 */
+  _b64(s) {
+    try {
+      const bytes = new TextEncoder().encode(String(s));
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    } catch (e) {
+      try { return btoa(unescape(encodeURIComponent(String(s)))) } catch (e2) { return ''; }
+    }
+  },
+
   /* 底层请求：返回 {status,url,txt,bytes,ms,headers}
      Promise 额外带 .id / .cancel()；保证：超时、取消、桥异常都不会永久挂起。
      失败一律 reject Error（带 .code，见 Net.CODES），消息文本保持向后兼容。 */
@@ -148,7 +160,15 @@ const Net = {
           var _net = (opt && opt.net) || (_site && _site.net) || {};
           var _p = (_net.mode === 'proxy') ? String(_net.proxy || '') : '';
           const hj = JSON.stringify(headers);
-          if (_p && n.reqProxy) n.reqProxy(id, method, target, hj, _p);
+          /* 请求体：opt.body 为字符串（脚本可用 net.body / net.method 声明）；
+             原生桥按 base64 传，避免 head 里出现换行/非法字符。 */
+          const bodyStr = (opt && opt.body != null) ? String(opt.body) : '';
+          const bodyB64 = bodyStr ? self._b64(bodyStr) : '';
+          if (bodyB64) {
+            if (_p && n.reqProxyBody) n.reqProxyBody(id, method, target, hj, _p, bodyB64);
+            else if (n.reqBody) n.reqBody(id, method, target, hj, bodyB64);
+            else throw new Error('当前安装包不支持请求体，请升级 APK');
+          } else if (_p && n.reqProxy) n.reqProxy(id, method, target, hj, _p);
           else n.req(id, method, target, hj);
         } catch (e) {
           self._drop(id);
@@ -169,6 +189,7 @@ const Net = {
        fetch 本身没有超时，这里用 AbortController + 看门狗，别让它永久挂着。 */
     const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     const init = { method: method, headers: headers, cache: 'no-store' };
+    if (opt && opt.body != null) init.body = String(opt.body);
     if (ctrl) init.signal = ctrl.signal;
     let finished = false, timer = 0, rejectOuter = null, resolveOuter = null;
     const finish = function (ok, v) {

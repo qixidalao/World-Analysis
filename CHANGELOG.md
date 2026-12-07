@@ -5,6 +5,7 @@
 - 列表页顶部分类栏改为原地刷新：切换分类替换当前页而不是压栈，返回一次直接回到进入列表前那一层；
 - 当前分类显示选中态（复用 `.channels b.on`），点当前分类不再重复加载；
 - `build.ps1`：d8 前先把 class 打成 `classes.jar`，修 Windows 命令行超长导致的构建失败。
+- 脚本请求参数：`net` 新增 `method` / `body`（POST/PUT/PATCH/DELETE 带请求体），UA 仍由脚本 `net.ua` 或站点 `site.net` 声明。
 
 ## 1.10.47
 

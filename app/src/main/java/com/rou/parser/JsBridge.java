@@ -739,6 +739,21 @@ public class JsBridge {
         }
     }
 
+    /** 带请求体的请求（POST/PUT/PATCH/DELETE）：body 为 UTF-8 文本的 base64。 */
+    @JavascriptInterface
+    public void reqBody(String id, String method, String url, String headersJson, String bodyB64) {
+        try {
+            if (id == null || url == null || url.isEmpty()) {
+                Log.w(TAG, "reqBody 参数不完整 id=" + id + " url=" + url);
+                return;
+            }
+            String m = (method == null || method.trim().isEmpty()) ? "POST" : method.trim();
+            NetClient.get().req(web, id, m, url, headersJson, null, bodyB64);
+        } catch (Throwable e) {
+            Log.e(TAG, "reqBody 异常: " + e);
+        }
+    }
+
     /** 应用网络配置 {mode,proxy,doh,timeout,ua,imgProxy}，无回调。 */
     @JavascriptInterface
     public void cfg(String json) {
@@ -1599,6 +1614,16 @@ public class JsBridge {
             String m = (method == null || method.trim().isEmpty()) ? "GET" : method.trim();
             NetClient.get().req(web, id, m, url, headersJson, proxy);
         } catch (Throwable e) { Log.e(TAG, "reqProxy 异常: " + e); }
+    }
+
+    /** 代理 + 请求体（body 为 UTF-8 文本的 base64）。 */
+    @JavascriptInterface
+    public void reqProxyBody(String id, String method, String url, String headersJson, String proxy, String bodyB64) {
+        try {
+            if (id == null || url == null || url.isEmpty()) return;
+            String m = (method == null || method.trim().isEmpty()) ? "POST" : method.trim();
+            NetClient.get().req(web, id, m, url, headersJson, proxy, bodyB64);
+        } catch (Throwable e) { Log.e(TAG, "reqProxyBody 异常: " + e); }
     }
 
     /* ---------------- 外部链接 / 剪贴板 ---------------- */

@@ -1,5 +1,12 @@
 # 更新记录
 
+## 0.2.0
+
+- 组件事件模型：`on:{click|longpress|change|input|submit|…}` → 脚本命名回调；
+- 回调 `evt={id,type,fn,args,value,checked,data}`，可返回 URL/`{patch}`/`{set}`/`{toast}`/`{back}`/`{reload}`/`{data}`/`{sheet}`；
+- 新增 `input / select / switch / textarea` 组件；`Sui.input/select/switch/textarea/on` 与 `sui` 同名；
+- 事件失败隔离（toast + 日志），不影响其他组件。
+
 ## 0.1.0
 
 - 分类/标签 chip 支持 `open`：`inplace`（默认原地）/ `push`（压栈二级页）/ `external`（系统浏览器）；

@@ -134,6 +134,32 @@ def callout(text, **kw):
     return _mk('callout', text=_str(text), **kw)
 
 
+
+
+def input(value='', **kw):
+    return _mk('input', value=_str(value), **kw)
+
+
+def select(value='', options=None, **kw):
+    return _mk('select', value=_str(value), options=_b.list(options or []), **kw)
+
+
+def switch(checked=False, **kw):
+    return _mk('switch', checked=bool(checked), **kw)
+
+
+def textarea(value='', **kw):
+    return _mk('textarea', value=_str(value), **kw)
+
+
+def on(comp, ev, fn, args=None):
+    """给任意组件挂事件：sui.on(btn, 'click', 'apply', {'a': 1})。"""
+    out = dict(comp or {})
+    m = dict(out.get('on') or {})
+    m[ev] = {'fn': fn} if args is None else {'fn': fn, 'args': args}
+    out['on'] = m
+    return out
+
 def page(blocks, **kw):
     """list 页：{"type": "list", "blocks": [...]}。"""
     d = {'type': 'list', 'blocks': _b.list(blocks or [])}

@@ -1,5 +1,18 @@
 # 发布记录
 
+## SourceVerse 0.2.0 / 11
+
+```text
+组件事件模型（任意事件 → 命名回调 → 任意结果）：
+- 组件实例：id / type / 属性 / style / className / on{事件表}
+- 事件：click、longpress（500ms）、change、input、submit、focus/blur…（白名单）
+- 回调签名：JS actions[name] 接收 evt，Python action_<name> 接收 evt；
+  evt = {id,type,fn,args,value,checked,data}
+- 返回值：URL/{url} 导航、{patch}/{set} 局部更新、{toast}、{back}/{reload}、{data} 重渲染、{sheet}
+- 新增组件：input / select / switch / textarea；Sui.input/select/switch/textarea/on，sui 同名
+实测（MuMu）：click 两次 patch 文本、select/input/switch change 回填、async patch、导航全部通过。
+```
+
 ## SourceVerse 0.1.0 / 10
 
 ```text

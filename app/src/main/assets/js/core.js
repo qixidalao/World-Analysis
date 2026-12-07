@@ -698,6 +698,20 @@ const UI = {
     const cid = String(b.cssId || b.styleId || '').trim();
     if (/^[-_a-zA-Z][-_a-zA-Z0-9]{0,48}$/.test(cid)) { out.push('data-css-id="' + esc(cid) + '"'); out.push('data-ui-css="' + esc(cid) + '"'); }
     if (b.id && /^[-_a-zA-Z][-_a-zA-Z0-9:.]{0,64}$/.test(String(b.id))) out.push('id="' + esc(b.id) + '"');
+    /* 组件实例 id：事件回调 / 局部 patch 用 */
+    if (b.id && /^[-_a-zA-Z][-_a-zA-Z0-9:.]{0,64}$/.test(String(b.id))) out.push('data-bid="' + esc(b.id) + '"');
+    /* 事件表：on:{click:'fn'|{fn,args}, change:..., longpress:...} */
+    if (b.on && typeof b.on === 'object') {
+      const ev = {};
+      Object.keys(b.on).forEach(function (k) {
+        if (!/^[a-z][a-z0-9-]{1,20}$/.test(k)) return;
+        const d = b.on[k];
+        const def = typeof d === 'string' ? { fn: d } : (d && typeof d === 'object' ? { fn: String(d.fn || ''), args: d.args || null } : null);
+        if (!def || !/^[A-Za-z_$][\w$.:-]{0,64}$/.test(def.fn)) return;
+        ev[k] = def;
+      });
+      if (Object.keys(ev).length) out.push('data-ev="' + esc(JSON.stringify(ev)) + '"');
+    }
     return out.length ? ' ' + out.join(' ') : '';
   },
   _cbCommon(b) {
@@ -891,11 +905,96 @@ const UI = {
       }
       case 'quote':
         return this._cbWrap('quote', b, `<div class="cb-quote">${txt}${b.author ? `<s>— ${esc(b.author)}</s>` : ''}</div>`);
+      case 'input': {
+        const it = ['text', 'number', 'search', 'url', 'password', 'email', 'tel'].includes(b.inputType) ? b.inputType : 'text';
+        return this._cbWrap('input', b, `<input class="cb-input" type="${it}" value="${esc(b.value || '')}" placeholder="${esc(b.placeholder || '')}"${b.disabled ? ' disabled' : ''}>`);
+      }
+      case 'select': {
+        const opts = (b.options || []).map(function (o) {
+          const x = typeof o === 'string' ? { value: o, text: o } : (o || {});
+          const v = x.value == null ? (x.text || '') : x.value;
+          const sel = String(v) === String(b.value == null ? '' : b.value) ? ' selected' : '';
+          return `<option value="${esc(v)}"${sel}>${esc(x.text || x.label || v)}</option>`;
+        }).join('');
+        return this._cbWrap('select', b, `<select class="cb-select"${b.disabled ? ' disabled' : ''}>${opts}</select>`);
+      }
+      case 'switch':
+        return this._cbWrap('switch', b, `<label class="cb-switch"><input type="checkbox"${b.checked ? ' checked' : ''}${b.disabled ? ' disabled' : ''}><i></i>${b.text ? `<span>${esc(b.text)}</span>` : ''}</label>`);
+      case 'textarea':
+        return this._cbWrap('textarea', b, `<textarea class="cb-input" rows="${this._num(b.rows, 1, 20, 3)}" placeholder="${esc(b.placeholder || '')}"${b.disabled ? ' disabled' : ''}>${esc(b.value || '')}</textarea>`);
       case 'section':
         return this._cbWrap('section', b, `${b.title ? `<div class="cb-sec-h">${esc(b.title)}${b.more ? `<s>${esc(b.more)}</s>` : ''}</div>` : ''}<div class="cb-sec-b">${this.blocks(b.items)}</div>`);
       default:
         return this._cbWrap('text', b, `<div class="cb-text">${txt}</div>`);
     }
+  },
+  /* ---- 组件事件回调的结果协议 ----
+     回调可返回：URL 字符串 / {url} / {back} / {reload} / {toast}
+       / {patch:{id,props}} / {set:{id:{props}}} / {data}（整页重渲染）
+       / {sheet:{html,title}}（底部面板）
+     所有分支都是可选的，脚本只返回需要的字段。 */
+  applyActionResult(out, el, ctx) {
+    if (out == null) return;
+    if (typeof out === 'string') {
+      if (!out) return;
+      if (ctx && ctx.load) ctx.load(out);
+      else App.go('list', { site: App.siteId, url: out });
+      return;
+    }
+    if (out.url) {
+      if (ctx && ctx.load) ctx.load(out.url);
+      else App.go('list', { site: App.siteId, url: out.url });
+    }
+    if (out.back) App.back();
+    if (out.reload) {
+      if (ctx && ctx.reload) ctx.reload();
+      else if (App._browseReload) App._browseReload();
+    }
+    if (out.toast) { try { UI.toast(String(out.toast)); } catch (e) { } }
+    const patches = [];
+    if (out.patch && out.patch.id) patches.push(out.patch);
+    if (out.set && typeof out.set === 'object') {
+      Object.keys(out.set).forEach(function (k) { patches.push({ id: k, props: out.set[k] }); });
+    }
+    patches.forEach(function (p) { UI.patchBlock(p.id, p.props || {}); });
+    if (out.data && ctx && ctx.rerender) ctx.rerender(out.data);
+    if (out.sheet && UI.sheet) {
+      const s = out.sheet;
+      UI.sheet('<div class="sheet-hd">' + esc(s.title || '') + '</div><div class="pad">' + String(s.html || '') + '</div>', s.options || {});
+    }
+  },
+  /* 按组件 id 局部更新：text/value/checked/disabled/hidden/className/style */
+  patchBlock(id, props) {
+    let el = null;
+    try { el = document.querySelector('[data-bid="' + String(id).replace(/"/g, '\\"') + '"]'); } catch (e) { el = document.querySelector('[data-bid="' + String(id) + '"]'); }
+    if (!el) return false;
+    props = props || {};
+    if (props.text != null) {
+      const target = el.querySelector('.cb-text,.cb-btn,.cb-quote,.cb-title,button,span') || el;
+      target.textContent = String(props.text);
+    }
+    if (props.value != null) {
+      const v = el.querySelector('input:not([type=checkbox]),select,textarea') ||
+        (('value' in el) ? el : null);
+      if (v) v.value = props.value;
+    }
+    if (props.checked != null) {
+      const c = el.querySelector('input[type=checkbox]') || (('checked' in el) ? el : null);
+      if (c) c.checked = !!props.checked;
+    }
+    if (props.disabled != null) {
+      const d = el.querySelector('button,input,select,textarea') || el;
+      d.disabled = !!props.disabled;
+    }
+    if (props.hidden != null) el.style.display = props.hidden ? 'none' : '';
+    if (props.className != null) {
+      const keep = Array.prototype.filter.call(el.classList, function (c) {
+        return c === 'cb' || c.indexOf('cb-') === 0 || c.indexOf('ui-css-') === 0;
+      });
+      el.className = keep.join(' ') + (props.className ? ' ' + props.className : '');
+    }
+    if (props.style != null) el.style.cssText = (el.style.cssText || '') + ';' + (UI._styleText ? UI._styleText(props.style) : '');
+    return true;
   },
   bindBlocks(root, ctx) {
     $$('[data-cb-url]', root).forEach(el => {
@@ -947,6 +1046,47 @@ const UI = {
           try { UI.toast('动作已完成'); } catch (x) { }
         }
       };
+    });
+    /* 组件事件：on:{click|longpress|change|input|submit|focus|blur|…} */
+    $$('[data-ev]', root).forEach(el => {
+      let ev = {};
+      try { ev = JSON.parse(el.getAttribute('data-ev') || '{}'); } catch (x) { ev = {}; }
+      Object.keys(ev).forEach(function (name) {
+        const def = ev[name] || {};
+        if (!def.fn) return;
+        const fire = async function (e) {
+          if (e && e.preventDefault && (name === 'click' || name === 'submit')) e.preventDefault();
+          /* 事件可能冒泡自内层 input/select：取真正的控件读值 */
+          const src = (e && e.target && e.target.matches && e.target.matches('input,select,textarea')) ?
+            e.target : (el.querySelector('input,select,textarea') || el);
+          const payload = {
+            id: el.getAttribute('data-bid') || '',
+            type: name,
+            fn: def.fn,
+            args: def.args || null,
+            value: src.value != null ? src.value : (src.textContent || ''),
+            checked: !!src.checked,
+            data: (ctx && ctx.data) || null
+          };
+          let r = null;
+          try { r = await Engine.callAction(App.siteId, def.fn, payload); }
+          catch (x) { r = { ok: false, error: String(x && x.message || x) }; }
+          if (!r || !r.ok) { try { UI.toast((r && r.error) || '事件处理失败'); } catch (x) { } return; }
+          UI.applyActionResult(r.result, el, ctx);
+        };
+        if (name === 'click') el.addEventListener('click', fire);
+        else if (name === 'longpress') {
+          let timer = null;
+          const start = function (e) { clearTimeout(timer); timer = setTimeout(function () { fire(e); }, 500); };
+          const stop = function () { clearTimeout(timer); };
+          el.addEventListener('touchstart', start, { passive: true });
+          el.addEventListener('touchend', stop);
+          el.addEventListener('touchmove', stop);
+          el.addEventListener('mousedown', start);
+          el.addEventListener('mouseup', stop);
+          el.addEventListener('mouseleave', stop);
+        } else el.addEventListener(name, fire);
+      });
     });
   },  bindCards(root) {
     $$('.card[data-u]', root).forEach(el => {
@@ -1144,7 +1284,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '0.1.0', versionCode: 10, packageName: 'com.rou.parser' };
+App.info = { version: '0.2.0', versionCode: 11, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

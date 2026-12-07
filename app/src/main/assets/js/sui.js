@@ -38,6 +38,17 @@
   S.tabs = (items, o) => mk('tabs', Object.assign({ items: items || [] }, o || {}));
   S.callout = (text, o) => mk('callout', Object.assign({ text: str(text) }, o || {}));
 
+  S.input = (value, o) => mk('input', Object.assign({ value: str(value) }, o || {}));
+  S.select = (value, options, o) => mk('select', Object.assign({ value: str(value), options: options || [] }, o || {}));
+  S.switch = (checked, o) => mk('switch', Object.assign({ checked: !!checked }, o || {}));
+  S.textarea = (value, o) => mk('textarea', Object.assign({ value: str(value) }, o || {}));
+  /* 给任意组件挂事件：Sui.on(btn, 'click', 'apply', {a:1}) */
+  S.on = (comp, ev, fn, args) => {
+    const out = Object.assign({}, comp || {});
+    out.on = Object.assign({}, (comp && comp.on) || {});
+    out.on[ev] = args == null ? { fn: fn } : { fn: fn, args: args };
+    return out;
+  };
   /* 页面容器：list 页 / home 页；blocks 之外可附带 cats / title 等标准字段 */
   S.page = (blocks, o) => Object.assign({ type: 'list', blocks: blocks || [] }, o || {});
   S.home = (blocks, o) => Object.assign({ type: 'home', blocks: blocks || [], sections: [] }, o || {});

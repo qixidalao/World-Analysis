@@ -78,6 +78,8 @@ def parse(url, html):
 
 ## 4. 交互
 
+> 组件也支持完整事件模型（任意事件 → 命名回调，可局部 patch）：见 [COMPONENT_EVENTS](COMPONENT_EVENTS.md)。
+
 - `url` / `link` 字段：点击进详情（老行为）；
 - 复杂交互（目录、面板、菜单）：返回 `html` 整页接管，用 `data-cb` 点击协议
   （`detail / list / load / fn / external / back`），`data-cb="fn"` 调脚本 `actions[name]` 回调（参数 ctx）；

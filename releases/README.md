@@ -1,5 +1,15 @@
 # 发布包
 
+## 0.0.9 / 9
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.0.9-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.0.9/SourceVerse-0.0.9-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `BA0B770622676DCC22242FB296628B2CABF29513478570768EA7AD2966E7EF30` |
+| [SourceVerse-0.0.9-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.0.9/SourceVerse-0.0.9-x86_64.apk) | x86_64 模拟器/设备，含 Python | `34168D398AC609E99A7CCFB92ADDB01B06EAE4D2F29165308C2A2E3513C94ACE` |
+| [SourceVerse-0.0.9-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.0.9/SourceVerse-0.0.9-lean.apk) | 无 Python 运行时，体积小 | `83D07D407DAA4ABD9D55DCBF02027BB63097AF2D6422C8C222E5255A0E948C6C` |
+
+本轮变更：chips 支持 action/选中态；修复带参数 URL 命中首页缓存导致不刷新。
+
 ## 0.0.8 / 8
 
 | 文件 | 用途 | SHA-256 |

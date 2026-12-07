@@ -826,7 +826,10 @@ const UI = {
           `</div></div>`);
       }
       case 'chips':
-        return this._cbWrap('chips', b, `<div class="cb-chips">${(b.items || []).map(x => `<span>${esc(typeof x === 'string' ? x : (x.text || x.title || ''))}</span>`).join('')}</div>`);
+        return this._cbWrap('chips', b, `<div class="cb-chips">${(b.items || []).map(x => {
+          const it = typeof x === 'string' ? { text: x } : (x || {});
+          return `<span${it.on ? ' class="on"' : ''}${actAttr(it)}>${esc(it.text || it.title || '')}</span>`;
+        }).join('')}</div>`);
       case 'divider': {
         const w = this._num(b.thickness, 1, 6, 1);
         return this._cbWrap('divider', b, `<div class="cb-div${b.dashed ? ' dashed' : ''}" style="height:${w}px${b.inset ? ';margin-left:' + this._num(b.inset, 0, 80, 0) + 'px' : ''}"></div>`);
@@ -1141,7 +1144,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '0.0.8', versionCode: 8, packageName: 'com.rou.parser' };
+App.info = { version: '0.0.9', versionCode: 9, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

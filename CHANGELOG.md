@@ -1,5 +1,11 @@
 # 更新记录
 
+## 0.0.9
+
+- `chips` 支持 `action`（load/fn…）与 `on` 选中态：分类 chip、多选标签 chip 直接用 action.load；
+- 选中态由脚本从 URL 参数解析回填，刷新后仍正确；
+- 修复：带 query 的地址被当成首页命中浏览缓存（筛选后不刷新），现在只有完整等于首页 URL 才走缓存。
+
 ## 0.0.8
 
 - blocks 支持 `action` 回调：`{type:'fn'|'load'|'detail'|'external', name?, args?, url?}`；

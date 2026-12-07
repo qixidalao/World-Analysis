@@ -242,6 +242,8 @@ textarea.input{height:auto;padding:var(--s3);line-height:1.6;resize:vertical}
 .cb-badge{display:inline-block;padding:2px 8px;border-radius:99px;background:var(--bg2);color:var(--txt2);font:var(--cap);margin:0 6px 6px 0}
 .cb-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 var(--s2)}
 .cb-chips span{padding:3px 9px;border:1px solid var(--line);border-radius:99px;font:var(--cap);color:var(--txt2)}
+.cb-chips span.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.cb-chips span[data-act-type]{cursor:pointer}
 .cb-div{height:1px;background:var(--line);margin:var(--s3) 0}
 .cb-row{display:flex;gap:var(--gap,8px);align-items:flex-start;margin:0 0 var(--s2)}
 .cb-row>*{flex:1 1 0;min-width:0}

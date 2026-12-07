@@ -1,5 +1,17 @@
 # 发布记录
 
+## SourceVerse 0.0.9 / 9
+
+```text
+分类/筛选完全走「URL + 参数」，不需要 HTML 接管：
+- chips 支持 action（load/fn…）与 on 选中态：分类 chip、多选标签 chip 都是 action.load
+- 选中状态由脚本从 URL 参数解析后回填（页面刷新后仍正确）
+- 修复：带 query 的地址（如 ?tags=a）之前被当成首页命中浏览缓存，导致筛选后页面不刷新；
+  现在只有与首页完全相同的 URL 才走缓存。
+实测（MuMu）：点 3D → ?tags=3D；再点 同人 → ?tags=3D,同人（多选累积）；
+点 分类A → ?cat=a&tags=3D,同人；再点 3D → ?cat=a&tags=同人（取消多选）。
+```
+
 ## SourceVerse 0.0.8 / 8
 
 ```text

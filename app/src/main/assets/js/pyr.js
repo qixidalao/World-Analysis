@@ -38,6 +38,11 @@ const Py = {
     return this._info;
   },
 
+  /* blocks 按钮回调：调 Python 的 action_<name>(args)。 */
+  action(site, name, args) {
+    return this._raw('pyAction', [site, name, JSON.stringify(args || {})]);
+  },
+
   available() {
     return !!(this.info() || {}).ok;
   },

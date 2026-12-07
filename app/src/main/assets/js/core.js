@@ -759,6 +759,16 @@ const UI = {
     }
     const txt = esc(b.text == null ? '' : b.text);
     const linkAttr = (u) => u ? ` data-cb-url="${esc(u)}"` : '';
+    /* 交互：action:{type:'load'|'detail'|'external'|'fn', url?, name?, args?} */
+    const actAttr = (b) => {
+      const a = b && b.action;
+      if (!a || typeof a !== 'object' || !a.type) return '';
+      let s = ` data-act-type="${esc(a.type)}"`;
+      if (a.url) s += ` data-act-url="${esc(a.url)}"`;
+      if (a.name) s += ` data-act-name="${esc(a.name)}"`;
+      if (a.args) { try { s += ` data-act-args="${esc(JSON.stringify(a.args))}"`; } catch (e) { } }
+      return s;
+    };
     switch (t) {
       case 'image': {
         const src = esc(b.url || b.src || '');
@@ -831,7 +841,7 @@ const UI = {
         const style = ['pri', 'ghost', 'soft', 'danger'].includes(b.style) ? b.style : 'ghost';
         const size = ['sm', 'md', 'lg'].includes(b.size) ? b.size : 'md';
         const act = b.action === 'play' ? ' data-cb-play="1"' : '';
-        return this._cbWrap('button', b, `<button class="btn ${style} cb-btn ${size}${b.block === false ? '' : ' block'}"${act}${linkAttr(b.url)}${b.disabled ? ' disabled' : ''}>${esc(b.icon || '')} ${txt || '打开'}</button>`);
+        return this._cbWrap('button', b, `<button class="btn ${style} cb-btn ${size}${b.block === false ? '' : ' block'}"${act}${linkAttr(b.url)}${actAttr(b)}${b.disabled ? ' disabled' : ''}>${esc(b.icon || '')} ${txt || '打开'}</button>`);
       }
       case 'meta': {
         const cols = this._num(b.cols, 1, 4, 2);
@@ -861,12 +871,12 @@ const UI = {
         return this._cbWrap('notice', b, `<div class="cb-notice ${typ}">${b.icon ? `<span class="i">${esc(b.icon)}</span>` : ''}<span>${txt}</span></div>`);
       }
       case 'link':
-        return this._cbWrap('link', b, `<div class="cb-link"${linkAttr(b.url)}><span>${esc(b.icon || '↗')} ${txt || esc(b.url || '')}</span><b>›</b></div>`);
+        return this._cbWrap('link', b, `<div class="cb-link"${linkAttr(b.url)}${actAttr(b)}><span>${esc(b.icon || '↗')} ${txt || esc(b.url || '')}</span><b>›</b></div>`);
       case 'list': {
         const arr = b.items || [];
         return this._cbWrap('list', b, `<div class="cb-list">${arr.map(x => {
           const u = x.url || '';
-          return `<div class="cb-li"${linkAttr(u)}>${x.pic ? `<img loading="lazy" src="${esc(x.pic)}" alt="">` : ''}<div class="t"><div class="n">${esc(x.title || '')}</div>${x.desc ? `<div class="d">${esc(x.desc)}</div>` : ''}</div><b>›</b></div>`;
+          return `<div class="cb-li"${linkAttr(u)}${actAttr(x)}>${x.pic ? `<img loading="lazy" src="${esc(x.pic)}" alt="">` : ''}<div class="t"><div class="n">${esc(x.title || '')}</div>${x.desc ? `<div class="d">${esc(x.desc)}</div>` : ''}</div><b>›</b></div>`;
         }).join('')}</div>`);
       }
       case 'gallery': {
@@ -895,6 +905,45 @@ const UI = {
     });
     $$('[data-cb-play]', root).forEach(el => {
       el.onclick = () => { if (ctx && ctx.play) ctx.play() };
+    });
+    /* blocks 交互：action:{type:'load'|'detail'|'external'|'fn', url/name/args} */
+    $$('[data-act-type]', root).forEach(el => {
+      el.onclick = async (e) => {
+        if (e && e.preventDefault) e.preventDefault();
+        const type = el.getAttribute('data-act-type') || '';
+        const url = el.getAttribute('data-act-url') || '';
+        const name = el.getAttribute('data-act-name') || '';
+        let args = {};
+        try { args = JSON.parse(el.getAttribute('data-act-args') || '{}'); } catch (x) { args = {}; }
+        if (type === 'load') {
+          if (ctx && ctx.load) ctx.load(url);
+          else App.go('list', { site: App.siteId, url: url });
+          return;
+        }
+        if (type === 'detail') {
+          if (ctx && ctx.open) ctx.open(url);
+          else App.go('detail', { url: url, site: App.siteId });
+          return;
+        }
+        if (type === 'external') {
+          try { Native.openUrl ? Native.openUrl(url) : window.open(url, '_blank'); } catch (x) { }
+          return;
+        }
+        if (type === 'fn') {
+          let r = null;
+          try { r = await Engine.callAction(App.siteId, name, args); } catch (x) { r = { ok: false, error: String(x && x.message || x) }; }
+          if (!r || !r.ok) { try { UI.toast((r && r.error) || '动作执行失败'); } catch (x) { } return; }
+          const out = r.result;
+          const u = typeof out === 'string' ? out : (out && out.url);
+          if (u) {
+            if (ctx && ctx.load) ctx.load(u);
+            else App.go('list', { site: App.siteId, url: u });
+            return;
+          }
+          if (out && out.data && ctx && ctx.rerender) { ctx.rerender(out.data); return; }
+          try { UI.toast('动作已完成'); } catch (x) { }
+        }
+      };
     });
   },  bindCards(root) {
     $$('.card[data-u]', root).forEach(el => {
@@ -1092,7 +1141,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '0.0.7', versionCode: 7, packageName: 'com.rou.parser' };
+App.info = { version: '0.0.8', versionCode: 8, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

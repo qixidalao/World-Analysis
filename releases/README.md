@@ -1,5 +1,15 @@
 # 发布包
 
+## 0.0.8 / 8
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.0.8-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.0.8/SourceVerse-0.0.8-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `4CC1D74D05D346F21FB9B625C4D0C058CBBED1C0A423FFDCBF1918753F297790` |
+| [SourceVerse-0.0.8-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.0.8/SourceVerse-0.0.8-x86_64.apk) | x86_64 模拟器/设备，含 Python | `5A65BB88E56F75244D41FB64B7DC540E35063D3585FA8AC96BF519DF3A92039C` |
+| [SourceVerse-0.0.8-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.0.8/SourceVerse-0.0.8-lean.apk) | 无 Python 运行时，体积小 | `B56E169D46019E942BB324A81DCCA2AA7A0B5A2935118F336343801042E153E3` |
+
+本轮变更：blocks action 回调（JS actions / Python action_<name>）。
+
 ## 0.0.7 / 7
 
 | 文件 | 用途 | SHA-256 |

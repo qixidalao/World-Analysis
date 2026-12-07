@@ -172,6 +172,23 @@ public final class PyBridge {
         return out.toString();
     }
 
+    /** engine.action(script, name, args) —— blocks 按钮/交互的脚本回调。 */
+    public static String actionJson(String script, String name, String argsJson, Context any) {
+        if (!ensureStarted(any)) return notStarted().toString();
+        JSONObject out = base(true);
+        try {
+            PyObject engine = Python.getInstance().getModule("engine");
+            PyObject r = engine.callAttr("action", script, name, argsJson == null ? "{}" : argsJson);
+            String js = r == null ? "{}" : r.toString();
+            JSONObject o = new JSONObject(js);
+            out.put("result", o.opt("result"));
+            if (o.has("error")) out.put("error", o.opt("error"));
+        } catch (Throwable t) {
+            return errJson(t).toString();
+        }
+        return out.toString();
+    }
+
     /** engine.run_source(src, url, html) —— 编辑器「测试运行」用，不落盘。 */
     public static String runSourceJson(String src, String url, String html, Context any) {
         if (!ensureStarted(any)) return notStarted().toString();

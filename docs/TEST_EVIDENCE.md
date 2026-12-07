@@ -2,6 +2,60 @@
 
 > 只记录实际跑过的测试；未跑的不写“通过”。
 
+## 0. 列表页分类切换原地刷新（2026-12-07，MuMu）
+
+### 目的
+
+验证 `pages/list.js` 分类栏点击从 `App.go`（压栈）改为 `App.replace`（替换栈顶）后的行为，
+以及选中态、重复点击拦截、分页与返回路径的回归。
+
+### 环境
+
+```text
+MuMu 实例 0 / Android 15 / x86_64 / adb 127.0.0.1:16384
+APK  SourceVerse 0.0.1 -Debuggable（QA 自签）；build.ps1 -Debuggable
+驱动  WebView CDP 9222（Runtime.evaluate）+ adb input keyevent / input tap
+站点  离线测试站点（export default { offline: true, ... }），parse 返回 3 个 cats
+```
+
+### 修复前（3.1.45 原包）
+
+```text
+点「评分」   栈 1 -> 2   Log: -> list ...?sort=score
+点「标签A」  栈 2 -> 3   Log: -> list .../tag/a
+再点「标签A」栈 3 -> 4   （点当前分类也压栈）
+返回 x2      栈 4 -> 3 -> 2（逐层消耗）
+分类栏无选中态
+```
+
+### 修复后
+
+```text
+进入列表      栈 1            最新 高亮
+点「评分」    栈 1  标题=评分   评分 高亮    无 "-> list" 日志（走 replace）
+点「标签A」   栈 1  标题=标签A  标签A 高亮
+再点「标签A」 栈 1  不重载、不产生日志
+硬件返回 x1   栈 0  直接回到 Tab
+input tap 真实触摸点「最新」：栈不变，标题与选中态跟随
+```
+
+### 回归
+
+```text
+首页 -> 列表         仍是 push（0 -> 1）
+详情 -> 列表         仍是 push（1 -> 2）；列表内切分类只替换栈顶（2 -> 2）
+列表 -> 详情 -> 返回  2 -> 1，列表内容与选中态恢复
+自动加载下一页        6 -> 8 -> 10 张，无重复叠加
+切换分类后           scrollTop = 0，卡片从第 1 页重新自动填充
+```
+
+### 截图
+
+```text
+C:\Users\one\apkdev\qa\before-*.png   修复前
+C:\Users\one\apkdev\qa\after-*.png    修复后
+```
+
 ## 1. HLS 本地端到端伪下载（2026-12-03）
 
 ### 目的

@@ -50,4 +50,4 @@ UA 变化只影响 WebView 的 User-Agent，不需要重新编译 App。
 → 标签筛选列表
 ```
 
-完整记录见 [LOCAL-TEST-3.1.44.md](LOCAL-TEST-3.1.44.md)。
+完整记录在发布冻结期的私有文档中维护，未随仓库发布。

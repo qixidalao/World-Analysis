@@ -43,7 +43,6 @@
 | 文档 | 状态 | 用途 |
 |---|---|---|
 | [INVENTORY](INVENTORY.md) | canonical | 编辑器/终端/语言/主页/我的/设置/脚本全量清单与改动影响 |
-| [MINDMAP](MINDMAP.md) | canonical | 重构版全量思维导图 |
 | [CONTEXT-MAP.json](CONTEXT-MAP.json) | canonical | 机器可读节点/依赖/镜像 |
 | [CONTEXT-SYNC](CONTEXT-SYNC.md) | generated | context-sync.py 生成的影响报告 |
 
@@ -54,7 +53,6 @@
 | [ARCHITECTURE_AUDIT](ARCHITECTURE_AUDIT.md) | canonical | 当前分层/交叉点/缺口 |
 | [CODE_MODULES](CODE_MODULES.md) | canonical | 模块/API/桥清单 |
 | [APP_TREE](APP_TREE.md) | reference | 页面树 |
-| [MINDMAP](MINDMAP.md) | reference | 思维导图 |
 | [STATE](STATE.md) | reference | 启动/状态 |
 | [BUILD](BUILD.md) | reference | 构建 |
 

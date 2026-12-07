@@ -140,7 +140,13 @@ Write-Host ('[4/6] d8 -> classes.dex  (' + $libJars.Count + ' 个 jar + class �
 $classes = @(Get-ChildItem "$build\obj" -Recurse -Filter *.class | ForEach-Object { $_.FullName })
 if (-not $classes.Count) { throw '没有找到 class 文件' }
 # d8 同时接受 .class 和 .jar；jar 里的类会被一起 dex 进来，输出目录里通常只有 classes.dex
-& $d8 --lib $androidJar --min-api $MinSdk --release --output "$build\dex" @classes @libJars
+# class 文件多时命令行会超过 Windows 上限，先打成 jar
+$classesJar = "$build\classes.jar"
+if (Test-Path $classesJar) { Remove-Item $classesJar -Force }
+$jar = Join-Path $jdk 'bin\jar.exe'
+& $jar cf $classesJar -C "$build\obj" .
+if ($LASTEXITCODE) { throw "jar 打包 class 失败 ($LASTEXITCODE)" }
+& $d8 --lib $androidJar --min-api $MinSdk --release --output "$build\dex" $classesJar @libJars
 if ($LASTEXITCODE) { throw "d8 失败 ($LASTEXITCODE)" }
 
 $dexFiles = @(Get-ChildItem "$build\dex" -Filter *.dex | Sort-Object Name)

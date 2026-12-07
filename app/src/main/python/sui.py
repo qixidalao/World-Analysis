@@ -196,7 +196,31 @@ def timeEdit(value='', **kw): return _mk('timeEdit', value=_str(value), **kw)
 def vBox(children, **kw): return _mk('vBox', children=_b.list(children or []), **kw)
 def hBox(children, **kw): return _mk('hBox', children=_b.list(children or []), **kw)
 def gridLayout(cols, items, **kw): return _mk('gridLayout', cols=cols, items=_b.list(items or []), **kw)
+def form(items, **kw): return _mk('form', items=_b.list(items or []), **kw)
 def formLayout(items, **kw): return _mk('formLayout', items=_b.list(items or []), **kw)
+
+# ---- 通用组件名（与旧名/Qt 名互为别名） ----
+def checkbox(text, **kw): return _mk('checkbox', text=_str(text), **kw)
+def radio(items, **kw): return _mk('radio', items=_b.list(items or []), **kw)
+def tree(items, **kw): return _mk('tree', items=_b.list(items or []), **kw)
+def toolbar(items, **kw): return _mk('toolbar', items=_b.list(items or []), **kw)
+def statusbar(text, **kw): return _mk('statusbar', text=_str(text), **kw)
+def menu(items, **kw): return _mk('menubar', items=_b.list(items or []), **kw)
+def table(headers, rows, **kw): return _mk('table', headers=_b.list(headers or []), rows=_b.list(rows or []), **kw)
+
+def icon(text, **kw): return _mk('icon', text=_str(text), **kw)
+def iconbutton(text, **kw): return _mk('iconbutton', text=_str(text), **kw)
+def number(value=0, **kw): return _mk('number', value=value, **kw)
+def group(title, children, **kw): return _mk('group', title=_str(title), children=_b.list(children or []), **kw)
+def stack(panes, **kw): return _mk('stack', children=_b.list(panes or []), **kw)
+def scroll(children, **kw): return _mk('scroll', children=_b.list(children or []), **kw)
+def split(a, b, **kw): return _mk('split', children=[_b.list(a or []), _b.list(b or [])], **kw)
+def dialog(title, text, buttons=None, **kw): return _mk('dialog', title=_str(title), text=_str(text), buttons=_b.list(buttons or ['确定']), **kw)
+def date(value='', **kw): return _mk('date', value=_str(value), **kw)
+def time(value='', **kw): return _mk('time', value=_str(value), **kw)
+def vstack(children, **kw): return _mk('vstack', children=_b.list(children or []), **kw)
+def hstack(children, **kw): return _mk('row', items=_b.list(children or []), **kw)
+def menubar(items, **kw): return _mk('menubar', items=_b.list(items or []), **kw)
 
 def page(blocks, **kw):
     """list 页：{"type": "list", "blocks": [...]}。"""

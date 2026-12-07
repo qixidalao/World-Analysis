@@ -351,3 +351,17 @@ textarea.input{height:auto;padding:var(--s3);line-height:1.6;resize:vertical}
 .cb-msg-t{font-weight:600;color:var(--txt);margin-bottom:6px}
 .cb-msg-b{color:var(--txt2);font:var(--cap);margin-bottom:10px}
 .cb-msg-actions{display:flex;gap:8px;justify-content:flex-end}
+/* ---------- 通用组件类名 ---------- */
+.cb-group{border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 var(--s2);min-width:0}
+.cb-group legend{padding:0 6px;color:var(--txt2);font:var(--cap)}
+.cb-vstack{display:flex;flex-direction:column;gap:var(--gap,8px)}
+.cb-stack .cb-pane{display:none}
+.cb-stack .cb-pane.on{display:block}
+.cb-icon{font-size:18px;line-height:1;display:inline-block}
+.cb-tree-node{margin:2px 0}
+.cb-tree-node summary{cursor:pointer;padding:4px 0;color:var(--txt2);font:var(--cap);list-style:none}
+.cb-tree-node summary::-webkit-details-marker{display:none}
+.cb-tree-node summary::before{content:"▸";display:inline-block;width:14px;color:var(--txt3)}
+.cb-tree-node[open] > summary::before{content:"▾"}
+.cb-tree-label{padding:2px 0}
+.cb-tree-leaf{padding:4px 0 4px 14px;color:var(--txt2);font:var(--cap)}

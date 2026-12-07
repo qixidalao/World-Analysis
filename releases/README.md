@@ -1,5 +1,15 @@
 # 发布包
 
+## 0.0.3 / 3
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.0.3-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.0.3/SourceVerse-0.0.3-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `56C6894CAB41C9035F117F74D66456995EFD112C289B3C48B877818EA410D6B5` |
+| [SourceVerse-0.0.3-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.0.3/SourceVerse-0.0.3-x86_64.apk) | x86_64 模拟器/设备，含 Python | `E62A711E9866BB88492C7CABA1F299769704DD0B73E89C8A19F212A7029E9CAC` |
+| [SourceVerse-0.0.3-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.0.3/SourceVerse-0.0.3-lean.apk) | 无 Python 运行时，体积小 | `8D132413A9274E181B7B44CCB50F8A52CFFD11151771D16C8FF156977463AA27` |
+
+本轮变更：浏览页多级分类原地刷新（一级/二级/筛选标签联动）。
+
 ## 0.0.2 / 2
 
 | 文件 | 用途 | SHA-256 |

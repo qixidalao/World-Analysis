@@ -1,7 +1,7 @@
 {
-  "versionName": "0.0.2",
-  "versionCode": 2,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.0.2/SourceVerse-0.0.2-arm64.apk",
-  "notes": "0.0.2：列表页分类栏原地刷新、脚本请求方法/请求体、构建脚本修复。",
+  "versionName": "0.0.3",
+  "versionCode": 3,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.0.3/SourceVerse-0.0.3-arm64.apk",
+  "notes": "0.0.3：浏览页多级分类原地刷新（一级 → 二级 → 筛选标签联动）。",
   "at": "2026-12-07"
 }

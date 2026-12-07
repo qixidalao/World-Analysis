@@ -554,11 +554,14 @@ const Engine = {
         try {
           const doc = (typeof DOMParser !== 'undefined') ? new DOMParser().parseFromString(html, 'text/html') : null;
           const tree = this.navTree(doc, finalUrl || target) || [];
+          /* 完整分类树 + 当前地址：浏览页据此渲染 1..N 级分类行 */
+          data.nav = { tree: tree, url: finalUrl || target };
           const pagePath = (function (u) { try { return new URL(u, target).pathname.replace(/\/+$/, '') || '/'; } catch (e) { return '/'; } })(finalUrl || target);
           let node = tree.find(function (x) { try { return new URL(x.url, target).pathname.replace(/\/+$/, '') === pagePath; } catch (e) { return false; } });
           if (!node) node = tree.find(function (x) { return x.url && pagePath.indexOf((function (u) { try { return new URL(u, target).pathname.replace(/\/+$/, ''); } catch (e) { return ''; } })(x.url) + '/') === 0; });
           const nextCats = (node && node.children) || [];
           if (!Array.isArray(data.cats) || !data.cats.length) data.cats = nextCats;
+          else data.cats = this._fillCatChildren(data.cats, tree);
         } catch (e) { data.cats = []; }
       }
       /* 首页分类统一交给通用导航树；站点解析器只负责内容，不决定分类层级。 */
@@ -566,14 +569,19 @@ const Engine = {
         try {
           const doc = (typeof DOMParser !== 'undefined') ? new DOMParser().parseFromString(html, 'text/html') : null;
           const tree = this.navTree(doc, finalUrl || target) || [];
+          /* 完整分类树 + 当前地址：浏览页据此渲染 1..N 级分类行 */
+          data.nav = { tree: tree, url: finalUrl || target };
           /* 顶级导航可由脚本声明（站点数据），层级仍由通用 navTree 提供。 */
           const tabs = (mod && mod.tabs) || [];
+          const ownCats = Array.isArray(data.cats) && data.cats.length;
           if (tabs && tabs.length) {
             data.cats = tabs.map(function (t) {
               const m = tree.find(function (x) { return x.url === t.url || x.title === t.title; });
               return { title: t.title, url: t.url, children: (m && m.children) || [] };
             });
-          } else if (tree && tree.length) data.cats = tree;
+          } else if (!ownCats && tree && tree.length) data.cats = tree;
+          /* 脚本只写了顶级 cats 时，用 navTree 给每一项补一层 children（多级分类） */
+          if (ownCats) data.cats = this._fillCatChildren(data.cats, tree);
         } catch (e) { }
       }
       if (!offline && isEmptyData(data)) {
@@ -603,6 +611,22 @@ const Engine = {
   /* 通用分类树：从页面导航/筛选区提取任意层级，不写死站点和层数。
      顶层来自 nav2/nav-head/header/menu；其余导航按 URL 路径前缀挂到父节点。
      没有父路径的 /tag/ 链接归到当前页的“标签”组，作为第三级。 */
+  /* 用 navTree 给脚本声明的 cats 补 children：脚本只写顶级分类也能展示多级 */
+  _fillCatChildren(cats, tree) {
+    const norm = function (u) {
+      try { const x = new URL(String(u || ''), 'https://cat.invalid'); return x.pathname.replace(/\/+$/, ''); } catch (e) { return String(u || '').replace(/\/+$/, ''); }
+    };
+    const list = Array.isArray(tree) ? tree : [];
+    return (cats || []).map(function (c) {
+      if (!c) return c;
+      if (Array.isArray(c.children) && c.children.length) return c;
+      const key = norm(c.url);
+      if (!key) return c;
+      const m = list.find(function (n) { return n && n.url && norm(n.url) === key; });
+      return (m && Array.isArray(m.children) && m.children.length) ? Object.assign({}, c, { children: m.children }) : c;
+    });
+  },
+
   navTree(doc, url) {
     if (!doc) return [];
     const base = (String(url || '').match(/^https?:\/\/[^\/]+/) || [''])[0];

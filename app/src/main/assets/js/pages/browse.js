@@ -106,6 +106,81 @@ App.tabs['browse'] = function (root) {
 
   /* ---------------- 渲染 ---------------- */
   let heroTimer = null;
+  /* 当前浏览地址：切分类时原地刷新；离开 Tab 再回来沿用上次分类 */
+  let curUrl = App._browseUrl || homeUrl();
+
+  function homeUrl() {
+    return Engine.homeUrl(siteId) || (site && site.site) || '';
+  }
+  function pathKey(u) {
+    try {
+      const x = new URL(String(u || ''), homeUrl() || location.href);
+      return (x.origin + x.pathname).replace(/\/+$/, '');
+    } catch (e) {
+      return String(u || '').replace(/\/+$/, '');
+    }
+  }
+  function navTreeOf(d) {
+    /* 优先用脚本声明的 cats（engine 已用 navTree 补齐 children），其次用引擎抓到的导航树 */
+    if (d && Array.isArray(d.cats) && d.cats.length) return d.cats;
+    if (d && d.nav && Array.isArray(d.nav.tree) && d.nav.tree.length) return d.nav.tree;
+    return [];
+  }
+  /* 当前 URL 在分类树里的链条：[{node, siblings}, ...] */
+  function catChain(tree, url) {
+    const key = pathKey(url);
+    const chain = [];
+    (function walk(list, parents) {
+      for (let i = 0; i < (list || []).length; i++) {
+        const n = list[i];
+        if (!n || !n.url) continue;
+        const here = parents.concat([{ node: n, siblings: list }]);
+        if (pathKey(n.url) === key) { Array.prototype.push.apply(chain, here); return true; }
+        if (n.children && n.children.length && walk(n.children, here)) return true;
+      }
+      return false;
+    })(tree, []);
+    return chain;
+  }
+  function chipHTML(n, on) {
+    const has = Array.isArray(n.children) && n.children.length;
+    return '<b class="' + (on ? 'on' : '') + '" data-u="' + esc(n.url || '') + '">' +
+      esc(n.title || '') + (has ? ' ›' : '') + '</b>';
+  }
+  /* 按当前 URL 渲染 1..N 级分类行：第 0 行是顶级 + 首页，之后逐级展开子分类 */
+  function catRowsHTML(d, url) {
+    const tree = navTreeOf(d);
+    if (!tree.length) return '';
+    const chain = catChain(tree, url);
+    const hu = homeUrl();
+    const atHome = pathKey(url) === pathKey(hu);
+    const rows = [];
+    rows.push('<div class="channels cat-row" data-level="0">' +
+      chipHTML({ title: '首页', url: '' }, atHome) +
+      tree.map(function (n) {
+        return chipHTML(n, chain.length > 0 && pathKey(chain[0].node.url) === pathKey(n.url));
+      }).join('') + '</div>');
+    chain.forEach(function (step, i) {
+      const kids = step.node.children || [];
+      if (!kids.length) return;
+      rows.push('<div class="channels cat-row cat-sub" data-level="' + (i + 1) + '">' +
+        kids.map(function (k) {
+          const next = chain[i + 1];
+          return chipHTML(k, !!next && pathKey(next.node.url) === pathKey(k.url));
+        }).join('') + '</div>');
+    });
+    return rows.join('');
+  }
+  function bindCatRows(d, url) {
+    $$('.cat-row b', body).forEach(function (b) {
+      b.onclick = function () {
+        const u = b.dataset.u;
+        if (!u) { loadUrl(homeUrl()); return; }
+        if (pathKey(u) === pathKey(url)) return;   /* 点当前分类：不重复加载 */
+        loadUrl(u);
+      };
+    });
+  }
 
   /* 脚本完全接管：d.html + d.css；链接用 data-cb-url 或 a[href]。 */
   function renderCustomHtml(d) {
@@ -185,24 +260,8 @@ App.tabs['browse'] = function (root) {
            ${x.title || x.desc ? `<div class="cap">${x.title ? `<h2>${esc(x.title)}</h2>` : ''}${x.desc ? `<p>${esc(x.desc)}</p>` : ''}</div>` : ''}</div>`).join('') +
         `<div class="dots">` + d.heroes.map((_, i) => `<i class="${i === 0 ? 'on' : ''}"></i>`).join('') + `</div></div>`;
     }
-    function catRow(list, level, parentKey, parentUrl) {
-      const rowKey = parentKey ? parentKey + '>' : 'root';
-      let out = `<div class="channels cat-row${level ? ' cat-sub' : ''}" data-row-key="${esc(rowKey)}"` +
-        (parentKey ? ` data-parent="${esc(parentKey)}" style="display:none"` : '') + '>';
-      if (!level) out += `<b class="on" data-key="${esc(rowKey + ':home')}" data-u="" data-expand="0">首页</b>`;
-      else if (parentUrl) out += `<b data-key="${esc(rowKey + ':all')}" data-u="${esc(parentUrl)}" data-expand="0">全部</b>`;
-      let subs = '';
-      (list || []).forEach(function (c, i) {
-        const key = rowKey + ':' + i;
-        const has = Array.isArray(c.children) && c.children.length;
-        out += `<b data-key="${esc(key)}" data-u="${esc(c.url || '')}" data-expand="${has ? '1' : '0'}">${esc(c.title || '')}</b>`;
-        if (has) subs += catRow(c.children, level + 1, key, c.url || '');
-      });
-      return out + '</div>' + subs;
-    }
-    if (d.cats && d.cats.length) {
-      h += catRow(d.cats, 0, '', '');
-    }
+    /* 分类行：1..N 级，点击原地刷新（不进列表页、不压栈） */
+    h += catRowsHTML(d, curUrl);
     const secs = d.sections || [];
     h += secs.map((s, i) => `<div class="sec" data-sec="${i}">
         <div class="sec-h"><h3>${esc(s.title)}</h3>${s.more ? `<s class="more" data-more="${esc(s.more)}">更多 ›</s>` : ''}</div>
@@ -261,72 +320,60 @@ App.tabs['browse'] = function (root) {
       hero.addEventListener('pointercancel', () => { swiping = false; restart(); });
       restart();
     }
-    function hideSubCats() { $$('.cat-row[data-parent]', body).forEach(r => { r.style.display = 'none' }); }
-    $$('.cat-row', body).forEach(function (row) {
-      $$(':scope > b', row).forEach(function (b) {
-        b.onclick = function () {
-          $$(':scope > b', row).forEach(x => x.classList.remove('on'));
-          b.classList.add('on');
-          hideSubCats();
-          const key = b.dataset.key || '';
-          if (b.dataset.expand === '1') {
-            $$('.cat-row[data-parent="' + key.replace(/"/g, '\"') + '"]', body).forEach(r => { r.style.display = '' });
-            return;
-          }
-          if (!b.dataset.u) { load(true); return; }
-          App.go('list', { site: siteId, url: b.dataset.u, title: b.textContent });
-        };
-      });
-    });
+    bindCatRows(d, curUrl);
     $$('[data-more]', body).forEach(el => el.onclick = () => App.go('list', { site: siteId, url: el.dataset.more, title: '' }));
   }
 
   /* ---------------- 加载 ---------------- */
-  async function load(force) {
-    if (!force) {
+  /* 原地加载某个地址：分类切换 / 首页刷新都走这里（不压栈、不进列表页） */
+  async function loadUrl(u, force) {
+    if (killed) return;
+    curUrl = u || homeUrl();
+    App._browseUrl = curUrl;
+    const isHome = pathKey(curUrl) === pathKey(homeUrl());
+
+    if (!force && isHome) {
       const ttl = Number(DB.cfg().browseCache);
       if (isFinite(ttl) && ttl > 0) {
         try {
           const raw = localStorage.getItem(DB.NS + cacheKey);
           const cached = raw ? JSON.parse(raw) : null;
           if (cached && cached.d && Date.now() - cached.at < ttl * 60000) {
-            renderHome(cached.d);
+            renderData(cached.d, curUrl);
             return;
           }
         } catch (e) { }
       }
     }
-    if (!force) body.innerHTML = UI.skeleton('hero');
-    else if (!body.children.length) body.innerHTML = UI.skeleton('hero');
+    body.innerHTML = UI.skeleton('hero');
 
-    const home = Engine.homeUrl(siteId) || site.site;
-    const res = await Engine.run(siteId, home, { intent: 'home' });
+    let res;
+    try { res = await Engine.run(siteId, curUrl, { intent: isHome ? 'home' : 'list' }); }
+    catch (e) { res = { ok: false, error: String((e && e.message) || e) }; }
     if (killed) return;
 
-    if (res.ok && res.data && res.data.type) {
-      try { localStorage.setItem(DB.NS + cacheKey, JSON.stringify({ at: Date.now(), d: res.data })) } catch (e) { }
-      renderHome(res.data);
+    if (res && res.ok && res.data && res.data.type) {
+      if (isHome) { try { localStorage.setItem(DB.NS + cacheKey, JSON.stringify({ at: Date.now(), d: res.data })) } catch (e) { } }
+      renderData(res.data, curUrl);
       return;
     }
 
-    /* 失败：先尝试缓存（降级），再报错 */
-    let cached = null;
-    try { const raw = localStorage.getItem(DB.NS + cacheKey); if (raw) cached = JSON.parse(raw) } catch (e) { }
-    const msg = res.error || '未知错误';
-    const diag = [res.code ? ('code=' + res.code) : '', res.url ? ('url=' + res.url) : ''].filter(Boolean).join(' · ');
+    const msg = (res && res.error) || '未知错误';
+    const diag = [res && res.code ? ('code=' + res.code) : '', res && res.url ? ('url=' + res.url) : ''].filter(Boolean).join(' · ');
     const msgFull = diag ? msg + '\n' + diag : msg;
+
+    let cached = null;
+    if (isHome) { try { const raw = localStorage.getItem(DB.NS + cacheKey); if (raw) cached = JSON.parse(raw) } catch (e) { } }
     if (cached && cached.d && Date.now() - cached.at < 86400000) {
-      renderHome(cached.d);
-      const bar2 = UI.errbar('显示缓存内容 · ' + msg, () => load(true));
-      body.insertBefore(bar2, body.firstChild);
+      renderData(cached.d, curUrl);
+      body.insertBefore(UI.errbar('显示缓存内容 · ' + msg, () => loadUrl(curUrl, true)), body.firstChild);
       return;
     }
     if (navigator.onLine === false) return UI.state(body, 'offline');
     if (/脚本不存在|缺少 parse|语法错误/.test(msg)) {
-      return UI.state(body, 'invalid', { msg: msgFull, trace: res.trace, btn: '重试', retry: () => load(true) });
+      return UI.state(body, 'invalid', { msg: msgFull, trace: res && res.trace, btn: '重试', retry: () => loadUrl(curUrl, true) });
     }
-    UI.state(body, 'error', { msg: msgFull, trace: res.trace, retry: () => load(true) });
-    /* 网络类失败：补一个直达网络设置的入口（本网络 example.com 需代理） */
+    UI.state(body, 'error', { msg: msgFull, trace: res && res.trace, retry: () => loadUrl(curUrl, true) });
     if (/timeout|超时|Failed to fetch|SSL|Connection|refused|unable/i.test(msg)) {
       const hint = document.createElement('div');
       hint.style.cssText = 'text-align:center;padding:0 24px 24px';
@@ -335,6 +382,23 @@ App.tabs['browse'] = function (root) {
       $('#goNet', hint).onclick = () => App.go('settings.net');
     }
   }
+  function renderData(d, url) {
+    if (d && d.type === 'list') return renderList(d, url);
+    return renderHome(d);
+  }
+  /* 列表型数据也用浏览页渲染：分类行 + 结果网格（不进列表页） */
+  function renderList(d, url) {
+    const cards = d.cards || [];
+    let h = catRowsHTML(d, url);
+    h += '<div class="p1-meta"><b>' + esc(d.title || '') + '</b><span>·</span><span>' + cards.length + ' 个结果</span></div>' + UI.grid(cards);
+    body.innerHTML = '<div class="pad">' + h + '</div><div class="p1-foot" id="listFoot"></div>';
+    bindCatRows(d, url);
+    UI.bindCards(body);
+    $$('.card[data-u]', body).forEach(function (el) {
+      el.onclick = function () { App.go('detail', { url: el.dataset.u, site: siteId }); };
+    });
+  }
+  function load(force) { return loadUrl(curUrl, force); }
 
   /* ---------------- 下拉刷新（只绑定一次，避免 Tab 反复渲染后重复叠加） ---------------- */
   App._browseReload = () => load(true);

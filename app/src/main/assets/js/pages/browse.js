@@ -16,8 +16,12 @@ App.tabs['browse'] = function (root) {
     ]
   });
   root.appendChild(bar);
+  /* 分类栏单独一层：切分类时只换内容区，分类栏不重绘（避免“整页重载”的错觉） */
+  const catBox = document.createElement('div');
+  catBox.className = 'browse-cats';
   const body = document.createElement('div');
   body.innerHTML = UI.skeleton('hero');
+  root.appendChild(catBox);
   root.appendChild(body);
 
   const customTabs = Array.isArray(site.tabs) ? site.tabs.filter(function (t) { return t && t.url; }) : [];
@@ -140,6 +144,21 @@ App.tabs['browse'] = function (root) {
       }
       return false;
     })(tree, []);
+    /* 精确匹配不到时（如 /dm/tag/<x> 属于 /dm 动漫），按最长前缀归属 */
+    if (!chain.length) {
+      let best = [];
+      (function walk2(list, parents) {
+        for (let i = 0; i < (list || []).length; i++) {
+          const n = list[i];
+          if (!n || !n.url) continue;
+          const here = parents.concat([{ node: n, siblings: list }]);
+          const k = pathKey(n.url);
+          if (k && key.indexOf(k + '/') === 0 && here.length > best.length) best = here;
+          if (n.children && n.children.length) walk2(n.children, here);
+        }
+      })(tree, []);
+      Array.prototype.push.apply(chain, best);
+    }
     return chain;
   }
   function chipHTML(n, on) {
@@ -171,12 +190,42 @@ App.tabs['browse'] = function (root) {
     });
     return rows.join('');
   }
+  /* 分类栏：标签行（筛选标签） */
+  function tagsRowHTML(tags, url) {
+    if (!Array.isArray(tags) || !tags.length) return '';
+    return '<div class="channels cat-row" data-level="tags">' + tags.map(function (t) {
+      const on = pathKey(t.url) === pathKey(url);
+      return '<b class="' + (on ? 'on' : '') + '" data-tag="' + esc(t.url) + '">' + esc(t.title) + '</b>';
+    }).join('') + '</div>';
+  }
+  function bindTagChips(url) {
+    $$('[data-tag]', body).forEach(function (b) {
+      b.onclick = function () {
+        const u = b.dataset.tag;
+        if (!u || pathKey(u) === pathKey(url)) return;
+        setLoading(true);
+        loadUrl(u);
+      };
+    });
+  }
+  function setLoading(on) {
+    if (on) body.classList.add('is-loading');
+    else body.classList.remove('is-loading');
+  }
+  function renderCatBox(d, url) {
+    catBox.innerHTML = catRowsHTML(d, url);
+    bindCatRows(d, url);
+  }
   function bindCatRows(d, url) {
-    $$('.cat-row b', body).forEach(function (b) {
+    $$('.cat-row b', catBox).forEach(function (b) {
       b.onclick = function () {
         const u = b.dataset.u;
-        if (!u) { loadUrl(homeUrl()); return; }
+        if (!u) { setLoading(true); loadUrl(homeUrl()); return; }
         if (pathKey(u) === pathKey(url)) return;   /* 点当前分类：不重复加载 */
+        /* 先就地更新选中态，再只刷新内容区 */
+        Array.prototype.forEach.call(b.parentNode.querySelectorAll('b'), function (x) { x.classList.remove('on'); });
+        b.classList.add('on');
+        setLoading(true);
         loadUrl(u);
       };
     });
@@ -235,6 +284,7 @@ App.tabs['browse'] = function (root) {
   }
 
   function renderHome(d) {
+    renderCatBox(d, curUrl);
     /* 通用首页沙箱：detail 同款 embed，用于本地游戏/工具示例。 */
     if (d && d.embed && (d.embed.html || d.embed.srcdoc)) {
       if (UI.injectStyles) { try { UI.clearStyles('site-' + siteId); UI.injectStyles(d.styles, 'site-' + siteId); } catch (e) { } }
@@ -260,8 +310,7 @@ App.tabs['browse'] = function (root) {
            ${x.title || x.desc ? `<div class="cap">${x.title ? `<h2>${esc(x.title)}</h2>` : ''}${x.desc ? `<p>${esc(x.desc)}</p>` : ''}</div>` : ''}</div>`).join('') +
         `<div class="dots">` + d.heroes.map((_, i) => `<i class="${i === 0 ? 'on' : ''}"></i>`).join('') + `</div></div>`;
     }
-    /* 分类行：1..N 级，点击原地刷新（不进列表页、不压栈） */
-    h += catRowsHTML(d, curUrl);
+    /* 分类行由 renderCatBox 渲染；这里只拼内容 */
     const secs = d.sections || [];
     h += secs.map((s, i) => `<div class="sec" data-sec="${i}">
         <div class="sec-h"><h3>${esc(s.title)}</h3>${s.more ? `<s class="more" data-more="${esc(s.more)}">更多 ›</s>` : ''}</div>
@@ -320,7 +369,7 @@ App.tabs['browse'] = function (root) {
       hero.addEventListener('pointercancel', () => { swiping = false; restart(); });
       restart();
     }
-    bindCatRows(d, curUrl);
+    /* 分类栏由 renderCatBox 维护，这里只绑定内容区的“更多” */
     $$('[data-more]', body).forEach(el => el.onclick = () => App.go('list', { site: siteId, url: el.dataset.more, title: '' }));
   }
 
@@ -345,12 +394,15 @@ App.tabs['browse'] = function (root) {
         } catch (e) { }
       }
     }
-    body.innerHTML = UI.skeleton('hero');
+    /* 不再整页清空：分类栏保持不动，内容区标记加载中，拿到数据再换 */
+    setLoading(true);
+    if (!body.children.length) body.innerHTML = UI.skeleton('hero');
 
     let res;
     try { res = await Engine.run(siteId, curUrl, { intent: isHome ? 'home' : 'list' }); }
     catch (e) { res = { ok: false, error: String((e && e.message) || e) }; }
     if (killed) return;
+    setLoading(false);
 
     if (res && res.ok && res.data && res.data.type) {
       if (isHome) { try { localStorage.setItem(DB.NS + cacheKey, JSON.stringify({ at: Date.now(), d: res.data })) } catch (e) { } }
@@ -386,13 +438,23 @@ App.tabs['browse'] = function (root) {
     if (d && d.type === 'list') return renderList(d, url);
     return renderHome(d);
   }
-  /* 列表型数据也用浏览页渲染：分类行 + 结果网格（不进列表页） */
+  /* 列表型数据也用浏览页渲染：内容区 = 标签筛选行 + 结果网格（分类行在 catBox） */
   function renderList(d, url) {
+    renderCatBox(d, url);
     const cards = d.cards || [];
-    let h = catRowsHTML(d, url);
-    h += '<div class="p1-meta"><b>' + esc(d.title || '') + '</b><span>·</span><span>' + cards.length + ' 个结果</span></div>' + UI.grid(cards);
+    const hasTags = Array.isArray(d.tags) && d.tags.length;
+    let h = tagsRowHTML(d.tags, url);
+    if (hasTags) {
+      /* 标签索引页：只给标签行 + 一句提示，不显示“0 个结果” */
+      h += '<div class="p1-meta"><b>' + esc(d.title || '标签') + '</b><span>·</span><span>点标签筛选内容</span></div>';
+    } else {
+      h += '<div class="p1-meta"><b>' + esc(d.title || '') + '</b><span>·</span><span>' + cards.length + ' 个结果</span></div>';
+      h += cards.length
+        ? UI.grid(cards)
+        : '<div class="st-note">' + esc(d.emptyText || '这个分类暂无内容') + '</div>';
+    }
     body.innerHTML = '<div class="pad">' + h + '</div><div class="p1-foot" id="listFoot"></div>';
-    bindCatRows(d, url);
+    bindTagChips(url);
     UI.bindCards(body);
     $$('.card[data-u]', body).forEach(function (el) {
       el.onclick = function () { App.go('detail', { url: el.dataset.u, site: siteId }); };

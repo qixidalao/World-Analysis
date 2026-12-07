@@ -1,5 +1,15 @@
 # 发布包
 
+## 0.0.4 / 4
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.0.4-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.0.4/SourceVerse-0.0.4-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `05262913B1BAD956719629D0FB5431E3892607ED4B9ED1003A65DE2016B677CF` |
+| [SourceVerse-0.0.4-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.0.4/SourceVerse-0.0.4-x86_64.apk) | x86_64 模拟器/设备，含 Python | `4C76EF3675F19B9482F0EE8A3FBDA8C21A0C5759F51C361CF17B1B961C81E661` |
+| [SourceVerse-0.0.4-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.0.4/SourceVerse-0.0.4-lean.apk) | 无 Python 运行时，体积小 | `80406BD957FCE98F358FB4CCD241E8902F0162AE9BF5B50DEBB9FD4E8F701255` |
+
+本轮变更：分类切换不再整页重载；动漫筛选标签补全。
+
 ## 0.0.3 / 3
 
 | 文件 | 用途 | SHA-256 |

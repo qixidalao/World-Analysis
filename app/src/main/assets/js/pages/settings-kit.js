@@ -1,0 +1,416 @@
+/* settings.js — P-10 设置根 + P-11~P-17 设置子页 + P-18 日志
+   约定见 docs/dev-frontend-conventions.md §2/§3/§7、docs/06 §6.2、docs/07 P-10~P-18。
+   所有配置走 DB.setCfg（内部已调 UI.applyTheme + Net.config），只读调用既有 API。
+   「如实标注」原则：Python / 真 shell / 代理认证 / 站点级网络覆盖 / 后台播放 /
+   签名指纹 等当前 APK 做不到的能力，一律标注未接入或仅记录，绝不伪造成功。 */
+(function () {
+  'use strict';
+
+  /* ================= 常量 ================= */
+  var NET_MODES = [['direct', '直连'], ['doh', 'DoH'], ['proxy', '代理'], ['both', 'DoH+代理']];
+  var NET_MODE_NAME = { direct: '直连', doh: 'DoH', proxy: '代理', both: 'DoH+代理' };
+  var DOH_PRESETS = [
+    ['ali', '阿里', 'https://223.5.5.5/resolve'],
+    ['tencent', '腾讯', 'https://1.12.12.12/resolve'],
+    ['cf', 'Cloudflare', 'https://1.1.1.1/dns-query'],
+    ['custom', '自定义', '']
+  ];
+  var ACCENTS = ['#FF5A3C', '#4DABF7', '#51CF66', '#FCC419', '#B197FC', '#FF6B9D'];
+  var DECODERS = [['auto', '自动'], ['hw', '硬解'], ['sw', '软解']];
+  var RATIOS = [['fit', '适应'], ['fill', '填充'], ['crop', '裁切']];
+  var VERSION = 'v' + ((window.App && App.info && App.info.version) || '0.0.0');
+  /* 存储五类（其它 = 配置/收藏/历史/进度，单列灰色不占五色） */
+  var CATS = [
+    ['img', '图片', 'var(--info)'],
+    ['video', '视频', 'var(--ok)'],
+    ['page', '页面', 'var(--warn)'],
+    ['pkg', '包', 'var(--accent)'],
+    ['log', '日志', 'var(--err)'],
+    ['other', '其它', 'var(--surface2)']
+  ];
+
+  /* ================= 通用小工具 ================= */
+  function firstLine(e) {
+    var s = (e && (e.message || e)) ? String(e.message || e) : '未知错误';
+    return s.split('\n')[0];
+  }
+
+  function guard(name, fn) {
+    return function (root, params, st) {
+      try { return fn(root, params, st) }
+      catch (e) {
+        Log.err(name + ': ' + firstLine(e));
+        root.innerHTML = UI.stateHTML('error', { msg: firstLine(e), retry: function () { App.refresh() } });
+        var b = $('[data-act=retry]', root);
+        if (b) b.onclick = function () { App.refresh() };
+      }
+    };
+  }
+
+  function goFirst(names, toastMsg) {
+    for (var i = 0; i < names.length; i++) {
+      if (App.pages[names[i]]) { App.go(names[i]); return true }
+    }
+    if (toastMsg) UI.toast(toastMsg);
+    return false;
+  }
+
+  function mq(q) {
+    try { return !!(window.matchMedia && window.matchMedia(q).matches) } catch (e) { return false }
+  }
+
+  /* ================= 设置行 / 分段 / 滑块 ================= */
+  /* 字段块：标题 + 右侧当前值 + 说明 + 控件 */
+  function fieldHTML(o) {
+    var val = o.value == null ? '' : String(o.value);
+    return '<div class="st-field">' +
+      '<div class="st-fh"><span class="nm">' + esc(o.title) + '</span>' +
+      '<span class="v"' + (o.valAct ? ' data-val="' + esc(o.valAct) + '"' : '') + '>' + esc(val) + '</span></div>' +
+      (o.desc ? '<div class="st-fd">' + esc(o.desc) + '</div>' : '') +
+      (o.control || '') +
+      '</div>';
+  }
+
+  /* 分段控件（C-16） */
+  function segHTML(o) {
+    var cur = String(o.cur);
+    return '<div class="seg st-seg" data-seg="' + esc(o.act) + '">' + (o.items || []).map(function (it) {
+      return '<b data-v="' + esc(it.v) + '"' + (String(it.v) === cur ? ' class="on"' : '') + '>' + esc(it.label) + '</b>';
+    }).join('') + '</div>';
+  }
+
+  function bindSegs(scope, onPick) {
+    $$('[data-seg]', scope).forEach(function (seg) {
+      var act = seg.dataset.seg;
+      $$('b', seg).forEach(function (b) {
+        b.onclick = function () {
+          $$('b', seg).forEach(function (x) { x.classList.remove('on') });
+          b.classList.add('on');
+          if (onPick) onPick(act, b.dataset.v);
+        };
+      });
+    });
+  }
+
+  function setVal(scope, act, text) {
+    var el = $('[data-val="' + act + '"]', scope);
+    if (el) el.textContent = String(text == null ? '' : text);
+  }
+
+  /* 滑块行（C-15） */
+  function sliderHTML(o) {
+    return '<div class="st-field">' +
+      '<div class="st-fh"><span class="nm">' + esc(o.title) + '</span>' +
+      '<span class="v" data-out="' + esc(o.act) + '">' + esc(o.text) + '</span></div>' +
+      (o.desc ? '<div class="st-fd">' + esc(o.desc) + '</div>' : '') +
+      '<input type="range" class="slider" data-range="' + esc(o.act) + '" min="' + o.min + '" max="' + o.max +
+      '" step="' + o.step + '" value="' + o.val + '">' +
+      '</div>';
+  }
+
+  function bindRanges(scope, onChange, fmt) {
+    $$('[data-range]', scope).forEach(function (inp) {
+      var act = inp.dataset.range;
+      var out = $('[data-out="' + act + '"]', scope);
+      var upd = function () { if (out) out.textContent = fmt(act, +inp.value) };
+      inp.oninput = upd;
+      inp.onchange = function () { upd(); if (onChange) onChange(act, +inp.value) };
+    });
+  }
+
+  /* 开关行（C-14）：整行可点，避免 switch 冒泡重复触发 */
+  function bindSwitch(scope, act, onToggle) {
+    var row = $('[data-act="' + act + '"]', scope);
+    if (!row) return;
+    row.onclick = function () {
+      var sw = $('.switch', row);
+      if (!sw) return;
+      var on = !sw.classList.contains('on');
+      sw.classList.toggle('on', on);
+      if (onToggle) onToggle(on);
+    };
+  }
+
+  /* ================= 本地存储统计 ================= */
+  function byteLen(s) {
+    try { return new Blob([String(s)]).size } catch (e) { return String(s).length }
+  }
+
+  function lsEntries() {
+    var out = [];
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k || k.indexOf(DB.NS) !== 0) continue;
+        var v = localStorage.getItem(k) || '';
+        out.push({ key: k.slice(DB.NS.length), bytes: byteLen(v) });
+      }
+    } catch (e) { Log.err('读取存储失败：' + firstLine(e)) }
+    return out;
+  }
+
+  function catOf(k) {
+    if (k === 'logs') return 'log';
+    if (k === 'installed' || k.indexOf('pkg.') === 0) return 'pkg';
+    if (k.indexOf('img.') === 0 || k.indexOf('image.') === 0) return 'img';
+    if (k.indexOf('video.') === 0 || k.indexOf('media.') === 0) return 'video';
+    if (k.indexOf('cache.') === 0) {
+      if (/\.(img|pic|cover)$/.test(k)) return 'img';
+      if (/\.(video|seg|ts|m3u8)$/.test(k)) return 'video';
+      return 'page';
+    }
+    return 'other';
+  }
+
+  function storageTotals() {
+    var es = lsEntries();
+    var t = { img: 0, video: 0, page: 0, pkg: 0, log: 0, other: 0, total: 0, keys: es.length };
+    es.forEach(function (e) {
+      var c = catOf(e.key);
+      t[c] = (t[c] || 0) + e.bytes;
+      t.total += e.bytes;
+    });
+    return t;
+  }
+
+  function clearCats(cats) {
+    var freed = 0, n = 0;
+    lsEntries().forEach(function (e) {
+      if (cats.indexOf(catOf(e.key)) < 0) return;
+      try { localStorage.removeItem(DB.NS + e.key); freed += e.bytes; n++ } catch (err) { }
+    });
+    return { freed: freed, n: n };
+  }
+
+  /* ================= 复制 / 日志合并 ================= */
+  function copyText(txt, okMsg) { UI.copyText(txt, okMsg); }
+
+  function logsMerged() {
+    var mem = [];
+    try { mem = Log.all() || [] } catch (e) { }
+    var disk = [];
+    try { disk = DB.logs() || [] } catch (e) { }
+    var seen = {}, out = [];
+    mem.concat(disk).forEach(function (r) {
+      if (!r || !r.t) return;
+      var k = (r.site || '') + '|' + r.t + '|' + (r.lv || '') + '|' + r.msg;
+      if (seen[k]) return;
+      seen[k] = 1;
+      out.push({ t: +r.t, lv: r.lv || 'info', msg: String(r.msg == null ? '' : r.msg), site: String(r.site || '') });
+    });
+    out.sort(function (a, b) { return a.t - b.t });
+    return out;
+  }
+
+  function logsText() {
+    return logsMerged().map(function (r) {
+      return '[' + hhmmss(r.t) + '] [' + r.lv + '] ' + r.msg;
+    }).join('\n');
+  }
+
+  function hhmmss(ts) {
+    var d = new Date(ts || 0);
+    var p = function (n) { return String(n).padStart(2, '0') };
+    return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+
+  /* ================= 主题/外观即时应用（补 UI.applyTheme 的 auto 分支） ================= */
+  function applyUIExtra() {
+    UI.applyTheme();
+    var c = DB.cfg();
+    var el = document.documentElement;
+    /* 主题「跟随系统」：tokens.css 只认 data-theme=light|dark */
+    if (c.theme === 'auto') el.setAttribute('data-theme', mq('(prefers-color-scheme: light)') ? 'light' : 'dark');
+    /* 动效「跟随系统」：读系统「减少动画」 */
+    if (c.motion === 'auto') el.setAttribute('data-motion', mq('(prefers-reduced-motion: reduce)') ? 'off' : 'on');
+    /* 圆角：tokens 默认 8/12/16，随设置整体收放 */
+    var r = parseInt(c.radius, 10) || 12;
+    el.style.setProperty('--r-s', Math.max(4, r - 4) + 'px');
+    el.style.setProperty('--r-m', r + 'px');
+    el.style.setProperty('--r-l', r + 4 + 'px');
+    /* 字号缩放：写 --font-scale（tokens 的字号是固定 px，视觉生效需全局改造） */
+    el.style.setProperty('--font-scale', String((parseInt(c.fontScale, 10) || 100) / 100));
+  }
+
+  /* 系统主题/动效变化时，只对 auto 的项即时响应 */
+  (function watchMedia() {
+    if (!window.matchMedia) return;
+    var bind = function (q) {
+      try {
+        var m = window.matchMedia(q);
+        var fn = function () {
+          var c = DB.cfg();
+          if (c.theme === 'auto' || c.motion === 'auto') applyUIExtra();
+        };
+        if (m.addEventListener) m.addEventListener('change', fn);
+        else if (m.addListener) m.addListener(fn);
+      } catch (e) { }
+    };
+    bind('(prefers-color-scheme: light)');
+    bind('(prefers-reduced-motion: reduce)');
+  })();
+
+  /* ================= 长按手势 ================= */
+  function longPress(scope, sel, fn) {
+    var timer = null, sx = 0, sy = 0;
+    var cancel = function () { clearTimeout(timer); timer = null };
+    scope.addEventListener('pointerdown', function (e) {
+      var el = e.target && e.target.closest ? e.target.closest(sel) : null;
+      if (!el) return;
+      sx = e.clientX; sy = e.clientY;
+      clearTimeout(timer);
+      timer = setTimeout(function () { timer = null; fn(el) }, 550);
+    });
+    scope.addEventListener('pointerup', cancel);
+    scope.addEventListener('pointercancel', cancel);
+    scope.addEventListener('pointermove', function (e) {
+      if (timer && (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8)) cancel();
+    });
+  }
+
+  /* ================= P-10 设置根 ================= */
+  function saveNet(patch) {
+    DB.setCfg({ net: patch });
+    Net.config(DB.netCfg());
+    Log.info('网络配置 ' + JSON.stringify(patch));
+  }
+  function saveDoh(v) {
+    saveNet({ doh: v });
+  }
+
+  function setRes(el, cls, txt) {
+    if (!el) return;
+    el.className = 'st-testres' + (cls ? ' ' + cls : '');
+    el.textContent = txt || '';
+  }
+
+  async function testDoh(btn, res) {
+    var url = String((DB.cfg().net.doh || '')).trim();
+    if (!url) return setRes(res, 'err', '先填 DoH 端点');
+    if (btn) { btn.disabled = true; btn.textContent = '测试中…' }
+    setRes(res, '', '解析 example.com …');
+    var t0 = Date.now();
+    try {
+      var full = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'name=example.com&type=A';
+      var txt = await Net.get(full, { headers: { Accept: 'application/dns-json' } });
+      var ms = Date.now() - t0;
+      var ips = [];
+      try {
+        var d = JSON.parse(txt);
+        ips = (d.Answer || []).filter(function (a) { return a && a.type === 1 }).map(function (a) { return a.data });
+      } catch (e) { }
+      if (ips.length) {
+        setRes(res, 'ok', '解析 example.com → ' + ips.join(' / ') + ' · ' + ms + 'ms');
+        Log.ok('DoH 测试成功 ' + url + ' → ' + ips[0]);
+      } else {
+        setRes(res, 'err', '未解析到 A 记录（返回 ' + String(txt || '').length + ' 字符 · ' + ms + 'ms），' +
+          '可能被阻断或该端点不支持 dns-json');
+        Log.err('DoH 测试无结果 ' + url);
+      }
+    } catch (e) {
+      setRes(res, 'err', '解析失败：' + firstLine(e));
+      Log.err('DoH 测试失败 ' + url + '：' + firstLine(e));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '测试 DoH' }
+    }
+  }
+
+  async function testProxy(btn, res) {
+    if (btn) { btn.disabled = true; btn.textContent = '测试中…' }
+    setRes(res, '', '请求 https://example.com/ …');
+    var t0 = Date.now();
+    try {
+      var r = await Net.request('GET', 'https://example.com/', { timeout: Math.min(Number(DB.cfg().net.timeout || 20), 12) });
+      var ms = r.ms != null ? r.ms : (Date.now() - t0);
+      var size = r.bytes ? fmtSize(r.bytes.length) : (r.txt ? String(r.txt).length + ' 字符' : '');
+      setRes(res, 'ok', '连通 · HTTP ' + r.status + ' · ' + ms + 'ms' + (size ? ' · ' + size : ''));
+      Log.ok('代理测试连通 HTTP ' + r.status + ' · ' + ms + 'ms');
+    } catch (e) {
+      setRes(res, 'err', '失败：' + firstLine(e));
+      Log.err('代理测试失败：' + firstLine(e));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '代理测试' }
+    }
+  }
+
+  function savePlay(patch) {
+    DB.setCfg({ play: patch });
+    Log.info('播放设置 ' + JSON.stringify(patch));
+  }
+
+  function fmtRate(v) {
+    return String(Math.round(v * 100) / 100) + '×';
+  }
+
+  /* ================= P-14 外观 ================= */
+  function saveUi(patch) {
+    DB.setCfg(patch);
+    applyUIExtra();
+    Log.info('外观设置 ' + JSON.stringify(patch));
+  }
+
+
+  function openSyntaxColorSheet() {
+    var DEF = [['kw', '关键字', '#FF7B72'], ['type', '类型', '#7DD3FC'], ['str', '字符串', '#A5D6A7'],
+      ['num', '数字', '#F0B37E'], ['com', '注释', '#6E7B87'], ['fn', '函数', '#82AAFF'],
+      ['const', '常量', '#C4B5FD'], ['bi', '内置', '#FBBF24'], ['punct', '标点', '#93A1AD']];
+    var PRESETS = ['#FF7B72', '#A5D6A7', '#F0B37E', '#6E7B87', '#82AAFF', '#7DD3FC', '#C4B5FD', '#FBBF24', '#FF5A3C', '#3BA7FF', '#E5E7EB'];
+    function renderSheet() {
+      var cur = DB.cfg().syntaxColors || {};
+      var h = '<div class="sheet-hd">语法配色</div><div class="st-note">所有语言共用；改完立即生效。</div>';
+      DEF.forEach(function (x) {
+        var v = cur[x[0]] || x[2];
+        h += '<div class="syn-row"><div class="syn-name"><b>' + x[1] + '</b><s>' + v + '</s></div>' +
+          '<input type="color" data-syn-color="' + x[0] + '" value="' + v + '">' +
+          '<div class="syn-swatches">' + PRESETS.map(function (c) {
+            return '<i data-syn-set="' + x[0] + '" data-c="' + c + '" style="background:' + c + '" class="' + (c.toLowerCase() === v.toLowerCase() ? 'on' : '') + '"></i>';
+          }).join('') + '</div></div>';
+      });
+      h += '<div class="btn-row"><button class="btn ghost" data-syn-reset>恢复默认</button><button class="btn" data-syn-close>完成</button></div>';
+      UI.sheet(h, {
+        onOpen: function (pb) {
+          function save(k, c) {
+            var cur2 = DB.cfg().syntaxColors || {};
+            cur2[k] = c;
+            DB.setCfg({ syntaxColors: cur2 });
+            UI.applySyntaxColors();
+            UI.toast('已应用');
+          }
+          $$('[data-syn-set]', pb).forEach(function (el) {
+            el.onclick = function () { save(el.dataset.synSet, el.dataset.c); UI.closeSheet(); renderSheet(); };
+          });
+          $$('[data-syn-color]', pb).forEach(function (el) {
+            el.oninput = function () { save(el.dataset.synColor, el.value); };
+          });
+          $('[data-syn-reset]', pb).onclick = function () { DB.setCfg({ syntaxColors: {} }); UI.applySyntaxColors(); UI.closeSheet(); renderSheet(); };
+          $('[data-syn-close]', pb).onclick = function () { UI.closeSheet(); };
+        }
+      });
+    }
+    renderSheet();
+  }
+
+
+
+  /* ================= P-17 关于 ================= */
+
+
+  /* ================= 注册 ================= */
+  window.SettingsKit = {
+    CATS: CATS,
+    byteLen: byteLen, clearCats: clearCats, logsText: logsText,
+    goFirst: goFirst,
+    logsMerged: logsMerged, hhmmss: hhmmss, copyText: copyText, longPress: longPress,
+    VERSION: VERSION, storageTotals: storageTotals, fmtSize: fmtSize,
+    ACCENTS: ACCENTS, saveUi: saveUi,
+    NET_MODES: NET_MODES, NET_MODE_NAME: NET_MODE_NAME, DOH_PRESETS: DOH_PRESETS, saveNet: saveNet,
+    testDoh: testDoh, testProxy: testProxy,
+    DECODERS: DECODERS, RATIOS: RATIOS,
+    fieldHTML: fieldHTML, segHTML: segHTML, sliderHTML: sliderHTML,
+    bindSegs: bindSegs, bindRanges: bindRanges, bindSwitch: bindSwitch,
+    setVal: setVal, savePlay: savePlay, fmtRate: fmtRate
+  };
+  UI.openSyntaxColorSheet = openSyntaxColorSheet;
+})();
+
+  /* ================= 扩展包文档（读取仓库 docs 并展示） ================= */

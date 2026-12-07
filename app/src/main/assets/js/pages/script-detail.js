@@ -1,0 +1,353 @@
+(function () {
+  function renderScriptDetail(root, params) {
+    ensureStyles();
+    const id = params ? params.id : '';
+    const site = DB.site(id);
+    root.innerHTML = '';
+    root.appendChild(Kit.topbar({ title: '脚本详情', sub: site ? site.name : '' }));
+    const body = document.createElement('div');
+    root.appendChild(body);
+    if (!site) {
+      UI.state(body, 'invalid', { msg: '脚本不存在或已删除' });
+      return Promise.resolve();
+    }
+
+    let headers = [];
+    const hsrc = site.headers || {};
+    Object.keys(hsrc).forEach(function (k) { headers.push([k, hsrc[k]]) });
+    let saveTimer = null;
+
+    const askValue = function (opt) { return Kit.ask(opt); };
+
+    /* ---------- 请求头：增删 + 防抖自动保存 ---------- */
+    function doSaveHeaders() {
+      const obj = {};
+      for (let i = 0; i < headers.length; i++) {
+        const k = String(headers[i][0] || '').trim();
+        if (!k) continue;
+        obj[k] = String(headers[i][1] == null ? '' : headers[i][1]);
+      }
+      try { DB.saveSite({ id: id, headers: obj }); site.headers = obj } catch (e) {
+        const st = $('#hdrSaved', body);
+        if (st) st.textContent = '保存失败：' + e.message;
+        return;
+      }
+      const st = $('#hdrSaved', body);
+      if (st) st.textContent = '已保存 · 共 ' + Object.keys(obj).length + ' 项';
+    }
+    function queueSaveHeaders() {
+      const st = $('#hdrSaved', body);
+      if (st) st.textContent = '保存中…';
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(doSaveHeaders, 380);
+    }
+    function renderHeaders(box) {
+      box.innerHTML = '';
+      for (let i = 0; i < headers.length; i++) {
+        const wrap = Kit.el('div', 'd1-kv');
+        const k = Kit.input({ value: headers[i][0] || '', placeholder: '键' });
+        const v = Kit.input({ value: headers[i][1] || '', placeholder: '值' });
+        k.classList.add('d1-in', 'k', 'mono');
+        v.classList.add('d1-in', 'v', 'mono');
+        k.addEventListener('input', function () {
+          if (!headers[i]) return;
+          headers[i][0] = k.value;
+          queueSaveHeaders();
+        });
+        v.addEventListener('input', function () {
+          if (!headers[i]) return;
+          headers[i][1] = v.value;
+          queueSaveHeaders();
+        });
+        wrap.appendChild(k);
+        wrap.appendChild(v);
+        const x = Kit.el('div', 'd1-x', { text: '✕' });
+        x.addEventListener('click', function () {
+          headers.splice(i, 1);
+          renderHeaders($('#hdrBox', body));
+          queueSaveHeaders();
+        });
+        wrap.appendChild(x);
+        box.appendChild(wrap);
+      }
+      if (!headers.length) {
+        box.appendChild(Kit.el('div', 'd1-note', { text: '未设置站点级请求头，将使用全局默认。' }));
+      }
+    }
+
+    /* ---------- UA ---------- */
+    function saveUA(v) {
+      try {
+        DB.saveSite({ id: id, ua: String(v || '') });
+        site.ua = String(v || '');
+        UI.toast('已更新 UA');
+        render();
+      } catch (e) { UI.toast('保存失败') }
+    }
+    function openUASheet() {
+      let h = '<div class="d1-sheet-h">User-Agent</div><div class="rows">';
+      const cur = presetOfUA(site.ua);
+      for (let i = 0; i < UAS.length; i++) {
+        const u = UAS[i];
+        h += '<div class="row tap" data-ua="' + i + '"><div class="t"><div class="nm">' + esc(u.label) + '</div>' +
+          (u.val ? '<div class="ds mono">' + esc(shorten(u.val, 72)) + '</div>' : '<div class="ds">不覆盖设置里的全局 UA</div>') +
+          '</div><div class="v">' + (cur === u.label ? '✓' : '') + '</div></div>';
+      }
+      h += '<div class="row tap" data-ua="custom"><div class="t"><div class="nm">自定义…</div>' +
+        '<div class="ds">手动输入 UA 字符串</div></div><div class="arw">›</div></div>' +
+        '<div class="d1-note">留空（默认）= 使用全局 UA。保存后 Net.headersFor 立即生效。</div></div>';
+      UI.sheet(h, {
+        onOpen: function (pb) {
+          $$('[data-ua]', pb).forEach(function (el) {
+            el.onclick = function () {
+              const k = el.dataset.ua;
+              UI.closeSheet();
+              if (k === 'custom') {
+                askValue({
+                  title: '自定义 User-Agent', value: site.ua || '', placeholder: 'Mozilla/5.0 …',
+                  hint: '清空后保存 = 回退到全局 UA', onOk: saveUA
+                });
+                return;
+              }
+              saveUA(UAS[parseInt(k, 10)].val);
+            };
+          });
+        }
+      });
+    }
+
+    /* ---------- 网络覆盖 ---------- */
+    function saveNet(patch) {
+      const cur = site.net || {};
+      const v = {
+        mode: patch.mode || 'global',
+        proxy: patch.proxy != null ? patch.proxy : (cur.proxy || ''),
+        doh: patch.doh != null ? patch.doh : (cur.doh || '')
+      };
+      try {
+        DB.saveSite({ id: id, net: v });
+        site.net = v;
+        UI.toast('已保存网络覆盖');
+        render();
+      } catch (e) { UI.toast('保存失败') }
+    }
+    function openNetSheet() {
+      const cur = (site.net && site.net.mode) || 'global';
+      const opts = [
+        ['global', '跟随全局', '使用设置里的网络模式'],
+        ['direct', '直连', '不走 DoH / 代理'],
+        ['doh', 'DoH', '本站点用 DoH 解析域名'],
+        ['proxy', '代理', '本站点走 HTTP 代理']
+      ];
+      let h = '<div class="d1-sheet-h">网络覆盖</div><div class="rows">';
+      for (let i = 0; i < opts.length; i++) {
+        h += '<div class="row tap" data-net="' + opts[i][0] + '"><div class="t"><div class="nm">' + opts[i][1] + '</div>' +
+          '<div class="ds">' + opts[i][2] + '</div></div><div class="v">' + (cur === opts[i][0] ? '✓' : '') + '</div></div>';
+      }
+      h += '</div><div class="d1-note">只写入站点配置；当前网络层（net.js）暂未读取站点级覆盖，接入后才会按站点生效。</div>';
+      UI.sheet(h, {
+        onOpen: function (pb) {
+          $$('[data-net]', pb).forEach(function (el) {
+            el.onclick = function () {
+              const m = el.dataset.net;
+              UI.closeSheet();
+              if (m === 'proxy') {
+                saveNet({ mode: 'proxy' });
+                askValue({
+                  title: '代理地址', value: (site.net && site.net.proxy) || '', placeholder: '127.0.0.1:7890',
+                  hint: '留空等同直连；设备上可先 adb reverse tcp:7890 tcp:7890', onOk: function (v) { saveNet({ mode: 'proxy', proxy: v.trim() }) }
+                });
+                return;
+              }
+              if (m === 'doh') {
+                saveNet({ mode: 'doh' });
+                askValue({
+                  title: 'DoH 端点', value: (site.net && site.net.doh) || '', placeholder: 'https://223.5.5.5/resolve',
+                  hint: '留空 = 使用全局 DoH', onOk: function (v) { saveNet({ mode: 'doh', doh: v.trim() }) }
+                });
+                return;
+              }
+              saveNet({ mode: m });
+            };
+          });
+        }
+      });
+    }
+
+    /* ---------- 缓存 ---------- */
+    function cacheInfo() {
+      let n = 0, chars = 0;
+      const ns = DB.NS + 'cache.' + id + '.';
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.indexOf(ns) === 0) {
+            n++;
+            chars += k.length + String(localStorage.getItem(k) || '').length;
+          }
+        }
+      } catch (e) { }
+      return { n: n, bytes: chars * 2 };
+    }
+    function clearCache() {
+      const ns = DB.NS + 'cache.' + id + '.';
+      const ks = [];
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.indexOf(ns) === 0) ks.push(k);
+        }
+        for (let i = 0; i < ks.length; i++) localStorage.removeItem(ks[i]);
+      } catch (e) { UI.toast('清理失败'); return }
+      UI.toast('已清理');
+      render();
+    }
+
+    function render() {
+      const type = typeOf(site);
+      const src = sourceOf(site);
+      const lines = src ? src.split('\n').length : 0;
+      const c = cacheInfo();
+      const uaPreset = presetOfUA(site.ua);
+      const net = site.net || {};
+      const nmode = net.mode || 'global';
+      const netName = { global: '跟随全局', direct: '直连', doh: 'DoH', proxy: '代理' }[nmode] || '跟随全局';
+
+      body.innerHTML = '';
+
+      const hero = document.createElement('div');
+      hero.className = 'd1-hero';
+      hero.innerHTML = '<div class="d1-hero-ico">' + esc(site.icon || TYPE_ICON[type]) + '</div>' +
+        '<div class="d1-hero-t"><div class="d1-hero-n">' + esc(site.name || id) + '</div>' +
+        '<div class="d1-hero-m">' + esc(siteDomain(site.site)) + ' · ' + lines + ' 行</div>' +
+        '<div class="d1-tags"><span class="tag">' + TYPE_NAME[type] + '</span>' +
+        '<span class="tag">' + (site.enabled === false ? '已停用' : '已启用') + '</span></div></div>';
+      body.appendChild(hero);
+
+      if (type === 'rule') {
+        const w = document.createElement('div');
+        w.className = 'd1-warn';
+        w.style.margin = '0 var(--pad) var(--s3)';
+        w.textContent = '该脚本是硬解规则：保存后由 JS 规则执行器解析（DOMParser + CSS 选择器）。';
+        body.appendChild(w);
+      }
+
+      const acts = Kit.el('div', 'd1-actrow');
+      acts.appendChild(Kit.button({ label: '编辑脚本', variant: 'pri', onClick: function () { App.go('scriptEdit', { id: id }); } }));
+      acts.appendChild(Kit.button({ label: '导出源码', variant: 'ghost', onClick: function () { copyText(sourceOf(site), '已复制'); } }));
+      body.appendChild(acts);
+
+      body.appendChild(Kit.section('基本信息'));
+      var basicRows = Kit.el('div', 'rows');
+      basicRows.appendChild(Kit.row({ title: '名称（脚本）', right: site.name || '' }));
+      basicRows.appendChild(Kit.row({ title: 'ID（只读）', right: id }));
+      basicRows.appendChild(Kit.row({ title: '类型', right: TYPE_FULL[type] }));
+      basicRows.appendChild(Kit.row({ title: '域名（脚本）', right: site.site || '' }));
+      basicRows.appendChild(Kit.row({ title: '图标（脚本）', right: site.icon || '🌐' }));
+      basicRows.appendChild(Kit.row({ title: '脚本行数', right: lines + ' 行' }));
+      basicRows.appendChild(Kit.row({ title: '创建时间', right: site.createdAt ? ago(site.createdAt) : '未知' }));
+      body.appendChild(basicRows);
+      body.appendChild(Kit.el('div', 'st-note', {
+        text: '名称 / 域名 / 图标 / 分组以脚本元数据为准：JS 写 export default 的 name/icon/site/group，Python 写 NAME/ICON/SITE/GROUP。修改后保存脚本，站点配置自动同步；这里不单独改，避免两个真源。'
+      }));
+
+      const hs = Kit.el('div', 'rows');
+      hs.appendChild(Kit.el('div', 'grp', { text: '请求头（站点级覆盖全局）' }));
+      const hdrBox = Kit.el('div');
+      hdrBox.id = 'hdrBox';
+      hs.appendChild(hdrBox);
+      hs.appendChild(Kit.row({
+        title: '＋ 添加请求头', onClick: function () {
+          headers.push(['', '']);
+          renderHeaders(hdrBox);
+        }
+      }));
+      const hdrSaved = Kit.el('div', 'd1-note', { text: '修改后自动保存。' });
+      hdrSaved.id = 'hdrSaved';
+      hs.appendChild(hdrSaved);
+      body.appendChild(hs);
+      renderHeaders(hdrBox);
+
+      const uaRows = Kit.el('div', 'rows');
+      uaRows.appendChild(Kit.el('div', 'grp', { text: '身份 / UA' }));
+      uaRows.appendChild(Kit.row({
+        title: 'User-Agent',
+        desc: uaPreset + ' · 实际发送：' + shorten(site.ua || '跟随全局设置', 56),
+        arrow: true, onClick: openUASheet
+      }));
+      body.appendChild(uaRows);
+
+      const netRows = Kit.el('div', 'rows');
+      netRows.appendChild(Kit.el('div', 'grp', { text: '网络覆盖（站点级）' }));
+      netRows.appendChild(Kit.row({
+        title: '网络模式',
+        desc: netName + (nmode === 'proxy' && net.proxy ? ' · ' + net.proxy : '') +
+          (nmode === 'doh' && net.doh ? ' · ' + net.doh : ''),
+        arrow: true, onClick: openNetSheet
+      }));
+      body.appendChild(netRows);
+      body.appendChild(Kit.el('div', 'd1-note', {
+        text: '站点级覆盖目前只写入配置，网络层（net.js）暂未读取；接入后才会生效。'
+      }));
+
+      const cacheRows = Kit.el('div', 'rows');
+      cacheRows.appendChild(Kit.el('div', 'grp', { text: '缓存' }));
+      const cacheRow = Kit.el('div', 'row');
+      const cacheT = Kit.el('div', 't');
+      cacheT.appendChild(Kit.el('div', 'nm', { text: '站点页面缓存' }));
+      cacheT.appendChild(Kit.el('div', 'ds', {
+        text: c.n + ' 项 · 约 ' + fmtSize(c.bytes) + '（按 localStorage 字符数估算）'
+      }));
+      cacheRow.appendChild(cacheT);
+      const cc = Kit.button({ label: '清理', variant: 'ghost', disabled: !c.n, onClick: clearCache });
+      cacheRow.appendChild(cc);
+      cacheRows.appendChild(cacheRow);
+      body.appendChild(cacheRows);
+      body.appendChild(Kit.el('div', 'd1-note', {
+        text: '封面图与视频分片缓存尚未落盘（WebView 端未实现），这里只能统计页面 JSON 缓存。'
+      }));
+
+      const danger = Kit.el('div', 'd1-actrow d1-dangerrow');
+      danger.appendChild(Kit.button({
+        label: '删除脚本', variant: 'danger',
+        onClick: function () {
+          UI.dialog({
+            title: '删除脚本',
+            msg: '「' + (site.name || id) + '」和它的站点缓存会被删除，不可恢复。',
+            danger: true,
+            okText: '删除',
+            onOk: function () {
+              clearTimeout(saveTimer);
+              saveTimer = null;
+              App.siteRemove(id);
+              UI.toast('已删除');
+              App.back();
+            }
+          });
+        }
+      }));
+      body.appendChild(danger);
+
+    }
+
+    const st = curStack();
+    if (st) st.cleanup = function () {
+      if (!saveTimer) return;
+      clearTimeout(saveTimer);
+      saveTimer = null;
+      if (DB.site(id)) doSaveHeaders();
+    };
+
+    render();
+    return Promise.resolve();
+  };
+
+  /* ================= P-19 新建脚本向导 ================= */
+
+  var page = function (root, params) {
+    try { return renderScriptDetail(root, params); }
+    catch (e) { UI.state(root, 'error', { msg: e.message, retry: function () { App.go('scriptDetail', params); } }); }
+  };
+  App.pages['scriptDetail'] = page;
+  if (window.Kernel) Kernel.registerPage('scriptDetail', page);
+})();

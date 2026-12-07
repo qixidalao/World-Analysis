@@ -1,0 +1,19 @@
+﻿*.apk
+*.idsig
+*.jks
+*.keystore
+build/
+wheels/
+shots/
+fixtures/
+rules/
+/test/
+!/tools/rou-mcp/test/
+!/tools/rou-mcp/test/**
+tools/rou-mcp/test/last-run.json
+pyruntime/vendor/
+__pycache__/
+
+# 敏感 站点脚本：只走运行时导入，不入仓库、不进 APK
+app/src/main/assets/parsers/testsite.js
+pyruntime/_fetch_bom.ps1

@@ -1,0 +1,182 @@
+{
+  "name": "源界 / SourceVerse",
+  "auditScript": "scripts/audit-info.ps1",
+  "legacy": [
+    "com.rou.parser",
+    "engines.jiexi",
+    "/pub/jiexi/",
+    "rouparser.*",
+    "World-Analysis"
+  ],
+  "rules": [
+    {
+      "match": "AndroidManifest\\.xml|app/build\\.gradle|assets/js/core\\.js|package\\.json",
+      "node": "version/build",
+      "mirrors": [
+        "README",
+        "docs/index",
+        "docs/RELEASE",
+        "releases/README",
+        "cloud version.json",
+        "release tag",
+        "APK file name"
+      ]
+    },
+    {
+      "match": "res/values/strings\\.xml|assets/index\\.html|assets/js/boot\\.js|assets/js/pages/",
+      "node": "brand/UI",
+      "mirrors": [
+        "README",
+        "docs",
+        "GitHub Pages",
+        "APK launcher label"
+      ]
+    },
+    {
+      "match": "assets/js/pages/settings\\.js|assets/js/pages/mine\\.js|assets/js/pages/home\\.js",
+      "node": "frontend pages",
+      "mirrors": [
+        "docs/UI",
+        "docs/EDITOR",
+        "docs/CUSTOMIZE",
+        "README feature list"
+      ]
+    },
+    {
+      "match": "assets/js/(core|data|net|engine|plugins)\\.js",
+      "node": "frontend core",
+      "mirrors": [
+        "docs/ARCHITECTURE",
+        "docs/STATE",
+        "docs/SCRIPT_API",
+        "docs/PLUGINS"
+      ]
+    },
+    {
+      "match": "assets/css/",
+      "node": "theme/CSS",
+      "mirrors": [
+        "docs/UI",
+        "docs/CUSTOMIZE",
+        "screenshots/visual check"
+      ]
+    },
+    {
+      "match": "src/main/java/",
+      "node": "native bridge",
+      "mirrors": [
+        "docs/ARCHITECTURE",
+        "docs/SECURITY",
+        "JS bridge contract in docs/SCRIPT_API"
+      ]
+    },
+    {
+      "match": "src/main/python/",
+      "node": "python/engine",
+      "mirrors": [
+        "docs/PYTHON_API",
+        "docs/MODULES",
+        "docs/ARCHITECTURE"
+      ]
+    },
+    {
+      "match": "docs/|README\\.md|releases/",
+      "node": "docs/info mirror",
+      "mirrors": [
+        "local links",
+        "GitHub Pages",
+        "releases/README",
+        "cloud version.json"
+      ]
+    },
+    {
+      "match": "assets/js/editor\\.js|assets/js/editor-shell\\.js|assets/js/language-service\\.js|assets/js/code-intel\\.js|assets/lang/",
+      "node": "editor/language",
+      "mirrors": [
+        "docs/INVENTORY",
+        "docs/MINDMAP",
+        "docs/EDITOR",
+        "docs/EDITOR-INTEL",
+        "docs/EDITOR-QA-LIST",
+        "docs/CONTEXT-MAP"
+      ]
+    },
+    {
+      "match": "assets/js/pages/terminal\\.js|assets/js/pages/site-console\\.js|src/main/java/com/rou/parser/TermBridge\\.java",
+      "node": "terminal",
+      "mirrors": [
+        "docs/INVENTORY",
+        "docs/MINDMAP",
+        "docs/TERMINAL",
+        "docs/SCRIPT_API"
+      ]
+    },
+    {
+      "match": "assets/js/pages/home",
+      "node": "home",
+      "mirrors": [
+        "docs/INVENTORY",
+        "docs/MINDMAP",
+        "docs/CUSTOMIZE",
+        "docs/UI"
+      ]
+    },
+    {
+      "match": "assets/js/pages/mine\\.js|assets/js/pages/fav\\.js|assets/js/pages/downloads\\.js",
+      "node": "mine",
+      "mirrors": [
+        "docs/INVENTORY",
+        "docs/MINDMAP",
+        "docs/UI"
+      ]
+    },
+    {
+      "match": "assets/js/pages/settings-",
+      "node": "settings",
+      "mirrors": [
+        "docs/INVENTORY",
+        "docs/MINDMAP",
+        "docs/UI",
+        "docs/SITE-CONFIG",
+        "docs/MCP"
+      ]
+    },
+    {
+      "match": "assets/js/pages/scripts|assets/js/pages/newscript|assets/js/pages/script-",
+      "node": "scripts",
+      "mirrors": [
+        "docs/INVENTORY",
+        "docs/MINDMAP",
+        "docs/SCRIPT_API",
+        "docs/RULE_API"
+      ]
+    },
+    {
+      "match": "assets/parsers/",
+      "node": "parser assets",
+      "mirrors": [
+        "docs/INVENTORY",
+        "docs/MINDMAP",
+        "docs/SCRIPT_API"
+      ]
+    },
+    {
+      "match": "docs/INVENTORY\\.md|docs/CONTEXT-MAP\\.json|docs/MINDMAP\\.md|docs/mindmap\\.html",
+      "node": "inventory/docs",
+      "mirrors": [
+        "docs/INVENTORY",
+        "docs/MINDMAP",
+        "docs/mindmap.html",
+        "README"
+      ]
+    }
+  ],
+  "extra": [
+    "[全量思维导图](https://qixidalao.github.io/World-Analysis/mindmap.html)",
+    "python scripts/context-sync.py --check",
+    "python scripts/context-sync.py --watch",
+    "After release changes verify GitHub asset / cloud version / SHA-256.",
+    "After docs changes run the local link checker and UTF-8 check."
+  ],
+  "mindmap": "https://qixidalao.github.io/World-Analysis/mindmap.html"
+}

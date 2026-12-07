@@ -1,0 +1,217 @@
+/* detail.js — P-02 详情（kind: video/audio/image/novel 分发）
+   数据源：Engine.run(site, url) → {type:'detail', detail:{kind,title,pic,desc,play,episodes,tags,series}}
+   失败：B 给 {ok:false, error, code, trace?}；页面只展示「简短原因 + 重试」，trace 只写日志。
+   辅助函数用 dt* 前缀，避免和别的页面脚本里的同名全局函数互相覆盖。 */
+const DT_ERR_CODE = {
+  timeout: '网络请求超时，请稍后重试',
+  offline: '网络不可用',
+  connect: '无法连接服务器',
+  cancel: '请求已取消',
+  dns: '域名解析失败，请检查网络或 DNS 设置',
+  tls: '证书校验失败，无法安全连接该站点',
+  http: '服务器返回错误',
+  parse: '页面解析失败，站点结构可能已变动',
+  script: '脚本执行失败',
+  py: 'Python 执行失败',
+  invalid: '站点脚本已失效',
+  storage: '本地存储不可用'
+};
+function dtClipMsg(msg, n) {
+  const s = String(msg == null ? '' : msg).trim();
+  const max = n || 120;
+  return s.length > max ? s.slice(0, max) + '…' : s;
+}
+/* 只取给用户看的一句话：首行 + 限长，绝不带 trace */
+function dtErrReason(res) {
+  const r = res || {};
+  let msg = r.error != null ? r.error : r.err;
+  if (msg && typeof msg === 'object') msg = msg.message || '';
+  const s = String(msg == null ? '' : msg).trim();
+  const i = s.indexOf('\n');
+  msg = (i >= 0 ? s.slice(0, i) : s).trim().replace(/^Error:\s*/i, '');
+  const code = String(r.code || '').toLowerCase();
+  let mapped = '';
+  if (code) {
+    if (DT_ERR_CODE[code]) mapped = DT_ERR_CODE[code];
+    else for (const k in DT_ERR_CODE) if (code.indexOf(k) === 0) { mapped = DT_ERR_CODE[k]; break }
+  }
+  if (!msg) msg = mapped || '未知错误';
+  else if (mapped && !/[\u4e00-\u9fa5]/.test(msg)) msg = mapped;
+  return dtClipMsg(msg) || '未知错误';
+}
+function dtLogErr(where, res) {
+  try {
+    const tr = res && res.trace ? String(res.trace).replace(/\s+/g, ' ').slice(0, 400) : '';
+    Log.err(where + '：' + dtErrReason(res) + (tr ? ' | ' + tr : ''));
+  } catch (e) { }
+}
+
+App.pages['detail'] = function (root, params) {
+  const siteId = params.site || App.siteId;
+  const url = params.url;
+  root.innerHTML = '';
+  const back = Kit.topbar({ title: '', solid: false });
+  back.style.position = 'absolute'; back.style.left = '0'; back.style.right = '0';
+  back.style.zIndex = '20';
+  root.appendChild(back);
+  const body = document.createElement('div');
+  body.innerHTML = UI.skeleton('rows');
+  root.appendChild(body);
+
+  if (!url) { body.innerHTML = ''; UI.state(body, 'error', { msg: '缺少详情地址' }); return }
+
+  let killed = false;
+  const st = App.stacks[App.tab][App.stacks[App.tab].length - 1];
+  if (st) st.cleanup = () => { killed = true };
+
+  function openPlayer(d, epIndex) {
+    const eps = d.episodes || [];
+    const ep = epIndex || 0;
+    const target = eps[ep] || null;
+    const play = d.play || (target && target.url) || '';
+    if (!play && target) { /* 选集是详情页地址时，进详情再播 */ }
+    App.go('player', {
+      site: siteId, url: target ? target.url : url, id: (d.id || idOfUrl(url) || url),
+      ep: ep, play: play, title: d.title || '', series: d.series || '',
+      episodes: eps, lines: d.lines || [], related: d.related || [], startPos: params.startPos || 0
+    });
+  }
+
+  function idOfUrl(u) {
+    const m = String(u || '').match(/\/(?:v|hls)\/([0-9a-zA-Z]{6,48})/);
+    return m ? m[1] : '';
+  }
+
+  function render(d) {
+    const eps = d.episodes || [], tags = d.tags || [], related = d.related || [];
+    const prog = DB.lastProgress(siteId, idOfUrl(url) || url);
+    const resumable = prog && prog.pos > 30 && DB.cfg().play.resume;
+    const meta = (d.desc || '').split('\n')[0].slice(0, 90);
+    const showDesc = (d.desc || '').length > 110;
+
+    /* 脚本预设 UI：detail.blocks 存在时按组件块渲染，不再套默认详情模板 */
+    if (Array.isArray(d.blocks) && d.blocks.length) {
+      body.innerHTML = '<div class="cb-wrap">' + UI.blocks(d.blocks) + '</div><div style="height:24px"></div>';
+      UI.bindBlocks(body, {
+        play: () => openPlayer(d, 0),
+        open: (u) => App.go('detail', { url: u, site: siteId })
+      });
+      DB.pushHist({ site: siteId, id: idOfUrl(url) || url, title: d.title, pic: d.pic, url: url });
+      return;
+    }
+
+    body.innerHTML = `
+      <div class="dt-hero">
+        ${d.pic ? `<img src="${esc(d.pic)}" alt="" onerror="this.style.display='none'">` : `<div class="phg" style="position:absolute;inset:0"></div>`}
+        <div class="dt-mask"></div>
+      </div>
+      <div class="dt-main">
+        <h1 class="dt-title">${esc(d.title || '未命名')}</h1>
+        ${meta ? `<div class="dt-meta">${esc(meta)}</div>` : ''}
+        ${showDesc ? `<div class="dt-desc lines3" id="desc">${esc(d.desc)}</div><div class="dt-more" id="descMore">展开</div>` : ''}
+        <button class="btn pri block dt-play" id="play" ${d.play || eps.length ? '' : 'disabled'}>
+          ${d.play || eps.length ? '▶ 立即播放' : '暂无播放源'}
+        </button>
+        ${resumable ? `<div class="dt-resume" id="resume">上次看到 ${fmtTime(prog.pos)} · 继续播放</div>` : ''}
+        <div class="dt-acts">
+          <button class="btn ghost" id="fav">${DB.isFav(url) ? '♥ 已收藏' : '♡ 收藏'}</button>
+          <button class="btn ghost" id="share">⤴ 分享</button>
+        </div>
+      </div>
+      ${eps.length ? `<div class="sec"><div class="sec-h"><h3>选集</h3><s>共 ${eps.length} 集</s></div>
+        <div class="eps">${eps.map((e, i) => `<b data-ep="${i}" class="${i === 0 ? 'on' : ''}">${esc(e.title || ('第' + (i + 1) + '集'))}</b>`).join('')}</div></div>` : ''}
+      ${related.length ? `<div class="sec"><div class="sec-h"><h3>相关视频</h3><s>${related.length} 个</s></div>${UI.grid(related.slice(0, 6).map(x => Object.assign({ site: siteId }, x)))}</div>` : ''}
+      ${tags.length ? `<div class="sec"><div class="sec-h"><h3>相关标签</h3></div>
+        <div class="eps">${tags.slice(0, 16).map(t => `<b data-tag="${esc(t.url || '')}"># ${esc(t.title)}</b>`).join('')}</div></div>` : ''}
+      <div style="height:24px"></div>`;
+
+    const dm = $('#descMore', body);
+    if (dm) dm.onclick = () => {
+      const el = $('#desc', body);
+      const open = el.classList.contains('lines3');
+      el.classList.toggle('lines3', !open);
+      dm.textContent = open ? '收起' : '展开';
+    };
+    $('#play', body).onclick = () => openPlayer(d, 0);
+    const rs = $('#resume', body);
+    if (rs) rs.onclick = () => {
+      const ep = prog.ep || 0;
+      App.go('player', {
+        site: siteId, url: (eps[ep] && eps[ep].url) || url, id: idOfUrl(url) || url,
+        ep: ep, play: d.play, title: d.title, series: d.series, episodes: eps, related: d.related || [], startPos: prog.pos
+      });
+    };
+    $('#fav', body).onclick = e => {
+      const on = DB.toFav({ site: siteId, title: d.title, pic: d.pic, url: url });
+      e.target.textContent = on ? '♥ 已收藏' : '♡ 收藏';
+      UI.toast(on ? '已收藏' : '已取消收藏');
+    };
+    $('#share', body).onclick = () => {
+      const txt = d.title + ' ' + url;
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => UI.toast('已复制链接'), () => UI.toast('复制失败'));
+      else UI.toast('复制失败：请长按地址手动复制');
+    };
+    $$('[data-tag]', body).forEach(el => el.onclick = () => {
+      const u = el.dataset.tag;
+      if (u) App.go('list', { site: siteId, url: u, title: el.textContent.replace(/^#\s*/, '') });
+    });
+    $$('[data-ep]', body).forEach(el => el.onclick = () => {
+      $$('[data-ep]', body).forEach(x => x.classList.remove('on'));
+      el.classList.add('on');
+      openPlayer(d, +el.dataset.ep);
+    });
+    UI.bindCards(body);
+
+    DB.pushHist({ site: siteId, id: idOfUrl(url) || url, title: d.title, pic: d.pic, url: url });
+  }
+
+  async function load() {
+    Log.info('详情请求 ' + url);
+    let res;
+    const cached = App.cachePageGet(siteId, url);
+    if (cached) res = { ok: true, data: cached, cached: true };
+    else {
+      try {
+        res = await Engine.run(siteId, url, { intent: 'detail', timeout: 45000 });
+        if (res && res.ok && res.data) App.cachePagePut(siteId, url, res.data);
+      } catch (e) {
+        /* Engine.run 自己会兜错；万一它抛了（站点数据损坏等）也要落到错误态，
+           否则详情页会永远停在骨架屏、没有重试入口。 */
+        res = { ok: false, error: (e && e.message) || String(e || ''), trace: (e && e.stack) || '' };
+      }
+    }
+    if (killed) return;
+    if (!res) res = { ok: false, error: '未知错误' };
+    if (!res.ok) {
+      dtLogErr('详情失败 ' + url, res);
+      if (navigator.onLine === false) { body.innerHTML = ''; return UI.state(body, 'offline'); }
+      /* 只给简短原因 + 重试；trace 不再上屏 */
+      return UI.state(body, 'error', { msg: dtErrReason(res), retry: load });
+    }
+    const data = res.data || {};
+    if (data.type === 'player') {
+      return App.go('player', { site: siteId, url: url, play: data.play, title: data.title || '' });
+    }
+    const d = data.detail || (data.type === 'detail' ? data.detail : data);
+    if (!d) { body.innerHTML = ''; return UI.state(body, 'empty', { msg: '没有解析到内容' }); }
+    Log.info('详情结果 ' + (d.title || '(无标题)') + ' play=' + (d.play ? 'yes' : 'no') + ' eps=' + ((d.episodes || []).length));
+
+    /* 媒体类型分发（docs/09 §1） */
+    const kind = d.kind || 'video';
+    if (kind === 'doc' || kind === 'document') return App.replace('doc', { detail: d, site: siteId, url: url });
+    if (kind === 'image' || kind === 'images') return App.replace('images', { detail: d, site: siteId });
+    if (kind === 'audio') return App.replace('audio', { detail: d, site: siteId });
+    if (kind === 'novel' || kind === 'book') return App.replace('book', { detail: d, site: siteId, url: url });
+
+    try {
+      render(d);
+    } catch (e) {
+      /* 数据形状异常时给错误态，不要停在骨架屏 */
+      dtLogErr('详情渲染失败 ' + url, { error: (e && e.message) || String(e || ''), trace: (e && e.stack) || '' });
+      body.innerHTML = '';
+      UI.state(body, 'error', { msg: '详情渲染失败：' + dtClipMsg((e && e.message) || '未知错误', 80), retry: load });
+    }
+  }
+
+  load();
+};

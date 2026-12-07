@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 官方名：源界（SourceVerse） -->
+    <string name="app_name">源界</string>
+    <string name="app_name_en">SourceVerse</string>
+    <string name="app_slogan">源界 · 可编程解析客户端</string>
+</resources>

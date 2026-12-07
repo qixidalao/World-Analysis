@@ -1,5 +1,15 @@
 # 发布包
 
+## 0.3.0 / 12
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.0-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.0/SourceVerse-0.3.0-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `044664A2B93A3E764F22D5DF5F23F62B0F7C8FE571DBF603CDA8A03581581E90` |
+| [SourceVerse-0.3.0-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.0/SourceVerse-0.3.0-x86_64.apk) | x86_64 模拟器/设备，含 Python | `913EED91024804A751C089A61E586D877BB6BDAA1B138502412D43A9436ECFB4` |
+| [SourceVerse-0.3.0-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.0/SourceVerse-0.3.0-lean.apk) | 无 Python 运行时，体积小 | `C9954B6D3194782DD1CAFAD4FD90614960CEA62B66834810D6C659B892819CCA` |
+
+本轮变更：通用组件库补全（日历/分页/树拖拽/表格编辑/菜单/卡片/提示）。
+
 ## 0.2.0 / 11
 
 | 文件 | 用途 | SHA-256 |

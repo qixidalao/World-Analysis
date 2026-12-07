@@ -1,5 +1,21 @@
 # 发布记录
 
+## SourceVerse 0.3.0 / 12
+
+```text
+通用组件库补全（全部通用名，Qt/旧名仅作别名）：
+- 容器：frame/region、group、tabs、stack（index）、scroll、split（拖动）、card
+- 布局：vstack、hstack、grid、form、spacer、divider
+- 表单：button、iconbutton、checkbox、radio、select、input、textarea、number（加减）、slider、date、time
+- 数据：list、table（行点击 + 单元格编辑）、tree（展开/折叠 + 图标 + 拖拽）、gallery、image、hero、avatar、banner
+- 应用级：toolbar、statusbar、menubar、menu（下拉，点外部自动关闭）、dialog、progress、calendar（月视图 + 周视图 + 翻月/翻周）、pagination、breadcrumb、icon
+- 提示：任意组件 tip → data-tip 自绘气泡 + title
+- 事件：click/longpress/dblclick/contextmenu/change/input/submit/focus/blur/keydown/keyup/drag*/scroll/swipe*/drop
+- 回调：evt={id,type,fn,args,value,checked,key,detail,data}；返回 URL/{url}/{navigate}/{render}/{append}/{prepend}/{replace}/{remove}/{patch}/{set}/{toast}/{focus}/{scrollTo}/{back}/{reload}/{data}/{sheet}
+- 结构性 props（year/month/value/items/children/rows/headers/options）patch 时局部重渲染
+实测（MuMu）：日历点天/翻月、周视图翻周、分页、树节点/拖拽、表格行/单元格、菜单外点关闭全部通过。
+```
+
 ## SourceVerse 0.2.0 / 11
 
 ```text

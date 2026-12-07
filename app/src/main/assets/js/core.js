@@ -695,7 +695,7 @@ const UI = {
   },
   _cbAttrs(b) {
     const out = [];
-    if (b.tip) out.push('title="' + esc(String(b.tip)) + '"');
+    if (b.tip) { out.push('title="' + esc(String(b.tip)) + '"'); out.push('data-tip="' + esc(String(b.tip)) + '"'); }
     const cid = String(b.cssId || b.styleId || '').trim();
     if (/^[-_a-zA-Z][-_a-zA-Z0-9]{0,48}$/.test(cid)) { out.push('data-css-id="' + esc(cid) + '"'); out.push('data-ui-css="' + esc(cid) + '"'); }
     if (b.id && /^[-_a-zA-Z][-_a-zA-Z0-9:.]{0,64}$/.test(String(b.id))) out.push('id="' + esc(b.id) + '"');
@@ -920,15 +920,27 @@ const UI = {
       }
       case 'calendar': {
         const now = new Date();
-        const year = Number(b.year) || now.getFullYear();
-        const month = b.month != null ? Number(b.month) : now.getMonth();
+        let year = Number(b.year) || now.getFullYear();
+        let month = b.month != null ? Number(b.month) : now.getMonth();
+        const sel = String(b.value || '');
+        if (b.week) {
+          const base = sel ? new Date(sel + 'T00:00:00') : new Date(year, month, now.getDate());
+          if (isNaN(base.getTime())) return this._cbWrap('calendar', b, '<div class="cb-cal"></div>');
+          const start = new Date(base.getTime() - base.getDay() * 86400000);
+          const cells = [];
+          for (let i = 0; i < 7; i++) {
+            const d = new Date(start.getTime() + i * 86400000);
+            const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+            cells.push('<button type="button" class="cb-cal-day' + (key === sel ? ' on' : '') + '" data-day="' + key + '">' + d.getDate() + '<i>' + ['日', '一', '二', '三', '四', '五', '六'][i] + '</i></button>');
+          }
+          return this._cbWrap('calendar', b, '<div class="cb-cal cb-cal-week"><div class="cb-cal-h"><button type="button" class="cb-cal-nav" data-nav="-7">‹</button><b>' + start.getFullYear() + '-' + String(start.getMonth() + 1).padStart(2, '0') + '-' + String(start.getDate()).padStart(2, '0') + ' 起一周</b><button type="button" class="cb-cal-nav" data-nav="7">›</button></div><div class="cb-cal-g cb-cal-g7">' + cells.join('') + '</div></div>');
+        }
         const first = new Date(year, month + 1, 0);
-        const start = new Date(year, month, 1).getDay();
+        const startDay = new Date(year, month, 1).getDay();
         const days = first.getDate();
         const today = new Date();
-        const sel = String(b.value || '');
         const cells = [];
-        for (let i = 0; i < start; i++) cells.push('<span class="cb-cal-pad"></span>');
+        for (let i = 0; i < startDay; i++) cells.push('<span class="cb-cal-pad"></span>');
         for (let d = 1; d <= days; d++) {
           const key = year + '-' + String(month + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
           const on = key === sel;
@@ -1043,11 +1055,11 @@ const UI = {
         const render = function (nodes) {
           return (nodes || []).map(function (n) {
             const x = typeof n === 'string' ? { text: n } : (n || {});
-            const label = '<span class="cb-tree-label">' + esc(x.text || x.title || '') + '</span>';
+            const label = (x.icon ? '<span class="cb-tree-icon">' + esc(x.icon) + '</span>' : '') + '<span class="cb-tree-label">' + esc(x.text || x.title || '') + '</span>';
             if (x.children && x.children.length) {
-              return '<details class="cb-tree-node"' + (x.open ? ' open' : '') + '><summary>' + label + '</summary>' + render(x.children) + '</details>';
+              return '<details class="cb-tree-node" draggable="true" data-text="' + esc(x.text || x.title || '') + '"' + (x.open ? ' open' : '') + '><summary>' + label + '</summary>' + render(x.children) + '</details>';
             }
-            return '<div class="cb-tree-leaf">' + label + '</div>';
+            return '<div class="cb-tree-leaf" draggable="true" data-text="' + esc(x.text || x.title || '') + '">' + label + '</div>';
           }).join('');
         };
         return this._cbWrap('tree', b, '<div class="cb-treeview cb-tree">' + render(b.items || []) + '</div>');
@@ -1148,7 +1160,7 @@ const UI = {
     try { el = document.querySelector('[data-bid="' + String(id).replace(/"/g, '\\"') + '"]'); } catch (e) { el = document.querySelector('[data-bid="' + String(id) + '"]'); }
     if (!el) return false;
     props = props || {};
-    const STRUCT = ['year', 'month', 'items', 'children', 'rows', 'headers', 'options'];
+    const STRUCT = ['year', 'month', 'value', 'items', 'children', 'rows', 'headers', 'options'];
     const def = this._blockDefs && this._blockDefs[id];
     if (def && STRUCT.some(function (k) { return props[k] != null; })) {
       const nd = Object.assign({}, def, props);
@@ -1266,6 +1278,21 @@ const UI = {
     };
   },
   bindBlocks(root, ctx) {
+    /* 下拉菜单：打开时只保留一个；点条目/点外部关闭 */
+    $$('details.cb-menu', root).forEach(function (m) {
+      m.addEventListener('toggle', function () {
+        if (!m.open) return;
+        $$('details.cb-menu', root).forEach(function (o) { if (o !== m) o.open = false; });
+      });
+      m.addEventListener('click', function (e) { if (e.target.closest('.cb-menu-item')) m.open = false; });
+    });
+    if (!document._cbMenuDoc) {
+      document._cbMenuDoc = true;
+      document.addEventListener('click', function (e) {
+        if (e.target.closest && (e.target.closest('details.cb-menu') || e.target.closest('.cb-menu-item'))) return;
+        $$('details.cb-menu[open]').forEach(function (o) { o.open = false; });
+      });
+    }
     this._blockCtx = ctx || {};
     /* Qt 风格控件：splitter 拖动、spinbox 加减 */
     $$('[data-split]', root).forEach(function (sp) {
@@ -1374,14 +1401,16 @@ const UI = {
               if (nav) return { nav: Number(nav.dataset.nav) };
               const hit = e.target.closest('.cb-cal-day,.cb-page-btn');
               if (hit) return hit.classList.contains('cb-page-btn') ? { page: Number(hit.dataset.page) } : { day: hit.dataset.day };
+              const td = e.target.closest('td[contenteditable]');
+              if (td) return { row: Number(td.parentNode.dataset.row), col: Number(td.dataset.col || td.cellIndex), value: td.textContent };
               const tr = e.target.closest('tr[data-row]');
               if (tr) {
                 let cells = [];
                 try { cells = JSON.parse(tr.getAttribute('data-cells') || '[]'); } catch (x) { }
                 return { row: Number(tr.dataset.row), cells: cells };
               }
-              const tn = e.target.closest('.cb-tree-leaf, .cb-tree-node > summary');
-              if (tn) return { text: (tn.textContent || '').trim() };
+              const tn = e.target.closest('.cb-tree-node, .cb-tree-leaf');
+              if (tn) return { text: tn.getAttribute('data-text') || (tn.textContent || '').trim() };
               return null;
             })(),
             data: (ctx && ctx.data) || null
@@ -1408,6 +1437,19 @@ const UI = {
           el.addEventListener('mousedown', start);
           el.addEventListener('mouseup', stop);
           el.addEventListener('mouseleave', stop);
+        } else if (name === 'drop') {
+          const tree = el.querySelector('.cb-tree') || el;
+          let from = '';
+          tree.addEventListener('dragstart', function (e) {
+            const n = e.target.closest('[data-text]');
+            if (n) { from = n.getAttribute('data-text') || ''; }
+          });
+          tree.addEventListener('dragover', function (e) { if (e.preventDefault) e.preventDefault(); });
+          tree.addEventListener('drop', function (e) {
+            if (e.preventDefault) e.preventDefault();
+            const n = e.target.closest('[data-text]');
+            if (n && from) fire(e, { from: from, to: n.getAttribute('data-text') || '' });
+          });
         } else if (/^swipe(?:left|right|up|down)$/.test(name)) {
           let sx = 0, sy = 0, st = 0;
           el.addEventListener('touchstart', function (e) {
@@ -1623,7 +1665,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '0.2.0', versionCode: 11, packageName: 'com.rou.parser' };
+App.info = { version: '0.3.0', versionCode: 12, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

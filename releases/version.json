@@ -1,7 +1,7 @@
 {
-  "versionName": "0.2.0",
-  "versionCode": 11,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.2.0/SourceVerse-0.2.0-arm64.apk",
-  "notes": "0.2.0：组件事件模型（任意事件→命名回调，可 patch/导航/toast/重渲染）。",
+  "versionName": "0.3.0",
+  "versionCode": 12,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.0/SourceVerse-0.3.0-arm64.apk",
+  "notes": "0.3.0：通用组件库补全（日历周视图、翻月、分页、树拖拽、表格编辑、菜单、提示、卡片）。",
   "at": "2026-12-08"
 }

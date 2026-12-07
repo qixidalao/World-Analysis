@@ -16,6 +16,19 @@
     const a = [];
     const id = safeId(o.id);
     if (id) a.push('id="' + id + '"');
+    if (id) a.push('data-bid="' + id + '"');
+    /* 事件表：on:{click:'fn'|{fn,args}, longpress/change/input/...} */
+    if (o.on && typeof o.on === 'object') {
+      const ev = {};
+      Object.keys(o.on).forEach(k => {
+        if (!/^[a-z][a-z0-9-]{1,20}$/.test(k)) return;
+        const d = o.on[k];
+        const def = typeof d === 'string' ? { fn: d } : (d && typeof d === 'object' ? { fn: String(d.fn || ''), args: d.args || null } : null);
+        if (!def || !/^[A-Za-z_$][\w$.:-]{0,64}$/.test(def.fn)) return;
+        ev[k] = def;
+      });
+      if (Object.keys(ev).length) a.push('data-ev="' + esc(JSON.stringify(ev)) + '"');
+    }
     const cid = safeId(o.cssId || o.styleId);
     const clsList = [];
     if (cid) { a.push('data-css-id="' + cid + '"'); clsList.push('ui-css-' + cid); }

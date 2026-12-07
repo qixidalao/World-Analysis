@@ -1,5 +1,15 @@
 # 发布包
 
+## 0.2.0 / 11
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.2.0-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.2.0/SourceVerse-0.2.0-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `FCA7AF25CA368B59D23586BB82ED20C630DD02E60E451256D16E68A0D462EC01` |
+| [SourceVerse-0.2.0-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.2.0/SourceVerse-0.2.0-x86_64.apk) | x86_64 模拟器/设备，含 Python | `CF8356C41A8435669164E7E412EAA27D09F5F8E2F928926D97AFA409B76EF30F` |
+| [SourceVerse-0.2.0-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.2.0/SourceVerse-0.2.0-lean.apk) | 无 Python 运行时，体积小 | `A455F9DE83714596270363B83DCF9AFCDB30829937191DF57242D2D76F1B6CAA` |
+
+本轮变更：组件事件模型（事件表 + 命名回调 + 结果协议）。
+
 ## 0.1.0 / 10
 
 | 文件 | 用途 | SHA-256 |

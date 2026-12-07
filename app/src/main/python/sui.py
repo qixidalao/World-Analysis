@@ -152,6 +152,14 @@ def textarea(value='', **kw):
     return _mk('textarea', value=_str(value), **kw)
 
 
+def frame(children=None, **kw):
+    return _mk('frame', children=_b.list(children or []), **kw)
+
+
+def region(children=None, **kw):
+    return frame(children, **kw)
+
+
 def on(comp, ev, fn, args=None):
     """给任意组件挂事件：sui.on(btn, 'click', 'apply', {'a': 1})。"""
     out = dict(comp or {})

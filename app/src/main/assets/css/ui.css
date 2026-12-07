@@ -318,4 +318,4 @@ textarea.input{height:auto;padding:var(--s3);line-height:1.6;resize:vertical}
 .cb-switch i{width:40px;height:22px;border-radius:99px;background:var(--line);position:relative;transition:.18s}
 .cb-switch i::after{content:"";position:absolute;left:2px;top:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.18s}
 .cb-switch input:checked + i{background:var(--accent)}
-.cb-switch input:checked + i::after{left:20px}
+.cb-switch input:checked + i::after{left:20px}.cb-frame{display:block;min-height:1px}

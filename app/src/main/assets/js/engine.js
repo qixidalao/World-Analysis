@@ -226,7 +226,7 @@ const Engine = {
 
   /* blocks 按钮/交互回调：JS 脚本调 mod.actions[name](args, ctx)，Python 脚本调 action_<name>(args)。
      返回 {ok, result}；result 可以是 URL 字符串、{url}、{data}（重新渲染）或任意值。 */
-  async callAction(id, name, args) {
+  async callAction(id, name, args, ctx) {
     const site = DB.site(id);
     if (site && site.type === 'py') {
       if (!window.Py || typeof Py.action !== 'function') return { ok: false, error: 'Python 运行时不可用' };
@@ -238,7 +238,7 @@ const Engine = {
       const m = this.get(id);
       const f = m && m.actions && m.actions[name];
       if (typeof f !== 'function') return { ok: false, error: 'actions.' + name + ' 未定义' };
-      const r = await f(args || {}, { siteId: id });
+      const r = await f(args || {}, ctx || { siteId: id });
       return { ok: true, result: r };
     } catch (e) {
       return { ok: false, error: String((e && e.message) || e) };

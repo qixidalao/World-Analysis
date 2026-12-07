@@ -42,6 +42,9 @@
   S.select = (value, options, o) => mk('select', Object.assign({ value: str(value), options: options || [] }, o || {}));
   S.switch = (checked, o) => mk('switch', Object.assign({ checked: !!checked }, o || {}));
   S.textarea = (value, o) => mk('textarea', Object.assign({ value: str(value) }, o || {}));
+  /* frame：容器，内部内容可被回调整体替换 */
+  S.frame = (children, o) => mk('frame', Object.assign({ children: children || [] }, o || {}));
+  S.region = S.frame;
   /* 给任意组件挂事件：Sui.on(btn, 'click', 'apply', {a:1}) */
   S.on = (comp, ev, fn, args) => {
     const out = Object.assign({}, comp || {});

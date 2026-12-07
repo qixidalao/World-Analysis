@@ -19,10 +19,57 @@
     longpress: { fn: 'menu', args: { kind: 'row' } }, // 带参数
     change: 'onChange',
     input: 'onInput',
-    submit: 'onSubmit'
+    submit: 'onSubmit',
+    keydown: 'shortcut',
+    contextmenu: 'menu',
+    swipeleft: 'onSwipe'
   }
 }
 ```
+
+### 容器组件 frame
+
+`frame`（框架/容器，传统名 Frame；别名 `region`）渲染成
+`<div data-bid="…" class="cb-frame">…children…</div>`，内部内容可被回调整体替换：
+
+```js
+Sui.frame([Sui.text('初始内容', { id: 'ptxt' })], { id: 'panel' })
+```
+
+```python
+sui.frame([sui.text('初始内容', id='ptxt')], id='panel')
+```
+
+## 1.1 事件能力
+
+| 组件 | 支持事件 |
+|---|---|
+| button | click / dblclick / longpress / contextmenu / dragstart / drag / dragend / focus / keydown / keyup |
+| input / select / switch / textarea | input / change / focus / blur / keydown / submit |
+| frame | click（冒泡）/ scroll / 任意自定义事件 |
+| list / card | click / longpress / contextmenu |
+| image | click / longpress / load / error |
+| 任意组件 | swipeleft / swiperight / swipeup / swipedown；`ctx.emit(id,'自定义',detail)` |
+
+组件只负责“能发什么事件”，做什么由回调决定。
+
+## 1.2 命令式 ctx（回调第二参数）
+
+```js
+actions: {
+  refresh(evt, ctx) {
+    ctx.render('panel', [Sui.text('新内容')]);   // 换容器内容
+    ctx.append('panel', [Sui.text('追加')]);
+    ctx.patch('ptxt', { text: '改了' });          // 改属性
+    ctx.navigate('/list?c=2', 'load');           // load/push/external
+    ctx.toast('完成');
+  }
+}
+```
+
+`ctx` 动作集：`render / append / prepend / replace / remove / patch / navigate / load / toast / focus / scrollTo / emit / reload`。
+Python 回调拿不到 ctx（跨进程），用返回协议做同样的动作。
+
 
 - 事件名白名单：`[a-z][a-z0-9-]{1,20}`；回调名：字母/数字/`_$.:-`，最长 64；
 - 位置/尺寸用 `style`（支持 `position/left/top/width/height/margin/zIndex/opacity` 等）或 `className` + `styles`；
@@ -66,9 +113,13 @@ JS 回调可以是 `async`；Python 为同步。
 | 返回 | 效果 |
 |---|---|
 | `'https://…'` 或 `{url}` | 浏览页原地加载 |
+| `{navigate:{url, mode}}` | mode: `load` / `push` / `replace` / `external` / `back` |
+| `{render:{id, blocks}}` | 整体替换容器内容 |
+| `{append:{id, blocks}}` / `{prepend:…}` | 追加 / 前插 |
+| `{replace:{id, blocks}}` / `{remove:id}` | 替换 / 删除组件 |
 | `{patch:{id,props}}` | 局部更新一个组件 |
 | `{set:{id1:{…}, id2:{…}}}` | 批量局部更新 |
-| `{toast:'…'}` | 轻提示 |
+| `{toast:'…'}` / `{focus:id}` / `{scrollTo:id}` | 提示 / 聚焦 / 滚动 |
 | `{back:true}` / `{reload:true}` | 返回 / 重载当前页 |
 | `{data:{…}}` | 整页重渲染（返回新数据） |
 | `{sheet:{title,html}}` | 底部面板 |

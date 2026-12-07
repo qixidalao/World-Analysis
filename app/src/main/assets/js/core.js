@@ -903,6 +903,9 @@ const UI = {
           return `<div class="cb-g"${linkAttr(typeof x === 'object' ? x.link : '')} style="border-radius:${this._num(b.radius, 0, 40, 8)}px;aspect-ratio:${this._num(b.ratio, 0.3, 4, 1)}"><img loading="lazy" src="${esc(u)}" alt=""></div>`;
         }).join('')}</div>`);
       }
+      case 'frame':
+        /* 容器：内部内容可被回调整体替换（frame/region/slot），不重载页面 */
+        return this._cbWrap('frame', b, `<div class="cb-frame">${this.blocks(b.children || b.blocks || [])}</div>`);
       case 'quote':
         return this._cbWrap('quote', b, `<div class="cb-quote">${txt}${b.author ? `<s>— ${esc(b.author)}</s>` : ''}</div>`);
       case 'input': {
@@ -945,11 +948,22 @@ const UI = {
       if (ctx && ctx.load) ctx.load(out.url);
       else App.go('list', { site: App.siteId, url: out.url });
     }
+    if (out.navigate && out.navigate.url) {
+      const mode = out.navigate.mode || 'load';
+      if (mode === 'external') { try { Native.openUrl ? Native.openUrl(out.navigate.url) : window.open(out.navigate.url, '_blank'); } catch (e) { } }
+      else if (mode === 'back') App.back();
+      else if (mode === 'push') App.go('list', { site: App.siteId, url: out.navigate.url });
+      else if (mode === 'replace') App.replace('list', { site: App.siteId, url: out.navigate.url });
+      else if (ctx && ctx.load) ctx.load(out.navigate.url);
+      else App.go('list', { site: App.siteId, url: out.navigate.url });
+    }
     if (out.back) App.back();
     if (out.reload) {
       if (ctx && ctx.reload) ctx.reload();
       else if (App._browseReload) App._browseReload();
     }
+    if (out.focus) UI.makeActionCtx(el, ctx).focus(out.focus);
+    if (out.scrollTo) UI.makeActionCtx(el, ctx).scrollTo(out.scrollTo);
     if (out.toast) { try { UI.toast(String(out.toast)); } catch (e) { } }
     const patches = [];
     if (out.patch && out.patch.id) patches.push(out.patch);
@@ -957,6 +971,11 @@ const UI = {
       Object.keys(out.set).forEach(function (k) { patches.push({ id: k, props: out.set[k] }); });
     }
     patches.forEach(function (p) { UI.patchBlock(p.id, p.props || {}); });
+    if (out.render && out.render.id) UI.renderTarget(out.render.id, out.render.blocks || []);
+    if (out.append && out.append.id) UI.appendTarget(out.append.id, out.append.blocks || [], false);
+    if (out.prepend && out.prepend.id) UI.appendTarget(out.prepend.id, out.prepend.blocks || [], true);
+    if (out.replace && out.replace.id) UI.replaceTarget(out.replace.id, out.replace.blocks || []);
+    if (out.remove) UI.removeTarget(out.remove);
     if (out.data && ctx && ctx.rerender) ctx.rerender(out.data);
     if (out.sheet && UI.sheet) {
       const s = out.sheet;
@@ -996,7 +1015,80 @@ const UI = {
     if (props.style != null) el.style.cssText = (el.style.cssText || '') + ';' + (UI._styleText ? UI._styleText(props.style) : '');
     return true;
   },
+  /* ---- 局部容器操作：按组件 id 渲染/追加/替换/删除 ---- */
+  _byId(id) {
+    try { return document.querySelector('[data-bid="' + String(id).replace(/"/g, '\\"') + '"]'); }
+    catch (e) { return document.querySelector('[data-bid="' + String(id) + '"]'); }
+  },
+  _frameOf(el) { return (el && (el.querySelector('.cb-frame') || el)) || null; },
+  renderTarget(id, blocks) {
+    const el = this._byId(id);
+    const box = this._frameOf(el);
+    if (!box) return false;
+    box.innerHTML = this.blocks(blocks || []);
+    this.bindBlocks(box, this._blockCtx || {});
+    return true;
+  },
+  appendTarget(id, blocks, before) {
+    const el = this._byId(id);
+    const box = this._frameOf(el);
+    if (!box) return false;
+    const html = this.blocks(blocks || []);
+    if (before) box.insertAdjacentHTML('afterbegin', html);
+    else box.insertAdjacentHTML('beforeend', html);
+    this.bindBlocks(box, this._blockCtx || {});
+    return true;
+  },
+  replaceTarget(id, blocks) {
+    const el = this._byId(id);
+    if (!el || !el.parentNode) return false;
+    const html = this.block ? this.blocks(blocks || []) : '';
+    const wrap = document.createElement('div');
+    wrap.innerHTML = html;
+    el.parentNode.replaceChild(wrap.firstElementChild || wrap, el);
+    this.bindBlocks(el.parentNode, this._blockCtx || {});
+    return true;
+  },
+  removeTarget(id) {
+    const el = this._byId(id);
+    if (!el) return false;
+    if (el.parentNode) el.parentNode.removeChild(el);
+    return true;
+  },
+  /* 回调拿到的命令式 ctx：与返回协议等价，且可组合 */
+  makeActionCtx(el, base) {
+    const b = base || {};
+    return {
+      siteId: App.siteId,
+      el: el,
+      data: b.data || null,
+      render: (id, blocks) => this.renderTarget(id, blocks),
+      append: (id, blocks) => this.appendTarget(id, blocks, false),
+      prepend: (id, blocks) => this.appendTarget(id, blocks, true),
+      replace: (id, blocks) => this.replaceTarget(id, blocks),
+      remove: (id) => this.removeTarget(id),
+      patch: (id, props) => this.patchBlock(id, props),
+      navigate: (url, mode) => {
+        if (!url) return;
+        if (mode === 'external') { try { Native.openUrl ? Native.openUrl(url) : window.open(url, '_blank'); } catch (e) { } return; }
+        if (mode === 'push') return App.go('list', { site: App.siteId, url: url });
+        if (b.load) b.load(url);
+        else App.go('list', { site: App.siteId, url: url });
+      },
+      load: (url) => {
+        if (!url) return;
+        if (b.load) b.load(url);
+        else App.go('list', { site: App.siteId, url: url });
+      },
+      toast: (m) => { try { UI.toast(String(m)); } catch (e) { } },
+      focus: (id) => { const e = this._byId(id); if (e && e.focus) e.focus(); },
+      scrollTo: (id) => { const e = this._byId(id); if (e && e.scrollIntoView) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+      emit: (id, type, detail) => { const e = this._byId(id); if (e) e.dispatchEvent(new CustomEvent('cb-' + type, { detail: detail })); },
+      reload: () => { if (b.reload) b.reload(); }
+    };
+  },
   bindBlocks(root, ctx) {
+    this._blockCtx = ctx || {};
     $$('[data-cb-url]', root).forEach(el => {
       el.onclick = () => {
         const u = el.dataset.cbUrl;
@@ -1033,29 +1125,28 @@ const UI = {
         }
         if (type === 'fn') {
           let r = null;
-          try { r = await Engine.callAction(App.siteId, name, args); } catch (x) { r = { ok: false, error: String(x && x.message || x) }; }
+          const actx = UI.makeActionCtx(el, ctx);
+          try { r = await Engine.callAction(App.siteId, name, args, actx); }
+          catch (x) { r = { ok: false, error: String(x && x.message || x) }; }
           if (!r || !r.ok) { try { UI.toast((r && r.error) || '动作执行失败'); } catch (x) { } return; }
-          const out = r.result;
-          const u = typeof out === 'string' ? out : (out && out.url);
-          if (u) {
-            if (ctx && ctx.load) ctx.load(u);
-            else App.go('list', { site: App.siteId, url: u });
-            return;
-          }
-          if (out && out.data && ctx && ctx.rerender) { ctx.rerender(out.data); return; }
-          try { UI.toast('动作已完成'); } catch (x) { }
+          UI.applyActionResult(r.result, el, actx);
         }
       };
     });
-    /* 组件事件：on:{click|longpress|change|input|submit|focus|blur|…} */
+    /* 组件事件：on:{click|dblclick|longpress|contextmenu|change|input|submit|focus|blur|keydown|drag…} */
     $$('[data-ev]', root).forEach(el => {
       let ev = {};
       try { ev = JSON.parse(el.getAttribute('data-ev') || '{}'); } catch (x) { ev = {}; }
-      Object.keys(ev).forEach(function (name) {
+      const keys = Object.keys(ev);
+      /* 键盘/焦点类事件需要可聚焦 */
+      if (keys.some(function (k) { return /^(keydown|keyup|keypress|focus|blur|submit)$/.test(k); }) && !el.hasAttribute('tabindex')) {
+        el.setAttribute('tabindex', '0');
+      }
+      keys.forEach(function (name) {
         const def = ev[name] || {};
         if (!def.fn) return;
-        const fire = async function (e) {
-          if (e && e.preventDefault && (name === 'click' || name === 'submit')) e.preventDefault();
+        const fire = async function (e, extra) {
+          if (e && e.preventDefault && (name === 'click' || name === 'submit' || name === 'contextmenu')) e.preventDefault();
           /* 事件可能冒泡自内层 input/select：取真正的控件读值 */
           const src = (e && e.target && e.target.matches && e.target.matches('input,select,textarea')) ?
             e.target : (el.querySelector('input,select,textarea') || el);
@@ -1066,16 +1157,23 @@ const UI = {
             args: def.args || null,
             value: src.value != null ? src.value : (src.textContent || ''),
             checked: !!src.checked,
+            key: e && e.key != null ? e.key : null,
+            detail: extra || null,
             data: (ctx && ctx.data) || null
           };
+          const actx = UI.makeActionCtx(el, ctx);
           let r = null;
-          try { r = await Engine.callAction(App.siteId, def.fn, payload); }
+          try { r = await Engine.callAction(App.siteId, def.fn, payload, actx); }
           catch (x) { r = { ok: false, error: String(x && x.message || x) }; }
           if (!r || !r.ok) { try { UI.toast((r && r.error) || '事件处理失败'); } catch (x) { } return; }
-          UI.applyActionResult(r.result, el, ctx);
+          UI.applyActionResult(r.result, el, actx);
         };
-        if (name === 'click') el.addEventListener('click', fire);
-        else if (name === 'longpress') {
+        if (name === 'click' || name === 'change' || name === 'input' || name === 'submit' ||
+            name === 'focus' || name === 'blur' || name === 'keydown' || name === 'keyup' || name === 'keypress' ||
+            name === 'dblclick' || name === 'contextmenu' || name === 'dragstart' || name === 'drag' || name === 'dragend' ||
+            name === 'scroll') {
+          el.addEventListener(name, fire);
+        } else if (name === 'longpress') {
           let timer = null;
           const start = function (e) { clearTimeout(timer); timer = setTimeout(function () { fire(e); }, 500); };
           const stop = function () { clearTimeout(timer); };
@@ -1085,7 +1183,23 @@ const UI = {
           el.addEventListener('mousedown', start);
           el.addEventListener('mouseup', stop);
           el.addEventListener('mouseleave', stop);
-        } else el.addEventListener(name, fire);
+        } else if (/^swipe(?:left|right|up|down)$/.test(name)) {
+          let sx = 0, sy = 0, st = 0;
+          el.addEventListener('touchstart', function (e) {
+            const t = e.touches && e.touches[0]; if (!t) return;
+            sx = t.clientX; sy = t.clientY; st = Date.now();
+          }, { passive: true });
+          el.addEventListener('touchend', function (e) {
+            const t = e.changedTouches && e.changedTouches[0]; if (!t) return;
+            const dx = t.clientX - sx, dy = t.clientY - sy, dt = Date.now() - st;
+            if (dt > 800) return;
+            const dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+            if (name !== 'swipe' + dir) return;
+            fire(e, { dx: dx, dy: dy, dt: dt });
+          }, { passive: true });
+        } else {
+          el.addEventListener(name, fire);
+        }
       });
     });
   },  bindCards(root) {

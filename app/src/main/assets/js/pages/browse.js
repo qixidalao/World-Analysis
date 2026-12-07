@@ -161,9 +161,15 @@ App.tabs['browse'] = function (root) {
     }
     return chain;
   }
+  /* 完整 URL 比较（含 query）：/list?c=1 与 /list?c=2 不能算同一页 */
+  function sameUrl(a, b) {
+    try { return new URL(String(a || ''), homeUrl()).href === new URL(String(b || ''), homeUrl()).href; }
+    catch (e) { return String(a || '') === String(b || ''); }
+  }
   function chipHTML(n, on) {
     const has = Array.isArray(n.children) && n.children.length;
-    return '<b class="' + (on ? 'on' : '') + '" data-u="' + esc(n.url || '') + '">' +
+    /* open 可选：inplace（默认，原地刷新）| push（压栈进列表页）| external（系统浏览器） */
+    return '<b class="' + (on ? 'on' : '') + '" data-u="' + esc(n.url || '') + '" data-open="' + esc(n.open || '') + '">' +
       esc(n.title || '') + (has ? ' ›' : '') + '</b>';
   }
   /* 按当前 URL 渲染 1..N 级分类行：第 0 行是顶级 + 首页，之后逐级展开子分类 */
@@ -197,14 +203,18 @@ App.tabs['browse'] = function (root) {
     if (!Array.isArray(tags) || !tags.length) return '';
     return '<div class="channels cat-row" data-level="tags">' + tags.map(function (t) {
       const on = pathKey(t.url) === pathKey(url);
-      return '<b class="' + (on ? 'on' : '') + '" data-tag="' + esc(t.url) + '">' + esc(t.title) + '</b>';
+      return '<b class="' + (on ? 'on' : '') + '" data-tag="' + esc(t.url) + '" data-open="' + esc(t.open || '') + '">' + esc(t.title) + '</b>';
     }).join('') + '</div>';
   }
   function bindTagChips(url) {
     $$('[data-tag]', body).forEach(function (b) {
       b.onclick = function () {
         const u = b.dataset.tag;
-        if (!u || pathKey(u) === pathKey(url)) return;
+        if (!u || sameUrl(u, url)) return;
+        /* 与分类同一套 open 模式：默认原地，可声明 push / external */
+        const mode = b.dataset.open || '';
+        if (mode === 'push') return App.go('list', { site: siteId, url: u, title: b.textContent });
+        if (mode === 'external') { try { Native.openUrl ? Native.openUrl(u) : window.open(u, '_blank'); } catch (e) { } return; }
         setLoading(true);
         loadUrl(u);
       };
@@ -407,7 +417,11 @@ App.tabs['browse'] = function (root) {
       b.onclick = function () {
         const u = b.dataset.u;
         if (!u) { setLoading(true); loadUrl(homeUrl()); return; }
-        if (pathKey(u) === pathKey(url)) return;   /* 点当前分类：不重复加载 */
+        if (sameUrl(u, url)) return;   /* 点当前分类：不重复加载（带 query 的分类要能区分） */
+        const mode = b.dataset.open || '';
+        /* 站点可选：分类直接进二级页面（压栈）/ 外部打开 / 原地刷新（默认） */
+        if (mode === 'push') return App.go('list', { site: siteId, url: u, title: b.textContent });
+        if (mode === 'external') { try { Native.openUrl ? Native.openUrl(u) : window.open(u, '_blank'); } catch (e) { } return; }
         /* 先就地更新选中态，再只刷新内容区 */
         Array.prototype.forEach.call(b.parentNode.querySelectorAll('b'), function (x) { x.classList.remove('on'); });
         b.classList.add('on');
@@ -697,8 +711,20 @@ App.tabs['browse'] = function (root) {
     bindFilterUI(d);
     bindTagChips(url);
     UI.bindCards(body);
-    $$('.card[data-u]', body).forEach(function (el) {
-      el.onclick = function () { App.go('detail', { url: el.dataset.u, site: siteId }); };
+    /* 卡片也可以声明 open：detail（默认）| external | play */
+    $$('.card[data-u]', body).forEach(function (el, i) {
+      const meta = cards[i] || {};
+      const mode = meta.open || '';
+      el.onclick = function () {
+        if (mode === 'external') {
+          try { Native.openUrl ? Native.openUrl(meta.url || el.dataset.u) : window.open(meta.url || el.dataset.u, '_blank'); } catch (e) { }
+          return;
+        }
+        if (mode === 'play' && meta.play) {
+          try { if (window.Player && Player.open) return Player.open({ url: meta.play, title: meta.title }); } catch (e) { }
+        }
+        App.go('detail', { url: el.dataset.u, site: siteId });
+      };
     });
   }
   function load(force) { return loadUrl(curUrl, force); }

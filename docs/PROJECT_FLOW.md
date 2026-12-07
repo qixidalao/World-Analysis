@@ -10,7 +10,7 @@
 2. 同一份站点能力有三种写法：规则（零代码）、JS 脚本、Python 脚本，输出同一契约。
 3. 表现层两档：`blocks` 组件库（快速、跟随主题）或 `html` 整页接管（完全自定义）。
 4. 全部本地渲染、本地存储、本地缓存；脚本热更新；用户可只改样式不改逻辑。
-5. 不变量（硬规则）：
+5. 不变量（默认约定，站点可用 `open`/`action` 覆盖交互行为）：
    - `app/src` 不得出现任何站点名或站点判断；
    - URL 是状态（筛选、分类、分页都在 URL 里）；
    - 跨进程只传可序列化数据（函数必须用「名字」引用）；
@@ -85,6 +85,23 @@ trace 只进日志（`detail.js` 的 `DT_ERR_CODE` 映射）。
 
 ## 4. 每一步交互的实现
 
+> 下表是**当前默认实现**，不是唯一允许方式。每个可交互节点都可以带 `open` / `action` 字段
+> 覆盖默认行为；没有声明时按默认走，声明了就按站点要的方式走。
+
+### 4.1 可声明的交互模式（覆盖默认）
+
+| 节点 | 默认行为 | 可声明 |
+|---|---|---|
+| 分类 chip | `open:''` 原地刷新内容区 | `open:'push'` 压栈进列表页（二级页面）<br>`open:'external'` 系统浏览器<br>`open:'inplace'` 显式原地 |
+| 标签 chip | 原地刷新 | 同分类（`push` / `external`） |
+| chips 组件 | 无动作 | `action:{type:'load'|'detail'|'external'|'fn', ...}` |
+| 卡片 | 进详情 | `open:'external'` 直接外部<br>`open:'play'` + `play` 直接起播 |
+| 筛选选项 | 面板内选值 → `apply.url` 模板 | `option` 可扩展为单项 `action`（见扩展槽） |
+| 菜单分类 | 弹层内原地刷新 | 弹层项同样可带 `open` |
+| HTML 节点 | `a[href]` 进详情 | `data-cb` 六种动作 |
+
+### 4.2 默认实现表
+
 | 交互 | 触发 | 数据 | 实现位置 | 回退 |
 |---|---|---|---|---|
 | 选站点 | Tab/首页列表 | `DB.site`、`lastSite` | `home.js` / `App.setSite` | 无站点→引导添加 |
@@ -124,7 +141,9 @@ detail {type:'detail', detail:{kind,title,pic,desc,play,episodes[],tags[]}}
 | 方向 | 现有接入点 | 需要新增 |
 |---|---|---|
 | 更多动作类型 | `action.type` 枚举 | `sheet/download/share/pip/back` 分支 |
-| 组件挂动作 | `blocks` 已支持 button/link/list 条目 | image/hero/gallery/banner 补 `action` |
+| 更多打开方式 | 分类/标签的 `open` | `open:'replace'`、`open:'tab'`（跨 Tab） |
+| 筛选选项级动作 | `filters[].options[].action`（未实现，字段已预留） | 单个选项直接跳 URL，不走面板 |
+| 组件挂动作 | `blocks` 已支持 button/link/chips/list 条目 | image/hero/gallery/banner 补 `action` |
 | 状态化面板 | `UI.sheet` + `actions.fn` + `rerender` | 面板内局部重渲染 API |
 | 长按/右键菜单 | 卡片/列表事件 | `onLongPress` 原语 |
 | 原生播放 | `player.js` | Media3 接入（需构建管线支持 AAR） |
@@ -144,3 +163,4 @@ detail {type:'detail', detail:{kind,title,pic,desc,play,episodes[],tags[]}}
 | 0.0.7 | JS/Python 同构组件库（blocks） |
 | 0.0.8 | blocks `action` 回调（JS actions / Python action_<name>） |
 | 0.0.9 | chips 可点 + 选中态；分类/筛选完全走 URL 参数；修带参 URL 缓存 bug |
+| 0.1.0 | 分类/标签/卡片可声明 `open`（原地/压栈二级页/外部/直接播放），默认行为不变 |

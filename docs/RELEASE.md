@@ -1,5 +1,15 @@
 # 发布记录
 
+## SourceVerse 0.1.0 / 10
+
+```text
+交互可声明（默认不变，站点按需覆盖）：
+- 分类/标签 chip 支持 open：''/inplace（原地）、push（压栈进二级列表页）、external（系统浏览器）
+- 卡片支持 open：detail（默认）、external（直接外部）、play（有 play 字段时直接起播）
+- PROJECT_FLOW 改为「默认实现 + 可声明模式」，并列出扩展槽（选项级 action、open:replace/tab 等）
+实测（MuMu）：默认分类原地刷新（栈不变）；open:'push' 分类压栈（栈 +1）进列表页。
+```
+
 ## SourceVerse 0.0.9 / 9
 
 ```text

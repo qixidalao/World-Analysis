@@ -145,8 +145,8 @@ def universal_failures():
         out.append('engine.js: 缺少通用分类树 navTree')
     if 'children' not in engine:
         out.append('engine.js: 分类树没有 children 层级')
-    if 'catRow(' not in browse:
-        out.append('browse.js: 缺少递归分类渲染 catRow')
+    if 'catRow(' not in browse and 'catRowsHTML(' not in browse:
+        out.append('browse.js: 缺少多级分类渲染 catRowsHTML/catRow')
     for p in (ROOT / 'app/src/main/assets/js').rglob('*.js'):
         if 'parsers' in p.parts:
             continue

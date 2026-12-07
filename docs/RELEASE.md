@@ -1,5 +1,14 @@
 # 发布记录
 
+## SourceVerse 0.0.3 / 3
+
+```text
+浏览页（一级界面）分类栏支持 1..N 级联动：点一级原地刷新内容并展开二级，
+点二级再刷新并展开该分类的筛选标签（如 bad.news 动漫 → 3D动画/同人作品/Cosplay/标签）；
+切换分类不压栈、不进列表页；列表型结果直接在浏览页渲染。
+引擎：home/list 输出 data.nav（完整分类树 + 当前地址），脚本声明的 cats 用 navTree 补 children。
+```
+
 ## SourceVerse 0.0.2 / 2
 
 ```text

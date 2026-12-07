@@ -31,6 +31,7 @@
 | 文档 | 状态 | 用途 |
 |---|---|---|
 | [SCRIPT_API](SCRIPT_API.md) | canonical | JS/规则/Python 脚本契约 |
+| [PROJECT_FLOW](PROJECT_FLOW.md) | canonical | 流程、最终目标、三层交互设计与每步实现 |
 | [API_REFERENCE](API_REFERENCE.md) | canonical | 通用 API 字段 |
 | [RULE_API](RULE_API.md) | reference | 规则解析 |
 | [PYTHON_API](PYTHON_API.md) | reference | Python 运行时 |

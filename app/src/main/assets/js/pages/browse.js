@@ -392,7 +392,7 @@ App.tabs['browse'] = function (root) {
       (list || []).forEach(function (n) {
         if (!n || !n.url) return;
         const on = pathKey(n.url) === pathKey(url);
-        rows.push('<div class="row tap" data-menuu="' + esc(n.url) + '"><div class="t"><div class="nm">' + esc('　'.repeat(depth) + (n.title || '')) + '</div></div><div class="arw">' + (on ? '✓' : '') + '</div></div>');
+        rows.push('<div class="row tap" data-menuu="' + esc(n.url) + '" data-open="' + esc(n.open || '') + '"><div class="t"><div class="nm">' + esc('　'.repeat(depth) + (n.title || '')) + '</div></div><div class="arw">' + (on ? '✓' : '') + '</div></div>');
         if (n.children && n.children.length) walk(n.children, depth + 1);
       });
     })(tree, 0);
@@ -400,7 +400,14 @@ App.tabs['browse'] = function (root) {
     UI.sheet('<div class="sheet-hd">分类</div><div class="rows">' + rows.join('') + '</div>', {
       onOpen: function (pb) {
         $$('[data-menuu]', pb).forEach(function (r) {
-          r.onclick = function () { UI.closeSheet(); loadUrl(r.dataset.menuu); };
+          r.onclick = function () {
+            UI.closeSheet();
+            const u = r.dataset.menuu;
+            const mode = r.dataset.open || '';
+            if (mode === 'push') return App.go('list', { site: siteId, url: u, title: r.textContent });
+            if (mode === 'external') { try { Native.openUrl ? Native.openUrl(u) : window.open(u, '_blank'); } catch (e) { } return; }
+            loadUrl(u);
+          };
         });
       }
     });

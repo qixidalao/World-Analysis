@@ -4,9 +4,9 @@
 
 | 文件 | 用途 | SHA-256 |
 |---|---|---|
-| [SourceVerse-0.1.0-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.1.0/SourceVerse-0.1.0-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `8A0C17A777E502A279B68ECAA8DD6B981B8F973A5376FB1C71CAEBF965E39F2C` |
-| [SourceVerse-0.1.0-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.1.0/SourceVerse-0.1.0-x86_64.apk) | x86_64 模拟器/设备，含 Python | `D36706EDF260F12ABF3D882E1FC7D07587E7AB2E2AAF164B865E25F6E578CFC9` |
-| [SourceVerse-0.1.0-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.1.0/SourceVerse-0.1.0-lean.apk) | 无 Python 运行时，体积小 | `25A7CADC907A1EE84B3F7007F7EE31C161C62ED09D686D4ACCEC4EE5606710EA` |
+| [SourceVerse-0.1.0-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.1.0/SourceVerse-0.1.0-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `A2EFB5181041994211F757743DCA7BEBEFE9E9BD3BB57D60AB18BA0817532069` |
+| [SourceVerse-0.1.0-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.1.0/SourceVerse-0.1.0-x86_64.apk) | x86_64 模拟器/设备，含 Python | `4248A5CF6016DB963B0C83D4D3E24F304426D87C9B0BDD1D593DCB7683620706` |
+| [SourceVerse-0.1.0-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.1.0/SourceVerse-0.1.0-lean.apk) | 无 Python 运行时，体积小 | `E6FAFC89F86734997D763C5020C5F3543974E6C73C8C9AD943C8064D99468A7C` |
 
 本轮变更：分类/标签/卡片的 open 模式（原地/压栈/外部/直接播放）。
 

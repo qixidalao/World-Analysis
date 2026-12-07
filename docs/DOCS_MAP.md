@@ -46,6 +46,7 @@
 | [CONTEXT-MAP.json](CONTEXT-MAP.json) | canonical | 机器可读节点/依赖/镜像 |
 | [CONTEXT-SYNC](CONTEXT-SYNC.md) | generated | context-sync.py 生成的影响报告 |
 | [FILTER_UI](FILTER_UI.md) | canonical | 脚本驱动筛选/菜单/多选面板协议 |
+| [PRESENTATION](PRESENTATION.md) | canonical | JS/Python 同构组件库与 blocks 表现层 |
 
 ## 4. 架构
 

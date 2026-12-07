@@ -1,5 +1,14 @@
 # 更新记录
 
+## 0.0.7
+
+- 表现层标准化：JS / Python 同构组件库（`window.Sui` / `import sui`），同名函数、同字段，只输出 blocks；
+- 组件覆盖 title/text/chips/image/hero/banner/button/meta/stats/progress/rating/notice/link/list/
+  gallery/quote/code/table/accordion/tabs/callout/section/row/grid；
+- 主题跟随 App CSS 变量；脚本可用 `cssId` + `styles` 或 `style` 覆写局部样式，不影响其他页面；
+- 引擎把 `blocks` 视为非空数据，纯 blocks 页面不再被通用兜底覆盖；
+- 实测：JS 与 Python demo 结构一致、渲染 DOM 一致。
+
 ## 0.0.6
 
 - 站点画面/点击交互可由脚本 HTML 完全接管（复杂站点首选）：

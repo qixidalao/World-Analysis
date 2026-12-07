@@ -1,5 +1,19 @@
 # 发布记录
 
+## SourceVerse 0.0.7 / 7
+
+```text
+表现层标准化：JS/Python 同构组件库（docs/PRESENTATION.md）
+- JS: window.Sui（sui.js），Python: import sui（python/sui.py），同名函数、同字段
+- 只输出 blocks 结构化结果，由 UI.blocks 统一渲染；组件不拼 HTML
+- 覆盖 title/text/chips/image/hero/banner/button/meta/stats/progress/rating/
+  notice/link/list/gallery/quote/code/table/accordion/tabs/callout/section/row/grid
+- 主题跟随 App CSS 变量；样式覆写用 cssId + styles: {id: css} 或 style
+- isEmptyData 把 blocks 视为非空，纯 blocks 页面不再被通用兜底覆盖
+实测（MuMu）：JS 与 Python 两个 demo 输出 sameShape=true，渲染 DOM 序列完全一致
+（title,text,chips,hero,section,grid,list,list,row,button,button,meta,progress,rating,notice,code）。
+```
+
 ## SourceVerse 0.0.6 / 6
 
 ```text

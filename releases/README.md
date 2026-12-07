@@ -1,5 +1,21 @@
 # 发布包
 
+## 0.0.2 / 2
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.0.2-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.0.2/SourceVerse-0.0.2-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `6A493E4858A74F6A9AEAB46B835AA8610E743EDF7AE72532A2B593FF4A13C85A` |
+| [SourceVerse-0.0.2-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.0.2/SourceVerse-0.0.2-x86_64.apk) | x86_64 模拟器/设备，含 Python | `03264F3A03CD90CA2BE06E2D03BAD999E62A17827D2DDF382F6909ACD7D82D6C` |
+| [SourceVerse-0.0.2-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.0.2/SourceVerse-0.0.2-lean.apk) | 无 Python 运行时，体积小 | `11C1947A11B2D6BC91EF0C972444DEB531225E30A2B89E5B1DF59883BD99F7D1` |
+
+本轮变更：
+
+```text
+列表页分类栏原地刷新（不压栈、当前分类高亮、点当前分类不重载）
+脚本 net.method / net.body（POST/PUT/PATCH/DELETE）
+build.ps1 d8 命令超长修复
+```
+
 ## 0.0.1 / 1
 
 | 文件 | 用途 | SHA-256 |

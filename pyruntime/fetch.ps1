@@ -1,4 +1,4 @@
-# fetch.ps1 — 下载 Chaquopy 17.2.0 (CPython 3.11.17-0) 运行时工件
+﻿# fetch.ps1 — 下载 Chaquopy 17.2.0 (CPython 3.11.17-0) 运行时工件
 # 只依赖 curl；走阿里云 Maven 镜像（本机直连 repo.maven.apache.org / chaquo.com 均超时）。
 #
 # 用法:

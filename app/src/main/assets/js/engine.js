@@ -438,8 +438,25 @@ const Engine = {
         if (site.files) Object.keys(site.files).forEach(function (k) { pySource += '\n' + String(site.files[k] || '') });
         const pyOffline = /^\s*OFFLINE\s*=\s*True\b/m.test(pySource);
         if (html == null && !pyOffline) {
-          const r = await fetchHtml();
-          html = r.txt; finalUrl = r.url || target;
+          try {
+            const r = await fetchHtml();
+            html = r.txt; finalUrl = r.url || target;
+            /* Cloudflare 挑战页：原生拿到了但内容不可解析，改用 WebView 再取一次 */
+            if (/Just a moment|cf-chl|challenge-platform|Enable JavaScript|Attention Required|访问验证/i.test(html || '')) {
+              const wr = await Net.webFetch(target, { timeout: 22000, ua: site && site.ua });
+              if (wr && wr.txt) { html = wr.txt; finalUrl = wr.url || target; }
+            }
+          } catch (e) {
+            /* Python 站点同样需要 WebView 兜底：example.com 的 TLS 会被 Cloudflare 重置 */
+            Log.err('Python 原生抓取失败，尝试 WebView ' + String((e && e.message) || e));
+            let wr = null;
+            try { wr = await Net.webFetch(target, { timeout: 22000, ua: site && site.ua }); }
+            catch (e2) { Log.err('WebView 抓取失败 ' + String((e2 && e2.message) || e2)); }
+            if (wr && wr.txt) {
+              html = wr.txt; finalUrl = wr.url || target;
+              Log.info('WebView GET ' + target.slice(0, 90) + ' → ' + wr.txt.length + 'B');
+            } else throw e;
+          }
         }
         if (html == null) html = pyOffline ? ' ' : '';
         try { window.Py.info(true); } catch (e) { }

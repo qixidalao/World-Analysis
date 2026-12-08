@@ -1,5 +1,15 @@
 # 发布记录
 
+## SourceVerse 0.3.12 / 24
+
+```text
+- Python 分支补上 WebView 兜底：原生 TLS 被 Cloudflare 重置时先取 WebView HTML 再交给 Python
+  （0.3.11 只修了 JS 分支，所以 py 仍报 TLS 失败）
+- site_requests.py：增加标准库兜底（urllib + html.parser）；有 requests/lxml 时优先使用
+实测：未安装 requests/lxml 的 MuMu 上，py 站点 home 解析 ok，25 卡
+```
+
+
 ## SourceVerse 0.3.11 / 23
 
 ```text

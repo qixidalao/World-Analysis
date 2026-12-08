@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.20",
-  "versionCode": 32,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.20/SourceVerse-0.3.20-arm64.apk",
-  "notes": "0.3.20：缓存 v4（IndexedDB 双 store、对象直存、单写队列、2Q-LRU）。",
+  "versionName": "0.3.21",
+  "versionCode": 33,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.21/SourceVerse-0.3.21-arm64.apk",
+  "notes": "0.3.21：编辑器输入即时纯文本渲染、停顿分词；行偏移二分，300+ 行不再掉帧。",
   "at": "2026-12-08"
 }

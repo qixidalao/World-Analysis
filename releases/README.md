@@ -1,5 +1,16 @@
 # 发布包
 
+## 0.3.21 / 33
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.21-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.21/SourceVerse-0.3.21-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `43CCE104B1C5D1D05FFF3EE68C4B43B69AC4EBC8E4A5DB5DC05A6228D097DE9A` |
+| [SourceVerse-0.3.21-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.21/SourceVerse-0.3.21-x86_64.apk) | x86_64 模拟器/设备，含 Python | `3ED74198212EB758B52409F70A5343E94BC692F3F1E594056D81815503F052AE` |
+| [SourceVerse-0.3.21-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.21/SourceVerse-0.3.21-lean.apk) | 无 Python 运行时，体积小 | `E99657F2984DF60A547BAE2E414812CCE8B96B761B524106C3B30026E0CA7BBF` |
+
+本轮变更：编辑器输入即时渲染 + 延后分词。
+
+
 ## 0.3.20 / 32
 
 | 文件 | 用途 | SHA-256 |

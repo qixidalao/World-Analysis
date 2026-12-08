@@ -27,10 +27,9 @@
   /* ============================== 常量 ============================== */
 
   var MAX_LINES = 2000;   // 超过该行数降级为纯文本
-  var THROTTLE_MS = 60;   // 输入 / 粘贴后的高亮节流（越大越省，但高亮更晚）
+  var THROTTLE_MS = 180;  // 停顿多久后再做整篇高亮（输入时先画纯文本，保证不卡）
   var WINDOW_BUF = 20;    // 虚拟渲染：视口上下各多渲染的行数
   var TAB = '    ';       // Tab 一律插入 4 个空格
-  var WINDOW_BUF = 40;    // 虚拟渲染：视口上下各多渲染的行数
 
   /* 关键字表：用空格串生成查表对象，避免每次分词都做数组 indexOf */
   function setOf(str) {
@@ -596,6 +595,8 @@
       lite: false,
       lineCount: -1,
       timer: 0,
+      plainLines: [],   // 当前文本按行拆分（输入时即时更新，用于“先画纯文本”）
+      lineOffsets: null, // 每行起始字符偏移（caretLine 二分查找）
       lh: 19,          // 行高（px）：从计算样式读取
       padY: 12,        // 上下 padding（px）
       ro: !!opts.readOnly,
@@ -681,10 +682,18 @@
       updateCurrent();
     }
 
-    /* 虚拟渲染：可视窗口变化到缓冲区边缘时，重拼高亮层 */
+    /* 纯文本窗口：输入瞬间先画这个（只拼 40~80 行），不做整篇分词 */
+    function renderPlainWindow(lines, start, end) {
+      var count = end - start + 1;
+      var out = new Array(count);
+      for (var k = 0; k < count; k++) out[k] = escHtml(lines[start + k] || '');
+      var html = start > 0 ? new Array(start + 1).join('\n') : '';
+      return html + out.join('\n');
+    }
+
+    /* 虚拟渲染：可视窗口变化到缓冲区边缘时重拼 */
     function ensureWindow() {
-      if (state.destroyed || state.lite || !state.tokens) return;
-      if (state.tokensValue !== ta.value) return; // 等节流后的 render 统一处理
+      if (state.destroyed || state.lite) return;
       var first = Math.floor(ta.scrollTop / state.lh);
       var vis = Math.max(1, Math.ceil((ta.clientHeight || state.lh * 10) / state.lh) + 1);
       if (state.viewStart < 0 || first < state.viewStart + 2 || first + vis > state.viewEnd - 2) {
@@ -692,9 +701,9 @@
       }
     }
 
-    /* 按当前 scrollTop 计算窗口并渲染；行号用换行占位保证纵向坐标不变 */
+    /* 按当前 scrollTop 计算窗口并渲染；有最新 token 时着色，否则纯文本 */
     function paintWindow() {
-      if (state.destroyed || state.lite || !state.tokens) return;
+      if (state.destroyed || state.lite) return;
       var total = state.lineCount;
       if (total < 1) total = 1;
       var first = Math.floor(ta.scrollTop / state.lh);
@@ -704,17 +713,23 @@
       if (start > end) start = end;
       state.viewStart = start;
       state.viewEnd = end;
-      code.innerHTML = renderWindowHTML(state.lineTokens, start, end);
+      var colored = state.tokens && state.tokensValue === ta.value && state.tokensLang === state.lang;
+      code.innerHTML = colored
+        ? renderWindowHTML(state.lineTokens, start, end)
+        : renderPlainWindow(state.plainLines, start, end);
     }
 
+    /* 光标行：用行首偏移二分查找，避免每次 keyup 扫全文 */
     function caretLine() {
-      var v = ta.value, pos = ta.selectionStart, line = 0;
-      var idx = v.indexOf('\n');
-      while (idx !== -1 && idx < pos) {
-        line++;
-        idx = v.indexOf('\n', idx + 1);
+      var pos = ta.selectionStart;
+      var offs = state.lineOffsets;
+      if (!offs || !offs.length) return 0;
+      var lo = 0, hi = offs.length - 1;
+      while (lo < hi) {
+        var mid = (lo + hi + 1) >> 1;
+        if (offs[mid] <= pos) lo = mid; else hi = mid - 1;
       }
-      return line;
+      return lo;
     }
 
     /* ---------- 光标行高亮 ---------- */
@@ -733,11 +748,20 @@
       curg.style.top = (state.padY + line * state.lh) + 'px';
     }
 
-    /* ---------- 渲染（分词 + 着色） ---------- */
+    /* ---------- 渲染：输入先纯文本，停顿后再整篇分词着色 ---------- */
     function render() {
       if (state.destroyed) return;
       var v = ta.value;
-      var lines = countLines(v);
+      state.plainLines = v.split('\n');
+      var lines = state.plainLines.length;
+      /* 行首偏移，供 caretLine 二分 */
+      var offs = new Array(lines);
+      var pos = 0;
+      for (var i = 0; i < lines; i++) {
+        offs[i] = pos;
+        pos += state.plainLines[i].length + 1;
+      }
+      state.lineOffsets = offs;
       updateGutter(lines);
 
       var lite = lines > MAX_LINES;
@@ -755,22 +779,28 @@
         return;
       }
 
-      if (!state.tokens || state.tokensValue !== v || state.tokensLang !== state.lang) {
-        state.tokens = tokenize(v, state.lang);
-        state.lineTokens = splitTokensByLine(state.tokens);
-        state.tokensValue = v;
-        state.tokensLang = state.lang;
-      }
       state.viewStart = state.viewEnd = -1;
       paintWindow();
       syncScroll();
+      scheduleHighlight();
     }
 
-    function schedule() {
-      if (state.timer) return;
+    /* 停顿 180ms 后再分词；期间纯文本已经跟上输入，不卡 */
+    function scheduleHighlight() {
+      if (state.timer) clearTimeout(state.timer);
       state.timer = setTimeout(function () {
         state.timer = 0;
-        render();
+        if (state.destroyed || state.lite) return;
+        var v = ta.value;
+        if (state.tokens && state.tokensValue === v && state.tokensLang === state.lang) return;
+        var t = tokenize(v, state.lang);
+        if (ta.value !== v) { scheduleHighlight(); return; }   // 又改了，下一轮
+        state.tokens = t;
+        state.lineTokens = splitTokensByLine(t);
+        state.tokensValue = v;
+        state.tokensLang = state.lang;
+        state.viewStart = state.viewEnd = -1;
+        paintWindow();
       }, THROTTLE_MS);
     }
 
@@ -797,7 +827,7 @@
     function onInput() {
       if (state.destroyed) return;
       record();
-      schedule();
+      render();
       emitChange();
       updateCurrent();
     }
@@ -895,7 +925,7 @@
 
     function onCompositionEnd() {
       state.composing = false;
-      schedule();
+      render();
       emitChange();
       updateCurrent();
     }

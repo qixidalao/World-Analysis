@@ -867,6 +867,31 @@ const DB = {
     }
     return t;
   },
+  /* 按时间从旧到新删缓存，直到总量 <= maxBytes（配额吃紧时的兜底） */
+  trimCache(maxBytes) {
+    const max = Number(maxBytes) > 0 ? Number(maxBytes) : 2 * 1024 * 1024;
+    const pre = this.NS + 'cache.';
+    const keys = this._lsKeys();
+    const items = [];
+    for (let i = 0; i < keys.length; i++) {
+      if (keys[i].indexOf(pre) !== 0) continue;
+      let raw = '', at = 0;
+      try { raw = localStorage.getItem(keys[i]) || '' } catch (e) { continue }
+      try { const o = JSON.parse(raw); at = Number(o && o.at) || 0 } catch (e) { at = 0 }
+      items.push({ k: keys[i], at: at, b: this._byteLen(raw) + this._byteLen(keys[i]) });
+    }
+    items.sort(function (a, b) { return (a.at || 0) - (b.at || 0); });
+    let total = items.reduce(function (s, x) { return s + x.b; }, 0);
+    let removed = 0;
+    for (let i = 0; i < items.length && total > max; i++) {
+      try {
+        localStorage.removeItem(items[i].k);
+        total -= items[i].b;
+        removed++;
+      } catch (e) { }
+    }
+    return { removed: removed, remain: total };
+  },
   clearCache(cats) {
     const want = Array.isArray(cats) && cats.length ? cats : ['img', 'video', 'page'];
     const pre = this.NS + 'cache.';

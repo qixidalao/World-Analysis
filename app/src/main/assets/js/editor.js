@@ -27,7 +27,8 @@
   /* ============================== 常量 ============================== */
 
   var MAX_LINES = 2000;   // 超过该行数降级为纯文本
-  var THROTTLE_MS = 30;   // 输入 / 粘贴后的高亮节流
+  var THROTTLE_MS = 60;   // 输入 / 粘贴后的高亮节流（越大越省，但高亮更晚）
+  var WINDOW_BUF = 20;    // 虚拟渲染：视口上下各多渲染的行数
   var TAB = '    ';       // Tab 一律插入 4 个空格
   var WINDOW_BUF = 40;    // 虚拟渲染：视口上下各多渲染的行数
 
@@ -533,38 +534,38 @@
 
   /* 虚拟渲染：只把 [start, end] 行拼成 HTML，前面用换行占位保持纵向坐标。
      这样 1000 行文件每次输入也只创建一屏左右的 span，而不是上万个。 */
-  function renderWindowHTML(tokens, start, end, total, value) {
-    var count = end - start + 1;
-    var out = new Array(count);
-    for (var k = 0; k < count; k++) out[k] = '';
-    var line = 0;
-
-    for (var i = 0; i < tokens.length && line <= end; i++) {
-      var tk = tokens[i], cls = TOKEN_CLASS[tk.t], text = tk.v;
+  function splitTokensByLine(tokens) {
+    var lines = [[]], line = 0;
+    for (var i = 0; i < tokens.length; i++) {
+      var tk = tokens[i], text = tk.v;
       if (text.indexOf('\n') === -1) {
-        if (line >= start) {
-          out[line - start] += cls ? '<span class="' + cls + '">' + escHtml(text) + '</span>' : escHtml(text);
-        }
+        lines[line].push(tk);
         continue;
       }
       var segs = text.split('\n');
       for (var s = 0; s < segs.length; s++) {
-        if (s > 0) line++;
-        if (line > end) break;
-        if (line >= start && segs[s]) {
-          out[line - start] += cls ? '<span class="' + cls + '">' + escHtml(segs[s]) + '</span>' : escHtml(segs[s]);
-        }
+        if (s > 0) { line++; lines[line] = []; }
+        if (segs[s]) lines[line].push({ t: tk.t, v: segs[s] });
       }
     }
+    return lines;
+  }
 
-    var html = start > 0 ? new Array(start + 1).join('\n') : '';
-    for (var j = 0; j < count; j++) {
-      html += out[j];
-      if (start + j < end) html += '\n';
+  /* 按行渲染：只遍历窗口内的行，避免每次输入都从头扫全部 token（500+ 行不再卡） */
+  function renderWindowHTML(lines, start, end) {
+    var count = end - start + 1;
+    var out = new Array(count);
+    for (var k = 0; k < count; k++) {
+      var arr = lines[start + k] || [];
+      var buf = '';
+      for (var i = 0; i < arr.length; i++) {
+        var tk = arr[i], cls = TOKEN_CLASS[tk.t];
+        buf += cls ? '<span class="' + cls + '">' + escHtml(tk.v) + '</span>' : escHtml(tk.v);
+      }
+      out[k] = buf;
     }
-    if (!html) html = '\n';
-    /* 末尾换行时，lines 里已包含最后那个空行，不需要再补 */
-    return html;
+    var html = start > 0 ? new Array(start + 1).join('\n') : '';
+    return html + out.join('\n');
   }
 
   function normLang(lang) {
@@ -703,7 +704,7 @@
       if (start > end) start = end;
       state.viewStart = start;
       state.viewEnd = end;
-      code.innerHTML = renderWindowHTML(state.tokens, start, end, total, ta.value);
+      code.innerHTML = renderWindowHTML(state.lineTokens, start, end);
     }
 
     function caretLine() {
@@ -747,6 +748,7 @@
       if (lite) {
         code.textContent = '';
         state.tokens = null;
+        state.lineTokens = null;
         state.viewStart = state.viewEnd = -1;
         note.textContent = '已超过 ' + MAX_LINES + ' 行（当前 ' + lines + ' 行），已关闭语法高亮，仅保留行号';
         updateCurrent();
@@ -755,6 +757,7 @@
 
       if (!state.tokens || state.tokensValue !== v || state.tokensLang !== state.lang) {
         state.tokens = tokenize(v, state.lang);
+        state.lineTokens = splitTokensByLine(state.tokens);
         state.tokensValue = v;
         state.tokensLang = state.lang;
       }

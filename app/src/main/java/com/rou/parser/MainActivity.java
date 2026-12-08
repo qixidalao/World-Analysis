@@ -234,6 +234,26 @@ public class MainActivity extends Activity {
                 }
                 return true;
             }
+
+            /* 页面里的 <input type="file"> 需要这里转发系统文件选择器，否则点击无反应 */
+            @Override
+            public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> filePathCallback,
+                                             FileChooserParams fileChooserParams) {
+                if (mFilePathCallback != null) {
+                    try { mFilePathCallback.onReceiveValue(null); } catch (Throwable ignore) { }
+                }
+                mFilePathCallback = filePathCallback;
+                try {
+                    Intent intent = fileChooserParams.createIntent();
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    startActivityForResult(intent, REQ_FILE_CHOOSER);
+                    return true;
+                } catch (Throwable e) {
+                    Log.w(TAG, "文件选择器启动失败: " + e);
+                    mFilePathCallback = null;
+                    return false;
+                }
+            }
         });
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -299,6 +319,9 @@ public class MainActivity extends Activity {
 
     static final int REQ_DOC_TREE = 1001;
     static final int REQ_DOC_FILE = 1002;
+    static final int REQ_FILE_CHOOSER = 1003;
+    /* WebView <input type="file"> 的回调（系统文件选择器返回后回填） */
+    private ValueCallback<Uri[]> mFilePathCallback;
 
     void pickDocumentTree() {
         final JsBridge br = bridge;
@@ -341,6 +364,23 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_FILE_CHOOSER) {
+            if (mFilePathCallback != null) {
+                Uri[] results = null;
+                if (resultCode == RESULT_OK && data != null) {
+                    if (data.getClipData() != null && data.getClipData().getItemCount() > 0) {
+                        int n = data.getClipData().getItemCount();
+                        results = new Uri[n];
+                        for (int i = 0; i < n; i++) results[i] = data.getClipData().getItemAt(i).getUri();
+                    } else if (data.getData() != null) {
+                        results = new Uri[]{ data.getData() };
+                    }
+                }
+                mFilePathCallback.onReceiveValue(results);
+                mFilePathCallback = null;
+            }
+            return;
+        }
         if (requestCode != REQ_DOC_TREE && requestCode != REQ_DOC_FILE) return;
         final JsBridge br = bridge;
         if (resultCode != RESULT_OK) {

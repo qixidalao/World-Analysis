@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.3",
-  "versionCode": 15,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.3/SourceVerse-0.3.3-arm64.apk",
-  "notes": "0.3.3：Python 脚本语言自动识别（导入成 js 类型也能跑）；空脚本明确报错。",
+  "versionName": "0.3.5",
+  "versionCode": 17,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.5/SourceVerse-0.3.5-arm64.apk",
+  "notes": "0.3.5：删历史保留首页滚动位置；首页缓存配额兜底与失败日志。",
   "at": "2026-12-08"
 }

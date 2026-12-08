@@ -1063,10 +1063,20 @@
       }
       return { ok: false, error: '无法识别脚本格式：既不是规则 JSON，也不是 js / py 脚本' };
     }
+    /* 导入流程可能有「导入菜单 → 选文件」两层 sheet，完成后要全部关掉 */
+    function closeAllSheets() {
+      try {
+        var n = 0;
+        while (UI._sheetStack && UI._sheetStack.length && n++ < 12) UI.closeSheet();
+        var s = document.getElementById('sheet');
+        if (s) s.classList.remove('on');
+        UI._sheetStack = [];
+      } catch (e) { }
+    }
     function finishImport() {
       W.step = 2;
       W.result = null;
-      UI.closeSheet();
+      closeAllSheets();
       render();
       UI.toast('已导入，请检查');
     }
@@ -1250,7 +1260,7 @@
       W.id = makeId('demo_site');
       W.idManual = false;
       W.step = 2;
-      UI.closeSheet();
+      closeAllSheets();
       render();
       UI.toast('已载入示例');
     }

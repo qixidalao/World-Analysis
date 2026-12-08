@@ -23,6 +23,24 @@ App.tabs['browse'] = function (root) {
   body.innerHTML = UI.skeleton('hero');
   root.appendChild(catBox);
   root.appendChild(body);
+  /* 加载提示：明确告诉用户「正在发生什么」，而不是只把画面变暗。
+     挂到 body：页面容器可能带 transform，fixed 会被它的包含块带偏。 */
+  const oldPill = document.querySelector('.load-pill');
+  if (oldPill) oldPill.remove();
+  const loadPill = document.createElement('div');
+  loadPill.className = 'load-pill';
+  loadPill.innerHTML = '<i class="spin"></i><span>加载中…</span>';
+  document.body.appendChild(loadPill);
+  function showLoadPill(text) {
+    const t = loadPill.querySelector('span');
+    if (t) t.textContent = text || '加载中…';
+    loadPill.classList.add('on');
+    loadPill._t0 = Date.now();
+  }
+  function hideLoadPill() {
+    const wait = Math.max(0, 320 - (Date.now() - (loadPill._t0 || 0)));
+    setTimeout(function () { loadPill.classList.remove('on'); }, wait);
+  }
 
   const customTabs = Array.isArray(site.tabs) ? site.tabs.filter(function (t) { return t && t.url; }) : [];
   if (customTabs.length) {
@@ -215,14 +233,19 @@ App.tabs['browse'] = function (root) {
         const mode = b.dataset.open || '';
         if (mode === 'push') return App.go('list', { site: siteId, url: u, title: b.textContent });
         if (mode === 'external') { try { Native.openUrl ? Native.openUrl(u) : window.open(u, '_blank'); } catch (e) { } return; }
-        setLoading(true);
+        setLoading(true, '加载标签…');
         loadUrl(u);
       };
     });
   }
-  function setLoading(on) {
-    if (on) body.classList.add('is-loading');
-    else body.classList.remove('is-loading');
+  function setLoading(on, text) {
+    if (on) {
+      body.classList.add('is-loading');
+      showLoadPill(text);
+    } else {
+      body.classList.remove('is-loading');
+      hideLoadPill();
+    }
   }
 
   /* ---------------- 脚本驱动的筛选 UI ----------------
@@ -279,7 +302,7 @@ App.tabs['browse'] = function (root) {
     } catch (e) { Log.err('onFilter 失败 ' + ((e && e.message) || e)); }
     if (next && typeof next === 'object') next = next.url || '';
     if (!next && d.apply && d.apply.url) next = fillTemplate(d.apply.url, filterState, d.apply.join);
-    if (next) { loadUrl(String(next), false, true); return; }
+    if (next) { setLoading(true, '应用筛选…'); loadUrl(String(next), false, true); return; }
     try { UI.toast('脚本没有给出筛选后的地址'); } catch (e) { }
   }
   function openFilterPanel(d, idx) {
@@ -423,7 +446,7 @@ App.tabs['browse'] = function (root) {
     $$('.cat-row b:not([data-menu])', catBox).forEach(function (b) {
       b.onclick = function () {
         const u = b.dataset.u;
-        if (!u) { setLoading(true); loadUrl(homeUrl()); return; }
+        if (!u) { setLoading(true, '返回首页…'); loadUrl(homeUrl()); return; }
         if (sameUrl(u, url)) return;   /* 点当前分类：不重复加载（带 query 的分类要能区分） */
         const mode = b.dataset.open || '';
         /* 站点可选：分类直接进二级页面（压栈）/ 外部打开 / 原地刷新（默认） */
@@ -432,7 +455,7 @@ App.tabs['browse'] = function (root) {
         /* 先就地更新选中态，再只刷新内容区 */
         Array.prototype.forEach.call(b.parentNode.querySelectorAll('b'), function (x) { x.classList.remove('on'); });
         b.classList.add('on');
-        setLoading(true);
+        setLoading(true, '切换分类…');
         loadUrl(u);
       };
     });
@@ -655,7 +678,7 @@ App.tabs['browse'] = function (root) {
       }
     }
     /* 不再整页清空：分类栏保持不动，内容区标记加载中，拿到数据再换 */
-    setLoading(true);
+    setLoading(true, force ? '刷新中…' : (isHome ? '加载首页…' : '加载内容…'));
     if (!body.children.length) body.innerHTML = UI.skeleton('hero');
 
     let res;

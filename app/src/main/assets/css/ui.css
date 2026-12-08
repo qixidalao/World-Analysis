@@ -39,6 +39,15 @@
 /* 浏览页切分类：分类栏保持不动，内容区淡出显示加载中 */
 body.is-loading, .is-loading{opacity:.45;pointer-events:none;transition:opacity .12s}
 
+/* 浏览页加载提示：明确显示「正在做什么」 */
+.load-pill{position:fixed;left:50%;bottom:calc(78px + env(safe-area-inset-bottom));top:auto;transform:translate(-50%,8px);z-index:80;display:none;
+  align-items:center;gap:8px;padding:8px 14px;border-radius:99px;background:#000c;color:#fff;
+  font:600 13px var(--sans,system-ui);box-shadow:0 6px 18px #0007;pointer-events:none;white-space:nowrap}
+.load-pill.on{display:flex;animation:lp-in .14s ease-out forwards}
+.load-pill .spin{width:14px;height:14px;border-radius:50%;border:2px solid #fff6;border-top-color:#fff;animation:lp-spin .8s linear infinite}
+@keyframes lp-in{to{transform:translate(-50%,0)}}
+@keyframes lp-spin{to{transform:rotate(360deg)}}
+
 /* ---------- 轮播 C-03 ---------- */
 .hero{position:relative;margin:var(--s1) var(--pad) 0;height:var(--hero-h,200px);border-radius:var(--r-l);touch-action:pan-y;
   overflow:hidden;background:#101820}

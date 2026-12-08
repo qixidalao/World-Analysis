@@ -1,5 +1,16 @@
 # 发布包
 
+## 0.3.7 / 19
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.7-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.7/SourceVerse-0.3.7-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `4E08C1CA81CDCF877829AB20A98EE872817E104E648DC45F8AD11921DFCC64BF` |
+| [SourceVerse-0.3.7-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.7/SourceVerse-0.3.7-x86_64.apk) | x86_64 模拟器/设备，含 Python | `83573F27E8D841E56AF7F9BFBAC7D2646B77876C278E0D747BF93E1A3C19485C` |
+| [SourceVerse-0.3.7-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.7/SourceVerse-0.3.7-lean.apk) | 无 Python 运行时，体积小 | `5EAA83A896F0DBD76C41DA5700C7E874C7D37824BCD0EF432B8DBBE9F40C37BC` |
+
+本轮变更：浏览页加载提示。
+
+
 ## 0.3.6 / 18
 
 | 文件 | 用途 | SHA-256 |

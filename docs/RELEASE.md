@@ -1,5 +1,16 @@
 # 发布记录
 
+## SourceVerse 0.3.10 / 22
+
+```text
+修复「退出浏览容器后加载提示残留」：
+- 原因：加载指示是全局单例，loadUrl() 在页面 killed 后提前 return，没执行 setLoading(false)
+- browse 页 cleanup（st.cleanup / App._tabCleanup）调用 stopLoading()：清 is-loading + UI.loading.done()
+- loadUrl killed 提前返回路径也 stopLoading；页面销毁后 setLoading(true) 不再启动
+实测：浏览加载中 bar+pill=true；切到主页 1s 后两者均 false
+```
+
+
 ## SourceVerse 0.3.9 / 21
 
 ```text

@@ -437,7 +437,7 @@
       {
         manifest: {
           id: 'core.lang.markdown', name: 'Markdown 语法', version: '1.0.0',
-          engines: { jiexi: '>=1.8.0' }, permissions: [],
+          engines: { jiexi: '>=0.1.0' }, permissions: [],
           contributes: { syntax: ['md'] }
         },
         code: function (api) {
@@ -450,7 +450,7 @@
       {
         manifest: {
           id: 'core.lang.html', name: 'HTML 语法', version: '1.0.0',
-          engines: { jiexi: '>=1.8.0' }, permissions: [],
+          engines: { jiexi: '>=0.1.0' }, permissions: [],
           contributes: { syntax: ['html'] }
         },
         code: function (api) {
@@ -464,7 +464,7 @@
       {
         manifest: {
           id: 'core.lang.css', name: 'CSS 语法', version: '1.0.0',
-          engines: { jiexi: '>=1.8.0' }, permissions: [],
+          engines: { jiexi: '>=0.1.0' }, permissions: [],
           contributes: { syntax: ['css'] }
         },
         code: function (api) {
@@ -478,7 +478,7 @@
       {
         manifest: {
           id: 'core.ui.card', name: '卡片组件', version: '1.0.0',
-          engines: { jiexi: '>=1.8.0' }, permissions: [],
+          engines: { jiexi: '>=0.1.0' }, permissions: [],
           contributes: { components: ['pack-card'] }
         },
         code: function (api) {
@@ -494,7 +494,7 @@
       {
         manifest: {
           id: 'core.theme.ocean', name: '海洋主题', version: '1.0.0',
-          engines: { jiexi: '>=1.8.0' }, permissions: [],
+          engines: { jiexi: '>=0.1.0' }, permissions: [],
           contributes: { themes: ['ocean'] }
         },
         code: function (api) {
@@ -504,7 +504,7 @@
       {
         manifest: {
           id: 'core.page.demo', name: '扩展示例页', version: '1.0.0',
-          engines: { jiexi: '>=1.8.0' }, permissions: [],
+          engines: { jiexi: '>=0.1.0' }, permissions: [],
           contributes: { pages: ['demo'] }
         },
         code: function (api) {
@@ -522,7 +522,7 @@
       {
         manifest: {
           id: 'core.parser.basic', name: '基础规则模板', version: '1.0.0',
-          engines: { jiexi: '>=1.8.0' }, permissions: [],
+          engines: { jiexi: '>=0.1.0' }, permissions: [],
           contributes: { parsers: ['basic-list'] }
         },
         code: function (api) {

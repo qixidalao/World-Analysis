@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.10",
-  "versionCode": 22,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.10/SourceVerse-0.3.10-arm64.apk",
-  "notes": "0.3.10：离开浏览容器时立即收起加载提示（不再残留「返回首页…」）。",
+  "versionName": "0.3.11",
+  "versionCode": 23,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.11/SourceVerse-0.3.11-arm64.apk",
+  "notes": "0.3.11：修复内置扩展包版本门槛；原生 TLS 失败时代理模式也允许 WebView 兜底。",
   "at": "2026-12-08"
 }

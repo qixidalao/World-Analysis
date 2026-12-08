@@ -1,5 +1,17 @@
 # 发布包
 
+## 0.3.22 / 34
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.22-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.22/SourceVerse-0.3.22-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `2085CADED59447D419C64B0479CB54D2B322CE4ABD08256484F1EBA4CA6FC4CA` |
+| [SourceVerse-0.3.22-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.22/SourceVerse-0.3.22-x86_64.apk) | x86_64 模拟器/设备，含 Python | `B6879974E3E7726334B9B196F756FAAAEE3EE1E5BE9B7EDAAE32F8742252BB48` |
+| [SourceVerse-0.3.22-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.22/SourceVerse-0.3.22-lean.apk) | 无 Python 运行时，体积小 | `234E94991AA6974E167052B3AF5653DBA17922E83AD2046DE6E873313A0FCD07` |
+
+本轮变更：编辑器输入路径去 O(全文) 操作 + 绘制合并 + 语法检查去重。
+
+
+
 ## 0.3.21 / 33
 
 | 文件 | 用途 | SHA-256 |

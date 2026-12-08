@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.21",
-  "versionCode": 33,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.21/SourceVerse-0.3.21-arm64.apk",
-  "notes": "0.3.21：编辑器输入即时纯文本渲染、停顿分词；行偏移二分，300+ 行不再掉帧。",
+  "versionName": "0.3.22",
+  "versionCode": 34,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.22/SourceVerse-0.3.22-arm64.apk",
+  "notes": "0.3.22：编辑器行/列改二分、状态栏合并到一帧、绘制合并 rAF、语法检查节流跳过超大文件、合成层按需。",
   "at": "2026-12-08"
 }

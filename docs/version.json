@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.14",
-  "versionCode": 26,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.14/SourceVerse-0.3.14-arm64.apk",
-  "notes": "0.3.14：Python 脚本按 BOM 解码 UTF-16/32，修复 encoding not supported USC4 little endian。",
+  "versionName": "0.3.16",
+  "versionCode": 28,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.16/SourceVerse-0.3.16-arm64.apk",
+  "notes": "0.3.16：页面缓存对标浏览器（TTL+SWR+LRU+失效），二级/三级页返回不再重载。",
   "at": "2026-12-08"
 }

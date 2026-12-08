@@ -1,5 +1,16 @@
 # 发布包
 
+## 0.3.16 / 28
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.16-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.16/SourceVerse-0.3.16-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `AB068B1B4028E3E5E6956F849FEEA5AA5CC0A490E7D1E47856DE42443619EF06` |
+| [SourceVerse-0.3.16-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.16/SourceVerse-0.3.16-x86_64.apk) | x86_64 模拟器/设备，含 Python | `BBE37E66517B82A98B4954D6A13DBFEF1CB676E145E55E0CB7E038C624CC213C` |
+| [SourceVerse-0.3.16-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.16/SourceVerse-0.3.16-lean.apk) | 无 Python 运行时，体积小 | `5AD38C3841700D1099C3AED016109032B7EAED3B26AEB50F6DF1410BF1060E80` |
+
+本轮变更：浏览器式页面缓存（TTL/SWR/LRU/失效）。
+
+
 ## 0.3.14 / 26
 
 | 文件 | 用途 | SHA-256 |

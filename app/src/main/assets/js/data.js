@@ -542,9 +542,15 @@ const DB = {
       }
     }
     const i = list.findIndex(x => x && x.id === s.id);
+    const old = i >= 0 ? list[i] : null;
     s.updatedAt = now();
     if (i < 0) { s.createdAt = s.createdAt || now(); list.push(s) } else list[i] = Object.assign(list[i], s);
     this._set('sites', list);
+    /* 脚本/站点地址变了 → 旧解析缓存全部作废（浏览器里类似资源 ETag 变化） */
+    if (old && (String(old.script || '') !== String(s.script || '') ||
+                String(old.site || '') !== String(s.site || ''))) {
+      try { this._purgeSiteCache(s.id) } catch (e) { }
+    }
     return s;
   },
   delSite(id) {
@@ -599,6 +605,14 @@ const DB = {
   _purgeSiteCache(id) {
     const sid = String(id == null ? '' : id);
     if (!sid) return 0;
+    /* 先清内存缓存（浏览页会话内的 Map，键是 "<site>|<url>"） */
+    try {
+      if (window.App && App._pageMem && App._pageMem.delete) {
+        Array.from(App._pageMem.keys()).forEach(function (k) {
+          if (String(k).indexOf(sid + '|') === 0) App._pageMem.delete(k);
+        });
+      }
+    } catch (e) { }
     /* browse.js 写 cache.<site>.home，core.js 写 cache.page.<site>.<url>，两种都要删 */
     const pres = [this.NS + 'cache.page.' + sid + '.', this.NS + 'cache.' + sid + '.'];
     let n = 0;

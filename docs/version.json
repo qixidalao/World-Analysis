@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.6",
-  "versionCode": 18,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.6/SourceVerse-0.3.6-arm64.apk",
-  "notes": "0.3.6：全屏播放不再显示系统栏、吞掉系统 inset，避免导航栏挤压播放器。",
+  "versionName": "0.3.7",
+  "versionCode": 19,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.7/SourceVerse-0.3.7-arm64.apk",
+  "notes": "0.3.7：浏览页加载提示（顶部胶囊 + 动作文案），不再只是变暗。",
   "at": "2026-12-08"
 }

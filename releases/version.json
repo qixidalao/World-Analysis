@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.7",
-  "versionCode": 19,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.7/SourceVerse-0.3.7-arm64.apk",
-  "notes": "0.3.7：浏览页加载提示（顶部胶囊 + 动作文案），不再只是变暗。",
+  "versionName": "0.3.8",
+  "versionCode": 20,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.8/SourceVerse-0.3.8-arm64.apk",
+  "notes": "0.3.8：加载指示脚本可控（默认顶部进度条，ctx.loading 可控制进度）。",
   "at": "2026-12-08"
 }

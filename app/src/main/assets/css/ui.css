@@ -48,6 +48,17 @@ body.is-loading, .is-loading{opacity:.45;pointer-events:none;transition:opacity 
 @keyframes lp-in{to{transform:translate(-50%,0)}}
 @keyframes lp-spin{to{transform:rotate(360deg)}}
 
+/* 顶部细进度条（默认加载方式，脚本可控制进度） */
+#loadbar{position:fixed;left:0;right:0;top:0;height:3px;z-index:200;background:transparent;display:none;overflow:hidden}
+#loadbar.on{display:block}
+#loadbar i{display:block;height:100%;width:30%;background:var(--accent);border-radius:0 2px 2px 0;transition:width .25s ease}
+#loadbar.ind i{width:30%;animation:lb-ind 1.1s ease-in-out infinite}
+#loadbar.fail i{background:var(--danger,#e5484d)}
+@keyframes lb-ind{0%{transform:translateX(-110%)}60%{transform:translateX(260%)}100%{transform:translateX(260%)}}
+.load-pill.fail{background:#7a1f26}
+#loadcustom{position:fixed;inset:0;z-index:190;display:none;background:#000a;color:#fff}
+#loadcustom.on{display:block}
+
 /* ---------- 轮播 C-03 ---------- */
 .hero{position:relative;margin:var(--s1) var(--pad) 0;height:var(--hero-h,200px);border-radius:var(--r-l);touch-action:pan-y;
   overflow:hidden;background:#101820}

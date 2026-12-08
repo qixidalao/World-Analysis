@@ -559,6 +559,91 @@ const UI = {
   },
 
   /* ---------- 浮层 / 弹窗 / Toast ---------- */
+  /* ---------- 加载指示（脚本可控） ----------
+     默认：顶部细进度条（不确定态）；脚本可声明 mode / text，
+     也可在 actions 里用 ctx.loading.progress()/text()/done() 实时控制。
+     mode: bar（默认，不确定进度）| progress（确定进度）| spinner（只显示文字胶囊）| none | custom（脚本 HTML） */
+  loading: {
+    _bar: null, _fill: null, _pill: null, _custom: null, _mode: 'bar', _t0: 0, _hideTimer: 0,
+    _ensure() {
+      if (this._bar) return;
+      const bar = document.createElement('div');
+      bar.id = 'loadbar';
+      bar.innerHTML = '<i></i>';
+      const pill = document.createElement('div');
+      pill.className = 'load-pill';
+      pill.innerHTML = '<i class="spin"></i><span></span>';
+      const custom = document.createElement('div');
+      custom.id = 'loadcustom';
+      document.body.appendChild(bar);
+      document.body.appendChild(pill);
+      document.body.appendChild(custom);
+      this._bar = bar; this._fill = bar.querySelector('i');
+      this._pill = pill; this._custom = custom;
+    },
+    start(o) {
+      this._ensure();
+      clearTimeout(this._hideTimer);
+      o = o || {};
+      this._mode = o.mode || 'bar';
+      this._t0 = Date.now();
+      const bar = this._bar, pill = this._pill;
+      bar.classList.remove('on', 'ind', 'fail');
+      pill.classList.remove('on', 'fail');
+      this._custom.classList.remove('on');
+      if (this._mode === 'none') return this;
+      if (this._mode === 'custom') {
+        this._custom.innerHTML = String(o.html || '');
+        this._custom.classList.add('on');
+        return this;
+      }
+      if (this._mode === 'spinner') {
+        pill.classList.add('on');
+        this._setText(o.text || '');
+        return this;
+      }
+      bar.classList.add('on');
+      this._fill.style.width = (o.progress != null ? Math.max(0, Math.min(100, Number(o.progress))) : 30) + '%';
+      if (o.progress == null) bar.classList.add('ind');
+      if (o.text) { pill.classList.add('on'); this._setText(o.text); }
+      return this;
+    },
+    progress(p) {
+      if (!this._bar) return this;
+      const n = Math.max(0, Math.min(100, Number(p)));
+      this._bar.classList.add('on');
+      this._bar.classList.remove('ind');
+      this._fill.style.width = n + '%';
+      return this;
+    },
+    text(t) { this._ensure(); this._pill.classList.add('on'); this._setText(t); return this; },
+    _setText(t) { const s = this._pill && this._pill.querySelector('span'); if (s) s.textContent = String(t == null ? '' : t); },
+    done() {
+      if (!this._bar) return;
+      const wait = Math.max(0, 320 - (Date.now() - this._t0));
+      clearTimeout(this._hideTimer);
+      this._hideTimer = setTimeout(() => {
+        this._bar.classList.remove('on', 'ind');
+        this._pill.classList.remove('on');
+        this._custom.classList.remove('on');
+        this._fill.style.width = '0%';
+      }, wait);
+    },
+    fail(msg) {
+      if (!this._bar) return;
+      this._bar.classList.add('fail');
+      this._bar.classList.remove('ind');
+      this._fill.style.width = '100%';
+      this._pill.classList.add('on', 'fail');
+      this._setText(msg || '加载失败');
+      clearTimeout(this._hideTimer);
+      this._hideTimer = setTimeout(() => {
+        this._bar.classList.remove('on', 'fail');
+        this._pill.classList.remove('on', 'fail');
+      }, 1400);
+    }
+  },
+
   sheet(html, o = {}) {
     const s = $('#sheet');
     if (s.classList.contains('on')) {
@@ -1129,6 +1214,7 @@ const UI = {
       else if (ctx && ctx.load) ctx.load(out.navigate.url);
       else App.go('list', { site: App.siteId, url: out.navigate.url });
     }
+    if (out.loading) UI.loading.start(out.loading);
     if (out.back) App.back();
     if (out.reload) {
       if (ctx && ctx.reload) ctx.reload();
@@ -1274,7 +1360,8 @@ const UI = {
       focus: (id) => { const e = this._byId(id); if (e && e.focus) e.focus(); },
       scrollTo: (id) => { const e = this._byId(id); if (e && e.scrollIntoView) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
       emit: (id, type, detail) => { const e = this._byId(id); if (e) e.dispatchEvent(new CustomEvent('cb-' + type, { detail: detail })); },
-      reload: () => { if (b.reload) b.reload(); }
+      reload: () => { if (b.reload) b.reload(); },
+      loading: UI.loading
     };
   },
   bindBlocks(root, ctx) {
@@ -1665,7 +1752,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '0.3.7', versionCode: 19, packageName: 'com.rou.parser' };
+App.info = { version: '0.3.8', versionCode: 20, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

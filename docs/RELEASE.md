@@ -1,5 +1,18 @@
 # 发布记录
 
+## SourceVerse 0.3.8 / 20
+
+```text
+加载指示改为脚本可控（docs/LOADING.md）：
+- 默认：顶部细进度条（不确定态）+ 可选文字胶囊；下拉刷新仍由 App 触发
+- 脚本 export loading：{mode:'bar'|'progress'|'spinner'|'none'|'custom', text, html}，或 function(url,intent)
+- actions 里 ctx.loading.start/progress/text/done/fail 实时控制（JS）
+- 动作返回 {loading:{...}} 生效（JS / Python 通用）
+- 切换分类/标签也会读取脚本 loading 配置
+实测（MuMu 0.3.8）：脚本驱动进度 20%→40%→60%→完成；返回 spinner 显示「跳转分类…」
+```
+
+
 ## SourceVerse 0.3.7 / 19
 
 ```text

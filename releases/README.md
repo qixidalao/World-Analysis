@@ -1,5 +1,16 @@
 # 发布包
 
+## 0.3.13 / 25
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.13-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.13/SourceVerse-0.3.13-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `1C3D5FBFD129F2B4DA103A44474FA4D9FAE559D30A2E2A0B01493873B7713C95` |
+| [SourceVerse-0.3.13-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.13/SourceVerse-0.3.13-x86_64.apk) | x86_64 模拟器/设备，含 Python | `D3A383BEB442F00112D0BC8EFBB252A2F3DC74F8AFA4392E83B519F7BF27F090` |
+| [SourceVerse-0.3.13-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.13/SourceVerse-0.3.13-lean.apk) | 无 Python 运行时，体积小 | `EB53FB0E227B003FA3F3E63072B40CA67E743FB6756BAF849DF3A6E230D62A20` |
+
+本轮变更：模块自动挂载、脚本编码修复。
+
+
 ## 0.3.12 / 24
 
 | 文件 | 用途 | SHA-256 |

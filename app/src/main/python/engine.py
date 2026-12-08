@@ -109,6 +109,21 @@ def load_site_dirs():
     return json.dumps({'ok': True, 'loaded': n, 'site': _site_root()}, ensure_ascii=False)
 
 
+_SITE_DIRS_LOADED = False
+
+
+def _ensure_site_dirs():
+    """站点脚本执行前自动把已安装模块目录挂进 sys.path。
+
+    每次加载脚本都重扫 installed.json（文件很小）：这样装完新包不必手动
+    「加载到当前会话」，站点脚本下一次请求就能 import；重启 App 也能自动恢复。
+    """
+    try:
+        load_site_dirs()
+    except Exception:
+        pass
+
+
 def _builtin_dir():
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), 'scripts')
 
@@ -143,6 +158,7 @@ def _load(script):
     """加载脚本模块：单文件（<id>.py）优先，其次多文件目录（<id>/<entry>），最后内置 scripts 包。
     任一层失败自动回落下一层；每次都重新执行（热更新）。
     修复：以前目录优先，残留的旧 index.py（缩进损坏）会盖住编辑器保存的 <id>.py。"""
+    _ensure_site_dirs()
     sid = str(script)
     last_err = None
 

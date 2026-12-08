@@ -1,5 +1,14 @@
 # 发布记录
 
+## SourceVerse 0.3.11 / 23
+
+```text
+- 修复扩展包「不兼容当前版本 0.3.x」：内置 engines.jiexi 从 >=1.8.0 改为 >=0.1.0（7 个）
+- 修复 Python TLS 失败：bad.news 原生 TLS 被 Cloudflare 重置；原生失败时即使代理模式也强制 WebView 兜底
+实测：代理配死代理 → 原生失败 → WebView GET 274KB → 25 卡；启动日志无扩展包报错
+```
+
+
 ## SourceVerse 0.3.10 / 22
 
 ```text

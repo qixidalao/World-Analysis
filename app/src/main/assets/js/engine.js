@@ -488,17 +488,19 @@ const Engine = {
         h = String(h || '');
         return !h || h.length < 240 || /Just a moment|cf-chl|challenge-platform|Enable JavaScript|Attention Required|请稍候|访问验证/i.test(h);
       };
-      const webFetchHtml = async function () {
+      const webFetchHtml = async function (force) {
         if (usedWeb || offline || !Net.webFetch) return null;
-        /* WebView 回退不走应用代理：代理模式下直接跳过，避免误导性失败 */
+        /* WebView 回退不走应用代理：普通情况下代理模式直接跳过，避免误导性失败；
+           force=true 是「原生已 TLS/连接失败」的最后兜底，此时宁可直连 WebView 也要拿到页面。 */
         try {
           const gc = (typeof DB !== 'undefined' && DB.netCfg) ? DB.netCfg() : {};
           const sn = (site && site.net) || {};
           const nm = (sn.mode && sn.mode !== 'global') ? sn.mode : (gc.mode || 'direct');
-          if ((nm === 'proxy' || nm === 'both') && (sn.proxy || gc.proxy)) {
+          if (!force && (nm === 'proxy' || nm === 'both') && (sn.proxy || gc.proxy)) {
             Log.info('已启用代理，跳过 WebView 回退');
             return null;
           }
+          if (force) Log.info('原生失败，强制 WebView 兜底（代理配置不作用于 WebView）');
         } catch (e) { }
         try {
           const wr = await Net.webFetch(target, { timeout: 22000, ua: site && site.ua });
@@ -537,7 +539,7 @@ const Engine = {
         } catch (e) {
           /* 原生请求 TLS/连接失败时，仍要用 WebView 兜底，而不是直接报错。 */
           Log.err('原生抓取失败，尝试 WebView ' + String((e && e.message) || e));
-          const wr = await webFetchHtml();
+          const wr = await webFetchHtml(true);
           if (wr) { html = wr.txt; finalUrl = wr.url || target; }
           else throw e;
         }

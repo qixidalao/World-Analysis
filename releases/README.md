@@ -1,5 +1,16 @@
 # 发布包
 
+## 0.3.11 / 23
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.11-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.11/SourceVerse-0.3.11-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `0B50C93CDDCF9766D3BE6C4E25B17A3122F1A538BAE2DE744946C568B89F9486` |
+| [SourceVerse-0.3.11-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.11/SourceVerse-0.3.11-x86_64.apk) | x86_64 模拟器/设备，含 Python | `E079D4DC5EF8E9DBCE1C0E861F637DCE6B66C6D86436DBBCEDA8450A33FC0120` |
+| [SourceVerse-0.3.11-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.11/SourceVerse-0.3.11-lean.apk) | 无 Python 运行时，体积小 | `00DFFE786330B13E133D5282FC54ADB8BC05BBB0387F91606F7239C158096A80` |
+
+本轮变更：扩展包版本门槛、Python TLS 强制兜底。
+
+
 ## 0.3.10 / 22
 
 | 文件 | 用途 | SHA-256 |

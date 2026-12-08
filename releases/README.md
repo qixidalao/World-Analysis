@@ -1,5 +1,16 @@
 # 发布包
 
+## 0.3.18 / 30
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.18-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.18/SourceVerse-0.3.18-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `9C6E49C40CE1D313C72914666010142B61B80E8FFF7D2F8943ED7F31E07ED7E1` |
+| [SourceVerse-0.3.18-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.18/SourceVerse-0.3.18-x86_64.apk) | x86_64 模拟器/设备，含 Python | `9DC4021B1ED7FE581C9ABCFDDCCF1EA30604B94F4B9D40AF9D194A902C340075` |
+| [SourceVerse-0.3.18-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.18/SourceVerse-0.3.18-lean.apk) | 无 Python 运行时，体积小 | `C477EDE4A04E17497F7E0F140D3E5A50A62CCB68A4679C3F35EEA1FEA55CA5A4` |
+
+本轮变更：页面缓存 v2（分层/索引/淘汰）。
+
+
 ## 0.3.16 / 28
 
 | 文件 | 用途 | SHA-256 |

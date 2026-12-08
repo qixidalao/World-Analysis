@@ -1,5 +1,18 @@
 # 发布记录
 
+## SourceVerse 0.3.18 / 30
+
+```text
+页面缓存 v2（三轮评审后定稿）：
+- 删除「单条 >256KB 直接拒绝」；改为 LS(≤64KB) / IndexedDB(64KB–2MB) / >2MB 先精简
+- localStorage 只放小正文 + cache.idx 索引；淘汰按索引，不扫全表
+- 失败只淘汰后重试一次，不再 clearCache 全部
+- 内存 LRU 16 条；sig 读取时校验；清缓存/删站点同时清 IDB
+- SWR 条件替换：滚动 <200 才自动换 DOM，滚深了只更新缓存
+实测：113KB 大页面进 IDB、返回 0 请求；LS 小页面命中；清页面缓存后两层归零
+```
+
+
 ## SourceVerse 0.3.16 / 28
 
 ```text

@@ -21,6 +21,7 @@
 | [MCP](MCP.md) | canonical | MCP 工具、RikkaHub、认证、安全 |
 | [FAQ](FAQ.md) | canonical | 常见错误 |
 | [EDITOR](EDITOR.md) | canonical | 编辑器渲染模型：视口渲染、rAF 合并、行偏移二分、性能约束与实测 |
+| [BROWSE](BROWSE.md) | canonical | 浏览页交互：分类/动作/筛选的判定，标签多选面板与缓存 |
 | [TERMINAL](TERMINAL.md) | reference | 终端 |
 | [MODULES](MODULES.md) | reference | 模块商店 |
 | [PLUGINS](PLUGINS.md) | reference | 扩展包 |

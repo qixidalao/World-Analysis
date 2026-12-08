@@ -20,7 +20,7 @@
 | [MCP_QUICKSTART](MCP_QUICKSTART.md) | canonical | 5 分钟接 MCP |
 | [MCP](MCP.md) | canonical | MCP 工具、RikkaHub、认证、安全 |
 | [FAQ](FAQ.md) | canonical | 常见错误 |
-| [EDITOR](EDITOR.md) | reference | 编辑器 |
+| [EDITOR](EDITOR.md) | canonical | 编辑器渲染模型：视口渲染、rAF 合并、行偏移二分、性能约束与实测 |
 | [TERMINAL](TERMINAL.md) | reference | 终端 |
 | [MODULES](MODULES.md) | reference | 模块商店 |
 | [PLUGINS](PLUGINS.md) | reference | 扩展包 |

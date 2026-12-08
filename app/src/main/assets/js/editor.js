@@ -597,6 +597,10 @@
       timer: 0,
       plainLines: [],   // 当前文本按行拆分（输入时即时更新，用于“先画纯文本”）
       lineOffsets: null, // 每行起始字符偏移（caretLine 二分查找）
+      viewH: 0,          // 视口高度缓存：绝不在输入路径读 clientHeight（避免强制同步布局）
+      paintRaf: 0,       // 合并到一帧的绘制句柄
+      scrollRaf: 0,      // 合并滚动同步
+      scrollTimer: 0,    // 滚动结束后撤销 will-change
       lh: 19,          // 行高（px）：从计算样式读取
       padY: 12,        // 上下 padding（px）
       ro: !!opts.readOnly,
@@ -648,6 +652,8 @@
       var pt = parseFloat(cs.paddingTop);
       if (lh > 0) state.lh = lh;
       if (!isNaN(pt)) state.padY = pt;
+      /* 视口高度只在这里量（ResizeObserver / 显式刷新），输入路径一律用缓存值 */
+      state.viewH = el.clientHeight || ta.clientHeight || state.viewH || 0;
       cur.style.height = state.lh + 'px';
       curg.style.height = state.lh + 'px';
     }
@@ -673,13 +679,39 @@
     }
 
     /* ---------- 滚动同步 ---------- */
+    /* rAF 封装：没有 rAF 时退化为 setTimeout(16) */
+    var raf = (win.requestAnimationFrame || function (fn) { return setTimeout(fn, 16); }).bind(win);
+
+    /* 滚动合并到一帧：滚动事件可能一秒几十次，逐次写 transform + 重拼窗口会掉帧 */
     function syncScroll() {
+      if (state.destroyed || state.scrollRaf) return;
+      state.scrollRaf = raf(function () {
+        state.scrollRaf = 0;
+        syncScrollNow();
+      });
+    }
+    function syncScrollNow() {
       if (state.destroyed) return;
       var sl = ta.scrollLeft, st = ta.scrollTop;
+      /* 滚动期间才让高亮层常驻合成层；停下就撤掉，避免整层常驻显存 */
+      el.classList.add('ce-scrolling');
+      clearTimeout(state.scrollTimer);
+      state.scrollTimer = setTimeout(function () {
+        if (!state.destroyed) el.classList.remove('ce-scrolling');
+      }, 240);
       code.style.transform = 'translate(' + (-sl) + 'px,' + (-st) + 'px)';
       gut.scrollTop = st;
       ensureWindow();
       updateCurrent();
+    }
+
+    /* 合并绘制：输入/滚动都只设置脏标记，真正重拼窗口在一帧内做一次 */
+    function requestPaint() {
+      if (state.destroyed || state.paintRaf) return;
+      state.paintRaf = raf(function () {
+        state.paintRaf = 0;
+        paintWindow();
+      });
     }
 
     /* 纯文本窗口：输入瞬间先画这个（只拼 40~80 行），不做整篇分词 */
@@ -691,11 +723,16 @@
       return html + out.join('\n');
     }
 
+    function visibleLines() {
+      var vh = state.viewH || (state.lh * 20);
+      return Math.max(1, Math.ceil(vh / state.lh) + 1);
+    }
+
     /* 虚拟渲染：可视窗口变化到缓冲区边缘时重拼 */
     function ensureWindow() {
       if (state.destroyed || state.lite) return;
       var first = Math.floor(ta.scrollTop / state.lh);
-      var vis = Math.max(1, Math.ceil((ta.clientHeight || state.lh * 10) / state.lh) + 1);
+      var vis = visibleLines();
       if (state.viewStart < 0 || first < state.viewStart + 2 || first + vis > state.viewEnd - 2) {
         paintWindow();
       }
@@ -707,7 +744,7 @@
       var total = state.lineCount;
       if (total < 1) total = 1;
       var first = Math.floor(ta.scrollTop / state.lh);
-      var vis = Math.max(1, Math.ceil((ta.clientHeight || state.lh * 10) / state.lh) + 1);
+      var vis = visibleLines();
       var start = Math.max(0, first - WINDOW_BUF);
       var end = Math.min(total - 1, first + vis + WINDOW_BUF);
       if (start > end) start = end;
@@ -780,7 +817,7 @@
       }
 
       state.viewStart = state.viewEnd = -1;
-      paintWindow();
+      requestPaint();
       syncScroll();
       scheduleHighlight();
     }
@@ -800,7 +837,7 @@
         state.tokensValue = v;
         state.tokensLang = state.lang;
         state.viewStart = state.viewEnd = -1;
-        paintWindow();
+        requestPaint();
       }, THROTTLE_MS);
     }
 
@@ -938,7 +975,8 @@
         ro = new win.ResizeObserver(function () {
           if (state.destroyed) return;
           readMetrics();
-          if (state.tokens && state.tokensValue === ta.value) paintWindow();
+          state.viewStart = state.viewEnd = -1;
+          requestPaint();
           syncScroll();
         });
         ro.observe(el);
@@ -1070,7 +1108,8 @@
     function scrollCaretIntoView() {
       var line = caretLine();
       var top = state.padY + line * state.lh;
-      var viewH = ta.clientHeight;
+      /* 用缓存视口高度，避免在按键路径强制一次同步布局 */
+      var viewH = state.viewH || ta.clientHeight;
       if (viewH > 0) {
         if (top < ta.scrollTop + state.padY) {
           ta.scrollTop = Math.max(0, top - state.padY);
@@ -1098,6 +1137,24 @@
         return api;
       },
       getValue: function () { return ta.value; },
+      /* 光标行列（1 基）：用缓存的行首偏移二分，O(log n)，不再整篇 slice+split。
+         返回 {line, col, pos}；编辑器已销毁时回退到文本扫描。 */
+      getPos: function (pos) {
+        var p = (pos == null) ? ta.selectionStart : Number(pos);
+        var offs = state.lineOffsets;
+        var v = ta.value;
+        if (!offs || !offs.length) {
+          var before = v.slice(0, p).split('\n');
+          return { line: before.length, col: before[before.length - 1].length + 1, pos: p };
+        }
+        var lo = 0, hi = offs.length - 1;
+        while (lo < hi) {
+          var mid = (lo + hi + 1) >> 1;
+          if (offs[mid] <= p) lo = mid; else hi = mid - 1;
+        }
+        return { line: lo + 1, col: p - offs[lo] + 1, pos: p };
+      },
+      lineCount: function () { return state.plainLines.length; },
       setLang: function (lang) {
         state.lang = normLang(lang);
         state.lineCount = -1; // 强制重绘行号宽度之外的高亮
@@ -1205,10 +1262,10 @@
 
     ta.addEventListener('input', onInput);
     ta.addEventListener('keydown', onKeyDown);
-    ta.addEventListener('scroll', onScroll);
-    ta.addEventListener('click', onSelection);
-    ta.addEventListener('keyup', onSelection);
-    ta.addEventListener('select', onSelection);
+    ta.addEventListener('scroll', onScroll, { passive: true });
+    ta.addEventListener('click', onSelection, { passive: true });
+    ta.addEventListener('keyup', onSelection, { passive: true });
+    ta.addEventListener('select', onSelection, { passive: true });
     ta.addEventListener('compositionstart', onCompositionStart);
     ta.addEventListener('compositionend', onCompositionEnd);
 

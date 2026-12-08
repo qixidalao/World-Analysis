@@ -71,7 +71,12 @@
     renderFileBar();
     const draftKey = 'rouparser.draft.' + (opt.draftKey || filename || 'editor');
 
+    /* 行列定位：优先用编辑器内部行首偏移二分（O(log n)）。
+       旧实现每次 `v.slice(0,pos).split('\n')` 会为每键分配 20KB 子串 + 数百元素数组。 */
     function lineCol() {
+      if (ed && ed.getPos) {
+        try { const q = ed.getPos(); return { line: q.line, col: q.col }; } catch (e) { }
+      }
       const v = ta ? ta.value : (ed ? ed.getValue() : '');
       const pos = ta ? ta.selectionStart : 0;
       const b = v.slice(0, pos).split('\n');
@@ -83,15 +88,22 @@
       const fs = $('[data-ed-file-state]', root);
       if (fs) fs.textContent = text;
     }
+    /* 状态栏写入合并到一帧：每键两次写文本会触发样式/布局 */
+    let caretRaf = 0;
     function caret() {
-      const p = lineCol();
-      const el = $('[data-ed-pos]', root);
-      if (el) el.textContent = '行 ' + p.line + ' · 列 ' + p.col;
+      if (caretRaf) return;
+      caretRaf = (window.requestAnimationFrame || function (fn) { return setTimeout(fn, 16); })(function () {
+        caretRaf = 0;
+        const q = lineCol();
+        const el = $('[data-ed-pos]', root);
+        if (el) el.textContent = '行 ' + q.line + ' · 列 ' + q.col;
+      });
     }
     function notify() {
       dirty = true;
       caret();
-      if (opt.onChange) { try { opt.onChange(getValue()); } catch (e) { } }
+      const valueNow = getValue();
+      if (opt.onChange) { try { opt.onChange(valueNow); } catch (e) { } }
       if (autoTimer) clearTimeout(autoTimer);
       if (!autoOn) { status('手动保存'); return; }
       status('编辑中…');
@@ -649,17 +661,35 @@ function toggleComment() {
 
     function scheduleProblemCheck() {
       clearTimeout(problemTimer);
-      problemTimer = setTimeout(function () { checkProblems(true); }, 550);
+      problemTimer = setTimeout(function () {
+        const idle = window.requestIdleCallback;
+        if (idle) idle(function () { try { checkProblems(true); } catch (e) { } }, { timeout: 2000 });
+        else checkProblems(true);
+      }, 900);
     }
 
+    /* 语法检查的成本随全文线性增长：超大文件直接跳过（编辑器里高亮更重要），
+       内容没变则复用上次结果，避免每次停手都整篇复检。 */
+    let problemSig = '';
+    const PROBLEM_MAX_CHARS = 200000;
+    const PROBLEM_MAX_LINES = 4000;
     function checkProblems(silent, onDone) {
       const seq = ++problemSeq;
+      const text = ta ? ta.value : '';
       const finish = function (list) {
         if (seq !== problemSeq) return;
         problemList = list || [];
         updateProblemBadge();
         if (typeof onDone === 'function') onDone(problemList);
       };
+      const lines = text.split('\n').length;
+      if (text.length > PROBLEM_MAX_CHARS || lines > PROBLEM_MAX_LINES) {
+        finish([]);
+        return;
+      }
+      const sig = lang + ':' + text.length + ':' + lines + ':' + text.slice(0, 400) + ':' + text.slice(-400);
+      if (sig === problemSig && typeof onDone !== 'function') { finish(problemList); return; }
+      problemSig = sig;
       if (lang === 'py' && window.Py && Py.available && Py.available()) {
         Py.check(ta ? ta.value : '').then(function (j) {
           finish(j && j.ok === false ? [{ message: j.err || j.error || 'Python 语法错误', line: j.line || 1 }] : []);

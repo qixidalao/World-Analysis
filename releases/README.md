@@ -1,5 +1,16 @@
 # 发布包
 
+## 0.3.9 / 21
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.9-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.9/SourceVerse-0.3.9-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `EAC51B970F47FD44D3F42F5E8FACDA8F33CA859F70B7B2EFE96E0AFF101DFBAA` |
+| [SourceVerse-0.3.9-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.9/SourceVerse-0.3.9-x86_64.apk) | x86_64 模拟器/设备，含 Python | `D3CF0EAEAD2A0C1F59BCB4A79CCF9F1C191E8DB2FDCF8402D63432D269A283BA` |
+| [SourceVerse-0.3.9-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.9/SourceVerse-0.3.9-lean.apk) | 无 Python 运行时，体积小 | `2E847166CDE7FE4CF7A33AD2D0725D0ABB69023566C9E055F80F0CC68F41864A` |
+
+本轮变更：脚本导入文件选择器修复（不再被 MIME 过滤）。
+
+
 ## 0.3.8 / 20
 
 | 文件 | 用途 | SHA-256 |

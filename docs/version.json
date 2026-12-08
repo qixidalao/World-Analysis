@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.8",
-  "versionCode": 20,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.8/SourceVerse-0.3.8-arm64.apk",
-  "notes": "0.3.8：加载指示脚本可控（默认顶部进度条，ctx.loading 可控制进度）。",
+  "versionName": "0.3.9",
+  "versionCode": 21,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.9/SourceVerse-0.3.9-arm64.apk",
+  "notes": "0.3.9：脚本导入文件选择器改为 */*，.js/.py 不再被 MIME 过滤。",
   "at": "2026-12-08"
 }

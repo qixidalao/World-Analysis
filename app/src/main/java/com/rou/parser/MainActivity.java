@@ -244,9 +244,22 @@ public class MainActivity extends Activity {
                 }
                 mFilePathCallback = filePathCallback;
                 try {
-                    Intent intent = fileChooserParams.createIntent();
+                    /* 不用 createIntent() 的 MIME 限制：.js/.py 没有标准 MIME，
+                       系统会过滤成「没有可选文件」。直接用任意类型打开文档选择器，
+                       由用户在系统文件管理器里任选（SAF 不需要「所有文件访问」权限）。 */
+                    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                     intent.addCategory(Intent.CATEGORY_OPENABLE);
-                    startActivityForResult(intent, REQ_FILE_CHOOSER);
+                    intent.setType("*/*");
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    try {
+                        startActivityForResult(intent, REQ_FILE_CHOOSER);
+                    } catch (Throwable noDoc) {
+                        Intent g = new Intent(Intent.ACTION_GET_CONTENT);
+                        g.addCategory(Intent.CATEGORY_OPENABLE);
+                        g.setType("*/*");
+                        g.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivityForResult(g, REQ_FILE_CHOOSER);
+                    }
                     return true;
                 } catch (Throwable e) {
                     Log.w(TAG, "文件选择器启动失败: " + e);

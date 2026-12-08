@@ -427,7 +427,10 @@ const Engine = {
       }
       try {
         if (site.script) {
-          const w = await window.Py.put(id, site.script);
+          /* 去掉导入/粘贴带进来的 BOM 与 NUL：Python 会报
+             「encoding not supported …」或 source contains null bytes */
+          const cleanSrc = String(site.script).replace(/^\uFEFF+/, '').replace(/\u0000/g, '');
+          const w = await window.Py.put(id, cleanSrc);
           if (!w || !w.ok) throw this._tag(new Error('脚本落盘失败：' + ((w && w.err) || '')), 'py');
         }
         let html = opts.html;

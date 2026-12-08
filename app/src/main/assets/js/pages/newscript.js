@@ -256,7 +256,7 @@
       const draftSite = {
         id: id, name: W.name, site: normSite(W.site), icon: W.icon || '🌐',
         group: String(W.group || '').trim(), type: W.type, enabled: false,
-        script: W.code || Engine.template(W.type), encoding: W.enc
+        script: cleanText(W.code || Engine.template(W.type)), encoding: W.enc
       };
       W.step = 2;                 // 返回时回到“基本信息”，不是退出
       App.go('scriptEdit', { id: id, draftSite: draftSite });
@@ -1039,7 +1039,7 @@
       }
       if (/def\s+parse\s*\(/.test(raw) || /^\s*NAME\s*=/m.test(raw)) {
         W.type = 'py';
-        W.code = raw;
+        W.code = cleanText(raw);
         const nm = raw.match(/^\s*NAME\s*=\s*['"]([^'"]*)['"]/m);
         const sm = raw.match(/^\s*SITE\s*=\s*['"]([^'"]*)['"]/m);
         W.name = nm ? nm[1] : '导入的 Python 脚本';
@@ -1051,7 +1051,7 @@
       }
       if (/export\s+default|function\s+parse\s*\(|parse\s*[:=]\s*(async\s+)?function|parse\s*\(\s*url/.test(raw)) {
         W.type = 'js';
-        W.code = raw;
+        W.code = cleanText(raw);
         const nm = raw.match(/name\s*:\s*['"]([^'"]+)['"]/);
         const sm = raw.match(/(?:site|SITE)\s*[:=]\s*['"]([^'"]+)['"]/);
         W.name = nm ? nm[1] : '导入的 JS 脚本';
@@ -1199,6 +1199,32 @@
         });
     }
 
+    function cleanText(s) {
+      return String(s == null ? '' : s).replace(/^\uFEFF+/, '').replace(/\u0000/g, '');
+    }
+    function decodeText(buf) {
+      const b = new Uint8Array(buf);
+      /* 按 BOM 判断编码：.py 被记事本/编辑器存成 UTF-16/UTF-32 时 Python 会报 encoding not supported */
+      if (b.length >= 4 && b[0] === 0xFF && b[1] === 0xFE && b[2] === 0x00 && b[3] === 0x00) return decodeUtf32(b, true);
+      if (b.length >= 4 && b[0] === 0x00 && b[1] === 0x00 && b[2] === 0xFE && b[3] === 0xFF) return decodeUtf32(b, false);
+      if (b.length >= 2 && b[0] === 0xFF && b[1] === 0xFE) return new TextDecoder('utf-16le').decode(b.subarray(2));
+      if (b.length >= 2 && b[0] === 0xFE && b[1] === 0xFF) return new TextDecoder('utf-16be').decode(b.subarray(2));
+      if (b.length >= 3 && b[0] === 0xEF && b[1] === 0xBB && b[2] === 0xBF) return new TextDecoder('utf-8').decode(b.subarray(3));
+      try { return new TextDecoder('utf-8', { fatal: true }).decode(b); }
+      catch (e) { return new TextDecoder('gbk').decode(b); }
+    }
+    function decodeUtf32(b, le) {
+      let out = '';
+      for (let i = 0; i + 3 < b.length; i += 4) {
+        const cp = le
+          ? (b[i] | (b[i + 1] << 8) | (b[i + 2] << 16) | (b[i + 3] << 24))
+          : ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]);
+        const u = cp >>> 0;
+        if (u === 0) continue;
+        try { out += String.fromCodePoint(u) } catch (e) { }
+      }
+      return out;
+    }
     function readFileText(file) {
       return new Promise(function (resolve, reject) {
         const fr = new FileReader();
@@ -1207,13 +1233,13 @@
           const buf = fr.result;
           let text = '';
           try {
-            text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
+            text = decodeText(buf);
           } catch (e) {
-            try { text = new TextDecoder('gbk').decode(buf) } catch (e2) {
-              reject(new Error('文件编码无法识别（支持 UTF-8 / GBK）'));
-              return;
-            }
+            reject(new Error('文件编码无法识别（支持 UTF-8 / UTF-16 / UTF-32 / GBK）'));
+            return;
           }
+          /* 统一去掉 BOM / NUL：否则 Python 报 encoding not supported、JS 报非法字符 */
+          text = String(text || '').replace(/^\uFEFF+/, '').replace(/\u0000/g, '');
           resolve(text);
         };
         fr.readAsArrayBuffer(file);

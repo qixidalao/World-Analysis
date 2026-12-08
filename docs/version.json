@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.12",
-  "versionCode": 24,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.12/SourceVerse-0.3.12-arm64.apk",
-  "notes": "0.3.12：Python 抓取也走 WebView TLS 兜底；badnews_requests.py 增加标准库兜底，无依赖可运行。",
+  "versionName": "0.3.13",
+  "versionCode": 25,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.13/SourceVerse-0.3.13-arm64.apk",
+  "notes": "0.3.13：Python 脚本自动挂载已安装模块；导入去除 BOM/UTF-16/32 修复 encoding not supported。",
   "at": "2026-12-08"
 }

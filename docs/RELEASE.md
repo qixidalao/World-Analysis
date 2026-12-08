@@ -1,5 +1,16 @@
 # 发布记录
 
+## SourceVerse 0.3.13 / 25
+
+```text
+- Python 站点脚本自动挂载已安装模块：engine._load 每次重扫 installed.json 并挂 sys.path，
+  装完直接 import，不需要「加载到当前会话」；重启 App 自动恢复
+- 修复 encoding not supported USC4 little endian：导入按 BOM 识别 UTF-16/32 并清 BOM/NUL，
+  保存与落盘前再清一次
+实测：未点加载的情况下 py 站点 import testpkg（VALUE=7）成功；BOM 脚本正常
+```
+
+
 ## SourceVerse 0.3.12 / 24
 
 ```text

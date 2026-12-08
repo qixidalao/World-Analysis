@@ -5,7 +5,8 @@
  *   第三方商店 —— 用户自己添加的 modules.json 地址（可增删）
  *   已安装     —— 真实 pip 清单；可卸载 / 加载到当前会话 / 从会话移除
  *   反馈       —— 提交“需要什么模块”，写入云端反馈表
- * 约定：模块不会随 App 启动自动加载；装完只落盘，需要时点“加载到当前会话”。
+ * 约定：站点脚本执行时会自动挂载已安装模块（engine 首次解析时读取 installed.json，重启 App 自动恢复）；
+ *       「加载到当前会话」只用于终端/交互式 Python 会话立即生效。
  * 目录格式见 docs/18-Pip运行时安装.md。
  *
  * 生命周期（本版加固）：
@@ -570,7 +571,7 @@
         h += '<div class="st-grp">依赖（' + deps.length + '）</div>';
         if (!deps.length) h += '<div class="ms-empty">没有自动安装的依赖</div>';
         else h += deps.filter(hit).map(instRow).join('');
-        h += '<div class="st-note">「安装」把包写入模块目录；「加载」把包加入当前 Python 会话 sys.path，脚本 import 才立即可用。本版安装成功后会自动加载，重启 App 需重新加载。</div>';
+        h += '<div class="st-note">「安装」把包写入模块目录；站点脚本执行时会自动读取 installed.json 并挂载，重启 App 也会自动恢复。「加载」只用于让当前交互式 Python 会话立即 import。</div>';
       } else {
         h += '<div class="st-grp">反馈 · 需要什么模块？</div>' +
           '<div class="ms-form"><input class="input" id="fbModel" placeholder="模块名，如 lxml / numpy / pandas">' +

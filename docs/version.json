@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.11",
-  "versionCode": 23,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.11/SourceVerse-0.3.11-arm64.apk",
-  "notes": "0.3.11：修复内置扩展包版本门槛；原生 TLS 失败时代理模式也允许 WebView 兜底。",
+  "versionName": "0.3.12",
+  "versionCode": 24,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.12/SourceVerse-0.3.12-arm64.apk",
+  "notes": "0.3.12：Python 抓取也走 WebView TLS 兜底；badnews_requests.py 增加标准库兜底，无依赖可运行。",
   "at": "2026-12-08"
 }

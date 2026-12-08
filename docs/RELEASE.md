@@ -1,5 +1,17 @@
 # 发布记录
 
+## SourceVerse 0.3.9 / 21
+
+```text
+修复脚本导入「选择不到文件」：
+- 原因不是存储权限：SAF 不需要「所有文件访问」；是 createIntent() 按 accept 生成 MIME 过滤，
+  .js/.py 没有标准 MIME 被系统隐藏
+- 改为 ACTION_OPEN_DOCUMENT + */*（回退 GET_CONTENT + */*）；input accept 增加通配
+- 导入面板提示可用左上角菜单切换目录
+实测：Download/SourceVerse 下 sample-script.js / sample-script.py 在选择器中可见可选
+```
+
+
 ## SourceVerse 0.3.8 / 20
 
 ```text

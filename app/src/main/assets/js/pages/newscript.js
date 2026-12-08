@@ -1222,8 +1222,8 @@
 
     function openImportFile() {
       UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">从文件导入</div>' +
-        '<div class="d1-note">选择 .json / .js / .py / .txt 文件。UTF-8 优先，失败时按 GBK 解码。</div>' +
-        '<input type="file" id="impFile" accept=".json,.js,.py,.txt,application/json,text/plain" class="d1-file">' +
+        '<div class="d1-note">选择 .json / .js / .py / .txt 文件。UTF-8 优先，失败时按 GBK 解码。若选择器停在别的目录，用左上角菜单切换到脚本所在文件夹（不需要「所有文件访问」权限）。</div>' +
+        '<input type="file" id="impFile" accept=".json,.js,.py,.txt,text/plain,application/json,application/javascript,text/javascript,application/octet-stream,*/*" class="d1-file">' +
         '<div class="d1-hint" id="impErr" style="display:none"></div>' +
         '<div class="d1-sheet-acts"><button class="btn ghost" data-c>取消</button></div></div>',
         {

@@ -1,5 +1,15 @@
 # 发布记录
 
+## SourceVerse 0.3.14 / 26
+
+```text
+- Python 脚本执行不再依赖 importlib 的 UTF-8 读取：engine 按 BOM 解码 UTF-8/UTF-16/32，清 BOM/NUL
+- badnews_requests.py：_to_text() 处理 bytes 输入；lxml 失败自动退回标准库解析
+  （修复 libxml2「encoding not supported USC4 little endian」）
+实测：UTF-32LE 源文件可加载；HTML 以 utf8/utf16/utf32 bytes 传入均解析出 25 卡
+```
+
+
 ## SourceVerse 0.3.13 / 25
 
 ```text

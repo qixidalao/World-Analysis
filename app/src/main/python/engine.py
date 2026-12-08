@@ -154,6 +154,54 @@ def set_files(script, payload_json):
     except Exception as e:
         return json.dumps({'ok': False, 'error': str(e)}, ensure_ascii=False)
 
+def _decode_source(raw):
+    """把脚本文件的原始字节解码成 Python 源码。
+
+    兼容 UTF-8 / UTF-8 BOM / UTF-16 LE/BE / UTF-32 LE/BE（Windows「Unicode」保存的常见格式），
+    最后回退 GBK。这样用户拿任意编辑器存出来的 .py 都不会再报
+    「encoding not supported USC4 little endian」。
+    """
+    if raw.startswith(b'\xef\xbb\xbf'):
+        return raw[3:].decode('utf-8', 'replace')
+    if raw.startswith(b'\xff\xfe\x00\x00'):
+        return raw[4:].decode('utf-32-le', 'replace')
+    if raw.startswith(b'\x00\x00\xfe\xff'):
+        return raw[4:].decode('utf-32-be', 'replace')
+    if raw.startswith(b'\xff\xfe'):
+        return raw[2:].decode('utf-16-le', 'replace')
+    if raw.startswith(b'\xfe\xff'):
+        return raw[2:].decode('utf-16-be', 'replace')
+    for enc in ('utf-8', 'gbk', 'latin-1'):
+        try:
+            return raw.decode(enc)
+        except Exception:
+            continue
+    return raw.decode('utf-8', 'replace')
+
+
+def _clean_source(src):
+    """去掉 BOM 与 NUL：Python 编译源码时不接受它们。"""
+    return str(src or '').replace('\ufeff', '').replace('\x00', '')
+
+
+def _exec_source(path, modname, bindir=''):
+    """按路径读文件 → 解码 → 清理 → exec，返回模块对象。
+
+    不用 importlib 的 loader：它按 UTF-8 读文件，遇到 UTF-16/32 会直接抛编码错误。
+    """
+    import types
+    if bindir and os.path.isdir(bindir) and bindir not in sys.path:
+        sys.path.insert(0, bindir)
+    with open(path, 'rb') as fp:
+        raw = fp.read()
+    src = _clean_source(_decode_source(raw))
+    m = types.ModuleType(modname)
+    m.__file__ = path
+    sys.modules[modname] = m
+    exec(compile(src, path, 'exec'), m.__dict__)
+    return m
+
+
 def _load(script):
     """加载脚本模块：单文件（<id>.py）优先，其次多文件目录（<id>/<entry>），最后内置 scripts 包。
     任一层失败自动回落下一层；每次都重新执行（热更新）。
@@ -166,13 +214,7 @@ def _load(script):
     p = _user_path(sid)
     if p:
         try:
-            modname = 'jxb_user_' + sid
-            spec = importlib.util.spec_from_file_location(modname, p)
-            if spec is not None and spec.loader is not None:
-                m = importlib.util.module_from_spec(spec)
-                sys.modules[modname] = m
-                spec.loader.exec_module(m)
-                return m
+            return _exec_source(p, 'jxb_user_' + sid)
         except Exception as e:
             last_err = e
 
@@ -183,15 +225,7 @@ def _load(script):
         ep = os.path.join(d, os.path.basename(entry))
         if os.path.isfile(ep):
             try:
-                if d not in sys.path:
-                    sys.path.insert(0, d)
-                modname = 'jxb_dir_' + sid
-                spec = importlib.util.spec_from_file_location(modname, ep)
-                if spec is not None and spec.loader is not None:
-                    m = importlib.util.module_from_spec(spec)
-                    sys.modules[modname] = m
-                    spec.loader.exec_module(m)
-                    return m
+                return _exec_source(ep, 'jxb_dir_' + sid, d)
             except Exception as e:
                 last_err = e
 
@@ -557,8 +591,8 @@ def exec_file(path, argv_json='[]', cwd=''):
     try:
         if not path or not os.path.isfile(path):
             return json.dumps({'ok': False, 'error': '文件不存在: %s' % path}, ensure_ascii=False)
-        with open(path, 'r', encoding='utf-8') as f:
-            src = f.read()
+        with open(path, 'rb') as f:
+            src = _clean_source(_decode_source(f.read()))
         argv = json.loads(argv_json) if argv_json else []
         if not isinstance(argv, list):
             argv = []

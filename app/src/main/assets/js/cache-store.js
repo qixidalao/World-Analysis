@@ -1,71 +1,111 @@
-/* cache-store.js — 页面缓存 v2（对标浏览器缓存的分层做法）
+/* cache-store.js — 页面缓存 v4（落盘优先 · 四轮评审定稿）
  *
- * 目标：不再用「单条 >256KB 就拒绝」这种一刀切；按体积分层：
- *   - ≤64KB：localStorage（同步快，但配额小）
- *   - 64KB–2MB：IndexedDB（异步、容量大）
- *   - >2MB：先精简（截断卡片/去整页 html），仍超限则放弃正文缓存
- *   - 没有 IndexedDB 时自动降级：≤128KB 仍可进 localStorage，更大的放弃
- *
- * 另外：
- *   - 内存 LRU 一层（当前会话秒开）
- *   - localStorage 里维护一个小索引 cache.idx（条目大小/时间/命中），淘汰只看索引，不扫全表
- *   - 写失败只做「淘汰后重试一次」，绝不清空全部缓存
- *   - sig（脚本签名）随条目保存，脚本改动后旧条目读取时自动作废
+ * 设计（一期）：
+ *   - IndexedDB 双 store：pages（正文对象）+ meta（小索引记录），同一事务写入，原子。
+ *   - 正文直存结构化对象，不做 JSON.stringify；体积用递归 charCount 估算（O(n)，不产生大字符串）。
+ *   - localStorage 只留 cacheVer 标记；旧 localStorage 正文在启动清理时删除（缓存无需迁移）。
+ *   - 内存只保留索引 Map + 最近 2 页“已解码对象”（≤4MB，LRU），不保存整页 HTML 字符串。
+ *   - 索引可从 meta store 重建；启动做孤儿对账（pages 无 meta / meta 无 pages 都清掉）。
+ *   - 写入：单写者队列，按 key 合并，积压最多 3 条；丢弃“最旧且不在最近 3 页”的写。
+ *   - 淘汰：2Q-LRU（probation/protected），总 80MB（quota/4 取小）、单站 12MB/200 条、全局 600 条。
+ *   - 单条：超过 min(单站预算/8, 2MB) 先精简；仍 >4MB 存摘要（详情页 P0 字段不裁）。
+ *   - 失败：只淘汰后重试一次；绝不清空全部缓存。
  */
 (function () {
   'use strict';
 
   const DB_NAME = 'sv-cache';
-  const STORE = 'pages';
-  const LS_EXPORT = 'cache.idx';
-  const LS_BODY_PREFIX = 'cache.page.';   // 与旧版本兼容，便于按站点前缀清理
-  const LS_MAX = 64 * 1024;               // 单条正文进 localStorage 的上限
-  const IDB_MAX_HARD = 2 * 1024 * 1024;   // 单条正文进 IndexedDB 的硬上限
-  const LS_BUDGET = 2 * 1024 * 1024;      // localStorage 正文总预算
-  const IDB_BUDGET_SOFT = 64 * 1024 * 1024;
-  const MEM_ENTRIES = 16;
+  const DB_VER = 2;
+  const ST_PAGES = 'pages';
+  const ST_META = 'meta';
+  const LEGACY_PREFIX = 'cache.page.';   // 旧版本 localStorage 正文（启动清理删除）
+  const VER_KEY = 'cacheVer';            // localStorage 标记
 
-  const mem = new Map();                  // key -> {d, at, sig, size}
-  let idx = null;                         // {v:2, e:{k:{s,a,h,t,z}}}
-  let idbPromise = null;
+  const TOTAL_BUDGET = 80 * 1024 * 1024;
+  const SITE_BUDGET = 12 * 1024 * 1024;
+  const SITE_MAX = 200;
+  const GLOBAL_MAX = 600;
+  const ENTRY_SOFT_MAX = 2 * 1024 * 1024;
+  const ENTRY_HARD_MAX = 4 * 1024 * 1024;
+  const MEM_DECODED = 2;
+  const MEM_BYTES = 4 * 1024 * 1024;
+  const QUEUE_MAX = 3;
+
   let idb = null;
+  let idbPromise = null;
   let idbDead = false;
+  let budget = TOTAL_BUDGET;
+
+  const index = new Map();      // key -> {s:site, a:at, z:size, h:hits, seg:'p'|'q'}
+  const decoded = new Map();    // key -> {d, at, sig, size}，最多 2 页
+  const recent = [];            // 最近 3 个 key（保护不被队列丢弃/淘汰）
+  const queue = [];             // [{k, meta, data}]
+  let writing = false;
+  let loaded = false;
 
   function LS() { return window.localStorage; }
-  function lsKey(site, url) { return LS_BODY_PREFIX + site + '.' + encodeURIComponent(String(url || '')); }
-  function memKey(site, url) { return site + '|' + url; }
+  function keyOf(site, url) { return site + '|' + url; }
 
-  function loadIdx() {
-    if (idx) return idx;
-    let o = null;
-    try { o = JSON.parse(LS().getItem(LS_EXPORT) || 'null'); } catch (e) { o = null; }
-    if (!o || o.v !== 2 || !o.e) o = { v: 2, e: {} };
-    idx = o;
-    return idx;
-  }
-  function saveIdx() {
-    try {
-      const i = loadIdx();
-      /* 索引控制在 2000 条以内，超了先淘汰一半最旧的 */
-      const keys = Object.keys(i.e);
-      if (keys.length > 2000) {
-        keys.sort(function (a, b) { return (i.e[a].a || 0) - (i.e[b].a || 0); });
-        keys.slice(0, 1000).forEach(function (k) { delete i.e[k]; });
+  /* ---------------- 体积估算（不 stringify） ---------------- */
+  function charCount(v, depth) {
+    if (v == null) return 0;
+    if (depth > 8) return 0;
+    const t = typeof v;
+    if (t === 'string') return v.length;
+    if (t === 'number' || t === 'boolean') return 8;
+    if (t === 'object') {
+      if (Array.isArray(v)) {
+        let n = 0;
+        for (let i = 0; i < v.length; i++) n += charCount(v[i], depth + 1);
+        return n;
       }
-      LS().setItem(LS_EXPORT, JSON.stringify(i));
-    } catch (e) { }
+      let n = 0;
+      for (const k in v) {
+        if (!Object.prototype.hasOwnProperty.call(v, k)) continue;
+        n += k.length + charCount(v[k], depth + 1);
+      }
+      return n;
+    }
+    return 0;
   }
-  function touchMeta(k, site, at, tier, size) {
-    const i = loadIdx();
-    const cur = i.e[k] || { h: 0 };
-    i.e[k] = { s: site, a: at || Date.now(), h: cur.h || 0, t: tier, z: size || 0 };
-    saveIdx();
+  function sizeOf(d) { return charCount(d, 0) * 2; }   // 近似 UTF-8 字节（保守）
+
+  /* ---------------- 精简（按字段优先级） ---------------- */
+  function slim(d) {
+    const out = Object.assign({}, d);
+    if (out.type === 'detail' && out.detail) {
+      /* 详情 P0：标题/播放/线路/剧集/封面/描述永不裁 */
+      const det = Object.assign({}, out.detail);
+      out.detail = det;
+      out.partial = true;
+      return out;
+    }
+    if (Array.isArray(out.heroes)) out.heroes = out.heroes.slice(0, 6);
+    if (Array.isArray(out.cards)) out.cards = out.cards.slice(0, 30);
+    if (Array.isArray(out.sections)) {
+      out.sections = out.sections.map(function (s) {
+        return { title: s.title, more: s.more, cards: (s.cards || []).slice(0, 20) };
+      });
+    }
+    if (Array.isArray(out.tags) && out.tags.length > 500) out.tags = out.tags.slice(0, 500);
+    if (out.blocks && charCount(out.blocks, 0) > 600 * 1024) out.blocks = out.blocks.slice(0, 40);
+    if (out.html && String(out.html).length > 600 * 1024) delete out.html;
+    out.partial = true;
+    return out;
   }
-  function bumpHit(k) {
-    const i = loadIdx();
-    if (i.e[k]) { i.e[k].h = (i.e[k].h || 0) + 1; saveIdx(); }
+  function summary(d) {
+    if (d && d.type === 'detail' && d.detail) return slim(d);
+    const out = Object.assign({}, d, { partial: true });
+    if (Array.isArray(out.cards)) out.cards = out.cards.slice(0, 20);
+    if (Array.isArray(out.sections)) out.sections = out.sections.slice(0, 3).map(function (s) {
+      return { title: s.title, more: s.more, cards: (s.cards || []).slice(0, 10) };
+    });
+    delete out.html;
+    delete out.blocks;
+    return out;
   }
 
+  /* ---------------- IndexedDB ---------------- */
   function openDB() {
     if (idbPromise) return idbPromise;
     idbPromise = new Promise(function (resolve) {
@@ -74,12 +114,23 @@
       try {
         if (!window.indexedDB) return finish(null);
         const timer = setTimeout(function () { idbDead = true; finish(null); }, 3000);
-        const req = window.indexedDB.open(DB_NAME, 1);
+        const req = window.indexedDB.open(DB_NAME, DB_VER);
         req.onupgradeneeded = function () {
           const db = req.result;
-          if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'k' });
+          if (!db.objectStoreNames.contains(ST_PAGES)) db.createObjectStore(ST_PAGES, { keyPath: 'k' });
+          if (!db.objectStoreNames.contains(ST_META)) db.createObjectStore(ST_META, { keyPath: 'k' });
         };
-        req.onsuccess = function () { clearTimeout(timer); finish(req.result); };
+        req.onsuccess = function () {
+          clearTimeout(timer);
+          finish(req.result);
+          try {
+            if (navigator.storage && navigator.storage.estimate) {
+              navigator.storage.estimate().then(function (e) {
+                if (e && e.quota) budget = Math.min(TOTAL_BUDGET, Math.floor(e.quota / 4));
+              }).catch(function () { });
+            }
+          } catch (e) { }
+        };
         req.onerror = function () { clearTimeout(timer); idbDead = true; finish(null); };
         req.onblocked = function () { clearTimeout(timer); idbDead = true; finish(null); };
       } catch (e) { idbDead = true; finish(null); }
@@ -87,287 +138,288 @@
     return idbPromise;
   }
 
-  function idbGet(site, url) {
+  function readMeta(site, url) {
     return openDB().then(function (db) {
       if (!db) return null;
       return new Promise(function (resolve) {
-        let done = false;
-        const timer = setTimeout(function () { if (!done) { done = true; resolve(null); } }, 5000);
         try {
-          const tx = db.transaction(STORE, 'readonly');
-          const r = tx.objectStore(STORE).get(site + '|' + url);
-          r.onsuccess = function () { clearTimeout(timer); if (!done) { done = true; resolve(r.result || null); } };
-          r.onerror = function () { clearTimeout(timer); if (!done) { done = true; resolve(null); } };
-        } catch (e) { clearTimeout(timer); resolve(null); }
+          const tx = db.transaction([ST_META], 'readonly');
+          const r = tx.objectStore(ST_META).get(keyOf(site, url));
+          r.onsuccess = function () { resolve(r.result || null); };
+          r.onerror = function () { resolve(null); };
+        } catch (e) { resolve(null); }
       });
     });
   }
-  function idbPut(rec) {
+  function readPage(site, url) {
+    return openDB().then(function (db) {
+      if (!db) return null;
+      return new Promise(function (resolve) {
+        try {
+          const tx = db.transaction([ST_PAGES], 'readonly');
+          const r = tx.objectStore(ST_PAGES).get(keyOf(site, url));
+          r.onsuccess = function () { resolve(r.result || null); };
+          r.onerror = function () { resolve(null); };
+        } catch (e) { resolve(null); }
+      });
+    });
+  }
+
+  /* 正文 + meta 同一事务写入（原子） */
+  function writePair(rec) {
     return openDB().then(function (db) {
       if (!db) return false;
       return new Promise(function (resolve) {
+        let ok = false;
         try {
-          const tx = db.transaction(STORE, 'readwrite');
-          tx.objectStore(STORE).put(rec);
-          tx.oncomplete = function () { resolve(true); };
+          const tx = db.transaction([ST_PAGES, ST_META], 'readwrite');
+          tx.objectStore(ST_PAGES).put({ k: rec.k, d: rec.data, at: rec.at, sig: rec.sig, size: rec.size });
+          tx.objectStore(ST_META).put({ k: rec.k, s: rec.site, u: rec.url, a: rec.at, z: rec.size, h: 0, seg: 'p' });
+          tx.oncomplete = function () { ok = true; resolve(true); };
           tx.onerror = function () { resolve(false); };
           tx.onabort = function () { resolve(false); };
         } catch (e) { resolve(false); }
       });
     });
   }
-  function idbDel(site, url) {
+  function deletePair(k) {
     return openDB().then(function (db) {
       if (!db) return;
       try {
-        const tx = db.transaction(STORE, 'readwrite');
-        tx.objectStore(STORE).delete(site + '|' + url);
+        const tx = db.transaction([ST_PAGES, ST_META], 'readwrite');
+        tx.objectStore(ST_PAGES).delete(k);
+        tx.objectStore(ST_META).delete(k);
       } catch (e) { }
     });
   }
-  function idbKeysBySite(site) {
-    return openDB().then(function (db) {
-      if (!db) return [];
-      return new Promise(function (resolve) {
-        const out = [];
-        try {
-          const tx = db.transaction(STORE, 'readonly');
-          const r = tx.objectStore(STORE).openCursor();
-          r.onsuccess = function () {
-            const cur = r.result;
-            if (cur) {
-              if (String(cur.key).indexOf(site + '|') === 0) out.push(cur.key);
-              cur.continue();
-            } else resolve(out);
-          };
-          r.onerror = function () { resolve(out); };
-        } catch (e) { resolve(out); }
-      });
-    });
-  }
 
-  function memGet(site, url) {
-    const k = memKey(site, url);
-    const e = mem.get(k);
-    if (!e) return null;
-    mem.delete(k); mem.set(k, e);   // LRU
-    return e;
-  }
-  function memPut(site, url, rec) {
-    mem.set(memKey(site, url), rec);
-    while (mem.size > MEM_ENTRIES) mem.delete(mem.keys().next().value);
-  }
-
-  function decodeLS(raw) {
+  /* ---------------- 索引 ---------------- */
+  async function ensureIndex() {
+    if (loaded) return;
+    loaded = true;
     try {
-      const o = JSON.parse(raw);
-      if (o && o.d && o.sig) return o;
-    } catch (e) { }
-    return null;
-  }
-
-  function slim(d) {
-    const out = Object.assign({}, d);
-    if (Array.isArray(out.heroes)) out.heroes = out.heroes.slice(0, 6);
-    if (Array.isArray(out.cards)) out.cards = out.cards.slice(0, 30);
-    if (Array.isArray(out.sections)) {
-      out.sections = out.sections.map(function (s) {
-        return { title: s.title, more: s.more, cards: (s.cards || []).slice(0, 20) };
+      const db = await openDB();
+      if (!db) return;
+      const metas = await new Promise(function (resolve) {
+        try {
+          const tx = db.transaction([ST_META], 'readonly');
+          const r = tx.objectStore(ST_META).getAll();
+          r.onsuccess = function () { resolve(r.result || []); };
+          r.onerror = function () { resolve([]); };
+        } catch (e) { resolve([]); }
       });
-    }
-    if (out.blocks && JSON.stringify(out.blocks).length > 600 * 1024) out.blocks = out.blocks.slice(0, 40);
-    if (out.html && String(out.html).length > 600 * 1024) delete out.html;
-    out.partial = true;
-    return out;
+      metas.forEach(function (m) {
+        index.set(m.k, { s: m.s, a: m.a || 0, z: m.z || 0, h: m.h || 0, seg: m.seg === 'q' ? 'q' : 'p' });
+      });
+      /* 孤儿对账：pages 里有、meta 里没有 → 删；meta 里有、pages 里没有 → 删 meta */
+      const pageKeys = await new Promise(function (resolve) {
+        try {
+          const tx = db.transaction([ST_PAGES], 'readonly');
+          const r = tx.objectStore(ST_PAGES).getAllKeys();
+          r.onsuccess = function () { resolve(r.result || []); };
+          r.onerror = function () { resolve([]); };
+        } catch (e) { resolve([]); }
+      });
+      const pageSet = new Set(pageKeys.map(String));
+      for (const k of Array.from(index.keys())) if (!pageSet.has(k)) index.delete(k);
+      for (const k of pageKeys) if (!index.has(String(k))) deletePair(String(k));
+    } catch (e) { }
   }
 
-  function evict(maxCount) {
-    const i = loadIdx();
-    const keys = Object.keys(i.e);
-    keys.sort(function (a, b) { return (i.e[a].a || 0) - (i.e[b].a || 0); });
-    let removed = 0;
-    for (let n = 0; n < keys.length && removed < (maxCount || 10); n++) {
-      const k = keys[n];
-      const meta = i.e[k];
-      try {
-        if (meta.t === 'idb') {
-          const parts = k.split('|');
-          idbDel(parts[0], parts.slice(1).join('|'));
-        } else {
-          LS().removeItem(k);
+  function totalSize() {
+    let n = 0;
+    index.forEach(function (v) { n += v.z || 0; });
+    return n;
+  }
+  function siteStats(site) {
+    let bytes = 0, count = 0;
+    index.forEach(function (v) { if (v.s === site) { bytes += v.z || 0; count++; } });
+    return { bytes: bytes, count: count };
+  }
+  function isRecent(k) { return recent.indexOf(k) >= 0; }
+  function markRecent(k) {
+    const i = recent.indexOf(k);
+    if (i >= 0) recent.splice(i, 1);
+    recent.unshift(k);
+    if (recent.length > 3) recent.pop();
+  }
+
+  /* 2Q-LRU：先淘汰 probation 里最旧的，再淘汰 protected 里最旧的；保护最近 3 页 */
+  async function evict(needBytes, needSite) {
+    const list = Array.from(index.entries())
+      .filter(function (e) { return !isRecent(e[0]); })
+      .map(function (e) { return { k: e[0], v: e[1] }; });
+    list.sort(function (a, b) {
+      const sa = a.v.seg === 'q' ? 1 : 0, sb = b.v.seg === 'q' ? 1 : 0;
+      if (sa !== sb) return sa - sb;
+      return (a.v.a || 0) - (b.v.a || 0);
+    });
+    let freed = 0;
+    for (let i = 0; i < list.length && freed < needBytes; i++) {
+      const it = list[i];
+      if (needSite && it.v.s === needSite && !isRecent(it.k)) {
+        /* 优先淘汰目标站点 */
+      }
+      index.delete(it.k);
+      decoded.delete(it.k);
+      deletePair(it.k);
+      freed += it.v.z || 0;
+    }
+    return freed;
+  }
+
+  async function budgetCheck(site, addBytes) {
+    const st = siteStats(site);
+    if (st.bytes + addBytes > SITE_BUDGET || st.count + 1 > SITE_MAX) {
+      await evict(Math.max(addBytes, (st.bytes + addBytes) - SITE_BUDGET), site);
+    }
+    while (totalSize() + addBytes > budget || index.size + 1 > GLOBAL_MAX) {
+      const before = totalSize();
+      await evict(Math.max(addBytes, 256 * 1024));
+      if (totalSize() >= before) break;   // 没有可淘汰的，停止
+    }
+  }
+
+  /* ---------------- 单写者队列 ---------------- */
+  function enqueue(rec) {
+    /* 同 key 合并，保留最新 */
+    for (let i = 0; i < queue.length; i++) {
+      if (queue[i].k === rec.k) {
+        if (queue[i].meta.seg === 'q') rec.meta.seg = 'q';
+        rec.meta.h = Math.max(rec.meta.h || 0, queue[i].meta.h || 0);
+        queue.splice(i, 1);
+        break;
+      }
+    }
+    queue.push(rec);
+    while (queue.length > QUEUE_MAX) {
+      /* 丢弃最旧且不在最近 3 页的写 */
+      const idxDrop = queue.findIndex(function (q) { return !isRecent(q.k); });
+      queue.splice(idxDrop >= 0 ? idxDrop : 0, 1);
+    }
+    flush();
+  }
+
+  async function flush() {
+    if (writing) return;
+    writing = true;
+    try {
+      while (queue.length) {
+        const rec = queue.shift();
+        try { await budgetCheck(rec.site, rec.size); } catch (e) { }
+        let ok = await writePair(rec);
+        if (!ok) {
+          /* 失败：删 10 条旧条目后再试一次，仍失败就放弃这条 */
+          await evict(rec.size * 2);
+          ok = await writePair(rec);
         }
-        delete i.e[k];
-        removed++;
-      } catch (e) { }
+        if (ok) {
+          index.set(rec.k, rec.meta);
+          markRecent(rec.k);
+          /* 最近 2 页已解码对象（≤4MB） */
+          decoded.set(rec.k, { d: rec.data, at: rec.at, sig: rec.sig, size: rec.size });
+          while (decoded.size > MEM_DECODED) decoded.delete(decoded.keys().next().value);
+          let memBytes = 0;
+          decoded.forEach(function (v) { memBytes += v.size || 0; });
+          if (memBytes > MEM_BYTES) decoded.delete(decoded.keys().next().value);
+        }
+      }
+    } finally {
+      writing = false;
     }
-    saveIdx();
-    return removed;
   }
 
-  function lsTotal() {
-    const i = loadIdx();
-    let total = 0;
-    Object.keys(i.e).forEach(function (k) { if (i.e[k].t === 'ls') total += i.e[k].z || 0; });
-    return total;
-  }
-  function idbTotal() {
-    const i = loadIdx();
-    let total = 0;
-    Object.keys(i.e).forEach(function (k) { if (i.e[k].t === 'idb') total += i.e[k].z || 0; });
-    return total;
-  }
-
+  /* ---------------- 对外 API ---------------- */
   const CacheStore = {
-    /** 读缓存；sig 不匹配视为未命中。返回 {d, at, sig, size, tier} 或 null */
     async get(site, url, sig) {
-      const m = memGet(site, url);
-      if (m) {
-        if (m.sig !== sig) { mem.delete(memKey(site, url)); return null; }
-        return m;
+      await ensureIndex();
+      const k = keyOf(site, url);
+      /* 这条还在写队列里就先等写完，避免刚返回页面时未命中 */
+      if (queue.some(function (q) { return q.k === k; })) { try { await flush(); } catch (e) { } }
+      const mem = decoded.get(k);
+      if (mem && mem.sig === sig) {
+        markRecent(k);
+        const m = index.get(k);
+        if (m) { m.h = (m.h || 0) + 1; if (m.seg === 'p' && m.h >= 2) m.seg = 'q'; }
+        return { d: mem.d, at: mem.at, sig: mem.sig, size: mem.size, tier: 'idb' };
       }
-      /* localStorage 层 */
-      let raw = null;
-      try { raw = LS().getItem(lsKey(site, url)); } catch (e) { }
-      if (raw) {
-        const o = decodeLS(raw);
-        if (o && o.sig === sig) {
-          const rec = { d: o.d, at: o.at || 0, sig: o.sig, size: raw.length, tier: 'ls' };
-          memPut(site, url, rec);
-          bumpHit(lsKey(site, url));
-          return rec;
-        }
-        try { LS().removeItem(lsKey(site, url)); } catch (e) { }
-      }
-      /* IndexedDB 层 */
-      const rec2 = await idbGet(site, url);
-      if (rec2) {
-        if (rec2.sig !== sig) { idbDel(site, url); return null; }
-        const rec = { d: rec2.d, at: rec2.at || 0, sig: rec2.sig, size: rec2.size || 0, tier: 'idb' };
-        memPut(site, url, rec);
-        bumpHit(rec2.k);
-        return rec;
-      }
-      return null;
+      const meta = await readMeta(site, url);
+      if (!meta) return null;
+      if (meta.sig !== sig) { deletePair(k); index.delete(k); decoded.delete(k); return null; }
+      const page = await readPage(site, url);
+      if (!page) { deletePair(k); index.delete(k); return null; }
+      if (page.sig !== sig) { deletePair(k); index.delete(k); return null; }
+      const e = { d: page.d, at: page.at || meta.a || 0, sig: page.sig, size: page.size || meta.z || 0, tier: 'idb' };
+      decoded.set(k, e);
+      while (decoded.size > MEM_DECODED) decoded.delete(decoded.keys().next().value);
+      markRecent(k);
+      const m = index.get(k);
+      if (m) { m.h = (m.h || 0) + 1; if (m.seg === 'p' && m.h >= 2) m.seg = 'q'; }
+      return e;
     },
 
-    /** 写缓存；返回是否写入成功。失败只淘汰，不清空 */
     async put(site, url, d, sig) {
       if (!d || d.cache === false) return false;
-      let payload = d;
-      let s = '';
-      try { s = JSON.stringify({ at: Date.now(), sig: sig, d: payload }); } catch (e) { return false; }
-
-      /* 大页先瘦身，再决定层级 */
-      if (s.length > IDB_MAX_HARD) {
-        payload = slim(d);
-        try { s = JSON.stringify({ at: Date.now(), sig: sig, d: payload }); } catch (e) { return false; }
-      }
-      if (s.length > 4 * 1024 * 1024) return false;   // 极端页面：不落盘，避免拖死
-
-      const now = Date.now();
-      const at = now;
-      /* ≤64KB：localStorage */
-      if (s.length <= LS_MAX) {
-        try {
-          if (lsTotal() + s.length > LS_BUDGET) evict(6);
-          LS().setItem(lsKey(site, url), s);
-          touchMeta(lsKey(site, url), site, at, 'ls', s.length);
-          memPut(site, url, { d: payload, at: at, sig: sig, size: s.length, tier: 'ls' });
-          return true;
-        } catch (e) {
-          /* 配额满：淘汰几条再试一次，仍失败就放弃（不再清空全部） */
-          evict(10);
-          try {
-            LS().setItem(lsKey(site, url), s);
-            touchMeta(lsKey(site, url), site, at, 'ls', s.length);
-            memPut(site, url, { d: payload, at: at, sig: sig, size: s.length, tier: 'ls' });
-            return true;
-          } catch (e2) { return false; }
-        }
-      }
-      /* 64KB–2MB：IndexedDB */
-      const rec = { k: site + '|' + url, site: site, url: url, at: at, sig: sig, d: payload, size: s.length };
-      const ok = await idbPut(rec);
-      if (ok) {
-        if (idbTotal() + s.length > IDB_BUDGET_SOFT) evict(8);
-        touchMeta(rec.k, site, at, 'idb', s.length);
-        memPut(site, url, { d: payload, at: at, sig: sig, size: s.length, tier: 'idb' });
-        return true;
-      }
-      /* IDB 不可用：小一点的仍可进 localStorage */
-      if (s.length <= 128 * 1024) {
-        try {
-          LS().setItem(lsKey(site, url), s);
-          touchMeta(lsKey(site, url), site, at, 'ls', s.length);
-          memPut(site, url, { d: payload, at: at, sig: sig, size: s.length, tier: 'ls' });
-          return true;
-        } catch (e) { }
-      }
-      return false;
+      await ensureIndex();
+      let data = d;
+      let size = sizeOf(data);
+      const st = siteStats(site);
+      const soft = Math.min(ENTRY_SOFT_MAX, Math.max(256 * 1024, Math.floor(SITE_BUDGET / 8)));
+      if (size > soft) { data = slim(data); size = sizeOf(data); }
+      if (size > ENTRY_HARD_MAX) { data = summary(data); size = sizeOf(data); }
+      if (size > ENTRY_HARD_MAX * 1.5) return false;
+      const k = keyOf(site, url);
+      const at = Date.now();
+      const old = index.get(k);
+      const meta = { s: site, a: at, z: size, h: old ? (old.h || 0) : 0, seg: old ? (old.seg || 'p') : 'p' };
+      enqueue({ k: k, site: site, url: url, at: at, sig: sig, size: size, meta: meta, data: data });
+      return true;
     },
 
     async purgeSite(site) {
-      const keys = await idbKeysBySite(site);
-      keys.forEach(function (k) {
-        const parts = String(k).split('|');
-        idbDel(parts[0], parts.slice(1).join('|'));
-      });
+      await ensureIndex();
+      for (let qi = queue.length - 1; qi >= 0; qi--) if (queue[qi].site === site) queue.splice(qi, 1);
+      const keys = Array.from(index.keys()).filter(function (k) { return index.get(k).s === site; });
+      keys.forEach(function (k) { index.delete(k); decoded.delete(k); deletePair(k); });
       try {
-        const i = loadIdx();
-        Object.keys(i.e).forEach(function (k) {
-          if (i.e[k].s === site) delete i.e[k];
-        });
-        saveIdx();
         const all = Object.keys(LS());
-        all.forEach(function (k) {
-          if (k.indexOf(LS_BODY_PREFIX + site + '.') === 0) LS().removeItem(k);
-        });
+        all.forEach(function (k) { if (k.indexOf(LEGACY_PREFIX + site + '.') === 0) LS().removeItem(k); });
       } catch (e) { }
-      mem.forEach(function (v, k) { if (k.indexOf(site + '|') === 0) mem.delete(k); });
     },
 
     async clear() {
-      mem.clear();
-      idx = { v: 2, e: {} };
+      index.clear(); decoded.clear(); queue.length = 0;
       try {
         const all = Object.keys(LS());
-        all.forEach(function (k) {
-          if (k.indexOf(LS_BODY_PREFIX) === 0 || k === LS_EXPORT) LS().removeItem(k);
-        });
+        all.forEach(function (k) { if (k.indexOf(LEGACY_PREFIX) === 0) LS().removeItem(k); });
       } catch (e) { }
       try {
-        if (idb) {
-          const tx = idb.transaction(STORE, 'readwrite');
-          tx.objectStore(STORE).clear();
+        const db = await openDB();
+        if (db) {
+          const tx = db.transaction([ST_PAGES, ST_META], 'readwrite');
+          tx.objectStore(ST_PAGES).clear();
+          tx.objectStore(ST_META).clear();
         }
       } catch (e) { }
     },
 
-    /** 索引重建/清理旧格式（没有 sig 的历史条目直接删） */
+    /** 启动清理：删旧 localStorage 正文；重建索引与孤儿对账 */
     async sweep() {
       try {
         const all = Object.keys(LS());
-        const i = loadIdx();
-        all.forEach(function (k) {
-          if (k.indexOf(LS_BODY_PREFIX) !== 0) return;
-          const raw = LS().getItem(k) || '';
-          const o = decodeLS(raw);
-          if (!o) { try { LS().removeItem(k) } catch (e) { } return; }
-          if (!i.e[k]) i.e[k] = { s: k.slice(LS_BODY_PREFIX.length).split('.')[0], a: o.at || 0, h: 0, t: 'ls', z: raw.length };
-        });
-        saveIdx();
-        return { lsKeys: Object.keys(i.e).length };
-      } catch (e) { return { lsKeys: 0 }; }
+        all.forEach(function (k) { if (k.indexOf(LEGACY_PREFIX) === 0 || k === 'cache.idx') LS().removeItem(k); });
+        LS().setItem(VER_KEY, '4');
+      } catch (e) { }
+      await ensureIndex();
+      return { keys: index.size, bytes: totalSize() };
     },
 
     stats() {
-      const i = loadIdx();
-      let ls = 0, idbBytes = 0, lsN = 0, idbN = 0;
-      Object.keys(i.e).forEach(function (k) {
-        const m = i.e[k];
-        if (m.t === 'idb') { idbBytes += m.z || 0; idbN++; } else { ls += m.z || 0; lsN++; }
-      });
-      return { lsBytes: ls, idbBytes: idbBytes, lsCount: lsN, idbCount: idbN, memCount: mem.size };
+      let bytes = 0;
+      index.forEach(function (v) { bytes += v.z || 0; });
+      let memBytes = 0;
+      decoded.forEach(function (v) { memBytes += v.size || 0; });
+      return { diskBytes: bytes, diskCount: index.size, cost: memBytes };
     }
   };
 

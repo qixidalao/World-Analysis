@@ -881,7 +881,7 @@ const DB = {
     /* 把页面缓存 v2 的 IndexedDB 部分也计入「页面」占用（索引同步可读） */
     try {
       const cs = (window.CacheStore && CacheStore.stats) ? CacheStore.stats() : null;
-      if (cs) { t.page += cs.idbBytes || 0; t.total += cs.idbBytes || 0; t.keys += cs.idbCount || 0; }
+      if (cs) { t.page += cs.diskBytes || 0; t.total += cs.diskBytes || 0; t.keys += cs.diskCount || 0; }
     } catch (e) { }
     return t;
   },

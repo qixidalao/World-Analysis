@@ -4,11 +4,6 @@
 App.tabs['browse'] = function (root) {
   const siteId = App.siteId;
   const site = siteId ? DB.site(siteId) : null;
-  const cacheKey = 'cache.' + siteId + '.home';
-  /* 浏览器式两级缓存：内存 LRU（当前会话秒开）+ localStorage（跨重启）。
-     内存键带站点，避免多站点同 URL 串数据。 */
-  function memMap() { if (!App._pageMem) App._pageMem = new Map(); return App._pageMem; }
-  function memKey(u) { return siteId + '|' + u; }
 
   root.innerHTML = '';
   const bar = Kit.topbar({
@@ -666,86 +661,31 @@ App.tabs['browse'] = function (root) {
       catch (e) { return curUrl === homeUrl(); }
     })();
 
-    function keyFor(url) {
-      return url === homeUrl() || isHome
-        ? cacheKey
-        : 'cache.page.' + siteId + '.' + encodeURIComponent(String(url));
-    }
-    /* 读一条缓存：内存 → localStorage；返回 {d, at, hits} */
-    function readEntry(url) {
-      try {
-        const mk = memKey(url);
-        const m = memMap().get(mk);
-        if (m) { m.hits = (m.hits || 0) + 1; return m; }
-        const raw = localStorage.getItem(DB.NS + keyFor(url));
-        const c = raw ? JSON.parse(raw) : null;
-        if (c && c.d) {
-          const e = { d: c.d, at: c.at || 0, hits: 1 };
-          memMap().set(mk, e);
-          return e;
-        }
-      } catch (e) { }
-      return null;
-    }
     function cacheTtlMs() {
       const t = Number(DB.cfg().browseCache);
       return isFinite(t) && t > 0 ? t * 60000 : 0;
     }
     function isFresh(e) { const t = cacheTtlMs(); return !!e && t > 0 && Date.now() - (e.at || 0) < t; }
-    function writeCache(url, d) {
-      /* 脚本可声明 cache:false（实时数据）→ 不写缓存 */
-      if (d && d.cache === false) return false;
-      const key = DB.NS + keyFor(url);
-      const put = function (obj) { localStorage.setItem(key, JSON.stringify({ at: Date.now(), d: obj })); };
+    /* 脚本签名：脚本或站点地址一变，旧缓存自动失效（读取时校验） */
+    function scriptSig() {
       try {
-        put(d);
-        memMap().set(memKey(url), { d: d, at: Date.now(), hits: 1 });
-        trimSiteCache();
-        return true;
-      }
-      catch (e) { Log.err('页面缓存写入失败：' + ((e && e.message) || e)); }
-      try { DB.clearCache(['page']); put(d); return true; } catch (e2) { }
-      try { DB.trimCache && DB.trimCache(2 * 1024 * 1024); put(d); return true; } catch (e3) { }
-      try {
-        const slim = Object.assign({}, d);
-        if (Array.isArray(slim.heroes)) slim.heroes = slim.heroes.slice(0, 8);
-        if (Array.isArray(slim.cards)) slim.cards = slim.cards.slice(0, 20);
-        if (Array.isArray(slim.sections)) {
-          slim.sections = slim.sections.map(function (s) {
-            return { title: s.title, more: s.more, cards: (s.cards || []).slice(0, 12) };
-          });
-        }
-        put(slim);
-        Log.info('页面缓存已精简写入');
-        return true;
-      } catch (e4) {
-        Log.err('页面缓存写入失败（精简后仍失败）：' + ((e4 && e4.message) || e4));
-        return false;
-      }
+        const s = DB.site(siteId) || {};
+        const t = String(s.script || '') + '|' + String(s.site || '');
+        let h = 5381;
+        for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+        return t.length + ':' + h.toString(36);
+      } catch (e) { return ''; }
     }
-    /* 单站点缓存预算（近似 LRU）：超过 3MB 按 at 最旧淘汰 */
-    function trimSiteCache() {
-      try {
-        const pre = DB.NS + 'cache.page.' + siteId + '.';
-        const list = [];
-        let total = 0;
-        const keys = DB._lsKeys ? DB._lsKeys() : Object.keys(localStorage);
-        for (let i = 0; i < keys.length; i++) {
-          const k = keys[i];
-          if (k.indexOf(pre) !== 0) continue;
-          let raw = '', at = 0;
-          try { raw = localStorage.getItem(k) || '' } catch (e) { continue }
-          try { at = Number(JSON.parse(raw).at) || 0 } catch (e) { at = 0 }
-          const b = raw.length + k.length;
-          total += b;
-          list.push({ k: k, at: at, b: b });
-        }
-        if (total <= 3 * 1024 * 1024) return;
-        list.sort(function (a, b) { return (a.at || 0) - (b.at || 0); });
-        for (let i = 0; i < list.length && total > 2 * 1024 * 1024; i++) {
-          try { localStorage.removeItem(list[i].k); total -= list[i].b } catch (e) { }
-        }
-      } catch (e) { }
+    function quickSig(d) {
+      let s = '';
+      try { s = JSON.stringify(d) } catch (e) { return '' }
+      return s.length + '|' + s.slice(0, 200) + '|' + s.slice(-200);
+    }
+    async function cacheGet(url) {
+      try { return await CacheStore.get(siteId, url, scriptSig()); } catch (e) { return null; }
+    }
+    function cachePut(url, d) {
+      try { CacheStore.put(siteId, url, d, scriptSig()); } catch (e) { }
     }
     /* stale-while-revalidate：先渲染旧缓存，后台静默刷新，内容变了再替换 */
     async function revalidate(url) {
@@ -757,14 +697,19 @@ App.tabs['browse'] = function (root) {
         const r = await Engine.run(siteId, url, { intent: intent });
         if (killed || url !== curUrl) return;
         if (r && r.ok && r.data && r.data.type) {
-          const old = readEntry(url);
-          const changed = !old || JSON.stringify(old.d) !== JSON.stringify(r.data);
-          writeCache(url, r.data);
+          const old = await cacheGet(url);
+          const changed = !old || quickSig(old.d) !== quickSig(r.data);
+          cachePut(url, r.data);
           if (changed) {
-            const sc = (document.getElementById('tabpage') || {}).scrollTop || 0;
-            renderData(r.data, url);
             const box = document.getElementById('tabpage');
-            if (box) box.scrollTop = sc;
+            const sc = box ? (box.scrollTop || 0) : 0;
+            /* 用户已滚过一屏时不自动重建（避免闪变/跳位），只更新缓存，下拉可看新内容 */
+            if (sc < 200) {
+              renderData(r.data, url);
+              if (box) box.scrollTop = sc;
+            } else {
+              try { Log.info('页面内容已更新（滚动较深，保留当前视图）'); } catch (e) { }
+            }
           }
         }
       } catch (e) { }
@@ -773,7 +718,7 @@ App.tabs['browse'] = function (root) {
     let revalidating = '';
 
     if (!force && cacheTtlMs() > 0) {
-      const e = readEntry(curUrl);
+      const e = await cacheGet(curUrl);
       if (e) {
         renderData(e.d, curUrl);
         if (isFresh(e)) return;
@@ -793,8 +738,9 @@ App.tabs['browse'] = function (root) {
     setLoading(false);
 
     if (res && res.ok && res.data && res.data.type) {
-      writeCache(curUrl, res.data);
       renderData(res.data, curUrl);
+      /* 缓存写入延后一帧：先渲染，避免大 JSON 同步写 localStorage 卡住点击手感 */
+      setTimeout(function () { cachePut(curUrl, res.data) }, 0);
       return;
     }
 
@@ -802,7 +748,7 @@ App.tabs['browse'] = function (root) {
     const diag = [res && res.code ? ('code=' + res.code) : '', res && res.url ? ('url=' + res.url) : ''].filter(Boolean).join(' · ');
     const msgFull = diag ? msg + '\n' + diag : msg;
 
-    const stale = readEntry(curUrl);
+    const stale = await cacheGet(curUrl);
     if (stale) {
       renderData(stale.d, curUrl);
       body.insertBefore(UI.errbar('显示缓存内容 · ' + msg, () => loadUrl(curUrl, true)), body.firstChild);
@@ -925,5 +871,11 @@ App.tabs['browse'] = function (root) {
     box.addEventListener('touchcancel', finish, { passive: true });
   }
 
+  /* 启动后延迟清扫旧缓存（无 sig 的历史条目 / 超 6MB 的按时间淘汰），不阻塞首屏 */
+  setTimeout(function () {
+    try {
+      if (window.CacheStore) window.CacheStore.sweep();
+    } catch (e) { }
+  }, 800);
   load(false);
 };

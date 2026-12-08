@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.16",
-  "versionCode": 28,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.16/SourceVerse-0.3.16-arm64.apk",
-  "notes": "0.3.16：页面缓存对标浏览器（TTL+SWR+LRU+失效），二级/三级页返回不再重载。",
+  "versionName": "0.3.18",
+  "versionCode": 30,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.18/SourceVerse-0.3.18-arm64.apk",
+  "notes": "0.3.18：页面缓存 v2（localStorage + IndexedDB 分层、按体积降级、索引淘汰）。",
   "at": "2026-12-08"
 }

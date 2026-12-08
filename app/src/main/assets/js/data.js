@@ -546,11 +546,8 @@ const DB = {
     s.updatedAt = now();
     if (i < 0) { s.createdAt = s.createdAt || now(); list.push(s) } else list[i] = Object.assign(list[i], s);
     this._set('sites', list);
-    /* 脚本/站点地址变了 → 旧解析缓存全部作废（浏览器里类似资源 ETag 变化） */
-    if (old && (String(old.script || '') !== String(s.script || '') ||
-                String(old.site || '') !== String(s.site || ''))) {
-      try { this._purgeSiteCache(s.id) } catch (e) { }
-    }
+    /* 脚本/站点地址变化不在这里全量清缓存：编辑器自动保存很频繁，
+       全量扫描 localStorage 会卡 UI。缓存条目里带脚本签名，读取时自动判失效。 */
     return s;
   },
   delSite(id) {
@@ -625,6 +622,8 @@ const DB = {
         }
       }
     }
+    /* 页面缓存 v2：IndexedDB 正文 + 索引也按站点清理 */
+    try { if (window.CacheStore && CacheStore.purgeSite) CacheStore.purgeSite(sid); } catch (e) { }
     return n;
   },
 
@@ -879,6 +878,11 @@ const DB = {
       const b = this._byteLen(raw) + this._byteLen(keys[i]);
       t[cat] += b; t.total += b; t.keys++;
     }
+    /* 把页面缓存 v2 的 IndexedDB 部分也计入「页面」占用（索引同步可读） */
+    try {
+      const cs = (window.CacheStore && CacheStore.stats) ? CacheStore.stats() : null;
+      if (cs) { t.page += cs.idbBytes || 0; t.total += cs.idbBytes || 0; t.keys += cs.idbCount || 0; }
+    } catch (e) { }
     return t;
   },
   /* 按时间从旧到新删缓存，直到总量 <= maxBytes（配额吃紧时的兜底） */
@@ -906,6 +910,34 @@ const DB = {
     }
     return { removed: removed, remain: total };
   },
+  /* 启动时清扫：旧版本缓存（无 sig 字段）直接丢弃；总量 > max 时按 at 淘汰 */
+  sweepCache(maxBytes) {
+    const max = Number(maxBytes) > 0 ? Number(maxBytes) : 6 * 1024 * 1024;
+    const pre = this.NS + 'cache.';
+    const keys = this._lsKeys();
+    const items = [];
+    let legacy = 0;
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (k.indexOf(pre) !== 0) continue;
+      let raw = '';
+      try { raw = localStorage.getItem(k) || '' } catch (e) { continue }
+      let at = 0, sig = '';
+      try { const o = JSON.parse(raw); at = Number(o && o.at) || 0; sig = String((o && o.sig) || ''); } catch (e) { }
+      if (!sig) {
+        try { localStorage.removeItem(k); legacy++; } catch (e) { }
+        continue;
+      }
+      items.push({ k: k, at: at, b: this._byteLen(raw) + this._byteLen(k) });
+    }
+    items.sort(function (a, b) { return (a.at || 0) - (b.at || 0); });
+    let total = items.reduce(function (s, x) { return s + x.b; }, 0);
+    let removed = 0;
+    for (let i = 0; i < items.length && total > max; i++) {
+      try { localStorage.removeItem(items[i].k); total -= items[i].b; removed++; } catch (e) { }
+    }
+    return { legacy: legacy, removed: removed, remain: total, keys: keys.length };
+  },
   clearCache(cats) {
     const want = Array.isArray(cats) && cats.length ? cats : ['img', 'video', 'page'];
     const pre = this.NS + 'cache.';
@@ -923,6 +955,10 @@ const DB = {
         freed += this._byteLen(raw) + this._byteLen(keys[i]);
       } catch (e) { }
     }
+    /* 页面缓存 v2（IndexedDB）只在清「页面」类时一起清 */
+    try {
+      if (want.indexOf('page') >= 0 && window.CacheStore && CacheStore.clear) CacheStore.clear();
+    } catch (e) { }
     return { n: n, freed: freed };
   }
 };

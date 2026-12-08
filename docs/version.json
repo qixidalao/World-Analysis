@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.9",
-  "versionCode": 21,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.9/SourceVerse-0.3.9-arm64.apk",
-  "notes": "0.3.9：脚本导入文件选择器改为 */*，.js/.py 不再被 MIME 过滤。",
+  "versionName": "0.3.10",
+  "versionCode": 22,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.10/SourceVerse-0.3.10-arm64.apk",
+  "notes": "0.3.10：离开浏览容器时立即收起加载提示（不再残留「返回首页…」）。",
   "at": "2026-12-08"
 }

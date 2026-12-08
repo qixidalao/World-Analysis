@@ -101,8 +101,8 @@ App.tabs['browse'] = function (root) {
 
   let killed = false;
   const st = App.stacks[App.tab][App.stacks[App.tab].length - 1];
-  if (st) st.cleanup = () => { killed = true; clearInterval(heroTimer) };
-  App._tabCleanup = () => { killed = true; clearInterval(heroTimer) };
+  if (st) st.cleanup = () => { killed = true; clearInterval(heroTimer); stopLoading() };
+  App._tabCleanup = () => { killed = true; clearInterval(heroTimer); stopLoading() };
 
   function netModeName(m) {
     return { direct: '直连', doh: 'DoH', proxy: '代理', both: 'DoH+代理' }[m] || '直连';
@@ -220,7 +220,12 @@ App.tabs['browse'] = function (root) {
       };
     });
   }
+  function stopLoading() {
+    try { body.classList.remove('is-loading') } catch (e) { }
+    try { UI.loading.done() } catch (e) { }
+  }
   function setLoading(on, text, opts) {
+    if (killed) { if (!on) stopLoading(); return; }
     if (on) {
       body.classList.add('is-loading');
       UI.loading.start(Object.assign({ text: text || '加载中…' }, opts || {}));
@@ -676,7 +681,7 @@ App.tabs['browse'] = function (root) {
     let res;
     try { res = await Engine.run(siteId, curUrl, { intent: isHome ? 'home' : 'list' }); }
     catch (e) { res = { ok: false, error: String((e && e.message) || e) }; }
-    if (killed) return;
+    if (killed) return stopLoading();
     setLoading(false);
 
     if (res && res.ok && res.data && res.data.type) {

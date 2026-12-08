@@ -413,6 +413,13 @@
   App.pages['player'] = function (root, params, st) {
     params = params || {};
     const site = params.site || App.siteId || '';
+    /* 播放器是全屏页面：清掉启动时的「继续上次页面」浮条，避免盖在视频上 */
+    try {
+      Array.prototype.forEach.call(document.querySelectorAll('body > div'), function (d) {
+        if ((d.textContent || '').trim().indexOf('继续上次页面') === 0) d.remove();
+      });
+      localStorage.removeItem(DB.NS + 'resume');
+    } catch (e) { }
     /* 没有播放目标时进入播放器专属入口页，而不是直接报“缺少播放地址” */
     if (!params.play && !params.url) { renderPlayerHome(root, params); return; }
 
@@ -622,11 +629,10 @@
     }
     function showBars() {
       if (!(land || portraitFull)) return;
-      nativeImmersive(false);
+      /* 全屏播放期间不再显示系统栏：显示导航栏会给窗口让位，WebView 视口被挤小，
+         视频跟着缩一圈（就是「系统导航栏挤压播放器」）。保持沉浸式，只让控制层出现。 */
+      nativeImmersive(true);
       clearTimeout(barsTimer);
-      barsTimer = setTimeout(function () {
-        if (land || portraitFull) nativeImmersive(true);
-      }, 2600);
     }
     function showCtl() {
       showBars();

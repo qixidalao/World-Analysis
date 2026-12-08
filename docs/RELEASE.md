@@ -1,5 +1,14 @@
 # 发布记录
 
+## SourceVerse 0.3.6 / 18
+
+```text
+- 全屏播放期间不再显示系统栏（showBars 只重发 immersive），避免导航栏出现让窗口让位、视口变小；
+- MainActivity 全屏时吞掉系统栏 inset（onApplyWindowInsets），双保险防挤压；`r`n- 进入播放器时清掉「继续上次页面」浮条，避免盖在视频上；
+- 进入/退出全屏、旋转后仍由 applyImmersive/exitImmersive 管理。
+```
+
+
 ## SourceVerse 0.3.5 / 17
 
 ```text

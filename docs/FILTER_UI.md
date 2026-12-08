@@ -68,3 +68,49 @@ menu:true   ：分类不占行，收进「☰ 分类」；弹层里按层级缩�
 - `apply.url` 里的 `${id}` 会被替换成选中值，数组按 `join`（默认 `,`）拼接并 URL 编码；
 - 空值替换成空字符串；
 - `onFilter` / `onAction` 抛错只写日志，不影响页面；两者都没有结果时给一个 toast 提示。
+
+
+## 标签筛选（多选确认，不跳二级页）
+
+> 0.3.23 起。像网页上的标签筛选那样：点「标签」弹出**复选框面板**，勾选后点「确定」，
+> 直接在当前列表出结果，不再跳到「标签索引」二级页。
+
+### 脚本声明
+
+```js
+const DM_SUBS = [
+  { title: '3D动画', url: SITE + '/dm/type/q-3D' },
+  // kind:'tags' → 点它弹面板，不导航
+  { title: '标签', url: SITE + '/dm/tags', kind: 'tags' }
+];
+
+parse(url, html) {
+  return {
+    type: 'list',
+    cats: CATS,                       // 含 kind:'tags' 的子分类
+    cards: cards,
+    tags: [{ title: '口交' }, { title: 'JK' }],   // 可选：内联标签（没有就去拉 kind:'tags' 那个 url）
+    tagFilter: { mode: 'union', url: SITE + '/dm/tag/${tag}' }
+  };
+}
+```
+
+### tagFilter.mode
+
+| mode | 行为 | 适用 |
+|---|---|---|
+| `url` | 用 `${tags}` 拼地址原地加载（join 由 `join` 指定，默认逗号） | 站点支持 `?tags=a,b` 这类多标签查询 |
+| `union` | 每个标签各请求一次（模板用 `${tag}`），按卡片 URL 去重合并 | 站点只支持单标签（bad.news 等） |
+| `client` | 不联网，按 `match`（title/desc/tags）过滤当前结果 | 当前页已含全部候选，或只想快速筛 |
+
+### 交互
+
+- 面板支持搜索（标签 > 24 个时出现）、勾选/取消、「已选 N 个」、「清空」、「确定」；
+- 确定后：`url`/`client` 模式无额外请求；`union` 模式并发最多 4 个请求，合并后渲染；
+- 标题行显示「标签：a · b · N 个匹配」和「清除」；
+- 切换分类或重新加载会清空标签选择；
+- 标签选择不改变 URL，返回键不会误退出。
+
+### 兼容
+
+没有 `tagFilter` 声明时，标签行仍按老行为：点标签 = 打开对应标签页（保留旧脚本兼容）。

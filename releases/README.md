@@ -1,5 +1,17 @@
 # 发布包
 
+## 0.3.23 / 35
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.23-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.23/SourceVerse-0.3.23-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `8C8D3A5B0E500E68BEB0D08685D2F23F601EBF3399DF8F944174BFFDDA20DF38` |
+| [SourceVerse-0.3.23-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.23/SourceVerse-0.3.23-x86_64.apk) | x86_64 模拟器/设备，含 Python | `1A05E6CCCDCD91C165393F6FC442A97A563C79DEA1DCA4349612C1BD23F2E78F` |
+| [SourceVerse-0.3.23-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.23/SourceVerse-0.3.23-lean.apk) | 无 Python 运行时，体积小 | `007B93F81EC7F80098F83CADEF4BE516833E3914DC440C3E5DBD3E5935A72C22` |
+
+本轮变更：首个二级页面预热、标签多选筛选、筛选面板搜索、脚本更新。
+
+
+
 ## 0.3.22 / 34
 
 | 文件 | 用途 | SHA-256 |

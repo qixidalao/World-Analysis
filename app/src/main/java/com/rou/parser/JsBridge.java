@@ -1936,115 +1936,167 @@ public class JsBridge {
             }
             final String cbId = id == null ? "" : id;
             act.runOnUiThread(new Runnable() {
-                @Override public void run() {
-                    final WebView wv = new WebView(act);
-                    final Dialog dlg = new Dialog(act);
-                    final boolean[] done = {false};
-                    final Handler handler = new Handler(Looper.getMainLooper());
-                    final Runnable finish = new Runnable() {
-                        @Override public void run() {
-                            if (done[0]) return;
-                            done[0] = true;
-                            try { wv.stopLoading(); wv.loadUrl("about:blank"); } catch (Throwable ignored) { }
-                            try { dlg.dismiss(); } catch (Throwable ignored) { }
-                            try { wv.destroy(); } catch (Throwable ignored) { }
-                        }
-                    };
-                    try {
-                        wv.getSettings().setJavaScriptEnabled(true);
-                        wv.getSettings().setDomStorageEnabled(true);
-                        wv.getSettings().setDatabaseEnabled(true);
-                        wv.getSettings().setLoadsImagesAutomatically(false);
-                        wv.getSettings().setBlockNetworkImage(true);
-                        String uaStr = (ua == null || ua.trim().isEmpty()) ? "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Mobile Safari/537.36" : ua;
-                        wv.getSettings().setUserAgentString(uaStr);
-                        CookieManager cm = CookieManager.getInstance();
-                        cm.setAcceptCookie(true);
-                        try { cm.setAcceptThirdPartyCookies(wv, true); } catch (Throwable ignored) { }
-                        try {
-                            dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
-                            dlg.setContentView(wv);
-                            Window win = dlg.getWindow();
-                            if (win != null) {
-                                win.setBackgroundDrawable(new ColorDrawable(0));
-                                win.setLayout(3, 3);
-                                win.setGravity(Gravity.TOP | Gravity.START);
-                                win.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                                    | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-                                    | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
-                                win.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-                                win.setDimAmount(0f);
-                            }
-                            dlg.show();
-                            Log.i(TAG, "webFetch show " + url);
-                        } catch (Throwable e) { Log.e(TAG, "webFetch attach: " + e); }
-                        wv.setWebViewClient(new WebViewClient() {
-                            @Override public void onPageStarted(WebView view, String u, android.graphics.Bitmap favicon) {
-                                Log.i(TAG, "webFetch started " + u);
-                            }
-                            @Override public void onPageFinished(WebView view, String u) {
-                                Log.i(TAG, "webFetch finished " + u);
-                                handler.postDelayed(new Runnable() {
-                                    @Override public void run() {
-                                        if (done[0]) return;
-                                        view.evaluateJavascript("(function(){try{return document.documentElement.outerHTML||''}catch(e){return ''}})()", new ValueCallback<String>() {
-                                            @Override public void onReceiveValue(String value) {
-                                                if (done[0]) return;
-                                                done[0] = true;
-                                                String html = "";
-                                                try { html = new JSONArray("[" + value + "]").getString(0); } catch (Throwable ignored) { }
-                                                Log.i(TAG, "webFetch value=" + (value == null ? "null" : value.length()) + " html=" + html.length() + " web=" + (web == null ? "null" : "ok"));
-                                                try {
-                                                    web.evaluateJavascript("window.__svWebFetchResult&&window.__svWebFetchResult(" +
-                                                        JSONObject.quote(cbId) + "," + JSONObject.quote(html) + "," +
-                                                        JSONObject.quote(view.getUrl() == null ? "" : view.getUrl()) + ", '');", null);
-                                                } catch (Throwable ignored) { }
-                                                handler.post(finish);
-                                            }
-                                        });
-                                    }
-                                }, 2200);
-                            }
-                            @Override public void onReceivedError(WebView view, int code, String desc, String failingUrl) {
-                                if (done[0]) return;
-                                done[0] = true;
-                                try {
-                                    web.evaluateJavascript("window.__svWebFetchResult&&window.__svWebFetchResult(" +
-                                        JSONObject.quote(cbId) + ",''," + JSONObject.quote(failingUrl == null ? "" : failingUrl) + "," +
-                                        JSONObject.quote(desc == null ? "加载失败" : desc) + ");", null);
-                                } catch (Throwable ignored) { }
-                                handler.post(finish);
-                            }
-                        });
-                        handler.postDelayed(new Runnable() {
-                            @Override public void run() {
-                                if (done[0]) return;
-                                done[0] = true;
-                                try {
-                                    web.evaluateJavascript("window.__svWebFetchResult&&window.__svWebFetchResult(" +
-                                        JSONObject.quote(cbId) + ",''," + JSONObject.quote(url) + ",'WebView 加载超时');", null);
-                                } catch (Throwable ignored) { }
-                                finish.run();
-                            }
-                        }, 30000);
-                        wv.loadUrl(url);
-                    } catch (Throwable e) {
-                        done[0] = true;
-                        try {
-                            web.evaluateJavascript("window.__svWebFetchResult&&window.__svWebFetchResult(" +
-                                JSONObject.quote(cbId) + ",''," + JSONObject.quote(url) + "," +
-                                JSONObject.quote(String.valueOf(e.getMessage())) + ");", null);
-                        } catch (Throwable ignored) { }
-                        try { dlg.dismiss(); } catch (Throwable ignored) { }
-                        try { wv.destroy(); } catch (Throwable ignored) { }
-                    }
-                }
+                @Override public void run() { fetchHidden(url, ua, cbId); }
             });
             o.put("ok", true);
             o.put("pending", true);
             return o.toString();
         } catch (Throwable e) {
             return jsonFail("webview", String.valueOf(e.getMessage()));
+        }
+    }
+
+    /* ---------------- 隐藏 WebView 抓页面 ----------------
+       两次优化（原来每次新建 WebView + 固定等 2200ms）：
+         1) 复用同一个隐藏 WebView/Dialog：省掉每次 300~500ms 的冷启动；
+         2) onPageFinished 立即取 HTML，只有内容过短（<1200 字符，动态渲染未完成）才隔 350ms 重取一次。
+       调用是串行的：同一时刻只加载一个页面，其余排队，避免互相 stopLoading。 */
+
+    private static WebView fetchWv;
+    private static Dialog fetchDlg;
+    private static boolean fetchBusy;
+    private static final java.util.ArrayDeque<Object[]> fetchQueue = new java.util.ArrayDeque<Object[]>();
+
+    private void fetchHidden(final String url, final String ua, final String cbId) {
+        if (fetchBusy) {
+            if (fetchQueue.size() >= 8) fetchQueue.pollFirst();
+            fetchQueue.addLast(new Object[]{ url, ua, cbId });
+            return;
+        }
+        fetchBusy = true;
+        try {
+            if (fetchWv == null) {
+                WebView wv = new WebView(act);
+                Dialog dlg = new Dialog(act);
+                dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+                dlg.setContentView(wv);
+                Window win = dlg.getWindow();
+                if (win != null) {
+                    win.setBackgroundDrawable(new ColorDrawable(0));
+                    win.setLayout(3, 3);
+                    win.setGravity(Gravity.TOP | Gravity.START);
+                    win.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
+                    win.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+                    win.setDimAmount(0f);
+                }
+                wv.getSettings().setJavaScriptEnabled(true);
+                wv.getSettings().setDomStorageEnabled(true);
+                wv.getSettings().setDatabaseEnabled(true);
+                wv.getSettings().setLoadsImagesAutomatically(false);
+                wv.getSettings().setBlockNetworkImage(true);
+                try {
+                    CookieManager cm = CookieManager.getInstance();
+                    cm.setAcceptCookie(true);
+                    cm.setAcceptThirdPartyCookies(wv, true);
+                } catch (Throwable ignored) { }
+                try { dlg.show(); } catch (Throwable e) { Log.e(TAG, "webFetch attach: " + e); }
+                fetchWv = wv;
+                fetchDlg = dlg;
+            }
+            final WebView wv = fetchWv;
+            if (fetchDlg != null) {
+                try { if (!fetchDlg.isShowing()) fetchDlg.show(); } catch (Throwable ignored) { }
+            }
+            final String uaStr = (ua == null || ua.trim().isEmpty())
+                ? "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Mobile Safari/537.36"
+                : ua;
+            try { wv.getSettings().setUserAgentString(uaStr); } catch (Throwable ignored) { }
+
+            final Handler handler = new Handler(Looper.getMainLooper());
+            final boolean[] done = { false };
+            final int[] retry = { 0 };
+            final String[] delivered = { null };
+
+            final Runnable next = new Runnable() {
+                @Override public void run() {
+                    handler.removeCallbacksAndMessages(null);
+                    fetchBusy = false;
+                    Object[] it = fetchQueue.pollFirst();
+                    if (it != null) {
+                        fetchHidden((String) it[0], (String) it[1], (String) it[2]);
+                    }
+                }
+            };
+
+            final Runnable[] extractRef = new Runnable[1];
+            final Runnable extract = new Runnable() {
+                @Override public void run() {
+                    if (done[0]) return;
+                    done[0] = true;
+                    try {
+                        wv.evaluateJavascript("(function(){try{return document.documentElement.outerHTML||''}catch(e){return ''}})()",
+                            new ValueCallback<String>() {
+                                @Override public void onReceiveValue(String value) {
+                                    String html = "";
+                                    try { html = new JSONArray("[" + value + "]").getString(0); } catch (Throwable ignored) { }
+                                    if (html.length() < 1200 && retry[0] < 1) {
+                                        retry[0]++;
+                                        done[0] = false;
+                                        if (extractRef[0] != null) handler.postDelayed(extractRef[0], 350);
+                                        return;
+                                    }
+                                    String landed = "";
+                                    try { landed = wv.getUrl() == null ? "" : wv.getUrl(); } catch (Throwable ignored) { }
+                                    Log.i(TAG, "webFetch html=" + html.length() + " url=" + landed);
+                                    if (delivered[0] == null) delivered[0] = "1";
+                                    try {
+                                        web.evaluateJavascript("window.__svWebFetchResult&&window.__svWebFetchResult(" +
+                                            JSONObject.quote(cbId) + "," + JSONObject.quote(html) + "," +
+                                            JSONObject.quote(landed) + ", '');", null);
+                                    } catch (Throwable ignored) { }
+                                    handler.post(next);
+                                }
+                            });
+                    } catch (Throwable e) {
+                        handler.post(next);
+                    }
+                }
+            };
+
+            extractRef[0] = extract;
+            wv.setWebViewClient(new WebViewClient() {
+                @Override public void onPageFinished(WebView view, String u) {
+                    if (done[0]) return;
+                    Log.i(TAG, "webFetch finished " + u);
+                    /* 立刻取；短内容再等一次（很多站点在 finished 之后才注入正文） */
+                    handler.post(extract);
+                }
+                @Override public void onReceivedError(WebView view, int code, String desc, String failingUrl) {
+                    if (done[0]) return;
+                    done[0] = true;
+                    try {
+                        web.evaluateJavascript("window.__svWebFetchResult&&window.__svWebFetchResult(" +
+                            JSONObject.quote(cbId) + ",''," + JSONObject.quote(failingUrl == null ? "" : failingUrl) + "," +
+                            JSONObject.quote(desc == null ? "加载失败" : desc) + ");", null);
+                    } catch (Throwable ignored) { }
+                    handler.post(next);
+                }
+            });
+
+            /* 兜底超时：25 秒还没结果就报错，避免队列卡死 */
+            handler.postDelayed(new Runnable() {
+                @Override public void run() {
+                    if (done[0]) return;
+                    done[0] = true;
+                    try {
+                        web.evaluateJavascript("window.__svWebFetchResult&&window.__svWebFetchResult(" +
+                            JSONObject.quote(cbId) + ",''," + JSONObject.quote(url) + ",'WebView 加载超时');", null);
+                    } catch (Throwable ignored) { }
+                    handler.post(next);
+                }
+            }, 25000);
+
+            wv.loadUrl(url);
+        } catch (Throwable e) {
+            Log.e(TAG, "fetchHidden: " + e);
+            fetchBusy = false;
+            try {
+                web.evaluateJavascript("window.__svWebFetchResult&&window.__svWebFetchResult(" +
+                    JSONObject.quote(cbId) + ",''," + JSONObject.quote(url) + "," +
+                    JSONObject.quote(String.valueOf(e.getMessage())) + ");", null);
+            } catch (Throwable ignored) { }
         }
     }
 

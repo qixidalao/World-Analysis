@@ -167,8 +167,10 @@ App.tabs['browse'] = function (root) {
   }
   function chipHTML(n, on) {
     const has = Array.isArray(n.children) && n.children.length;
-    /* open 可选：inplace（默认，原地刷新）| push（压栈进列表页）| external（系统浏览器） */
-    return '<b class="' + (on ? 'on' : '') + '" data-u="' + esc(n.url || '') + '" data-open="' + esc(n.open || '') + '">' +
+    /* open 可选：inplace（默认，原地刷新）| push（压栈进列表页）| external（系统浏览器）
+       kind:'tags' 表示这是“标签索引”入口：点击弹多选面板，不跳二级页 */
+    return '<b class="' + (on ? 'on' : '') + '" data-u="' + esc(n.url || '') + '" data-open="' + esc(n.open || '') +
+      '" data-kind="' + esc(n.kind || '') + '">' +
       esc(n.title || '') + (has ? ' ›' : '') + '</b>';
   }
   /* 按当前 URL 渲染 1..N 级分类行：第 0 行是顶级 + 首页，之后逐级展开子分类 */
@@ -197,17 +199,198 @@ App.tabs['browse'] = function (root) {
     });
     return rows.join('');
   }
-  /* 分类栏：标签行（筛选标签） */
-  function tagsRowHTML(tags, url) {
-    if (!Array.isArray(tags) || !tags.length) return '';
-    return '<div class="channels cat-row" data-level="tags">' + tags.map(function (t) {
-      const on = pathKey(t.url) === pathKey(url);
-      return '<b class="' + (on ? 'on' : '') + '" data-tag="' + esc(t.url) + '" data-open="' + esc(t.open || '') + '">' + esc(t.title) + '</b>';
-    }).join('') + '</div>';
+  /* ---------------- 标签筛选（多选 + 确认，不跳二级页） ----------------
+     脚本在列表/首页数据里声明：
+       tags: [{title, value?}]                       // 可勾选的标签
+       tagFilter: { mode:'client'|'url', match:'title+desc'|'title'|'desc'|'tags',
+                    url:'https://x/list?tags=${tags}', join:',' }
+     分类节点声明 kind:'tags' 时，点它打开复选框面板；确认后：
+       mode='url'    → 用 ${tags} 模板拼地址原地加载（服务端支持多标签时用这个）
+       mode='union'  → 每个标签各抓一次（模板用 ${tag}），按 URL 去重合并（只支持单标签的站点）
+       mode='client' → 不联网，直接过滤当前结果（结果页已含标签字段时用这个）
+     选择结果保存在 tagSel，切换分类会清空。 */
+  let tagSel = [];
+  let tagBaseData = null;   // 未筛选的原始数据（清除标签筛选时恢复到它）
+
+  function tagFilterCfg(d) {
+    const c = (d && d.tagFilter) || {};
+    return {
+      mode: (c.mode === 'url' || c.mode === 'union') ? c.mode : 'client',
+      match: String(c.match || 'title+desc'),
+      url: String(c.url || ''),
+      join: c.join == null ? ',' : String(c.join)
+    };
   }
-  function bindTagChips(url) {
+  function tagValue(t, i) {
+    if (!t) return '';
+    if (t.value != null) return String(t.value);
+    return String(t.title != null ? t.title : (t.url || i));
+  }
+  function tagLabel(t, i) {
+    if (!t) return '';
+    return String(t.title != null ? t.title : tagValue(t, i));
+  }
+  function tagMatchText(card, cfg) {
+    const parts = [];
+    if (cfg.match.indexOf('title') >= 0) parts.push(card && card.title);
+    if (cfg.match.indexOf('desc') >= 0) parts.push(card && card.desc);
+    if (cfg.match.indexOf('tags') >= 0) parts.push(Array.isArray(card && card.tags) ? card.tags.join(' ') : '');
+    return parts.filter(Boolean).join(' ').toLowerCase();
+  }
+  function filterCardsByTags(cards, sel, cfg) {
+    if (!sel || !sel.length) return cards || [];
+    const keys = sel.map(function (x) { return String(x).toLowerCase(); }).filter(Boolean);
+    if (!keys.length) return cards || [];
+    return (cards || []).filter(function (c) {
+      const t = tagMatchText(c, cfg);
+      return keys.some(function (k) { return t.indexOf(k) >= 0; });
+    });
+  }
+  function clearTagSel(quiet) {
+    if (!tagSel.length) return;
+    tagSel = [];
+    if (!quiet) try { UI.toast('已清除标签筛选'); } catch (e) { }
+  }
+  /* 打开标签面板：没有内联 tags 时先拉一次标签索引页 */
+  function openTagSheet(d, url, indexUrl) {
+    const cfg = tagFilterCfg(d);
+    const inline = (d && Array.isArray(d.tags)) ? d.tags : [];
+    const show = function (opts) {
+      if (!opts.length) { try { UI.toast('这个站点没有提供标签'); } catch (e) { } return; }
+      const sel = new Set(tagSel);
+      const many = opts.length > 24;
+      const rowHTML = function (o, i) {
+        const v = tagValue(o, i);
+        return '<div class="row tap" data-tv="' + esc(v) + '"><div class="t"><div class="nm">' +
+          esc(tagLabel(o, i)) + '</div></div><div class="arw">' + (sel.has(v) ? '✓' : '') + '</div></div>';
+      };
+      closeSheets();
+      UI.sheet(
+        '<div class="sheet-hd">标签 · 可多选</div>' +
+        (many ? '<div class="d1-pad"><input class="input" id="tagQ" placeholder="搜索标签" spellcheck="false" autocomplete="off"></div>' : '') +
+        '<div class="rows" id="tagRows">' + opts.map(rowHTML).join('') + '</div>' +
+        '<div class="d1-pad"><div class="d1-hint" id="tagCnt">已选 ' + sel.size + ' 个</div></div>' +
+        '<div class="btn-row"><button class="btn ghost" data-tag-clear>清空</button>' +
+        '<button class="btn pri" data-tag-ok>确定</button></div>',
+        {
+          onOpen: function (pb) {
+            const cnt = $('#tagCnt', pb);
+            const upd = function () { if (cnt) cnt.textContent = '已选 ' + sel.size + ' 个'; };
+            $$('[data-tv]', pb).forEach(function (row) {
+              row.onclick = function () {
+                const v = row.dataset.tv;
+                if (sel.has(v)) sel.delete(v); else sel.add(v);
+                const arw = row.querySelector('.arw');
+                if (arw) arw.textContent = sel.has(v) ? '✓' : '';
+                upd();
+              };
+            });
+            const q = $('#tagQ', pb);
+            if (q) {
+              q.oninput = function () {
+                const kw = String(q.value || '').trim().toLowerCase();
+                $$('[data-tv]', pb).forEach(function (row) {
+                  const hit = !kw || (row.textContent || '').toLowerCase().indexOf(kw) >= 0;
+                  row.style.display = hit ? '' : 'none';
+                });
+              };
+            }
+            $('[data-tag-clear]', pb).onclick = function () { sel.clear(); $$('[data-tv]', pb).forEach(function (row) { const a = row.querySelector('.arw'); if (a) a.textContent = ''; }); upd(); };
+            $('[data-tag-ok]', pb).onclick = function () {
+              UI.closeSheet();
+              applyTagFilter(d, url, Array.from(sel), cfg);
+            };
+          }
+        });
+    };
+    if (inline.length) return show(inline);
+    if (!indexUrl) { try { UI.toast('这个站点没有提供标签'); } catch (e) { } return; }
+    setLoading(true, '读取标签…');
+    Engine.run(siteId, indexUrl, { intent: 'list' }).then(function (r) {
+      setLoading(false);
+      const list = (r && r.ok && r.data && Array.isArray(r.data.tags)) ? r.data.tags : [];
+      if (list.length) show(list);
+      else try { UI.toast('没有读到标签'); } catch (e) { }
+    }, function () {
+      setLoading(false);
+      try { UI.toast('读取标签失败'); } catch (e) { }
+    });
+  }
+  /* 应用标签筛选：url 模式跳地址（服务端过滤），client 模式本地过滤当前结果 */
+  function applyTagFilter(d, url, sel, cfg) {
+    tagSel = (sel || []).slice();
+    cfg = cfg || tagFilterCfg(d);
+    /* 站点支持多标签 URL：直接拼地址原地加载 */
+    if (cfg.mode === 'url' && cfg.url) {
+      const next = fillTemplate(cfg.url, { tags: tagSel }, cfg.join);
+      if (next) { setLoading(true, '筛选标签…'); loadUrl(String(next), false, true); return; }
+    }
+    /* 站点只支持单标签（bad.news 这类）：每个标签各抓一次，按 URL 去重合并 */
+    if (cfg.mode === 'union' && cfg.url && tagSel.length) {
+      setLoading(true, '筛选标签…');
+      const urls = tagSel.slice(0, 4).map(function (v) { return fillTemplate(cfg.url, { tag: v, tags: [v] }, cfg.join); });
+      Promise.all(urls.map(function (u) {
+        return Engine.run(siteId, u, { intent: 'list' }).catch(function () { return null; });
+      })).then(function (list) {
+        setLoading(false);
+        if (killed) return;
+        const seen = new Set();
+        const cards = [];
+        list.forEach(function (r) {
+          if (!r || !r.ok || !r.data || !Array.isArray(r.data.cards)) return;
+          r.data.cards.forEach(function (c) {
+            if (!c || !c.url || seen.has(c.url)) return;
+            seen.add(c.url);
+            cards.push(c);
+          });
+        });
+        const merged = Object.assign({}, d, {
+          cards: cards,
+          title: '标签：' + tagSel.join(' · '),
+          emptyText: '这几个标签下暂时没有内容'
+        });
+        renderList(merged, url);
+        try { UI.toast(cards.length ? ('匹配 ' + cards.length + ' 个') : '这几个标签下没有内容'); } catch (e) { }
+      }, function () { setLoading(false); });
+      return;
+    }
+    renderList(d, url);
+    try { UI.toast(tagSel.length ? ('已筛选 ' + tagSel.length + ' 个标签') : '已清除标签筛选'); } catch (e) { }
+  }
+
+  /* 分类栏：标签行（筛选标签） */
+  function tagsRowHTML(tags, url, d) {
+    if (!Array.isArray(tags) || !tags.length) return '';
+    const cfg = tagFilterCfg(d);
+    const selSet = new Set(tagSel);
+    const chips = tags.map(function (t, i) {
+      const v = tagValue(t, i);
+      const on = selSet.has(v) || pathKey(t.url) === pathKey(url);
+      return '<b class="' + (on ? 'on' : '') + '" data-tag="' + esc(t.url) + '" data-tv="' + esc(v) +
+        '" data-open="' + esc(t.open || '') + '">' + esc(t.title) + '</b>';
+    }).join('');
+    const more = '<b data-tag-more="1">标签 ▾</b>';
+    return '<div class="channels cat-row" data-level="tags">' + chips + more + '</div>';
+  }
+  function bindTagChips(url, d) {
+    const cfg = tagFilterCfg(d || {});
+    const data = d || {};
+    /* 标签 ▾：打开多选面板 */
+    const more = $('[data-tag-more]', body);
+    if (more) more.onclick = function () { openTagSheet(data, url, ''); };
+    /* 清除 */
+    const reset = $('[data-tag-reset]', body);
+    if (reset) reset.onclick = function () { tagSel = []; renderList(tagBaseData || data, url); };
     $$('[data-tag]', body).forEach(function (b) {
       b.onclick = function () {
+        const v = b.dataset.tv;
+        /* 有 tagFilter 声明：点标签就是多选过滤（不跳页、不联网） */
+        if (v != null && v !== '' && (data.tagFilter || (Array.isArray(data.tags) && data.tags.length))) {
+          const i = tagSel.indexOf(v);
+          if (i >= 0) tagSel.splice(i, 1); else tagSel.push(v);
+          renderList(data, url);
+          return;
+        }
         const u = b.dataset.tag;
         if (!u || sameUrl(u, url)) return;
         /* 与分类同一套 open 模式：默认原地，可声明 push / external */
@@ -347,13 +530,28 @@ App.tabs['browse'] = function (root) {
       b.onclick = function () { openFilterPanel(d, parseInt(b.dataset.filter, 10)); };
     });
     $$('[data-action]', body).forEach(function (b) {
-      b.onclick = function () {
+      b.onclick = async function () {
         const a = (d.actions || [])[parseInt(b.dataset.action, 10)];
         if (!a) return;
-        const mod = modOf();
+        const ctx = { siteId: siteId, url: curUrl, data: d };
         let r = '';
-        try { if (mod && typeof mod.onAction === 'function') r = mod.onAction(a.id, { siteId: siteId, url: curUrl, data: d }); } catch (e) { Log.err('onAction 失败 ' + ((e && e.message) || e)); }
-        if (typeof r === 'object' && r && r.panel) return openPanelFromSpec(d, r.panel);
+        try {
+          const mod = modOf();
+          if (mod && typeof mod.onAction === 'function') {
+            r = mod.onAction(a.id, ctx);
+            /* 脚本可以异步取数据（例如在线拉标签列表）：先给加载提示，再等结果 */
+            if (r && typeof r.then === 'function') { setLoading(true, '加载中…'); r = await r; setLoading(false); }
+          } else {
+            /* 没有 onAction 时走统一动作入口，Python 站点的 action_<name> 也能用 */
+            setLoading(true, '加载中…');
+            const res = await Engine.callAction(siteId, a.id, { url: curUrl }, ctx);
+            setLoading(false);
+            if (!res || !res.ok) { UI.toast((res && res.error) || '动作失败'); return; }
+            r = res.result;
+          }
+        } catch (e) { setLoading(false); Log.err('onAction 失败 ' + ((e && e.message) || e)); }
+        if (r && typeof r === 'object' && r.panel) return openPanelFromSpec(d, r.panel);
+        if (r && typeof r === 'object' && r.sheet) { UI.sheet(String(r.sheet), r.opts || {}); return; }
         if (r && typeof r === 'object') r = r.url || '';
         if (r) loadUrl(String(r));
         else UI.toast('脚本没有给出动作结果');
@@ -364,40 +562,82 @@ App.tabs['browse'] = function (root) {
   function openPanelFromSpec(d, spec) {
     closeSheets();
     const key = spec.id || 'panel';
-    const fake = { id: key, label: spec.title, type: spec.multi ? 'multi' : 'single', options: spec.options || [] };
-    const tmp = { filters: [fake] };
     const multi = !!spec.multi;
+    const allOpts = Array.isArray(spec.options) ? spec.options : [];
     const sel = new Set(fromVal(spec.value));
-    const rows = (spec.options || []).map(function (o, i) {
-      return '<div class="row tap" data-popt="' + i + '"><div class="t"><div class="nm">' + esc(o.label || o.value) + '</div></div><div class="arw">' + (sel.has(o.value) ? '✓' : '') + '</div></div>';
-    }).join('');
-    UI.sheet('<div class="sheet-hd">' + esc(spec.title || '筛选') + '</div><div class="rows">' + rows + '</div>' +
-      '<div class="row tap" data-pok><div class="t"><div class="nm">确定</div></div><div class="arw">›</div></div>', {
-      onOpen: function (pb) {
-        $$('[data-popt]', pb).forEach(function (row) {
-          row.onclick = function () {
-            const o = spec.options[parseInt(row.dataset.popt, 10)];
-            if (!o) return;
-            if (multi) { if (sel.has(o.value)) sel.delete(o.value); else sel.add(o.value); }
-            else { sel.clear(); sel.add(o.value); }
-            row.querySelector('.arw').textContent = sel.has(o.value) ? '✓' : '';
+    function markOf(v) { return sel.has(v) ? '✓' : ''; }
+    function optRows(list) {
+      if (!list.length) return '<div class="d1-note" style="padding:12px">没有可选项</div>';
+      return list.map(function (o) {
+        const i = allOpts.indexOf(o);
+        return '<div class="row tap" data-popt="' + i + '">' +
+          '<div class="t"><div class="nm">' + esc(o.label || o.value) + '</div></div>' +
+          '<div class="arw">' + markOf(o.value) + '</div></div>';
+      }).join('');
+    }
+    /* 选项很多（如 210 个标签）时给一个搜索框，避免翻很久 */
+    const searchHtml = allOpts.length > 24
+      ? '<div class="d1-pad" style="padding:10px 12px 4px"><input class="input" data-popt-search ' +
+        'placeholder="搜索（共 ' + allOpts.length + ' 项）" spellcheck="false" autocapitalize="off" autocomplete="off"></div>'
+      : '';
+    UI.sheet('<div class="sheet-hd">' + esc(spec.title || '筛选') + '</div>' + searchHtml +
+      '<div class="rows" data-popt-list>' + optRows(allOpts) + '</div>' +
+      '<div class="row tap" data-pok><div class="t"><div class="nm">确定' +
+      (multi ? '（已选 ' + sel.size + '）' : '') + '</div></div><div class="arw">›</div></div>',
+      {
+        onOpen: function (pb) {
+          function bind(scope) {
+            $$('[data-popt]', scope).forEach(function (row) {
+              row.onclick = function () {
+                const o = allOpts[parseInt(row.dataset.popt, 10)];
+                if (!o) return;
+                if (multi) { if (sel.has(o.value)) sel.delete(o.value); else sel.add(o.value); }
+                else { sel.clear(); sel.add(o.value); }
+                row.querySelector('.arw').textContent = markOf(o.value);
+                const ok = $('[data-pok] .nm', pb);
+                if (ok && multi) ok.textContent = '确定（已选 ' + sel.size + '）';
+              };
+            });
+          }
+          bind(pb);
+          const se = $('[data-popt-search]', pb);
+          if (se) {
+            let tm = 0;
+            se.oninput = function () {
+              clearTimeout(tm);
+              tm = setTimeout(function () {
+                const q = String(se.value || '').trim().toLowerCase();
+                const hit = q ? allOpts.filter(function (o) {
+                  return String(o.label || o.value).toLowerCase().indexOf(q) >= 0;
+                }) : allOpts;
+                const box = $('[data-popt-list]', pb);
+                if (box) { box.innerHTML = optRows(hit); bind(box); }
+              }, 120);
+            };
+          }
+          $('[data-pok]', pb).onclick = async function () {
+            UI.closeSheet();
+            const v = multi ? Array.from(sel) : (Array.from(sel)[0] || '');
+            const ctx = { siteId: siteId, url: curUrl, data: d, value: v };
+            let next = '';
+            try {
+              const mod = modOf();
+              if (mod && typeof mod.onAction === 'function') next = mod.onAction(spec.action || key, ctx);
+              if (next && typeof next.then === 'function') { setLoading(true, '应用筛选…'); next = await next; }
+              if (!next) {
+                const res = await Engine.callAction(siteId, spec.action || key, { value: v }, ctx);
+                if (res && res.ok) next = res.result;
+              }
+            } catch (e) { Log.err('onAction 失败 ' + ((e && e.message) || e)); }
+            if (next && typeof next === 'object') next = next.url || '';
+            if (!next && spec.apply && spec.apply.url) next = fillTemplate(spec.apply.url, { value: v, tags: v }, spec.apply.join);
+            if (next) { setLoading(true, '应用筛选…'); loadUrl(String(next)); }
+            else { setLoading(false); UI.toast('脚本没有给出筛选后的地址'); }
           };
-        });
-        $('[data-pok]', pb).onclick = function () {
-          UI.closeSheet();
-          const v = multi ? Array.from(sel) : (Array.from(sel)[0] || '');
-          const mod = modOf();
-          let next = '';
-          try { if (mod && typeof mod.onAction === 'function') next = mod.onAction(spec.action || key, { siteId: siteId, url: curUrl, data: d, value: v }) || ''; } catch (e) { }
-          if (next && typeof next === 'object') next = next.url || '';
-          if (!next && spec.apply && spec.apply.url) next = fillTemplate(spec.apply.url, { value: v }, spec.apply.join);
-          if (next) loadUrl(String(next));
-          else UI.toast('脚本没有给出筛选后的地址');
-        };
-      }
-    });
+        }
+      });
   }
-  /* 菜单模式：分类收进「☰ 分类」弹层（深层再点会继续展开） */
+
   function menuCatsHTML(d, url) {
     if (!d.menu) return '';
     return '<div class="channels cat-row" data-level="menu"><b data-menu="1">☰ 分类</b></div>';
@@ -441,6 +681,8 @@ App.tabs['browse'] = function (root) {
     $$('.cat-row b:not([data-menu])', catBox).forEach(function (b) {
       b.onclick = function () {
         const u = b.dataset.u;
+        /* 标签索引节点：弹多选面板，不跳二级页 */
+        if (b.dataset.kind === 'tags') { openTagSheet(d, url, u || ''); return; }
         if (!u) { setLoading(true, '返回首页…'); loadUrl(homeUrl()); return; }
         if (sameUrl(u, url)) return;   /* 点当前分类：不重复加载（带 query 的分类要能区分） */
         const mode = b.dataset.open || '';
@@ -650,7 +892,7 @@ App.tabs['browse'] = function (root) {
   /* 原地加载某个地址：分类切换 / 首页刷新都走这里（不压栈、不进列表页） */
   async function loadUrl(u, force, keepFilters) {
     if (killed) return;
-    if (!keepFilters) filterState = {};
+    if (!keepFilters) { filterState = {}; tagSel = []; }
     curUrl = u || homeUrl();
     App._browseUrl = curUrl;
     /* 记住最后浏览的地址：切走再回来/重启后恢复到上次的分类页，而不是回首页 */
@@ -696,6 +938,8 @@ App.tabs['browse'] = function (root) {
         try { if (new URL(url).href === new URL(homeUrl()).href) intent = 'home' } catch (e) { }
         const r = await Engine.run(siteId, url, { intent: intent });
         if (killed || url !== curUrl) return;
+        /* 用户已经用标签筛选过：后台刷新只更新缓存，不能把筛选结果覆盖掉 */
+        if (tagSel.length) { if (r && r.ok && r.data) cachePut(url, r.data); return; }
         if (r && r.ok && r.data && r.data.type) {
           const old = await cacheGet(url);
           const changed = !old || quickSig(old.d) !== quickSig(r.data);
@@ -776,10 +1020,19 @@ App.tabs['browse'] = function (root) {
   }
   /* 列表型数据也用浏览页渲染：内容区 = 标签筛选行 + 结果网格（分类行在 catBox） */
   function renderList(d, url) {
+    if (!tagSel.length) tagBaseData = d;
     renderCatBox(d, url);
-    const cards = d.cards || [];
+    const cfg = tagFilterCfg(d);
+    const allCards = d.cards || [];
+    /* 客户端标签筛选：不联网，直接过滤已拿到的结果 */
+    const cards = cfg.mode === 'client' ? filterCardsByTags(allCards, tagSel, cfg) : allCards;
     const hasTags = Array.isArray(d.tags) && d.tags.length;
-    let h = filtersHTML(d) + actionsHTML(d) + tagsRowHTML(d.tags, url);
+    let h = filtersHTML(d) + actionsHTML(d) + tagsRowHTML(d.tags, url, d);
+    if (tagSel.length) {
+      h += '<div class="p1-meta"><b>标签：' + esc(tagSel.join(' · ')) + '</b>' +
+        '<span>·</span><span>' + cards.length + ' 个匹配</span>' +
+        '<button class="btn ghost" data-tag-reset style="margin-left:auto;padding:4px 10px">清除</button></div>';
+    }
     if (hasTags) {
       /* 标签索引页：只给标签行 + 一句提示，不显示“0 个结果” */
       h += '<div class="p1-meta"><b>' + esc(d.title || '标签') + '</b><span>·</span><span>点标签筛选内容</span></div>';
@@ -791,7 +1044,7 @@ App.tabs['browse'] = function (root) {
     }
     body.innerHTML = '<div class="pad">' + h + '</div><div class="p1-foot" id="listFoot"></div>';
     bindFilterUI(d);
-    bindTagChips(url);
+    bindTagChips(url, d);
     UI.bindCards(body);
     /* 卡片也可以声明 open：detail（默认）| external | play */
     $$('.card[data-u]', body).forEach(function (el, i) {

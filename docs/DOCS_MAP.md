@@ -34,6 +34,7 @@
 | [PROJECT_FLOW](PROJECT_FLOW.md) | canonical | 流程、最终目标、三层交互设计与每步实现 |
 | [COMPONENT_EVENTS](COMPONENT_EVENTS.md) | canonical | 组件实例、事件表、回调签名与返回值协议 |
 | [LOADING](LOADING.md) | canonical | 加载指示：默认进度条、脚本声明、ctx.loading 实时控制 |
+| [CACHE](CACHE.md) | canonical | 页面缓存：TTL、SWR、LRU、失效与清理（对标浏览器缓存） |
 | [API_REFERENCE](API_REFERENCE.md) | canonical | 通用 API 字段 |
 | [RULE_API](RULE_API.md) | reference | 规则解析 |
 | [PYTHON_API](PYTHON_API.md) | reference | Python 运行时 |

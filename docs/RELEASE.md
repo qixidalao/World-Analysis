@@ -1,5 +1,16 @@
 # 发布记录
 
+## SourceVerse 0.3.16 / 28
+
+```text
+- 浏览页缓存改为浏览器式策略（docs/CACHE.md）：
+  URL 键（含 query）+ 内存/localStorage 两级 + TTL + stale-while-revalidate + stale-if-error
+  + 单站点 3MB LRU + 改脚本/删站点失效 + cache:false 不缓存
+- 返回浏览容器恢复上次 URL（browse.last.<site>），二级/三级页不再重新加载
+实测：二级页返回 0 请求；fresh 0 请求；stale 秒开+后台 1 请求；改脚本缓存清零
+```
+
+
 ## SourceVerse 0.3.14 / 26
 
 ```text

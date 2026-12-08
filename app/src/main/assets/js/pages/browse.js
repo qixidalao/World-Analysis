@@ -5,6 +5,10 @@ App.tabs['browse'] = function (root) {
   const siteId = App.siteId;
   const site = siteId ? DB.site(siteId) : null;
   const cacheKey = 'cache.' + siteId + '.home';
+  /* 浏览器式两级缓存：内存 LRU（当前会话秒开）+ localStorage（跨重启）。
+     内存键带站点，避免多站点同 URL 串数据。 */
+  function memMap() { if (!App._pageMem) App._pageMem = new Map(); return App._pageMem; }
+  function memKey(u) { return siteId + '|' + u; }
 
   root.innerHTML = '';
   const bar = Kit.topbar({
@@ -111,7 +115,7 @@ App.tabs['browse'] = function (root) {
   /* ---------------- 渲染 ---------------- */
   let heroTimer = null;
   /* 当前浏览地址：切分类时原地刷新；离开 Tab 再回来沿用上次分类 */
-  let curUrl = App._browseUrl || homeUrl();
+  let curUrl = App._browseUrl || DB._get('browse.last.' + siteId, '') || homeUrl();
 
   function homeUrl() {
     return Engine.homeUrl(siteId) || (site && site.site) || '';
@@ -654,23 +658,127 @@ App.tabs['browse'] = function (root) {
     if (!keepFilters) filterState = {};
     curUrl = u || homeUrl();
     App._browseUrl = curUrl;
-    /* 带参数的地址（如 ?tags=a）不能当成首页走缓存，否则会一直渲染旧数据 */
+    /* 记住最后浏览的地址：切走再回来/重启后恢复到上次的分类页，而不是回首页 */
+    try { DB._set('browse.last.' + siteId, curUrl) } catch (e) { }
+    /* 带参数的地址（如 ?tags=a）也按完整 URL 缓存；首页沿用旧 key 兼容历史数据 */
     const isHome = (function () {
       try { return new URL(curUrl, homeUrl()).href === new URL(homeUrl(), homeUrl()).href; }
       catch (e) { return curUrl === homeUrl(); }
     })();
 
-    if (!force && isHome) {
-      const ttl = Number(DB.cfg().browseCache);
-      if (isFinite(ttl) && ttl > 0) {
-        try {
-          const raw = localStorage.getItem(DB.NS + cacheKey);
-          const cached = raw ? JSON.parse(raw) : null;
-          if (cached && cached.d && Date.now() - cached.at < ttl * 60000) {
-            renderData(cached.d, curUrl);
-            return;
+    function keyFor(url) {
+      return url === homeUrl() || isHome
+        ? cacheKey
+        : 'cache.page.' + siteId + '.' + encodeURIComponent(String(url));
+    }
+    /* 读一条缓存：内存 → localStorage；返回 {d, at, hits} */
+    function readEntry(url) {
+      try {
+        const mk = memKey(url);
+        const m = memMap().get(mk);
+        if (m) { m.hits = (m.hits || 0) + 1; return m; }
+        const raw = localStorage.getItem(DB.NS + keyFor(url));
+        const c = raw ? JSON.parse(raw) : null;
+        if (c && c.d) {
+          const e = { d: c.d, at: c.at || 0, hits: 1 };
+          memMap().set(mk, e);
+          return e;
+        }
+      } catch (e) { }
+      return null;
+    }
+    function cacheTtlMs() {
+      const t = Number(DB.cfg().browseCache);
+      return isFinite(t) && t > 0 ? t * 60000 : 0;
+    }
+    function isFresh(e) { const t = cacheTtlMs(); return !!e && t > 0 && Date.now() - (e.at || 0) < t; }
+    function writeCache(url, d) {
+      /* 脚本可声明 cache:false（实时数据）→ 不写缓存 */
+      if (d && d.cache === false) return false;
+      const key = DB.NS + keyFor(url);
+      const put = function (obj) { localStorage.setItem(key, JSON.stringify({ at: Date.now(), d: obj })); };
+      try {
+        put(d);
+        memMap().set(memKey(url), { d: d, at: Date.now(), hits: 1 });
+        trimSiteCache();
+        return true;
+      }
+      catch (e) { Log.err('页面缓存写入失败：' + ((e && e.message) || e)); }
+      try { DB.clearCache(['page']); put(d); return true; } catch (e2) { }
+      try { DB.trimCache && DB.trimCache(2 * 1024 * 1024); put(d); return true; } catch (e3) { }
+      try {
+        const slim = Object.assign({}, d);
+        if (Array.isArray(slim.heroes)) slim.heroes = slim.heroes.slice(0, 8);
+        if (Array.isArray(slim.cards)) slim.cards = slim.cards.slice(0, 20);
+        if (Array.isArray(slim.sections)) {
+          slim.sections = slim.sections.map(function (s) {
+            return { title: s.title, more: s.more, cards: (s.cards || []).slice(0, 12) };
+          });
+        }
+        put(slim);
+        Log.info('页面缓存已精简写入');
+        return true;
+      } catch (e4) {
+        Log.err('页面缓存写入失败（精简后仍失败）：' + ((e4 && e4.message) || e4));
+        return false;
+      }
+    }
+    /* 单站点缓存预算（近似 LRU）：超过 3MB 按 at 最旧淘汰 */
+    function trimSiteCache() {
+      try {
+        const pre = DB.NS + 'cache.page.' + siteId + '.';
+        const list = [];
+        let total = 0;
+        const keys = DB._lsKeys ? DB._lsKeys() : Object.keys(localStorage);
+        for (let i = 0; i < keys.length; i++) {
+          const k = keys[i];
+          if (k.indexOf(pre) !== 0) continue;
+          let raw = '', at = 0;
+          try { raw = localStorage.getItem(k) || '' } catch (e) { continue }
+          try { at = Number(JSON.parse(raw).at) || 0 } catch (e) { at = 0 }
+          const b = raw.length + k.length;
+          total += b;
+          list.push({ k: k, at: at, b: b });
+        }
+        if (total <= 3 * 1024 * 1024) return;
+        list.sort(function (a, b) { return (a.at || 0) - (b.at || 0); });
+        for (let i = 0; i < list.length && total > 2 * 1024 * 1024; i++) {
+          try { localStorage.removeItem(list[i].k); total -= list[i].b } catch (e) { }
+        }
+      } catch (e) { }
+    }
+    /* stale-while-revalidate：先渲染旧缓存，后台静默刷新，内容变了再替换 */
+    async function revalidate(url) {
+      if (killed || revalidating === url) return;
+      revalidating = url;
+      try {
+        let intent = 'list';
+        try { if (new URL(url).href === new URL(homeUrl()).href) intent = 'home' } catch (e) { }
+        const r = await Engine.run(siteId, url, { intent: intent });
+        if (killed || url !== curUrl) return;
+        if (r && r.ok && r.data && r.data.type) {
+          const old = readEntry(url);
+          const changed = !old || JSON.stringify(old.d) !== JSON.stringify(r.data);
+          writeCache(url, r.data);
+          if (changed) {
+            const sc = (document.getElementById('tabpage') || {}).scrollTop || 0;
+            renderData(r.data, url);
+            const box = document.getElementById('tabpage');
+            if (box) box.scrollTop = sc;
           }
-        } catch (e) { }
+        }
+      } catch (e) { }
+      finally { if (revalidating === url) revalidating = ''; }
+    }
+    let revalidating = '';
+
+    if (!force && cacheTtlMs() > 0) {
+      const e = readEntry(curUrl);
+      if (e) {
+        renderData(e.d, curUrl);
+        if (isFresh(e)) return;
+        revalidate(curUrl);
+        return;
       }
     }
     /* 不再整页清空：分类栏保持不动，内容区标记加载中，拿到数据再换 */
@@ -685,7 +793,7 @@ App.tabs['browse'] = function (root) {
     setLoading(false);
 
     if (res && res.ok && res.data && res.data.type) {
-      if (isHome) saveHomeCache(res.data);
+      writeCache(curUrl, res.data);
       renderData(res.data, curUrl);
       return;
     }
@@ -694,10 +802,9 @@ App.tabs['browse'] = function (root) {
     const diag = [res && res.code ? ('code=' + res.code) : '', res && res.url ? ('url=' + res.url) : ''].filter(Boolean).join(' · ');
     const msgFull = diag ? msg + '\n' + diag : msg;
 
-    let cached = null;
-    if (isHome) { try { const raw = localStorage.getItem(DB.NS + cacheKey); if (raw) cached = JSON.parse(raw) } catch (e) { } }
-    if (cached && cached.d && Date.now() - cached.at < 86400000) {
-      renderData(cached.d, curUrl);
+    const stale = readEntry(curUrl);
+    if (stale) {
+      renderData(stale.d, curUrl);
       body.insertBefore(UI.errbar('显示缓存内容 · ' + msg, () => loadUrl(curUrl, true)), body.firstChild);
       return;
     }
@@ -712,31 +819,6 @@ App.tabs['browse'] = function (root) {
       hint.innerHTML = `<button class="btn ghost" id="goNet">网络设置（被污染时切到代理）</button>`;
       body.appendChild(hint);
       $('#goNet', hint).onclick = () => App.go('settings.net');
-    }
-  }
-  /* 首页缓存写入：配额满时先清旧缓存/精简数据再试，失败写入日志（不再静默） */
-  function saveHomeCache(d) {
-    const key = DB.NS + cacheKey;
-    const put = function (obj) { localStorage.setItem(key, JSON.stringify({ at: Date.now(), d: obj })); };
-    try { put(d); return true; }
-    catch (e) { Log.err('站点缓存写入失败：' + ((e && e.message) || e)); }
-    try { DB.clearCache(['page']); put(d); return true; } catch (e2) { }
-    try { DB.trimCache && DB.trimCache(2 * 1024 * 1024); put(d); return true; } catch (e3) { }
-    try {
-      const slim = Object.assign({}, d);
-      if (Array.isArray(slim.heroes)) slim.heroes = slim.heroes.slice(0, 8);
-      if (Array.isArray(slim.cards)) slim.cards = slim.cards.slice(0, 20);
-      if (Array.isArray(slim.sections)) {
-        slim.sections = slim.sections.map(function (s) {
-          return { title: s.title, more: s.more, cards: (s.cards || []).slice(0, 12) };
-        });
-      }
-      put(slim);
-      Log.info('站点缓存已精简写入');
-      return true;
-    } catch (e4) {
-      Log.err('站点缓存写入失败（精简后仍失败）：' + ((e4 && e4.message) || e4));
-      return false;
     }
   }
   function renderData(d, url) {

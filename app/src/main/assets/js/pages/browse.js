@@ -665,7 +665,7 @@ App.tabs['browse'] = function (root) {
     setLoading(false);
 
     if (res && res.ok && res.data && res.data.type) {
-      if (isHome) { try { localStorage.setItem(DB.NS + cacheKey, JSON.stringify({ at: Date.now(), d: res.data })) } catch (e) { } }
+      if (isHome) saveHomeCache(res.data);
       renderData(res.data, curUrl);
       return;
     }
@@ -692,6 +692,31 @@ App.tabs['browse'] = function (root) {
       hint.innerHTML = `<button class="btn ghost" id="goNet">网络设置（被污染时切到代理）</button>`;
       body.appendChild(hint);
       $('#goNet', hint).onclick = () => App.go('settings.net');
+    }
+  }
+  /* 首页缓存写入：配额满时先清旧缓存/精简数据再试，失败写入日志（不再静默） */
+  function saveHomeCache(d) {
+    const key = DB.NS + cacheKey;
+    const put = function (obj) { localStorage.setItem(key, JSON.stringify({ at: Date.now(), d: obj })); };
+    try { put(d); return true; }
+    catch (e) { Log.err('站点缓存写入失败：' + ((e && e.message) || e)); }
+    try { DB.clearCache(['page']); put(d); return true; } catch (e2) { }
+    try { DB.trimCache && DB.trimCache(2 * 1024 * 1024); put(d); return true; } catch (e3) { }
+    try {
+      const slim = Object.assign({}, d);
+      if (Array.isArray(slim.heroes)) slim.heroes = slim.heroes.slice(0, 8);
+      if (Array.isArray(slim.cards)) slim.cards = slim.cards.slice(0, 20);
+      if (Array.isArray(slim.sections)) {
+        slim.sections = slim.sections.map(function (s) {
+          return { title: s.title, more: s.more, cards: (s.cards || []).slice(0, 12) };
+        });
+      }
+      put(slim);
+      Log.info('站点缓存已精简写入');
+      return true;
+    } catch (e4) {
+      Log.err('站点缓存写入失败（精简后仍失败）：' + ((e4 && e4.message) || e4));
+      return false;
     }
   }
   function renderData(d, url) {

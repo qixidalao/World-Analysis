@@ -1,5 +1,24 @@
 # 发布记录
 
+## SourceVerse 0.3.5 / 17
+
+```text
+- 首页删除「继续观看」/清空历史后保持滚动位置（refreshKeepScroll，不再跳回顶部）
+- 首页缓存写入失败不再静默：先清 page 缓存、再按时间裁剪 cache（DB.trimCache），最后精简数据重试；
+  仍失败写日志，便于判断是配额还是数据问题
+```
+
+
+## SourceVerse 0.3.4 / 16
+
+```text
+- 文件导入：WebView <input type=file> 增加 onShowFileChooser 转发系统文件选择器（之前点击无反应）
+- 导入流程：完成/载入示例后关闭所有 sheet（之前只关最上层，导入菜单残留）
+- 编辑器：按行缓存 token（splitTokensByLine），渲染窗口不再从头扫描全部 token；
+  节流 30ms→60ms、窗口缓冲 40→20 行；500+ 行编辑明显更轻
+```
+
+
 ## SourceVerse 0.3.3 / 15
 
 ```text

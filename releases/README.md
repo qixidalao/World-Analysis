@@ -1,5 +1,27 @@
 # 发布包
 
+## 0.3.5 / 17
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.5-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.5/SourceVerse-0.3.5-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `84A4C4CC3E7C394EA83C4944B1A524BECBA35C274DADAEB52755BB7B42838ACE` |
+| [SourceVerse-0.3.5-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.5/SourceVerse-0.3.5-x86_64.apk) | x86_64 模拟器/设备，含 Python | `C753A46E1634B9EADC9FD4D2E7903CB18D302568548204D826A18C505924E5E1` |
+| [SourceVerse-0.3.5-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.5/SourceVerse-0.3.5-lean.apk) | 无 Python 运行时，体积小 | `3969500CF9C791650854FDFC3DBC6D4B27C1D04E4E923384344494A920822544` |
+
+本轮变更：首页滚动保持、缓存配额兜底。
+
+
+## 0.3.4 / 16
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.4-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.4/SourceVerse-0.3.4-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `F455CF56DFA694FF1DD2FB68793D554FF81CF5E483A046D3E5B299C7ED04D987` |
+| [SourceVerse-0.3.4-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.4/SourceVerse-0.3.4-x86_64.apk) | x86_64 模拟器/设备，含 Python | `FC0CE317A0E420E0809677FA363580C75E8D14F0E5E819CFBC5A43189B9AFB3E` |
+| [SourceVerse-0.3.4-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.4/SourceVerse-0.3.4-lean.apk) | 无 Python 运行时，体积小 | `1DD295B29DB7AC7E55972451C13183A1BB449EEDA9DC1B645AAF3A1521018057` |
+
+本轮变更：文件选择器、导入面板关闭、编辑器性能。
+
+
 ## 0.3.3 / 15
 
 | 文件 | 用途 | SHA-256 |

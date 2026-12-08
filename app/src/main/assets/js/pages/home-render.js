@@ -723,7 +723,7 @@
               if (act === 'delone') {
                 /* 只删这一条：过滤后整表写回（不用 clearHist） */
                 DB._set('hist', DB.hist().filter(x => x.url !== it.url));
-                App.renderTab();
+                refreshKeepScroll();
                 return UI.toast('已删除');
               }
               if (act === 'clear') return askClearAllHist();
@@ -731,6 +731,20 @@
           });
         }
       });
+  }
+
+  /* 历史相关操作后刷新首页，但保持当前滚动位置（不要跳回顶部） */
+  function refreshKeepScroll() {
+    var box = document.getElementById('tabview');
+    var sc = box ? box.scrollTop : 0;
+    App.renderTab();
+    var restore = function () {
+      var b = document.getElementById('tabview');
+      if (b) b.scrollTop = sc;
+    };
+    restore();
+    try { requestAnimationFrame(restore); } catch (e) { }
+    setTimeout(restore, 60);
   }
 
   function askClearAllHist() {
@@ -742,7 +756,7 @@
       danger: true,
       onOk: () => {
         DB.clearHist();
-        App.renderTab();
+        refreshKeepScroll();
         UI.toast('已清空');
       }
     });
@@ -818,5 +832,5 @@
   }
 
 
-  window.HomeRender = { render: renderHome, firstLine: firstLine };
+  window.HomeRender = { render: renderHome, firstLine: firstLine, refreshKeepScroll: refreshKeepScroll };
 })();

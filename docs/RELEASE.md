@@ -1,5 +1,17 @@
 # 发布记录
 
+## SourceVerse 0.3.20 / 32
+
+```text
+页面缓存 v4（四轮智能体评审后定稿，落盘优先）：
+- IndexedDB 双 store（pages 正文对象 + meta 索引），同一事务原子写；localStorage 不再存正文
+- 正文不 JSON.stringify；体积用递归 charCount 估算
+- 内存只留索引 + 最近 2 页已解码对象（≤4MB），不再频繁写内存
+- 单写队列/按 key 合并/积压最多 3 条；2Q-LRU（80MB/单站 12MB/600 条）
+- 详情页 P0 字段永不裁剪；失败只淘汰不清空；启动重建索引 + 孤儿对账
+```
+
+
 ## SourceVerse 0.3.18 / 30
 
 ```text

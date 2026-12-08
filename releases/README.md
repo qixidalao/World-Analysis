@@ -1,5 +1,16 @@
 # 发布包
 
+## 0.3.8 / 20
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.8-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.8/SourceVerse-0.3.8-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `27A4F4313DDCFF8BAB6A45110030208C3E98879AF7AE691D3A28E4F1C05F83BA` |
+| [SourceVerse-0.3.8-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.8/SourceVerse-0.3.8-x86_64.apk) | x86_64 模拟器/设备，含 Python | `99C64D1242E73B95886174566B1654C212DD57D125A2DA543CBC8EB9EE480E46` |
+| [SourceVerse-0.3.8-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.8/SourceVerse-0.3.8-lean.apk) | 无 Python 运行时，体积小 | `B107AB28BF6F7EEF3D2F022ED18DAC86F5EBB63FBFCE4CB9253EE6B2F46D65C6` |
+
+本轮变更：加载指示脚本可控（默认进度条）。
+
+
 ## 0.3.7 / 19
 
 | 文件 | 用途 | SHA-256 |

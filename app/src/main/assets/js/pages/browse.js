@@ -23,24 +23,6 @@ App.tabs['browse'] = function (root) {
   body.innerHTML = UI.skeleton('hero');
   root.appendChild(catBox);
   root.appendChild(body);
-  /* 加载提示：明确告诉用户「正在发生什么」，而不是只把画面变暗。
-     挂到 body：页面容器可能带 transform，fixed 会被它的包含块带偏。 */
-  const oldPill = document.querySelector('.load-pill');
-  if (oldPill) oldPill.remove();
-  const loadPill = document.createElement('div');
-  loadPill.className = 'load-pill';
-  loadPill.innerHTML = '<i class="spin"></i><span>加载中…</span>';
-  document.body.appendChild(loadPill);
-  function showLoadPill(text) {
-    const t = loadPill.querySelector('span');
-    if (t) t.textContent = text || '加载中…';
-    loadPill.classList.add('on');
-    loadPill._t0 = Date.now();
-  }
-  function hideLoadPill() {
-    const wait = Math.max(0, 320 - (Date.now() - (loadPill._t0 || 0)));
-    setTimeout(function () { loadPill.classList.remove('on'); }, wait);
-  }
 
   const customTabs = Array.isArray(site.tabs) ? site.tabs.filter(function (t) { return t && t.url; }) : [];
   if (customTabs.length) {
@@ -233,19 +215,28 @@ App.tabs['browse'] = function (root) {
         const mode = b.dataset.open || '';
         if (mode === 'push') return App.go('list', { site: siteId, url: u, title: b.textContent });
         if (mode === 'external') { try { Native.openUrl ? Native.openUrl(u) : window.open(u, '_blank'); } catch (e) { } return; }
-        setLoading(true, '加载标签…');
+        setLoading(true, '加载标签…', loadingCfg(u, 'list'));
         loadUrl(u);
       };
     });
   }
-  function setLoading(on, text) {
+  function setLoading(on, text, opts) {
     if (on) {
       body.classList.add('is-loading');
-      showLoadPill(text);
+      UI.loading.start(Object.assign({ text: text || '加载中…' }, opts || {}));
     } else {
       body.classList.remove('is-loading');
-      hideLoadPill();
+      UI.loading.done();
     }
+  }
+  /* 脚本可声明 loading：对象，或 function(url, intent) 返回对象 */
+  function loadingCfg(url, intent) {
+    try {
+      const mod = modOf();
+      let c = mod && mod.loading;
+      if (typeof c === 'function') c = c(url, intent);
+      return (c && typeof c === 'object') ? c : {};
+    } catch (e) { return {}; }
   }
 
   /* ---------------- 脚本驱动的筛选 UI ----------------
@@ -455,7 +446,7 @@ App.tabs['browse'] = function (root) {
         /* 先就地更新选中态，再只刷新内容区 */
         Array.prototype.forEach.call(b.parentNode.querySelectorAll('b'), function (x) { x.classList.remove('on'); });
         b.classList.add('on');
-        setLoading(true, '切换分类…');
+        setLoading(true, '切换分类…', loadingCfg(u, 'list'));
         loadUrl(u);
       };
     });
@@ -678,7 +669,8 @@ App.tabs['browse'] = function (root) {
       }
     }
     /* 不再整页清空：分类栏保持不动，内容区标记加载中，拿到数据再换 */
-    setLoading(true, force ? '刷新中…' : (isHome ? '加载首页…' : '加载内容…'));
+    const lc = loadingCfg(curUrl, isHome ? 'home' : 'list');
+    setLoading(true, lc.text || (force ? '刷新中…' : (isHome ? '加载首页…' : '加载内容…')), lc);
     if (!body.children.length) body.innerHTML = UI.skeleton('hero');
 
     let res;

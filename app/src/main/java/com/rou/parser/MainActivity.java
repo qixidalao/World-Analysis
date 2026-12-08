@@ -255,6 +255,14 @@ public class MainActivity extends Activity {
                 }
             }
         });
+        /* 全屏播放期间吞掉系统栏 inset，避免导航栏/状态栏出现时把 WebView 视口压小 */
+        web.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                if (immersiveEdge) return insets.consumeSystemWindowInsets();
+                return v.onApplyWindowInsets(insets);
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView v, String url) {

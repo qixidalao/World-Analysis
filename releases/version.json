@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.5",
-  "versionCode": 17,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.5/SourceVerse-0.3.5-arm64.apk",
-  "notes": "0.3.5：删历史保留首页滚动位置；首页缓存配额兜底与失败日志。",
+  "versionName": "0.3.6",
+  "versionCode": 18,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.6/SourceVerse-0.3.6-arm64.apk",
+  "notes": "0.3.6：全屏播放不再显示系统栏、吞掉系统 inset，避免导航栏挤压播放器。",
   "at": "2026-12-08"
 }

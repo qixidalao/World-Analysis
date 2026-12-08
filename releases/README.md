@@ -1,5 +1,16 @@
 # 发布包
 
+## 0.3.6 / 18
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.6-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.6/SourceVerse-0.3.6-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `9D858C4A9F336775108C3871BB91FB552786B77EA66FE0B9FE38959637184207` |
+| [SourceVerse-0.3.6-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.6/SourceVerse-0.3.6-x86_64.apk) | x86_64 模拟器/设备，含 Python | `77772C1E58F6E6DEFD0B40BCB3498CD1DCE3FAC112120B0987BF0653334B0E95` |
+| [SourceVerse-0.3.6-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.6/SourceVerse-0.3.6-lean.apk) | 无 Python 运行时，体积小 | `AF7DC3427A33EDC24401BF73082A0EE903DF580B5DE53C622C048871A5FBC838` |
+
+本轮变更：全屏播放系统栏不再挤压画面。
+
+
 ## 0.3.5 / 17
 
 | 文件 | 用途 | SHA-256 |

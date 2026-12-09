@@ -213,6 +213,9 @@ App.tabs['browse'] = function (root) {
   let tagBaseData = null;   // 未筛选的原始数据（清除标签筛选时恢复到它）
   /* 列表分页状态：{url, cards, next, seen, byUrl, loading}；脚本给 d.next 时启用 */
   let listPage = null;
+  /* 请求令牌：每次 loadUrl 自增。await 之后如果序号变了，说明用户已经切到别的分类/站点，
+     这个响应必须丢弃——否则旧数据会渲染到新页面，还会被 cachePut 写进新 URL 的缓存键。 */
+  let loadSeq = 0;
   /* 缓存读写提到页面作用域：分页追加也要写缓存，不能只放在 loadUrl 里 */
   /* 脚本签名统一由 core.js 提供（与详情页/列表页同一套失效规则） */
   function scriptSig() { return App.cacheSig(siteId); }
@@ -971,6 +974,7 @@ App.tabs['browse'] = function (root) {
   /* 原地加载某个地址：分类切换 / 首页刷新都走这里（不压栈、不进列表页） */
   async function loadUrl(u, force, keepFilters) {
     if (killed) return;
+    const mySeq = ++loadSeq;   /* 本次请求的令牌；await 之后要复核它还最新 */
     if (!keepFilters) { filterState = {}; tagSel = []; }
     curUrl = u || homeUrl();
     App._browseUrl = curUrl;
@@ -1046,6 +1050,7 @@ App.tabs['browse'] = function (root) {
         return;
       }
       const e = await cacheGet(curUrl);
+      if (killed || mySeq !== loadSeq) return;   /* 期间已切到别的分类：丢弃这次结果 */
       if (e) {
         /* 缓存命中：调用方（分类栏点击等）已经把 loading 打开了，这里必须收掉，
            否则页面早就渲染完了，底部还挂着「返回首页…」的加载提示。 */
@@ -1065,6 +1070,9 @@ App.tabs['browse'] = function (root) {
     try { res = await Engine.run(siteId, curUrl, { intent: isHome ? 'home' : 'list' }); }
     catch (e) { res = { ok: false, error: String((e && e.message) || e) }; }
     if (killed) return stopLoading();
+    /* 令牌复核：用户可能在请求飞行期间又切了分类，这个响应属于旧分类，
+       既不能渲染（会把旧内容盖到新分类下），也不能写缓存（会写进新 URL 的键）。 */
+    if (mySeq !== loadSeq) return;
     setLoading(false);
 
     if (res && res.ok && res.data && res.data.type) {
@@ -1079,6 +1087,7 @@ App.tabs['browse'] = function (root) {
     const msgFull = diag ? msg + '\n' + diag : msg;
 
     const stale = await cacheGet(curUrl);
+    if (killed || mySeq !== loadSeq) return;
     if (stale) {
       renderData(stale.d, curUrl);
       body.insertBefore(UI.errbar('显示缓存内容 · ' + msg, () => loadUrl(curUrl, true)), body.firstChild);
@@ -1186,14 +1195,18 @@ App.tabs['browse'] = function (root) {
   /* 取下一页：追加到当前列表，按 URL 去重；地址本身照常进页面缓存。 */
   async function listMore() {
     if (!listPage || listPage.loading || !listPage.next) return;
-    const nextUrl = listPage.next;
-    listPage.loading = true;
+    const page = listPage;              /* 记下本次翻页属于哪一页，await 后复核 */
+    const seq = loadSeq;
+    const nextUrl = page.next;
+    page.loading = true;
     renderListFoot();
     let r = null;
     try { r = await Engine.run(siteId, nextUrl, { intent: 'list' }); }
     catch (e) { r = { ok: false, error: String((e && e.message) || e) }; }
-    listPage.loading = false;
+    page.loading = false;
     if (killed) return;
+    /* 翻页期间用户切了分类/站点：这条响应既不能追加到新列表，也不能写进旧缓存 */
+    if (listPage !== page || seq !== loadSeq) return;
     const d2 = (r && r.ok && r.data && r.data.type) ? r.data : null;
     if (!d2) {
       renderListFoot();
@@ -1203,13 +1216,13 @@ App.tabs['browse'] = function (root) {
     const fresh = [];
     (d2.cards || []).forEach(function (c) {
       const k = c && c.url;
-      if (!k || listPage.seen[k]) return;
-      listPage.seen[k] = 1;
-      listPage.cards.push(c);
-      listPage.byUrl[k] = c;
+      if (!k || page.seen[k]) return;
+      page.seen[k] = 1;
+      page.cards.push(c);
+      page.byUrl[k] = c;
       fresh.push(c);
     });
-    listPage.next = String(d2.next || '').trim();
+    page.next = String(d2.next || '').trim();
     if (fresh.length) {
       const grid = $('.grid', body);
       if (grid) {

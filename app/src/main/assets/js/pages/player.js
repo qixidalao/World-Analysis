@@ -464,6 +464,10 @@
     let dragging = false;
     let pendingSeekUI = false;
     let recoveries = 0;
+    /* 起播代次：每次 bootstrap 自增。await 之后如果代次变了，说明用户已经换源/换集/退出，
+       这个旧的续体必须直接返回——否则它会在新实例之后 new Hls 并 attach 到同一个 video，
+       旧实例再也没有人 destroy，worker/loader/定时器常驻。 */
+    let bootGen = 0;
 
     const stTop = st || (App.stacks[App.tab] && App.stacks[App.tab][App.stacks[App.tab].length - 1]);
 
@@ -1272,8 +1276,9 @@
       if (!state.play) throw new Error('这个内容没有播放源');
     }
 
-    async function startHls(text, base) {
+    async function startHls(text, base, gen) {
       const flat = await flattenPlaylist(text, base, site);
+      if (gen != null && gen !== bootGen) return;   /* 解包期间已换源/退出 */
       const rw = rewriteM3u8(flat.text, flat.base);
       if (!rw.segs) throw new Error('索引里没有分片');
       const ctl = makeCtl(site, rw.text, rw.map);
@@ -1344,29 +1349,33 @@
     }
 
     async function bootstrap(seekTo) {
+      const gen = ++bootGen;
       hideError();
       pendingSeek = seekTo || 0;
       started = 0;
       try {
         setLoading('解析播放源…');
         await resolveMeta();
+        if (gen !== bootGen) return;          /* 期间已换源/退出 */
         applyMeta();
         const play = state.play;
         /* 直链 mp4 直接交给 video 流式播放；不要先下载 50MB 再生成 blob。 */
         if (/\.mp4(?:[?#]|$)/i.test(play)) { await startDirect(play); return; }
         let src = await playSource(play, site);
+        if (gen !== bootGen) return;
         let guard = 0;
         while (src && src.kind === 'json' && guard < 2) {
           const j = parseJsonLoose(src.text) || {};
           const vu = j.videoUrl || j.url || j.play || j.src;
           if (!vu) throw new Error('播放源格式不支持');
           src = await playSource(absUrl(vu, play), site);
+          if (gen !== bootGen) return;
           guard++;
         }
         if (!src) throw new Error('播放源为空');
         if (src.kind === 'm3u8') {
           setLoading('解包索引…');
-          await startHls(src.text, play);
+          await startHls(src.text, play, gen);
           return;
         }
         if (src.kind === 'ts' || src.kind === 'bin') {
@@ -1429,7 +1438,10 @@
       gs = {
         x: t.clientX, y: t.clientY, t: Date.now(), w: r.width, h: r.height,
         mode: '', moved: false, long: false, rate0: 1,
-        t0: video.currentTime || 0, v0: video.volume, b0: brightness, seek: 0
+        t0: video.currentTime || 0, v0: video.volume, b0: brightness, seek: 0,
+        /* 手势开始时读一次配置：DB.cfg() 每次都是整份配置的深拷贝（JSON 往返），
+           放在 touchmove 里就是每秒上百次全量序列化，是滑动掉帧的主因之一。 */
+        cfg: (function () { try { return DB.cfg().play || {}; } catch (e) { return {}; } })()
       };
       clearTimeout(longTimer);
       longTimer = setTimeout(function () {
@@ -1449,7 +1461,7 @@
       if (!gs.moved && Math.abs(dx) + Math.abs(dy) > 8) { gs.moved = true; clearTimeout(longTimer) }
       if (gs.long) { e.preventDefault(); return }
       if (!gs.moved) return;
-      const cfg = DB.cfg().play;
+      const cfg = gs.cfg || {};
       if (!gs.mode) {
         if (Math.abs(dx) > Math.abs(dy) * 1.2) gs.mode = cfg.gestureSeek === false ? 'none' : 'seek';
         else if (gs.x < gs.w / 2) gs.mode = cfg.gestureLight === false ? 'none' : 'bright';
@@ -1510,13 +1522,26 @@
     wrap.addEventListener('contextmenu', function (e) { e.preventDefault() });
 
     /* ---------- 进度条拖动 ---------- */
+    /* 轨道矩形在手势开始时缓存一次：每次 pointermove 都 getBoundingClientRect()
+       会和上一帧刚写的 width/left 形成「写样式→读布局」的强制同步布局。 */
+    let dragRect = null;
+    function trackRect() {
+      if (!dragRect) {
+        const r = trackEl.getBoundingClientRect();
+        dragRect = { left: r.left, width: Math.max(1, r.width) };
+      }
+      return dragRect;
+    }
     function ratioOf(clientX) {
-      const r = trackEl.getBoundingClientRect();
+      const r = dragRect || trackRect();
       return clamp((clientX - r.left) / Math.max(1, r.width), 0, 1);
     }
+    window.addEventListener('resize', function () { dragRect = null; }, { passive: true });
+    window.addEventListener('orientationchange', function () { dragRect = null; }, { passive: true });
     trackEl.addEventListener('pointerdown', function (e) {
       if (!(video.duration > 0)) return;
       dragging = true;
+      dragRect = null;              /* 每次按下重新量一次，布局改动后才准 */
       try { trackEl.setPointerCapture(e.pointerId) } catch (err) { }
       previewSeek(ratioOf(e.clientX));
       e.preventDefault();
@@ -1533,6 +1558,7 @@
       pendingSeekUI = false;
       updateTime();
       showCtl();
+      dragRect = null;
     }
     trackEl.addEventListener('pointerup', endDrag);
     trackEl.addEventListener('pointercancel', function () { dragging = false; pendingSeekUI = false; updateTime() });
@@ -1843,6 +1869,7 @@
 
     function cleanup() {
       if (cleaned) return;
+      bootGen++;      /* 作废所有在途的 bootstrap 续体 */
       cleaned = true;
       try { saveProgress() } catch (e) { }
       clearInterval(saveTimer);

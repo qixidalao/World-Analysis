@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.26",
-  "versionCode": 38,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.26/SourceVerse-0.3.26-arm64.apk",
-  "notes": "0.3.26：缓存命中走同步内存快路径（切页不再闪加载条）；缓存格统计改含落盘数据；修复两个 Python 版 example.com 没有封面图。",
+  "versionName": "0.3.27",
+  "versionCode": 39,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.27/SourceVerse-0.3.27-arm64.apk",
+  "notes": "0.3.27：修删除目录自毁、主题清空自定义色、更新包签名自校验、编辑器语法检查不再执行脚本、收藏监听泄漏、浏览页请求令牌、renderPage 错误边界、终端增量渲染、播放器手势与起播竞态。",
   "at": "2026-12-09"
 }

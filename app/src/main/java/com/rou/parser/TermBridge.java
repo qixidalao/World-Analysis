@@ -630,7 +630,7 @@ public class TermBridge {
         return out.toString();
     }
 
-    /** 删除（目录递归）。拒绝删除根 / HOME / filesDir / cacheDir。 */
+    /** 删除（目录递归）。拒绝删除根 / HOME / filesDir / cacheDir / 数据目录，以及它们的任何祖先。 */
     public String deleteJson(String path, String cwd) {
         JSONObject out = new JSONObject();
         try {
@@ -641,14 +641,28 @@ public class TermBridge {
                 out.put("err", "文件不存在: " + name(f));
                 return out.toString();
             }
+            String dataDir;
+            try {
+                dataDir = normalizePath(app.getDataDir().getAbsolutePath());
+            } catch (Throwable t) {
+                dataDir = normalizePath(homeDir().getAbsolutePath() + "/..");
+            }
             String[] guarded = {
                     "/",
                     normalizePath(homeDir().getAbsolutePath()),
                     normalizePath(app.getFilesDir().getAbsolutePath()),
-                    normalizePath(app.getCacheDir().getAbsolutePath())
+                    normalizePath(app.getCacheDir().getAbsolutePath()),
+                    dataDir
             };
+            /* 注意：不能只做“相等”判断。
+               路径是词法归一的，`files/..` 会归一成数据目录的父级（或数据目录本身），
+               与任何一个受保护项都不相等，于是递归删除就会把 files/ cache/ databases/ shared_prefs/ 一起删掉。
+               因此：abs 等于受保护目录，或 abs 是任一受保护目录的祖先（g 以 abs + "/" 开头）→ 一律拒绝。 */
             for (String g : guarded) {
-                if (abs.equals(g)) {
+                boolean same = abs.equals(g);
+                boolean ancestor = !same && g.length() > abs.length()
+                        && g.startsWith(abs.endsWith("/") ? abs : abs + "/");
+                if (same || ancestor) {
                     out.put("ok", false);
                     out.put("err", "不允许删除该目录: " + abs);
                     return out.toString();

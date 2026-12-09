@@ -218,13 +218,28 @@ App.pages['terminal'] = function (root, params, st) {
   }
 
   /* ---------------- 输出 ---------------- */
-  var flushTimer = null;
+  var flushTimer = null, flushIsRaf = false, flushPending = false;
   function schedule() {
-    if (flushTimer) return;
-    flushTimer = setTimeout(function () { flushTimer = null; render() }, 0);
+    if (flushPending) return;
+    flushPending = true;
+    /* 用 rAF 合并渲染：setTimeout(0) 与帧无关，高频输出时一帧里可能跑好几次；
+       Java 侧每 4KB 就 emit 一次，一条命令可能触发上百次刷新。 */
+    if (window.requestAnimationFrame) {
+      flushIsRaf = true;
+      flushTimer = requestAnimationFrame(function () { flushTimer = null; flushPending = false; flushIsRaf = false; render(); });
+    } else {
+      flushIsRaf = false;
+      flushTimer = setTimeout(function () { flushTimer = null; flushPending = false; render() }, 0);
+    }
   }
   function flush() {
-    if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+    if (flushPending) {
+      try {
+        if (flushIsRaf && window.cancelAnimationFrame) cancelAnimationFrame(flushTimer);
+        else clearTimeout(flushTimer);
+      } catch (e) { }
+      flushTimer = null; flushIsRaf = false; flushPending = false;
+    }
     render();
   }
   function add(cls, text, prefix) {
@@ -243,28 +258,51 @@ App.pages['terminal'] = function (root, params, st) {
       add('cmd', (i ? '  ' : pre + ' ') + l);
     });
   }
+  /* 已渲染状态：用于「只追加新行」的快路径 */
+  var shown = { n: 0, dropped: -1, expanded: null };
+
+  function lineHTML(l) {
+    return '<div class="tm-line ' + l.c + '">' +
+      (l.p ? '<span class="tm-pfx">' + esc(l.p) + '</span>' : '') +
+      esc(l.t) + '</div>';
+  }
+
   function render() {
     if (!term) return;
-    var stick = term.scrollHeight - (term.scrollTop + term.clientHeight) < 8;
+    var stick = term.scrollHeight - (term.scrollTop + term.clientHeight) < 8;   /* 唯一一次读布局 */
     var list = S.lines, omitted = S.dropped;
     if (!S.expanded && list.length > SHOW_MAX) {
       omitted += list.length - SHOW_MAX;
       list = list.slice(list.length - SHOW_MAX);
     }
-    var h = '';
-    if (omitted > 0) {
-      h += '<div class="tm-fold">… 已省略 ' + omitted + ' 行 <b data-fold>[' +
-        (S.expanded ? '收起' : '展开') + ']</b></div>';
+    /* 快路径：没有发生头部裁剪、窗口也没滑动 → 只 append 新增的行，
+       不再把最多 2000 行整树重建（旧实现每次刷新都重建，单条命令最多上百次）。 */
+    var canAppend = shown.expanded === S.expanded && shown.dropped === S.dropped &&
+      S.lines.length <= SHOW_MAX && list.length >= shown.n;
+    if (canAppend) {
+      if (list.length > shown.n) {
+        var frag = document.createDocumentFragment();
+        for (var i = shown.n; i < list.length; i++) {
+          var holder = document.createElement('div');
+          holder.innerHTML = lineHTML(list[i]);
+          if (holder.firstChild) frag.appendChild(holder.firstChild);
+        }
+        term.appendChild(frag);
+        shown.n = list.length;
+      }
+    } else {
+      var h = '';
+      if (omitted > 0) {
+        h += '<div class="tm-fold">… 已省略 ' + omitted + ' 行 <b data-fold>[' +
+          (S.expanded ? '收起' : '展开') + ']</b></div>';
+      }
+      h += list.map(lineHTML).join('');
+      term.innerHTML = h;
+      shown.n = list.length; shown.dropped = S.dropped; shown.expanded = S.expanded;
+      var f = $('[data-fold]', term);
+      if (f) f.onclick = function () { S.expanded = !S.expanded; render() };
     }
-    h += list.map(function (l) {
-      return '<div class="tm-line ' + l.c + '">' +
-        (l.p ? '<span class="tm-pfx">' + esc(l.p) + '</span>' : '') +
-        esc(l.t) + '</div>';
-    }).join('');
-    term.innerHTML = h;
-    var f = $('[data-fold]', term);
-    if (f) f.onclick = function () { S.expanded = !S.expanded; render() };
-    if (stick) term.scrollTop = term.scrollHeight;
+    if (stick) term.scrollTop = term.scrollHeight;   /* 唯一一次写布局 */
   }
 
   function setBusy(b) {

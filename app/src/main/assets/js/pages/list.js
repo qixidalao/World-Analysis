@@ -273,7 +273,17 @@
       failedPage = 0;
       lastErr = '';
       autoFills = 0;
-      body.innerHTML = UI.skeleton('list');
+      /* 先查同步内存缓存：命中就直接渲染，不再先画骨架再等 await。
+         以前无条件 body.innerHTML = skeleton，然后 await cachePageGet，
+         即使缓存里有数据也会闪一帧骨架（用户看到的就是"重新加载了一次"）。 */
+      let early = null;
+      try {
+        if (window.CacheStore && CacheStore.peek && window.App && App.cacheSig) {
+          const hit = CacheStore.peek(siteId, listUrl, App.cacheSig(siteId));
+          if (hit && hit.d) early = hit.d;
+        }
+      } catch (e) { early = null; }
+      if (!early) body.innerHTML = UI.skeleton('list');
 
       if (!siteId) { loading = false; return renderInvalid('还没有可用站点，先去脚本管理添加'); }
       if (!listUrl) { loading = false; return renderInvalid('缺少列表地址'); }
@@ -282,7 +292,7 @@
       if (navigator.onLine === false) { loading = false; return renderOffline(); }
 
       let res;
-      const cached = await App.cachePageGet(siteId, listUrl);
+      const cached = early || await App.cachePageGet(siteId, listUrl);
       if (cached) res = { ok: true, data: cached };
       else {
         try {

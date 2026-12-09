@@ -857,7 +857,8 @@
     function updateTime() {
       const dur = isFinite(video.duration) ? video.duration : 0;
       const cur = video.currentTime || 0;
-      tCur.textContent = fmtTime(cur);
+      /* 拖动中不要用真实播放位置覆盖预览时间，否则松手前数字一直在跳。 */
+      if (!dragging) tCur.textContent = fmtTime(cur);
       tDur.textContent = dur > 0 ? fmtTime(dur) : '0:00';
       if (!dragging && !pendingSeekUI) {
         const pct = dur > 0 ? (cur / dur * 100) : 0;
@@ -1803,7 +1804,12 @@
     video.addEventListener('error', function () {
       /* 只处理本地 Blob（TS/bin）解码失败；HLS 的错误统一走 hls 的 ERROR 事件 */
       if (cleaned) return;
-      if (blobUrl) showError('当前内核无法直接播放该封装（TS/二进制）');
+      if (blobUrl) { showError('当前内核无法直接播放该封装（TS/二进制）'); return; }
+      if (hls) return;
+      /* 直链 mp4 之前失败是完全静默的：用户只看到黑屏，没有任何提示。 */
+      const e = video.error;
+      const codes = { 1: '播放被中止', 2: '网络错误', 3: '解码失败', 4: '格式不受支持或地址失效' };
+      showError('无法播放：' + (codes[e && e.code] || '未知错误'));
     });
 
     /* 后台切换：默认不后台播放（cfg.play.bgPlay） */
@@ -1870,6 +1876,10 @@
     function cleanup() {
       if (cleaned) return;
       bootGen++;      /* 作废所有在途的 bootstrap 续体 */
+      /* 长按倍速若被手势中断（来电/切页/多指）会一直保持 2×，
+         退出时强制复位，避免下次进来倍速还是错的。 */
+      try { if (video.playbackRate !== 1) video.playbackRate = 1; } catch (e) { }
+      try { if (video.style.filter) video.style.filter = ''; } catch (e) { }
       cleaned = true;
       try { saveProgress() } catch (e) { }
       clearInterval(saveTimer);

@@ -431,7 +431,7 @@
       return (String(p.name || p.id || p.pkg) + ' ' + String(p.summary || '')).toLowerCase().indexOf(s) >= 0;
     }
 
-    function installMod(mod) {
+    function installMod(mod, opts) {
       if (!mod || typeof mod !== 'object') return;
       var f = fileFor(mod);
       if (!f) {
@@ -456,6 +456,9 @@
           pipCall(u, { deps: false }, i === steps.length - 1 ? loads : null);
         });
       };
+      /* 批量更新时跳过逐个确认：旧实现给每个模块各弹一个 UI.dialog，
+         弹框层叠后只看得见最后一个，用户点「安装」实际只装了最后一个模块。 */
+      if (opts && opts.silent) { doInstall(); return; }
       UI.dialog({
         title: '安装模块',
         msg: '模块：' + (mod.name || mod.id) + (mod.version ? ' ' + mod.version : '') +
@@ -629,8 +632,19 @@
       if (upall) upall.onclick = function () {
         var list = updates();
         if (!list.length) return;
-        toast('开始更新 ' + list.length + ' 个模块');
-        list.forEach(function (u) { installMod(u.mod); });
+        UI.dialog({
+          title: '更新 ' + list.length + ' 个模块？',
+          msg: list.map(function (u) {
+            var m = u.mod || {};
+            return '· ' + (m.name || m.id) + (u.version ? ' → ' + u.version : '') +
+              ((m.deps || []).length ? '（含 ' + m.deps.length + ' 个依赖）' : '');
+          }).join('\n') + '\n\n按顺序排队安装，全部完成后可重新加载。',
+          okText: '全部更新',
+          onOk: function () {
+            toast('开始排队更新 ' + list.length + ' 个模块');
+            list.forEach(function (u) { installMod(u.mod, { silent: true }); });
+          }
+        });
       };
       $$('[data-pure]', body).forEach(function (b) {
         b.onclick = function () {

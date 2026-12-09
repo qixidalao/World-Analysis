@@ -27,11 +27,25 @@
       sw.setAttribute('role', 'switch');
       sw.setAttribute('aria-checked', o.on ? 'true' : 'false');
       sw.appendChild(el('i'));
-      const toggle = () => {
-        const on = !sw.classList.contains('on');
+      const setOn = (on) => {
         sw.classList.toggle('on', on);
         sw.setAttribute('aria-checked', on ? 'true' : 'false');
-        if (o.onChange) o.onChange(on);
+      };
+      const toggle = () => {
+        const next = !sw.classList.contains('on');
+        setOn(next);
+        if (!o.onChange) return;
+        /* onChange 返回 false / Promise<false> 表示「用户取消了」→ 开关回弹。
+           旧实现只翻转 UI 就回调：需要二次确认的开关（完全权限、局域网、清空数据…）
+           在用户点「取消」后仍然停在打开状态，下次进页面还会显示已开启，实际没生效。 */
+        let r;
+        try { r = o.onChange(next); }
+        catch (e) { setOn(!next); throw e; }
+        if (r === false) { setOn(!next); return; }
+        if (r && typeof r.then === 'function') {
+          r.then((ok) => { if (ok === false) setOn(!next); })
+            .catch(() => setOn(!next));
+        }
       };
       /* 整行可点，符合设置页习惯；点开关本身只触发一次。 */
       r.classList.add('tap');

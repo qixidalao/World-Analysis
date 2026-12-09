@@ -971,12 +971,26 @@ App.tabs['browse'] = function (root) {
   }
 
   /* ---------------- 加载 ---------------- */
+  /* 当前列表所在的滚动容器：#pageview（被压栈的列表页）或 #tabview（浏览 Tab）。
+     以前这里写死 #tabpage，revalidate 保滚动时读错元素。 */
+  function scrollBox() {
+    try {
+      var st = (App.stacks && App.stacks[App.tab]) || [];
+      return st.length ? document.getElementById('pageview') : document.getElementById('tabview');
+    } catch (e) { return document.getElementById('tabview'); }
+  }
+
   /* 原地加载某个地址：分类切换 / 首页刷新都走这里（不压栈、不进列表页） */
   async function loadUrl(u, force, keepFilters) {
     if (killed) return;
     const mySeq = ++loadSeq;   /* 本次请求的令牌；await 之后要复核它还最新 */
     if (!keepFilters) { filterState = {}; tagSel = []; }
+    const prevUrl = curUrl;
     curUrl = u || homeUrl();
+    /* 换了分类就回到顶部：否则从长列表切到新分类时，用户直接落在半中间（看起来像没加载）。 */
+    if (u && prevUrl && u !== prevUrl) {
+      try { scrollBox().scrollTop = 0; } catch (e) { }
+    }
     App._browseUrl = curUrl;
     /* 记住最后浏览的地址：切走再回来/重启后恢复到上次的分类页，而不是回首页 */
     try { DB._set('browse.last.' + siteId, curUrl) } catch (e) { }
@@ -1021,7 +1035,7 @@ App.tabs['browse'] = function (root) {
           const changed = !old || quickSig(old.d) !== quickSig(r.data);
           cachePut(url, r.data);
           if (changed) {
-            const box = document.getElementById('tabpage');
+            const box = scrollBox();
             const sc = box ? (box.scrollTop || 0) : 0;
             /* 用户已滚过一屏时不自动重建（避免闪变/跳位），只更新缓存，下拉可看新内容 */
             if (sc < 200) {

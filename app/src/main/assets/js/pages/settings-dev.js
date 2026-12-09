@@ -75,18 +75,31 @@
       desc: '在 App 内启动 HTTP MCP 服务，外部 AI 可通过令牌调用；默认关闭',
       on: mcpCfg.enabled === true,
       onChange: function (on) {
-        if (!window.Native || typeof Native.mcpStart !== 'function') { UI.toast('当前安装包不支持 MCP 服务'); return; }
+        if (!window.Native || typeof Native.mcpStart !== 'function') {
+          UI.toast('当前安装包不支持 MCP 服务');
+          return false;   /* 回弹：开关不能停在"已开启" */
+        }
         saveMcp({ enabled: !!on, port: mcpPort, token: mcpToken });
         try {
           if (on) {
             var r = JSON.parse(Native.mcpStart(mcpPort, mcpCfg.lan === true, mcpToken) || '{}');
-            if (!r.ok) { UI.toast('MCP 启动失败：' + (r.error || '未知错误')); saveMcp({ enabled: false }); }
-            else UI.toast('MCP 已启动');
+            if (!r.ok) {
+              UI.toast('MCP 启动失败：' + (r.error || '未知错误'));
+              saveMcp({ enabled: false });
+              renderMcp();
+              return false;   /* 启动失败 → 开关回弹 */
+            }
+            UI.toast('MCP 已启动');
           } else {
             Native.mcpStop();
             UI.toast('MCP 已停止');
           }
-        } catch (e) { UI.toast('MCP 操作失败：' + e.message); }
+        } catch (e) {
+          UI.toast('MCP 操作失败：' + e.message);
+          saveMcp({ enabled: false });
+          renderMcp();
+          return false;
+        }
         renderMcp();
       }
     }));
@@ -96,7 +109,11 @@
       on: mcpCfg.lan === true,
       onChange: function (on) {
         saveMcp({ lan: !!on });
-        if (mcpCfg.enabled) {
+        /* 用实时状态判断是否在跑：mcpCfg 是本页渲染时的快照，
+           刚在本页开启过 MCP 时它仍可能是旧的 false，导致「局域网」拨了不重启服务。 */
+        var live = {};
+        try { live = mcpStatus(); } catch (e) { }
+        if (live.running === true) {
           try {
             Native.mcpStop();
             Native.mcpStart(mcpPort, !!on, mcpToken);
@@ -112,6 +129,8 @@
       on: window.__mcpFull ? !!window.__mcpFull.get() : (mcpCfg.full === true),
       onChange: function (on) {
         if (on) {
+          /* 返回 false = 先回弹，等用户在对话框里确认后再由 onOk 真正置位。
+             否则用户点「取消」后开关仍显示开启，下次进来又会显示已开启。 */
           UI.dialog({
             title: '开启完全权限？',
             msg: 'MCP 客户端将能读写 App 文件、保存脚本和修改配置。只在你信任外部 AI 时开启。',
@@ -119,9 +138,10 @@
               saveMcp({ full: true });
               try { if (window.__mcpFull) window.__mcpFull.set(true); } catch (e) { }
               UI.toast('已开启完全权限');
+              try { App.refresh(); } catch (e) { }   /* 让开关显示真实状态 */
             }
           });
-          return;
+          return false;
         }
         saveMcp({ full: false });
         try { if (window.__mcpFull) window.__mcpFull.set(false); } catch (e) { }

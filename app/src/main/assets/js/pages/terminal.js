@@ -532,7 +532,19 @@ App.pages['terminal'] = function (root, params, st) {
       return;
     }
     if (S.busy) {
-      UI.toast('Python 调用进行中，无法中断');
+      /* Python 调用改走异步桥后界面不再冻结，^C 立即生效：
+         结果是晚到的，回来时用令牌丢弃，并把提示符还回去。 */
+      if (S.mode === 'py') {
+        S.pyCancel = (S.pyCancel || 0) + 1;
+        add('dimx', '已请求中断（本次调用的结果将被丢弃）');
+        setBusy(false);
+        S.more = false;
+        S.pyBuf = [];
+        syncChrome();
+        flush();
+        return;
+      }
+      UI.toast('当前任务进行中，无法中断');
       return;
     }
     if (ta.value) { ta.value = ''; caretEnd(); }
@@ -551,7 +563,13 @@ App.pages['terminal'] = function (root, params, st) {
     /* 交互输入：块以空行结束，编译器才能判断结束 */
     var code = S.pyBuf.join('\n') + '\n';
     setBusy(true);
+    var pyToken = S.pyCancel || 0;
     return Promise.resolve().then(function () { return window.Py.repl(code, S.cwd) }).then(function (r) {
+      if ((S.pyCancel || 0) !== pyToken) {
+        /* 用户按过 ^C：丢弃这次结果，避免把旧输出写到新提示符后面 */
+        setBusy(false);
+        return;
+      }
       setBusy(false);
       if (r && r.ok) {
         if (r.more) {

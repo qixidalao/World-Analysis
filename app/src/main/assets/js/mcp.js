@@ -24,9 +24,67 @@
       return s ? { id: s.id, name: s.name || s.id, site: s.site || '', type: s.type || 'js', enabled: s.enabled !== false } : null;
     } catch (e) { return null; }
   }
+  /* 「完全权限」的真源在原生 SharedPreferences，不在 DB.cfg()。
+     以前这里读的是 JS 配置，任何同上下文脚本（站点脚本/扩展包/嵌入页）都能
+     自己写 DB.setCfg({dev:{mcp:{full:true}}}) 把门打开。 */
+  var _fullCache = null;
   function fullAllowed() {
-    try { return !!(DB.cfg().dev && DB.cfg().dev.mcp && DB.cfg().dev.mcp.full === true); } catch (e) { return false; }
+    if (_fullCache === null) {
+      var got = null;
+      try {
+        if (window.Native && typeof Native.mcpFullGet === 'function') {
+          var j = JSON.parse(Native.mcpFullGet() || '{}');
+          if (j && j.ok) got = j.full === true;
+        }
+      } catch (e) { }
+      if (got === null) {
+        /* 老安装包没有原生开关：退回 JS 配置，并在日志里标注（不静默） */
+        try { got = !!(DB.cfg().dev && DB.cfg().dev.mcp && DB.cfg().dev.mcp.full === true); } catch (e) { got = false; }
+        try { Log.info('MCP 完全权限：本包无原生开关，回退 JS 配置'); } catch (e) { }
+      }
+      _fullCache = got;
+    }
+    return !!_fullCache;
   }
+  function setFull(on) {
+    _fullCache = !!on;
+    try { if (window.Native && typeof Native.mcpFullSet === 'function') Native.mcpFullSet(!!on); } catch (e) { }
+    try { DB.setCfg({ dev: { mcp: { full: !!on } } }); } catch (e) { }   /* 仅作 UI 回显兼容 */
+    return !!on;
+  }
+
+  /* 异步 shell：termExecAsync 立即返回，结果走 window.__svExecResult 回填。
+     同步版 termExecSync 会占住 JavaBridge 线程最长 ~62s，整页 Native.* 跟着卡死。 */
+  var _execPending = {};
+  function execAsync(cmd, cwd, timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      var n = window.Native;
+      if (!n || typeof n.termExecAsync !== 'function') {
+        try { resolve(String(n.termExecSync(cmd, cwd, timeoutMs))); } catch (e) { reject(e); }
+        return;
+      }
+      var id = 'ex' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      var ms = Math.max(1000, Number(timeoutMs) || 15000);
+      var timer = setTimeout(function () {
+        delete _execPending[id];
+        reject(new Error('命令超时（' + Math.round(ms / 1000) + 's）'));
+      }, ms + 5000);
+      _execPending[id] = function (raw) {
+        clearTimeout(timer);
+        resolve(String(raw == null ? '' : raw));
+      };
+      try { n.termExecAsync(String(cmd || ''), String(cwd || ''), ms, id); }
+      catch (e) { clearTimeout(timer); delete _execPending[id]; reject(e); }
+    });
+  }
+  window.__svExecResult = function (id, raw) {
+    var f = _execPending[id];
+    if (!f) return;
+    delete _execPending[id];
+    try { f(raw); } catch (e) { }
+  };
+  /* 设置页用：读写原生开关 */
+  window.__mcpFull = { get: fullAllowed, set: setFull };
   function textResult(obj, isError) {
     return {
       content: [{ type: 'text', text: typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2) }],
@@ -555,8 +613,8 @@
     if (name === 'data_terminal') {
       if (!fullAllowed()) return fail('需要开启“完全权限”才能执行命令');
       var rawT = '';
-      try { rawT = Native.termExecSync(String(args.command || ''), String(args.cwd || ''), Number(args.timeoutMs) || 15000); }
-      catch (e) { return fail('终端执行失败：' + e.message); }
+      try { rawT = await execAsync(String(args.command || ''), String(args.cwd || ''), Number(args.timeoutMs) || 15000); }
+      catch (e) { return fail('终端执行失败：' + (e && e.message ? e.message : e)); }
       try { return JSON.parse(rawT || '{}'); } catch (e) { return { raw: rawT }; }
     }
     if (name === 'data_player') {

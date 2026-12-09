@@ -74,10 +74,17 @@
       }
       if (!code) code = r ? extractCode(r.txt || r.text || '', selector) : '';
       if (!code) throw new Error('示例页没有找到可运行代码');
-      body.innerHTML = '<div class="tryit-meta">沙箱预览 · 代码来自菜鸟教程 · 不共享 App 登录态</div>' +
-        '<iframe class="tryit-frame" sandbox="allow-scripts allow-forms allow-modals allow-popups" referrerpolicy="no-referrer"></iframe>';
+      /* 外部教程代码：脚本仍运行（预览需要），但先删掉本页的 Native 桥，
+         并加 meta CSP 收紧子 frame/object/base/form。 */
+      const policy = window.SandboxHtml
+        ? SandboxHtml.build(code, { trust: 'untrusted' })
+        : { html: code, sandbox: 'allow-forms allow-modals allow-popups', allow: '' };
+      body.innerHTML = '<div class="tryit-meta">沙箱预览 · 外部代码 · 已移除本页 Native 桥 · 不共享 App 登录态</div>' +
+        '<iframe class="tryit-frame" referrerpolicy="no-referrer"></iframe>';
       const frame = body.querySelector('.tryit-frame');
-      frame.srcdoc = code;
+      frame.setAttribute('sandbox', policy.sandbox);
+      if (policy.allow) frame.setAttribute('allow', policy.allow);
+      frame.srcdoc = policy.html;
     } catch (e) {
       try { Log.err('尝试一下加载失败 ' + url + '：' + (e.message || e), { site: siteId }); } catch (x) { }
       body.innerHTML = '<div class="doc-error"><b>示例加载失败</b><p>' + esc(String(e.message || e)) + '</p>' +

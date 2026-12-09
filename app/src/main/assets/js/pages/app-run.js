@@ -93,9 +93,14 @@
 
     var frame = document.createElement('iframe');
     frame.className = 'app-frame';
-    frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals allow-pointer-lock allow-popups');
+    /* 用户自写 webapp：trusted，保留脚本与 Native（与旧行为一致）。 */
+    var appPolicy = window.SandboxHtml
+      ? SandboxHtml.build(found.html, { trust: 'trusted' })
+      : { html: found.html, sandbox: 'allow-scripts allow-forms allow-modals allow-pointer-lock allow-popups' };
+    frame.setAttribute('sandbox', appPolicy.sandbox);
+    if (appPolicy.allow) frame.setAttribute('allow', appPolicy.allow);
     frame.setAttribute('referrerpolicy', 'no-referrer');
-    frame.srcdoc = injectBridge(found.html);
+    frame.srcdoc = injectBridge(appPolicy.html);
     body.appendChild(frame);
 
     var info = document.createElement('div');

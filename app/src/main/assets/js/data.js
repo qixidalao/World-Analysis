@@ -1,4 +1,4 @@
-/* data.js — 本地持久化（localStorage）。key 规范见 docs/06 §6.2、文件格式见 docs/11 §4。
+﻿/* data.js — 本地持久化（localStorage）。key 规范见 docs/06 §6.2、文件格式见 docs/11 §4。
    所有页面只通过 DB.* 读写，不要直接碰 localStorage。
 
    —— 数据层稳定性约定（C 数据审计）——
@@ -445,7 +445,7 @@ const DB = {
 
   /* ---------------- 配置 ---------------- */
   DEFAULTS: {
-    theme: 'dark', accent: '#FF5A3C', motion: 'on', heroH: 200, gridCols: 2, fontScale: 100, radius: 12,
+    theme: 'dark', accent: '', motion: 'on', heroH: 200, gridCols: 2, fontScale: 100, radius: 12,
     skin: 'xuanye', skinIntroSeen: false,
     logPersist: false,
     browseCache: 30,
@@ -471,7 +471,17 @@ const DB = {
       }
       return a;
     };
-    return fill(out, d);
+    fill(out, d);
+    /* 迁移：旧默认 accent 是写死在 DEFAULTS 里的 #FF5A3C，materialize 之后
+       所有用户都被"记住"成自定义橙色，于是 UI.applyTheme 会内联覆盖
+       --accent，任何皮肤自己的强调色都显示不出来（青瓷皮肤按钮变橙）。
+       用户不可能"主动选择"这个默认值，迁移时清掉一次即可（标记只写一次）。 */
+    if (!out.accentMigrated) {
+      out.accentMigrated = true;
+      if (String(out.accent || '').toUpperCase() === '#FF5A3C') out.accent = '';
+      try { this._set('cfg', out); } catch (e) { }
+    }
+    return out;
   },
   setCfg(patch) {
     if (!this._plain(patch)) return this.cfg();

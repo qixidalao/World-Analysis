@@ -1,4 +1,4 @@
-(function () {
+﻿(function () {
   function openCustomize() {
     const hc = DB.cfg().home || {};
     const orderNames = { welcome: '欢迎语', tiles: '功能卡', sites: '我的站点', cont: '继续观看', custom: '自定义区块', notice: '公告' };
@@ -55,7 +55,7 @@
       '</div></div>' +
       '<div class="sh-grp">模块顺序</div><div class="rows">' + orderRows + '</div>' +
       '<div class="sh-grp">功能卡布局</div>' +
-      seg('tilesLayout', [{ v: '3x2', n: '3×2', d: '3x2' }, { v: 'cols4', n: '一行四个' }, { v: 'cols2', n: '两行两列' }]) +
+      seg('tilesLayout', [{ v: '3x2', n: '三列', d: '3x2' }, { v: 'cols4', n: '四列' }, { v: 'cols2', n: '两列' }]) +
       '<div class="sh-grp">站点布局</div>' +
       seg('siteLayout', [{ v: 'list', n: '列表卡片', d: 'list' }, { v: 'grid', n: '网格卡片' }]) +
       '<div class="sh-grp">背景</div>' +

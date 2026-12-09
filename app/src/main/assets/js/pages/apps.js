@@ -76,7 +76,7 @@
     }));
 
     if (!list.length) {
-      body.innerHTML = UI.stateHTML('empty', { msg: '还没有应用：站点加上 app 元数据后，会出现在这里。' });
+      UI.state(body, 'empty', { msg: '还没有应用：站点加上 app 元数据后，会出现在这里。' });
       var b = Kit.button({ label: '打开俄罗斯方块', variant: 'pri block', onClick: function () {
         if (DB.site('tetris_demo')) App.go('appRun', { id: 'tetris_demo' });
         else UI.toast('示例站点不存在');

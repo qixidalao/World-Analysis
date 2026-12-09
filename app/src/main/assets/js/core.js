@@ -430,8 +430,8 @@ const App = {
     const root = $('#tabpage');
     try {
       const r = fn(root, this);
-      if (r && r.catch) r.catch(e => { Log.err('tab ' + this.tab + ': ' + e.message); root.innerHTML = UI.stateHTML('error', { msg: e.message }) });
-    } catch (e) { Log.err('tab ' + this.tab + ': ' + e.message); root.innerHTML = UI.stateHTML('error', { msg: e.message }) }
+      if (r && r.catch) r.catch(e => { Log.err('tab ' + this.tab + ': ' + e.message); UI.state(root, 'error', { msg: e.message }) });
+    } catch (e) { Log.err('tab ' + this.tab + ': ' + e.message); UI.state(root, 'error', { msg: e.message }) }
   },
 
   renderPage() {
@@ -468,7 +468,7 @@ const App = {
     const root = box.firstElementChild;
     top.node = root;
     const def = (window.Kernel && Kernel.page(top.name)) || this.pages[top.name];
-    if (!def) { box.innerHTML = UI.stateHTML('error', { msg: '页面不存在: ' + top.name }); return }
+    if (!def) { UI.state(box, 'error', { msg: '页面不存在: ' + top.name, retry: () => App.back() }); return }
     let r;
     try {
       r = window.Kernel ? Kernel.mount(def, root, top.params, top) : def(root, top.params, top);
@@ -478,7 +478,7 @@ const App = {
          Tab 栏已隐藏、top.node 指向空节点，用户只剩白屏（再按返回还是白屏）。 */
       Log.err(top.name + ': ' + ((e && e.message) || e));
       top.node = null;
-      box.innerHTML = UI.stateHTML('error', {
+      UI.state(box, 'error', {
         msg: (e && e.message) || '页面加载失败', retry: () => App.refresh()
       });
       return;
@@ -487,7 +487,7 @@ const App = {
     if (r && r.catch) {
       r.catch(e => {
         Log.err(top.name + ': ' + e.message);
-        root.innerHTML = UI.stateHTML('error', { msg: e.message, retry: () => App.refresh() });
+        UI.state(root, 'error', { msg: e.message, retry: () => App.refresh() });
       }).then(done);
     } else done();
   },
@@ -531,7 +531,7 @@ const UI = {
   /* 骨架：按页面类型给结构骨架 */
   skeleton(kind) {
     if (kind === 'hero') return `<div class="sk hero-sk"></div><div class="sec"><div class="grid">${'<div class="sk card-sk"></div>'.repeat(4)}</div></div>`;
-    if (kind === 'list') return `<div class="pad" style="padding-top:12px"><div class="grid">${'<div class="sk card-sk"></div>'.repeat(6)}</div></div>`;
+    if (kind === 'list') return `<div class="pad" style="padding-top:12px"><div class="sk line" style="width:42%;height:20px;margin-bottom:12px"></div><div class="grid">${'<div class="sk card-sk"></div>'.repeat(6)}</div></div>`;
     if (kind === 'rows') return `<div class="pad" style="padding-top:12px">${'<div class="sk line" style="height:52px"></div>'.repeat(5)}</div>`;
     return `<div class="pad" style="padding-top:16px"><div class="sk line" style="width:46%"></div>${'<div class="sk card-sk" style="margin-bottom:12px"></div>'.repeat(3)}</div>`;
   },
@@ -553,8 +553,7 @@ const UI = {
   },
   /* 把状态渲染进元素并绑定按钮 */
   state(el, kind, o = {}) {
-    el.innerHTML = this.stateHTML(kind, o);
-    const b = $('[data-act=retry]', el);
+    el.innerHTML = this.stateHTML(kind, o);    const b = $('[data-act=retry]', el);
     if (b) b.onclick = () => {
       if (kind === 'offline') return App.go('settings.net');
       if (kind === 'invalid' && !o.retry) return App.go('scripts');
@@ -1639,7 +1638,14 @@ const UI = {
   /* ---------- 主题 ---------- */
   applyTheme() {
     const c = DB.cfg();
-    document.documentElement.dataset.theme = c.theme === 'light' ? 'light' : 'dark';
+    /* theme=auto 以前和 dark 等价：启动时从不看系统偏好。 */
+    let mode = c.theme === 'light' ? 'light' : 'dark';
+    if (c.theme === 'auto') {
+      try {
+        mode = (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+      } catch (e) { mode = 'dark'; }
+    }
+    document.documentElement.dataset.theme = mode;
     document.documentElement.dataset.skin = c.skin || 'xuanye';
     document.documentElement.dataset.motion = c.motion === 'off' ? 'off' : 'on';
     if (c.accent) document.documentElement.style.setProperty('--accent', c.accent);

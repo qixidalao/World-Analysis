@@ -39,6 +39,12 @@
 
 /* ---------------- T-1 主页：功能卡宫格（C-18） ---------------- */
 .tiles.cols4{grid-template-columns:repeat(4,1fr)}
+/* 2 列预设以前没有任何规则（选了等于没选），补上；窄屏下 4 列会挤成 60 多像素。 */
+.tiles.cols2{grid-template-columns:repeat(2,1fr)}
+@media (max-width:360px){
+  .tiles,.tiles.cols4{grid-template-columns:repeat(3,1fr)}
+  .tiles.cols2{grid-template-columns:repeat(2,1fr)}
+}
 .tiles .tile .cnt{max-width:calc(100% - var(--s4));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* ---------------- T-1 主页：我的站点 ---------------- */

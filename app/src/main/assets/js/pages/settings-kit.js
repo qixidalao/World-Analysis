@@ -40,7 +40,7 @@
       try { return fn(root, params, st) }
       catch (e) {
         Log.err(name + ': ' + firstLine(e));
-        root.innerHTML = UI.stateHTML('error', { msg: firstLine(e), retry: function () { App.refresh() } });
+        UI.state(root, 'error', { msg: firstLine(e), retry: function () { App.refresh() } });
         var b = $('[data-act=retry]', root);
         if (b) b.onclick = function () { App.refresh() };
       }

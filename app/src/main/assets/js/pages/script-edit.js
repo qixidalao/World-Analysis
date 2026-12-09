@@ -834,7 +834,7 @@ const RULE_FORM = [
         const h = '<div class="d1-pad" style="padding-bottom:0">' +
           '<div class="lib-hd">' +
             '<div class="d1-sheet-h" style="padding:0;flex:1">组件库 <em class="lib-cnt">' + M.types.length + ' 类型 · ' + totalFields + ' 参数</em></div>' +
-            '<button type="button" class="lib-docbtn" data-lib-doc>全部示例 ›</button>' +
+            '<button type="button" class="lib-docbtn" data-lib-doc>组件文档 ›</button>' +
           '</div>' +
           '<div class="lib-note">插入位置：脚本 <code>parse()</code> 返回的 <code>detail.blocks</code> 数组。' +
             '也可用 <code>W.Button(\'文字\').icon(...).build()</code>（JS）或 <code>import widgets</code>（Python）在代码里构建。<br>' +
@@ -917,7 +917,17 @@ const RULE_FORM = [
               tog.textContent = expandedAll ? '全部收起' : '全部展开';
             };
             const docBtn = pb.querySelector('[data-lib-doc]');
-            if (docBtn) docBtn.onclick = function () { UI.closeSheet(); openLibraryDoc(); };
+            /* 文档入口走远程（一次访问永久缓存，之后按设置自动/手动更新）；
+               远程不可用且没有缓存时，退回本机生成的「全部示例」。 */
+            if (docBtn) docBtn.onclick = function () {
+              if (window.DocsRemote && typeof DocsRemote.open === 'function') {
+                UI.closeSheet();
+                DocsRemote.open('blocks');
+                return;
+              }
+              UI.closeSheet();
+              openLibraryDoc();
+            };
             const done = pb.querySelector('[data-lib-done]');
             if (done) done.onclick = function () { UI.closeSheet(); };
           }

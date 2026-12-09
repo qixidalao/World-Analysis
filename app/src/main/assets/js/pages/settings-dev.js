@@ -197,6 +197,52 @@
     }));
     renderMcp();
 
+    body.appendChild(Kit.section('文档（远程）'));
+    body.appendChild(Kit.row({
+      title: '远程文档中心',
+      desc: '组件库/协议/安全等文档不打包进 app，首次打开下载后永久缓存，可离线查看',
+      right: '打开',
+      arrow: true,
+      onClick: function () {
+        if (window.DocsRemote) DocsRemote.openList();
+        else UI.toast('文档模块未就绪');
+      }
+    }));
+    body.appendChild(Kit.switchRow({
+      title: '文档自动跟随远程更新',
+      desc: '开：检测到新版本就自动替换并提示；关：先弹「有更新」等你点。缓存不会过期，断网也能看。',
+      on: (function () { try { return window.DocsRemote ? DocsRemote.autoFollow() : true; } catch (e) { return true; } })(),
+      onChange: function (on) {
+        try {
+          DocsRemote.setAutoFollow(!!on);
+          UI.toast(on ? '已开启：自动跟随远程更新' : '已改为：有新版本时提示我');
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+    }));
+    body.appendChild(Kit.row({
+      title: '文档缓存',
+      desc: (function () {
+        try {
+          var s = window.DocsRemote ? DocsRemote.stats() : { count: 0, bytes: 0 };
+          return s.count + ' 份 · ' + (s.bytes / 1024).toFixed(1) + ' KB';
+        } catch (e) { return '未知'; }
+      })(),
+      right: '清空',
+      onClick: function () {
+        UI.dialog({
+          title: '清空文档缓存？',
+          msg: '下次打开文档会重新下载。已缓存的远程文档会立即从本机删除。',
+          okText: '清空',
+          onOk: function () {
+            try { DocsRemote.clear(); UI.toast('已清空'); App.refresh(); } catch (e) { UI.toast('清空失败'); }
+          }
+        });
+      }
+    }));
+
     body.appendChild(Kit.section('当前站点'));
     var site = App.siteId ? DB.site(App.siteId) : null;
     body.appendChild(Kit.row({

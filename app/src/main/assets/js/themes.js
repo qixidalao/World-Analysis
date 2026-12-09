@@ -67,6 +67,14 @@
         home: { stylePreset: id }
       });
     } catch (e) { return false; }
+    /* 扩展主题（plugins.js）会把 --bg/--txt/--surface 之类直接内联到 :root，
+       切回内置皮肤时这些内联值会残留，看起来像“换肤没生效”。这里先清掉，
+       随后 UI.applyTheme() 会按当前配置重新写入 accent / hero 高度。 */
+    try {
+      const st = document.documentElement.style;
+      ['--bg', '--surface', '--surface2', '--txt', '--txt2', '--txt3', '--line', '--accent']
+        .forEach(function (k) { st.removeProperty(k); });
+    } catch (e) { }
     try { App.invalidateHome(); } catch (e) { }
     try { UI.applyTheme(); } catch (e) { }
     if (!opt || !opt.silent) {

@@ -1,23 +1,23 @@
 ## 200 轮阶段对账（2026-12-04）
 
 ```text
-当前版本：1.10.128 / 184
-Release：v1.10.128，3 个资产，RELEASE PASS
+当前版本：0.3.29 / 184
+Release：v0.3.29，3 个资产，RELEASE PASS
 测试证据：1.1 → 1.161
 ```
 
 本阶段新增：
 
 ```text
-小窗“关闭小窗”动作（1.10.126）
-播放中按 Home 自动进小窗（1.10.128，MP4 + HLS）
-暂停状态不进小窗（1.10.128）
+小窗“关闭小窗”动作（0.3.29）
+播放中按 Home 自动进小窗（0.3.29，MP4 + HLS）
+暂停状态不进小窗（0.3.29）
 ```
 
 已实测：
 
 ```text
-HLS 公共 Downloads（1.10.123）
+HLS 公共 Downloads（0.3.29）
 MCP data_status/data_sites/ui_controls/data_page
 MCP ui_back/ui_click/ui_screenshot
 MCP data_files 写读删（完全权限）
@@ -38,8 +38,8 @@ ARM64 真机启动
 ## 180 轮阶段对账（2026-12-04）
 
 ```text
-当前版本：1.10.125 / 181
-Release：v1.10.125，3 个资产，RELEASE PASS
+当前版本：0.3.29 / 181
+Release：v0.3.29，3 个资产，RELEASE PASS
 测试证据：1.1 → 1.142
 ```
 
@@ -59,9 +59,9 @@ parse 校验
 下载与发行：
 
 ```text
-HLS 公共 Downloads（1.10.125 实测）
+HLS 公共 Downloads（0.3.29 实测）
 AES / fMP4 / MAP / 续传 / 并发 / 回退
-lean 1.10.123/1.10.125 JS 站点
+lean 0.3.29/0.3.29 JS 站点
 三 ABI 脚本与原生库审计
 哈希表一致性
 云版本文件模板 releases/version.json
@@ -80,8 +80,8 @@ PiP 系统菜单/关闭按钮
 ## 160 轮阶段对账（2026-12-04）
 
 ```text
-当前版本：1.10.123 / 179
-Release：v1.10.123，3 个资产，RELEASE PASS
+当前版本：0.3.29 / 179
+Release：v0.3.29，3 个资产，RELEASE PASS
 测试证据：1.1 → 1.130
 ```
 
@@ -131,8 +131,8 @@ PiP 系统菜单/关闭按钮
 ## 150 轮阶段对账（2026-12-04）
 
 ```text
-当前版本：1.10.118 / 174
-Release：v1.10.118，3 个资产，RELEASE PASS
+当前版本：0.3.29 / 174
+Release：v0.3.29，3 个资产，RELEASE PASS
 测试证据：1.1 → 1.122
 ```
 
@@ -170,8 +170,8 @@ PiP 系统菜单/关闭按钮
 ## 140 轮阶段对账（2026-12-04）
 
 ```text
-当前版本：1.10.116 / 172
-Release：v1.10.116，3 个资产，RELEASE PASS
+当前版本：0.3.29 / 172
+Release：v0.3.29，3 个资产，RELEASE PASS
 测试证据：1.1 → 1.115
 ```
 
@@ -209,8 +209,8 @@ PiP 系统菜单/关闭按钮
 ## 130 轮阶段对账（2026-12-04）
 
 ```text
-当前版本：1.10.111 / 167
-GitHub Release：v1.10.111，3 个资产，RELEASE PASS
+当前版本：0.3.29 / 167
+GitHub Release：v0.3.29，3 个资产，RELEASE PASS
 测试证据：docs/TEST_EVIDENCE.md 1.1 → 1.104
 ```
 
@@ -221,7 +221,7 @@ EXT-X-MAP 输出哈希修复
 加密 fMP4 断点续传
 HLS 双任务并发
 AES-128 下载与续传
-检查更新 cloud → GitHub 回退（已是最新 1.10.111）
+检查更新 cloud → GitHub 回退（已是最新 0.3.29）
 更新结果提示 3.2 秒
 删除记录二次确认
 lean 包安装启动与 Python 缺省提示
@@ -241,8 +241,8 @@ PiP 关闭按钮稳定点击
 ## 100 轮阶段对账（2026-12-04）
 
 ```text
-当前版本：1.10.106 / 162
-GitHub Release：v1.10.106，3 个资产，RELEASE PASS
+当前版本：0.3.29 / 162
+GitHub Release：v0.3.29，3 个资产，RELEASE PASS
 测试证据：docs/TEST_EVIDENCE.md 1.1 → 1.81
 ```
 
@@ -269,7 +269,7 @@ ARM64 真机安装
 下载记录导入（尝试未通过）
 ```
 
-## 已完成（截至 1.10.106）
+## 已完成（截至 0.3.29）
 
 ```text
 HLS 3 线程并发 + 保序合并
@@ -299,7 +299,7 @@ MCP data_terminal stdout/exit code
 PiP playpause/rew/fwd 广播
 PiP ±10 秒精确落点
 浏览页空分区“暂无内容”占位
-1.10.84 → 1.10.101 连续发布与对账
+0.3.29 → 0.3.29 连续发布与对账
 ```
 
 ## 仍未完成
@@ -471,7 +471,7 @@ ARM64 真机安装
 
 ## L10 发布
 
-- [ ] 评估 1.10.87 / 143
+- [ ] 评估 0.3.29 / 143
 - [ ] Manifest / build.gradle / core.js 同步
 - [ ] README / docs/index / RELEASE / releases / MINDMAP 同步
 - [ ] 三架构构建

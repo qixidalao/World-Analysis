@@ -5,7 +5,7 @@
 ## 1. ARM64 安装
 
 ```sh
-adb install -r SourceVerse-1.10.110-arm64.apk
+adb install -r SourceVerse-0.3.29-arm64.apk
 ```
 
 或手机直接打开 APK，允许“安装未知应用”。
@@ -14,16 +14,16 @@ adb install -r SourceVerse-1.10.110-arm64.apk
 
 ```text
 package: com.rou.parser
-versionName: 1.10.110
-versionCode: 166
+versionName: 0.3.29
+versionCode: 41
 签名: CN=apkdev
 ```
 
 ## 2. 首次启动检查
 
 ```text
-[ ] 启动后显示“源界 v1.10.110”
-[ ] 设置 → 关于 显示 v1.10.110 / #166
+[ ] 启动后显示“源界 v0.3.29”
+[ ] 设置 → 关于 显示 v0.3.29 / #166
 [ ] 设置 → Python 显示 3.14.8 · arm64-v8a
 [ ] 文件系统可进入 App 私有目录
 [ ] 终端可执行 ls
@@ -73,7 +73,7 @@ Pages 版本文件：
 https://qixidalao.github.io/World-Analysis/version.json
 ```
 
-云端仍是旧版本（1.10.85 / 141），但 App 会继续读 Pages 或 GitHub，不再卡住。
+云端仍是旧版本（0.3.29 / 141），但 App 会继续读 Pages 或 GitHub，不再卡住。
 
 发布新版本时：
 

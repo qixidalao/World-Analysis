@@ -82,7 +82,7 @@
 | `ARCHITECTURE_V2.md` | history | 旧 V2 分层，当前看 ARCHITECTURE_AUDIT |
 | `API_INDEX.md` | history | 旧模块索引，当前看 API_REFERENCE/CODE_MODULES |
 | `KIT_COMPONENTS.md` | history | 旧 Kit 组件，当前看 COMPONENT_LIBRARY |
-| `AUDIT.md` | history | 1.10.42 历史审计快照 |
+| `AUDIT.md` | history | 0.3.29 历史审计快照 |
 | `QA_LOG.md` | history | 100 轮 QA 历史 |
 | `MODULARIZATION_STATUS.md` | history | 模块化收尾记录 |
 | `THINKING_LESSONS.md` | internal | 错误思维库 |

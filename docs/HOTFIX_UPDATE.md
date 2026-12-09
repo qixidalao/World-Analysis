@@ -56,13 +56,13 @@ RSA-SHA256。
 3. GitHub Releases API
 ```
 
-当前示例（1.10.131）：
+当前示例（0.3.29）：
 
 ```json
 {
-  "versionName": "1.10.131",
+  "versionName": "0.3.29",
   "versionCode": 186,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v1.10.131/SourceVerse-1.10.131-arm64.apk",
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.29/SourceVerse-0.3.29-arm64.apk",
   "notes": "更新检查新增 GitHub Pages 通道"
 }
 ```

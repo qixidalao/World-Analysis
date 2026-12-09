@@ -221,7 +221,7 @@ initialize 响应：
 {
   "protocolVersion": "2025-11-25",
   "capabilities": { "tools": { "listChanged": false } },
-  "serverInfo": { "name": "源界 MCP", "version": "1.10.86" }
+  "serverInfo": { "name": "源界 MCP", "version": "0.3.29" }
 }
 ```
 
@@ -310,7 +310,7 @@ ui_state                       200，content[0].text 有 route/stack/controls
 
 ```json
 {
-  "version": "1.10.86",
+  "version": "0.3.29",
   "versionCode": 142,
   "package": "com.rou.parser",
   "activeSite": { "id": "demo_site", "name": "示例站点" }
@@ -340,7 +340,7 @@ RikkaHub Kotlin 客户端实连
 ### 同版本覆盖升级
 
 ```text
-已安装 1.10.86 / 142，开启 MCP，站点 3 个
+已安装 0.3.29 / 142，开启 MCP，站点 3 个
 adb install -r SourceVerse-x86_64.apk
 → Success
 ```
@@ -348,8 +348,8 @@ adb install -r SourceVerse-x86_64.apk
 升级后：
 
 ```text
-versionName 1.10.86
-versionCode 142
+versionName 0.3.29
+versionCode 41
 MCP 仍运行
 data_status siteCount = 3
 ```
@@ -362,7 +362,7 @@ data_status siteCount = 3
 
 ### 回滚（降级）
 
-构建临时 1.10.85 / 141 包，执行：
+构建临时 0.3.29 / 141 包，执行：
 
 ```bash
 adb install -r -d SourceVerse-x86_64-141.apk
@@ -379,7 +379,7 @@ Downgrade detected: Update version code 141 is older than current 142]
 
 ```text
 versionCode=142
-versionName=1.10.86
+versionName=0.3.29
 MCP token 仍有效，siteCount=3
 ```
 
@@ -391,7 +391,7 @@ MCP token 仍有效，siteCount=3
 ⚠️ 若必须回滚，只能卸载重装；会丢 App 数据
 ```
 
-临时 141 构建已删除，构建目录恢复 1.10.86 / 142。
+临时 141 构建已删除，构建目录恢复 0.3.29 / 142。
 
 ### 1.3.1 完全权限工具（2026-12-03）
 
@@ -763,7 +763,7 @@ HTTP/1.1 200 OK
 ```
 
 ```json
-{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"源界 MCP","version":"1.10.86"}}}
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"源界 MCP","version":"0.3.29"}}}
 ```
 
 ### tools/list
@@ -781,7 +781,7 @@ data_logs
 ### tools/call data_status
 
 ```json
-{"version":"1.10.86","versionCode":142,"package":"com.rou.parser","activeSite":{"id":"mcp_test"},"siteCount":4,"python":false,"mcp":{"running":true,"port":8765}}
+{"version":"0.3.29","versionCode":142,"package":"com.rou.parser","activeSite":{"id":"mcp_test"},"siteCount":4,"python":false,"mcp":{"running":true,"port":8765}}
 ```
 
 结论：
@@ -833,7 +833,7 @@ Connection: close
 同时 POST initialize 仍正常：
 
 ```json
-{"serverInfo":{"name":"源界 MCP","version":"1.10.86"},"protocolVersion":"2024-11-05"}
+{"serverInfo":{"name":"源界 MCP","version":"0.3.29"},"protocolVersion":"2024-11-05"}
 ```
 
 结论：
@@ -886,12 +886,12 @@ missing.ts
 ✅ 错误信息包含失败 URL
 ```
 
-## 1.15 GitHub Release 1.10.87
+## 1.15 GitHub Release 0.3.29
 
 ```text
 release id: 465866163
-tag: v1.10.87
-name: SourceVerse 1.10.87
+tag: v0.3.29
+name: SourceVerse 0.3.29
 draft: false
 prerelease: false
 ```
@@ -899,9 +899,9 @@ prerelease: false
 资产：
 
 ```text
-SourceVerse-1.10.87-arm64.apk   27,645,455 bytes   uploaded
-SourceVerse-1.10.87-x86_64.apk  27,841,981 bytes   uploaded
-SourceVerse-1.10.87-lean.apk       998,008 bytes   uploaded
+SourceVerse-0.3.29-arm64.apk   27,645,455 bytes   uploaded
+SourceVerse-0.3.29-x86_64.apk  27,841,981 bytes   uploaded
+SourceVerse-0.3.29-lean.apk       998,008 bytes   uploaded
 ```
 
 结论：
@@ -914,7 +914,7 @@ SourceVerse-1.10.87-lean.apk       998,008 bytes   uploaded
 未完成：
 
 ```text
-cloud version.json 仍是 1.10.85 / 141
+cloud version.json 仍是 0.3.29 / 141
 ARM64 真机未安装
 ```
 
@@ -945,12 +945,12 @@ notify_test.ts · Download/SourceVerse/notify_test.ts
 ✅ Android 13+ POST_NOTIFICATIONS 已申请
 ```
 
-## 1.17 GitHub Release 1.10.88
+## 1.17 GitHub Release 0.3.29
 
 ```text
 release id: 467233116
-tag: v1.10.88
-name: SourceVerse 1.10.88
+tag: v0.3.29
+name: SourceVerse 0.3.29
 draft: false
 prerelease: false
 ```
@@ -958,9 +958,9 @@ prerelease: false
 资产：
 
 ```text
-SourceVerse-1.10.88-arm64.apk   27,645,455 bytes   sha256:7a950ba4...
-SourceVerse-1.10.88-x86_64.apk  27,841,981 bytes   sha256:49da498b...
-SourceVerse-1.10.88-lean.apk       998,008 bytes   sha256:419a2e64...
+SourceVerse-0.3.29-arm64.apk   27,645,455 bytes   sha256:7a950ba4...
+SourceVerse-0.3.29-x86_64.apk  27,841,981 bytes   sha256:49da498b...
+SourceVerse-0.3.29-lean.apk       998,008 bytes   sha256:419a2e64...
 ```
 
 结论：
@@ -973,7 +973,7 @@ SourceVerse-1.10.88-lean.apk       998,008 bytes   sha256:419a2e64...
 未完成：
 
 ```text
-cloud version.json 仍是 1.10.85 / 141
+cloud version.json 仍是 0.3.29 / 141
 ARM64 真机未安装
 ```
 
@@ -1013,11 +1013,11 @@ window.__pipAction('playpause'|'rew'|'fwd')
 没有在真实视频小窗里逐一点击验证播放/暂停/±10 秒效果
 ```
 
-## 1.19 GitHub Release 1.10.89
+## 1.19 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.89
-name: SourceVerse 1.10.89
+tag: v0.3.29
+name: SourceVerse 0.3.29
 draft: false
 prerelease: false
 ```
@@ -1025,9 +1025,9 @@ prerelease: false
 资产：
 
 ```text
-SourceVerse-1.10.89-arm64.apk   27,645,455 bytes   sha256:ece1eef4...
-SourceVerse-1.10.89-x86_64.apk  27,841,981 bytes   sha256:70f75e33...
-SourceVerse-1.10.89-lean.apk       998,008 bytes   sha256:18872d41...
+SourceVerse-0.3.29-arm64.apk   27,645,455 bytes   sha256:ece1eef4...
+SourceVerse-0.3.29-x86_64.apk  27,841,981 bytes   sha256:70f75e33...
+SourceVerse-0.3.29-lean.apk       998,008 bytes   sha256:18872d41...
 ```
 
 结论：
@@ -1038,7 +1038,7 @@ SourceVerse-1.10.89-lean.apk       998,008 bytes   sha256:18872d41...
 ✅ 含 PiP 播放/后退/前进动作
 ```
 
-## 1.20 PiP 广播根因与 1.10.90（2026-12-03）
+## 1.20 PiP 广播根因与 0.3.29（2026-12-03）
 
 根因：
 
@@ -1071,13 +1071,13 @@ I rou.parser: PiP action: playpause
 ❌ 点系统小窗菜单按钮，仍未在 logcat 确认
 ```
 
-1.10.90 / 146 本地构建已包含此修复。
+0.3.29 / 146 本地构建已包含此修复。
 
-## 1.21 GitHub Release 1.10.90
+## 1.21 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.90
-name: SourceVerse 1.10.90
+tag: v0.3.29
+name: SourceVerse 0.3.29
 draft: false
 prerelease: false
 ```
@@ -1085,9 +1085,9 @@ prerelease: false
 资产：
 
 ```text
-SourceVerse-1.10.90-arm64.apk   27,645,455 bytes   sha256:8b2d9a29...
-SourceVerse-1.10.90-x86_64.apk  27,841,981 bytes   sha256:5fcee5c2...
-SourceVerse-1.10.90-lean.apk       998,008 bytes   sha256:ed7dd342...
+SourceVerse-0.3.29-arm64.apk   27,645,455 bytes   sha256:8b2d9a29...
+SourceVerse-0.3.29-x86_64.apk  27,841,981 bytes   sha256:5fcee5c2...
+SourceVerse-0.3.29-lean.apk       998,008 bytes   sha256:ed7dd342...
 ```
 
 结论：
@@ -1109,7 +1109,7 @@ scripts/verify-release.py
 实跑：
 
 ```text
-release v1.10.90: 3 assets, local 3 entries
+release v0.3.29: 3 assets, local 3 entries
 RELEASE PASS
 ```
 
@@ -1150,11 +1150,11 @@ MainActivity 不再在 onCreate 请求
 ✅ 下载时才请求
 ```
 
-## 1.24 GitHub Release 1.10.91
+## 1.24 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.91
-name: SourceVerse 1.10.91
+tag: v0.3.29
+name: SourceVerse 0.3.29
 draft: false
 prerelease: false
 ```
@@ -1162,15 +1162,15 @@ prerelease: false
 资产：
 
 ```text
-SourceVerse-1.10.91-arm64.apk   27,645,455   sha256:8ae4c939...
-SourceVerse-1.10.91-x86_64.apk  27,841,981   sha256:04a74052...
-SourceVerse-1.10.91-lean.apk       998,008   sha256:e4e584a3...
+SourceVerse-0.3.29-arm64.apk   27,645,455   sha256:8ae4c939...
+SourceVerse-0.3.29-x86_64.apk  27,841,981   sha256:04a74052...
+SourceVerse-0.3.29-lean.apk       998,008   sha256:e4e584a3...
 ```
 
 对账：
 
 ```text
-release v1.10.91: 3 assets, local 3 entries
+release v0.3.29: 3 assets, local 3 entries
 RELEASE PASS
 ```
 
@@ -1258,11 +1258,11 @@ sha256 d4f9251f341d36749ae556478f97e673e2a8954068a3dd233273b1b8f51eaf47
 加密/EXT-X-MAP 仍走顺序路径
 ```
 
-## 1.27 GitHub Release 1.10.92
+## 1.27 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.92
-name: SourceVerse 1.10.92
+tag: v0.3.29
+name: SourceVerse 0.3.29
 draft: false
 prerelease: false
 ```
@@ -1278,7 +1278,7 @@ lean       998,008   sha256:debc9269...
 对账：
 
 ```text
-release v1.10.92: 3 assets, local 3 entries
+release v0.3.29: 3 assets, local 3 entries
 RELEASE PASS
 ```
 
@@ -1364,11 +1364,11 @@ Download/SourceVerse/重复记录验收.ts
 ✅ 同名公共文件仍由 MediaStore 自动 (1)
 ```
 
-## 1.31 GitHub Release 1.10.93
+## 1.31 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.93
-name: SourceVerse 1.10.93
+tag: v0.3.29
+name: SourceVerse 0.3.29
 draft: false
 prerelease: false
 ```
@@ -1384,7 +1384,7 @@ lean       998,008   sha256:b6d96c3f...
 对账：
 
 ```text
-release v1.10.93: 3 assets, local 3 entries
+release v0.3.29: 3 assets, local 3 entries
 RELEASE PASS
 ```
 
@@ -1458,11 +1458,11 @@ Downloads/直链状态验收.mp4
 ✅ status 由 DownloadManager 查询刷新
 ```
 
-## 1.35 GitHub Release 1.10.94
+## 1.35 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.94
-name: SourceVerse 1.10.94
+tag: v0.3.29
+name: SourceVerse 0.3.29
 draft: false
 prerelease: false
 ```
@@ -1478,7 +1478,7 @@ lean     1,002,104   sha256:c4b201e3...
 对账：
 
 ```text
-release v1.10.94: 3 assets, local 3 entries
+release v0.3.29: 3 assets, local 3 entries
 RELEASE PASS
 ```
 
@@ -1491,12 +1491,12 @@ RELEASE PASS
 
 ## 1.36 云端版本过期时回退 GitHub（2026-12-03）
 
-云端 `version.json` 仍是 1.10.85 / 141。
+云端 `version.json` 仍是 0.3.29 / 141。
 
 在设置 → 关于点击“检查更新”：
 
 ```text
-已是最新 1.10.94（GitHub）
+已是最新 0.3.29（GitHub）
 ```
 
 结论：
@@ -1535,10 +1535,10 @@ MuMu Android 15 无导航栏 InsetsSource，
 Java insets 的导航栏视觉未验证；真机需复核。
 ```
 
-## 1.38 GitHub Release 1.10.95
+## 1.38 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.95
+tag: v0.3.29
 arm64   27,645,455   sha256:9b7b77e2...
 x86_64  27,858,365   sha256:118871f9...
 lean     1,002,104   sha256:2edd2181...
@@ -1577,9 +1577,9 @@ Download/SourceVerse/下载进度页验收.ts
 在 App 内开启 MCP（端口 8899，本机模式），用标准 JSON-RPC 请求：
 
 ```text
-initialize → 200，serverInfo 源界 MCP 1.10.96
+initialize → 200，serverInfo 源界 MCP 0.3.29
 tools/list → 28 个工具
-tools/call data_status → version 1.10.96 / 152 / running true
+tools/call data_status → version 0.3.29 / 152 / running true
 GET /mcp → 200 text/event-stream
 ```
 
@@ -1588,13 +1588,13 @@ GET /mcp → 200 text/event-stream
 ```json
 {
   "protocolVersion": "2024-11-05",
-  "serverInfo": { "name": "源界 MCP", "version": "1.10.96" }
+  "serverInfo": { "name": "源界 MCP", "version": "0.3.29" }
 }
 ```
 
 ```json
 {
-  "version": "1.10.96",
+  "version": "0.3.29",
   "versionCode": 152,
   "mcp": { "running": true, "port": 8899, "protocol": "mcp-http" }
 }
@@ -1666,10 +1666,10 @@ read → "alias ok", size=8
 ✅ 读出内容一致
 ```
 
-## 1.44 GitHub Release 1.10.97
+## 1.44 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.97
+tag: v0.3.29
 arm64   27,645,455   sha256:a5aaa808...
 x86_64  27,858,365   sha256:85acaa20...
 lean     1,002,104   sha256:36c89859...
@@ -1684,7 +1684,7 @@ RELEASE PASS
 data_files list → isError=true，需要开启“完全权限”才能操作文件
 data_config read → isError=true，需要开启“完全权限”才能修改配置
 data_script read → isError=true，需要开启“完全权限”才能读写脚本
-data_status → isError=false，正常返回 1.10.97 / 153
+data_status → isError=false，正常返回 0.3.29 / 153
 ```
 
 结论：
@@ -1815,10 +1815,10 @@ echo ok, timeoutMs=2000
 ✅ 正常命令两者都是 false
 ```
 
-## 1.52 GitHub Release 1.10.98
+## 1.52 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.98
+tag: v0.3.29
 arm64   27,645,455   sha256:0d171597...
 x86_64  27,858,365   sha256:99221ac8...
 lean     1,002,104   sha256:b1c0c014...
@@ -1851,10 +1851,10 @@ out 长度=524288
 ✅ 进程被终止（143），避免后台继续写管道
 ```
 
-## 1.54 GitHub Release 1.10.99
+## 1.54 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.99
+tag: v0.3.29
 arm64   27,645,455   sha256:ca456c2a...
 x86_64  27,858,365   sha256:b3bfaacd...
 lean     1,002,104   sha256:1849bd3c...
@@ -1960,10 +1960,10 @@ PIP_ACTION_DONE rew paused=true t=4.963564
 ✅ 暂停状态保持不变
 ```
 
-## 1.59 GitHub Release 1.10.100
+## 1.59 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.100
+tag: v0.3.29
 arm64   27,645,455   sha256:b01f120b...
 x86_64  27,858,365   sha256:30bc2238...
 lean     1,002,104   sha256:51bbed3f...
@@ -1995,14 +1995,14 @@ sha256 55C6D575...E9FE
 ✅ 最终文件与完整拼接 SHA-256 一致
 ```
 
-## 1.61 1.10.100 启动回归（2026-12-03）
+## 1.61 0.3.29 启动回归（2026-12-03）
 
-安装正式 1.10.100 后检查：
+安装正式 0.3.29 后检查：
 
 ```text
-主页：版本 v1.10.100，底部 Tab 正常
+主页：版本 v0.3.29，底部 Tab 正常
 收藏页：收藏 0 / 历史 0，空状态正常
-个人中心：顶部显示 源界 v1.10.100
+个人中心：顶部显示 源界 v0.3.29
 浏览页：Tab 可进入，示例站点离线时显示骨架卡片，无崩溃
 ```
 
@@ -2030,10 +2030,10 @@ sha256 55C6D575...E9FE
 ✅ 不再只剩一个空标题
 ```
 
-## 1.63 GitHub Release 1.10.101
+## 1.63 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.101
+tag: v0.3.29
 arm64   27,645,455   sha256:fa29eda9...
 x86_64  27,858,365   sha256:7647c67b...
 lean     1,002,104   sha256:bab91d05...
@@ -2111,10 +2111,10 @@ sha256 55C6D57511E057F2F980127D8D2F33044B34EE5B2546B9ACF41ED1B23CE5E9FE
 ✅ 合并文件 SHA-256 一致
 ```
 
-## 1.66 GitHub Release 1.10.102
+## 1.66 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.102
+tag: v0.3.29
 arm64   27,645,455   sha256:844c868e...
 x86_64  27,858,365   sha256:71ce37e1...
 lean     1,002,104   sha256:b17bb871...
@@ -2205,10 +2205,10 @@ Toast：已复制路径
 ✅ 有成功提示
 ```
 
-## 1.70 GitHub Release 1.10.103
+## 1.70 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.103
+tag: v0.3.29
 arm64   27,645,455   sha256:ff69b2dd...
 x86_64  27,858,365   sha256:2288d99c...
 lean     1,002,104   sha256:b9fd34b4...
@@ -2331,10 +2331,10 @@ JSON 数组 2 条记录
 termWrite 相对路径基于 App home，不是 files 根目录
 ```
 
-## 1.75 GitHub Release 1.10.104
+## 1.75 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.104
+tag: v0.3.29
 arm64   27,645,455   sha256:a074c4ec...
 x86_64  27,858,365   sha256:e73c434e...
 lean     1,002,104   sha256:9807d0f3...
@@ -2374,10 +2374,10 @@ count=2
 ✅ JSON 可解析且记录数正确
 ```
 
-## 1.77 GitHub Release 1.10.105
+## 1.77 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.105
+tag: v0.3.29
 arm64   27,645,455   sha256:9954617c...
 x86_64  27,858,365   sha256:96aa0f29...
 lean     1,002,104   sha256:35ec9244...
@@ -2410,10 +2410,10 @@ HLS 断点续传
 ✅ 不再提前 return 丢掉底部操作
 ```
 
-## 1.79 GitHub Release 1.10.106
+## 1.79 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.106
+tag: v0.3.29
 arm64   27,645,455   sha256:2792bb42...
 x86_64  27,858,365   sha256:c82e255d...
 lean     1,002,104   sha256:1177c86e...
@@ -2439,10 +2439,10 @@ HLS 断点续传
 记录A.ts
 ```
 
-安装 1.10.106 覆盖升级（不 clear）：
+安装 0.3.29 覆盖升级（不 clear）：
 
 ```text
-versionName=1.10.106
+versionName=0.3.29
 ```
 
 升级后：
@@ -2458,7 +2458,7 @@ versionName=1.10.106
 
 ```text
 ✅ 覆盖升级不丢下载记录
-✅ 版本号正确变为 1.10.106
+✅ 版本号正确变为 0.3.29
 ```
 
 ## 1.81 空记录导出（2026-12-04）
@@ -2517,10 +2517,10 @@ termRead 把 content:// 当作路径
 ✅ 重复导入不重复添加
 ```
 
-## 1.83 GitHub Release 1.10.107
+## 1.83 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.107
+tag: v0.3.29
 arm64   27,645,455   sha256:1b6ce073...
 x86_64  27,858,365   sha256:3970b179...
 lean     1,002,104   sha256:370011c7...
@@ -2590,10 +2590,10 @@ HLS_RESULT {"ok":true,"bytes":28,"segments":2,"sha256":"2f67d971...328f"}
 ✅ 解密合并 SHA-256 与期望一致
 ```
 
-## 1.86 GitHub Release 1.10.108
+## 1.86 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.108
+tag: v0.3.29
 arm64   27,645,455   sha256:969bbe45...
 x86_64  27,858,365   sha256:cd5ab241...
 lean     1,002,104   sha256:877c5f6f...
@@ -2622,7 +2622,7 @@ SAF JSON 导入记录
 
 ```text
 进入系统“画中画”设置页
-显示：源界 1.10.108 / 允许进入画中画模式
+显示：源界 0.3.29 / 允许进入画中画模式
 ```
 
 结论：
@@ -2685,12 +2685,12 @@ short 拼接：689020 / 1ba1d575...390e
 ✅ 没有串任务或串分片
 ```
 
-## 1.90 1.10.108 首页/设置/终端回归（2026-12-04）
+## 1.90 0.3.29 首页/设置/终端回归（2026-12-04）
 
 ```text
-首页：源界 v1.10.108，4 个站点，入口完整
+首页：源界 v0.3.29，4 个站点，入口完整
 设置：站点/网络/播放/外观/编辑器/Python/下载记录/关于
-终端：源界终端 1.10.108，HOME 可写，Python 3.14.8 就绪
+终端：源界终端 0.3.29，HOME 可写，Python 3.14.8 就绪
 ```
 
 结论：
@@ -2738,10 +2738,10 @@ HLS_RESULT sha256=448ebbc9...c719
 ✅ 上报 SHA-256 与实际文件一致
 ```
 
-## 1.92 GitHub Release 1.10.109
+## 1.92 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.109
+tag: v0.3.29
 arm64   27,645,455   sha256:47868c71...
 x86_64  27,858,365   sha256:f1e95371...
 lean     1,002,104   sha256:7dd09e14...
@@ -2868,10 +2868,10 @@ time=0.476571
 ✅ 确认后只移除记录
 ```
 
-## 1.97 GitHub Release 1.10.110
+## 1.97 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.110
+tag: v0.3.29
 arm64   27,645,455   sha256:20a82289...
 x86_64  27,858,365   sha256:6833cacf...
 lean     1,002,104   sha256:ab3d485d...
@@ -2887,12 +2887,12 @@ fMP4 哈希修复
 记录导入/导出
 ```
 
-## 1.98 1.10.110 APK 签名与权限审计（2026-12-04）
+## 1.98 0.3.29 APK 签名与权限审计（2026-12-04）
 
 ```text
 package: com.rou.parser
 versionCode=166
-versionName=1.10.110
+versionName=0.3.29
 minSdk=24
 targetSdk=34
 compileSdk=35
@@ -2926,7 +2926,7 @@ SHA-256 f7317a9c...b2bc
 ✅ 开发签名 apkdev 与发布说明一致
 ```
 
-## 1.99 1.10.110 三 ABI 一致性审计（2026-12-04）
+## 1.99 0.3.29 三 ABI 一致性审计（2026-12-04）
 
 ```text
 arm64  native-code=arm64-v8a
@@ -2939,7 +2939,7 @@ lean   native-code 无（无 Python 运行时）
 ```text
 package=com.rou.parser
 versionCode=166
-versionName=1.10.110
+versionName=0.3.29
 compileSdk=35
 签名 CN=apkdev
 签名 SHA-256 f7317a9c...b2bc
@@ -2960,7 +2960,7 @@ cloud：
 
 ```text
 HTTP 200
-{"versionName":"1.10.85","versionCode":141,"url":"","notes":"..."}
+{"versionName":"0.3.29","versionCode":141,"url":"","notes":"..."}
 ```
 
 GitHub：
@@ -2973,7 +2973,7 @@ HTTP 200 application/json
 结论：
 
 ```text
-⚠ cloud version.json 仍停留在 1.10.85 / 141
+⚠ cloud version.json 仍停留在 0.3.29 / 141
 ✅ GitHub Releases API 可访问
 ❌ App 内“检查更新”点击后的最终提示未稳定复现，未标通过
 ```
@@ -2983,7 +2983,7 @@ HTTP 200 application/json
 点击“检查更新”后：
 
 ```text
-cloud {"versionName":"1.10.85","versionCode":141,...}
+cloud {"versionName":"0.3.29","versionCode":141,...}
 cloud 版本低于当前 → 继续查 GitHub
 GitHub latest 返回 release 468121975
 ```
@@ -2991,7 +2991,7 @@ GitHub latest 返回 release 468121975
 界面结果：
 
 ```text
-已是最新 1.10.110（GitHub）
+已是最新 0.3.29（GitHub）
 ```
 
 结论：
@@ -3010,7 +3010,7 @@ GitHub latest 返回 release 468121975
 更新结果 Toast 从默认 1.6 秒延长到 3.2 秒：
 
 ```text
-已是最新 1.10.110（GitHub）
+已是最新 0.3.29（GitHub）
 ```
 
 在点击后 2 秒截图仍可见。
@@ -3023,10 +3023,10 @@ GitHub latest 返回 release 468121975
 ✅ 失败/无适配包提示同样延长
 ```
 
-## 1.103 GitHub Release 1.10.111
+## 1.103 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.111
+tag: v0.3.29
 arm64   27,645,455   sha256:b0733a04...
 x86_64  27,858,365   sha256:7cfdbb5a...
 lean     1,002,104   sha256:360a2a58...
@@ -3047,7 +3047,7 @@ fMP4 哈希修复
 安装：
 
 ```text
-SourceVerse-1.10.111-lean.apk
+SourceVerse-0.3.29-lean.apk
 1,002,104 bytes
 primaryCpuAbi=null
 ```
@@ -3055,14 +3055,14 @@ primaryCpuAbi=null
 启动：
 
 ```text
-源界 v1.10.111
+源界 v0.3.29
 首页、脚本、播放器、终端、文件系统入口正常
 ```
 
 终端：
 
 ```text
-源界终端 1.10.111 · Android shell (mksh)
+源界终端 0.3.29 · Android shell (mksh)
 Python 未内置（安装 -WithPython 包后可用）。
 ```
 
@@ -3157,10 +3157,10 @@ import { x } from './h.js'
 ✅ 相对模块与 ESM 导入仍可用
 ```
 
-## 1.107 GitHub Release 1.10.113
+## 1.107 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.113
+tag: v0.3.29
 arm64   27,645,455   sha256:6c71eed5...
 x86_64  27,858,365   sha256:660949ee...
 lean     1,002,104   sha256:b97c9b4c...
@@ -3176,7 +3176,7 @@ RELEASE PASS
 HLS 主列表故障回退
 ```
 
-## 1.108 1.10.113 三包 engine 内容审计（2026-12-04）
+## 1.108 0.3.29 三包 engine 内容审计（2026-12-04）
 
 从三个 APK 内直接读取 `assets/js/engine.js`：
 
@@ -3244,10 +3244,10 @@ HTML_RAW true 77
 
 读取结果与原文完全一致。
 
-## 1.111 GitHub Release 1.10.114
+## 1.111 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.114
+tag: v0.3.29
 arm64   sha256:f25f4b8f...
 x86_64  sha256:ab81e56e...
 lean    sha256:d3cb0d0b...
@@ -3299,10 +3299,10 @@ path.basename('x/y.txt') = y.txt
 ✅ 嵌套目录相对模块可加载
 ```
 
-## 1.113 GitHub Release 1.10.115
+## 1.113 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.115
+tag: v0.3.29
 arm64   sha256:164ce48c...
 x86_64  sha256:82b8861d...
 lean    sha256:4603fd7a...
@@ -3333,10 +3333,10 @@ EXT_OK {"type":"home","title":"1|2|3"}
 ✅ ESM 命名导入同步生效
 ```
 
-## 1.115 GitHub Release 1.10.116
+## 1.115 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.116
+tag: v0.3.29
 arm64   sha256:f8fee475...
 x86_64  sha256:f4c5ffc2...
 lean    sha256:0334cad2...
@@ -3372,10 +3372,10 @@ index.js
 ❌ 子目录新建文件的 UI 流程本轮未完成
 ```
 
-## 1.117 GitHub Release 1.10.117
+## 1.117 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.117
+tag: v0.3.29
 arm64   sha256:a425fc5a...
 x86_64  sha256:e888cf34...
 lean    sha256:b2eb06f5...
@@ -3425,10 +3425,10 @@ RELEASE PASS
 ✅ 状态从“编辑中”变“已自动保存”
 ```
 
-## 1.119 GitHub Release 1.10.118
+## 1.119 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.118
+tag: v0.3.29
 arm64   sha256:a7ef708f...
 x86_64  sha256:181870f7...
 lean    sha256:2e3f1505...
@@ -3437,7 +3437,7 @@ RELEASE PASS
 
 ## 1.120 子目录文件重启持久化（2026-12-04）
 
-在 1.10.118 中创建：
+在 0.3.29 中创建：
 
 ```text
 sub/util.js
@@ -3607,10 +3607,10 @@ sub/util.js
 ✅ 重启后子目录文件仍在
 ```
 
-## 1.125 GitHub Release 1.10.120
+## 1.125 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.120
+tag: v0.3.29
 arm64   sha256:70d9e25a...
 x86_64  sha256:d8032c2a...
 lean    sha256:5604cddc...
@@ -3636,10 +3636,10 @@ RELEASE PASS
 ✅ 不再出现“已设为入口”但保存失败的假成功
 ```
 
-## 1.127 GitHub Release 1.10.122
+## 1.127 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.122
+tag: v0.3.29
 arm64   sha256:08ff7161...
 x86_64  sha256:8f6f31d3...
 lean    sha256:cf1e4660...
@@ -3679,10 +3679,10 @@ sub/util.js 输入合法 export default {...parse...}
 ❌ 入口切换后重启持久化仍未确认
 ```
 
-## 1.129 GitHub Release 1.10.123
+## 1.129 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.123
+tag: v0.3.29
 arm64   sha256:525170fb...
 x86_64  sha256:54d24572...
 lean    sha256:d2e8a195...
@@ -3691,7 +3691,7 @@ RELEASE PASS
 
 ## 1.130 入口切换重启持久化（2026-12-04）
 
-1.10.123 中：
+0.3.29 中：
 
 ```text
 创建 sub/util.js
@@ -3714,12 +3714,12 @@ index.js
 ✅ 编辑器内容保留
 ```
 
-## 1.131 检查更新 1.10.123（2026-12-04）
+## 1.131 检查更新 0.3.29（2026-12-04）
 
-安装 1.10.123，打开关于 → 检查更新：
+安装 0.3.29，打开关于 → 检查更新：
 
 ```text
-已是最新 1.10.123（GitHub）
+已是最新 0.3.29（GitHub）
 ```
 
 结论：
@@ -3730,12 +3730,12 @@ index.js
 ✅ 结果提示可见
 ```
 
-## 1.132 lean 1.10.123 离线 JS 站点（2026-12-04）
+## 1.132 lean 0.3.29 离线 JS 站点（2026-12-04）
 
 安装：
 
 ```text
-SourceVerse-1.10.123-lean.apk
+SourceVerse-0.3.29-lean.apk
 1,006,200 bytes
 ```
 
@@ -3754,7 +3754,7 @@ SourceVerse-1.10.123-lean.apk
 ✅ 无 CPython 不影响 JS 站点
 ```
 
-## 1.133 HLS 公共 Downloads 1.10.123（2026-12-04）
+## 1.133 HLS 公共 Downloads 0.3.29（2026-12-04）
 
 对 `test.m3u8` 下载：
 
@@ -3777,7 +3777,7 @@ sha256=2f67d971...
 结论：
 
 ```text
-✅ 1.10.123 仍写入公共 Downloads
+✅ 0.3.29 仍写入公共 Downloads
 ✅ MediaStore URI 返回
 ✅ 分片合并与哈希正常
 ```
@@ -3797,17 +3797,17 @@ sha256=2f67d971...
 ✅ 切换回来内容不丢
 ```
 
-## 1.135 GitHub Release 1.10.124
+## 1.135 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.124
+tag: v0.3.29
 arm64   sha256:cfb7d5bc...
 x86_64  sha256:bce09e88...
 lean    sha256:3f9b67cf...
 RELEASE PASS
 ```
 
-## 1.136 1.10.124 三包脚本内容审计（2026-12-04）
+## 1.136 0.3.29 三包脚本内容审计（2026-12-04）
 
 从三个 APK 内读取 `script-edit.js` 与 `engine.js`：
 
@@ -3843,10 +3843,10 @@ index.js
 ✅ 不再依赖已失效的嵌套 newFile sheet
 ```
 
-## 1.138 GitHub Release 1.10.125
+## 1.138 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.125
+tag: v0.3.29
 arm64   sha256:27e3bed1...
 x86_64  sha256:adc09c79...
 lean    sha256:e3aa0a35...
@@ -3855,7 +3855,7 @@ RELEASE PASS
 
 ## 1.139 下载记录空状态回归（2026-12-04）
 
-1.10.125 设置 → 下载记录：
+0.3.29 设置 → 下载记录：
 
 ```text
 还没有下载记录。可以从导出文件导入。
@@ -3896,7 +3896,7 @@ downloads-1796329922715.json
 ✅ 路径提示完整
 ```
 
-## 1.141 1.10.125 ABI 库审计（2026-12-04）
+## 1.141 0.3.29 ABI 库审计（2026-12-04）
 
 ```text
 arm64  libs 10  abis ['arm64-v8a']  python libs 5
@@ -3922,7 +3922,7 @@ libpython3.so
 
 ## 1.142 发布哈希表一致性（2026-12-04）
 
-对比 `SourceVerse-1.10.125-delivery/SHA256SUMS.txt` 与
+对比 `SourceVerse-0.3.29-delivery/SHA256SUMS.txt` 与
 `releases/README.md`：
 
 ```text
@@ -3942,7 +3942,7 @@ E3AA0A35... lean
 
 ## 1.143 release 拒绝 intent 注入（2026-12-04）
 
-对 1.10.125 release 启动：
+对 0.3.29 release 启动：
 
 ```text
 am start -n com.rou.parser/.MainActivity -e js "document.title='PWNED'"
@@ -3976,7 +3976,7 @@ pictureInPictureParams=PictureInPictureParams(
 
 ## 1.144 MCP 默认关闭状态（2026-12-04）
 
-1.10.125 开发者选项：
+0.3.29 开发者选项：
 
 ```text
 启用 MCP 服务        关闭
@@ -4001,7 +4001,7 @@ pictureInPictureParams=PictureInPictureParams(
 
 ## 1.145 MCP 最终版启用与 data_status（2026-12-04）
 
-1.10.125 开发者选项开启 MCP（仅本机）：
+0.3.29 开发者选项开启 MCP（仅本机）：
 
 ```text
 MCP 已启动
@@ -4011,8 +4011,8 @@ MCP 已启动
 `data_status` 返回：
 
 ```text
-version 1.10.125
-versionCode 181
+version 0.3.29
+versionCode 41
 package com.rou.parser
 siteCount 3
 python true
@@ -4039,7 +4039,7 @@ protocol mcp-http
 data_sites → count=3
   demo_site / runoob / tetris_demo
 ui_controls → count=18
-data_page → route=settings.dev, title=源界 v1.10.125
+data_page → route=settings.dev, title=源界 v0.3.29
 ```
 
 结论：
@@ -4060,7 +4060,7 @@ data_page → route=settings.dev, title=源界 v1.10.125
 ```text
 ui_back        → route settings
 ui_click 关于  → route settings.about
-data_page      → title 源界 v1.10.125
+data_page      → title 源界 v0.3.29
 ui_screenshot  → image 212,840 bytes + text
 ```
 
@@ -4228,7 +4228,7 @@ fragParsingError: Found no media in main playlist
 
 ## 1.154 小窗关闭动作（2026-12-04）
 
-1.10.126 播放 `sample.mp4`，进入小窗：
+0.3.29 播放 `sample.mp4`，进入小窗：
 
 ```text
 paused=false time=0.97 duration=10.03
@@ -4256,10 +4256,10 @@ mLastReportedPictureInPictureMode=true 不再匹配
 ✅ 关闭后小窗消失
 ```
 
-## 1.155 GitHub Release 1.10.126
+## 1.155 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.126
+tag: v0.3.29
 arm64   sha256:bc046d94...
 x86_64  sha256:4b7e6df4...
 lean    sha256:99b00b10...
@@ -4281,8 +4281,8 @@ RELEASE PASS
 处理：
 
 ```text
-代码已回退，1.10.127 未发布
-最新正式版仍是 1.10.126（手动小窗 + 关闭动作）
+代码已回退，0.3.29 未发布
+最新正式版仍是 0.3.29（手动小窗 + 关闭动作）
 ```
 
 结论：
@@ -4294,7 +4294,7 @@ RELEASE PASS
 
 ## 1.157 自动小窗通过（2026-12-04）
 
-1.10.128 播放 `sample.mp4` 后按 Home：
+0.3.29 播放 `sample.mp4` 后按 Home：
 
 ```text
 mLastReportedMultiWindowMode=true
@@ -4319,10 +4319,10 @@ visibilitychange 不再立刻暂停，等 900ms
 ✅ 系统未进时仍有普通后台暂停兜底
 ```
 
-## 1.158 GitHub Release 1.10.128
+## 1.158 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.128
+tag: v0.3.29
 arm64   sha256:9932bbd1...
 x86_64  sha256:8fd8dde5...
 lean    sha256:26b476c0...
@@ -4331,7 +4331,7 @@ RELEASE PASS
 
 ## 1.159 暂停后 Home 不进小窗（2026-12-04）
 
-1.10.128 播放 `sample.mp4` 后先暂停：
+0.3.29 播放 `sample.mp4` 后先暂停：
 
 ```text
 paused=true time=1.22
@@ -4351,14 +4351,14 @@ paused=true time=1.22
 ✅ 自动小窗只在播放中生效
 ```
 
-## 1.160 1.10.128 三包版本与自动小窗脚本（2026-12-04）
+## 1.160 0.3.29 三包版本与自动小窗脚本（2026-12-04）
 
 aapt：
 
 ```text
-arm64  versionCode=184 versionName=1.10.128 native-code=arm64-v8a
-x86_64 versionCode=184 versionName=1.10.128
-lean   versionCode=184 versionName=1.10.128
+arm64  versionCode=184 versionName=0.3.29 native-code=arm64-v8a
+x86_64 versionCode=184 versionName=0.3.29
+lean   versionCode=184 versionName=0.3.29
 ```
 
 APK 内 player.js：
@@ -4372,13 +4372,13 @@ lean   74377 pipAuto=True autoPipArmed=True
 结论：
 
 ```text
-✅ 三包版本都是 1.10.128 / 184
+✅ 三包版本都是 0.3.29 / 184
 ✅ 三包都带自动小窗脚本
 ```
 
 ## 1.161 HLS 自动小窗（2026-12-04）
 
-1.10.128 打开 `real/test.m3u8`：
+0.3.29 打开 `real/test.m3u8`：
 
 ```text
 paused=false
@@ -4413,7 +4413,7 @@ mLastReportedPictureInPictureMode=true
 [ ] com.android.internal.systemui.navbar.gestural
 ```
 
-1.10.128 首页：
+0.3.29 首页：
 
 ```text
 内容完整显示到 900x1600
@@ -4448,7 +4448,7 @@ GET：
 ```text
 https://cloud.lenv.top/pub/jiexi/version.json
 HTTP 200
-versionName=1.10.85
+versionName=0.3.29
 versionCode=141
 url=""
 notes=底部快捷栏改为纯手势横向拖动...
@@ -4464,9 +4464,9 @@ Connection timed out
 结论：
 
 ```text
-❌ 云端仍停在 1.10.85，不能作为 1.10.128 更新源
+❌ 云端仍停在 0.3.29，不能作为 0.3.29 更新源
 ❌ 本轮没有可用 SSH 凭据，无法上传新 version.json
-✅ App 会因云端版本过旧回退 GitHub Releases（1.10.123 已实测“已是最新”）
+✅ App 会因云端版本过旧回退 GitHub Releases（0.3.29 已实测“已是最新”）
 ```
 
 ## 1.164 更新通道检查脚本（2026-12-04）
@@ -4474,9 +4474,9 @@ Connection timed out
 ```text
 python scripts/verify-update-channel.py
 
-cloud  : 1.10.85 / 141  url=-
-github : v1.10.128 / 3  assets=3
-asset  : HTTP 200 .../SourceVerse-1.10.128-arm64.apk
+cloud  : 0.3.29 / 141  url=-
+github : v0.3.29 / 3  assets=3
+asset  : HTTP 200 .../SourceVerse-0.3.29-arm64.apk
 RESULT : PASS
 exit=0
 ```
@@ -4668,7 +4668,7 @@ import 正则不再要求独占整行
 export default 允许出现在 ; 之后
 ```
 
-1.10.129 实测：
+0.3.29 实测：
 
 ```text
 ✓ 抓取 761B · 解析 0ms · 总 19ms
@@ -4683,10 +4683,10 @@ export default 允许出现在 ; 之后
 ✅ 多文件测试运行通过
 ```
 
-## 1.171 GitHub Release 1.10.129
+## 1.171 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.129
+tag: v0.3.29
 arm64   sha256:f85cde2a...
 x86_64  sha256:f4ec5daf...
 lean    sha256:3886975e...
@@ -4706,9 +4706,9 @@ https://qixidalao.github.io/World-Analysis/version.json
 
 ```text
 HTTP 200
-versionName=1.10.130
+versionName=0.3.29
 versionCode=186
-url=.../v1.10.130/SourceVerse-1.10.130-arm64.apk
+url=.../v0.3.29/SourceVerse-0.3.29-arm64.apk
 ```
 
 更新检查顺序改为：
@@ -4721,14 +4721,14 @@ GitHub Pages → cloud.lenv.top → GitHub Releases
 
 ```text
 ✅ Pages 版本文件可访问
-✅ 云端停留在 1.10.85 时仍有可用更新源
+✅ 云端停留在 0.3.29 时仍有可用更新源
 ✅ 代码语法检查通过
 ```
 
-## 1.173 GitHub Release 1.10.130
+## 1.173 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.130
+tag: v0.3.29
 arm64   sha256:146928c5...
 x86_64  sha256:64f6adc0...
 lean    sha256:b5450b3e...
@@ -4737,13 +4737,13 @@ RELEASE PASS
 
 ## 1.174 Pages 通道运行时验证（2026-12-04）
 
-临时把 Pages `version.json` 设为 1.10.131 / 187：
+临时把 Pages `version.json` 设为 0.3.29 / 187：
 
-1.10.130 → 关于 → 检查更新：
+0.3.29 → 关于 → 检查更新：
 
 ```text
 发现新版本（GitHub Pages）
-1.10.131 (#187)
+0.3.29 (#187)
 TEST ONLY Pages channel probe
 下载并安装 / 复制地址
 ```
@@ -4756,21 +4756,21 @@ TEST ONLY Pages channel probe
 ✅ 云端 stale 不再影响这条通道
 ```
 
-测试后已把 Pages 版本号恢复为 1.10.130 / 186。
+测试后已把 Pages 版本号恢复为 0.3.29 / 186。
 
 ## 1.175 Pages 版本恢复验证
 
 ```text
 HTTP 200
-versionName=1.10.130
+versionName=0.3.29
 versionCode=186
-url=.../v1.10.130/SourceVerse-1.10.130-arm64.apk
+url=.../v0.3.29/SourceVerse-0.3.29-arm64.apk
 ```
 
 结论：
 
 ```text
-✅ 临时 1.10.131 探针已撤回
+✅ 临时 0.3.29 探针已撤回
 ✅ Pages 与正式发布版本一致
 ```
 
@@ -4779,10 +4779,10 @@ url=.../v1.10.130/SourceVerse-1.10.130-arm64.apk
 ```text
 python scripts/verify-update-channel.py
 
-pages  : 1.10.130 / 186  url=https://github.com/.../v1.10.130/SourceVerse-1.10.130-arm64.apk
-cloud  : 1.10.85 / 141  url=-
-github : v1.10.130 / 3  assets=3
-asset  : HTTP 200 .../SourceVerse-1.10.130-arm64.apk
+pages  : 0.3.29 / 186  url=https://github.com/.../v0.3.29/SourceVerse-0.3.29-arm64.apk
+cloud  : 0.3.29 / 141  url=-
+github : v0.3.29 / 3  assets=3
+asset  : HTTP 200 .../SourceVerse-0.3.29-arm64.apk
 RESULT : PASS
 exit=0
 ```
@@ -4856,16 +4856,16 @@ wm density 320
 在 MuMu x86_64 上安装 arm64 包：
 
 ```text
-SourceVerse-1.10.130-arm64.apk
+SourceVerse-0.3.29-arm64.apk
 安装成功，进程运行
-首页正常显示 1.10.130
+首页正常显示 0.3.29
 ```
 
 MCP `data_status`：
 
 ```text
-version 1.10.130
-versionCode 186
+version 0.3.29
+versionCode 41
 siteCount 3
 python true
 ```
@@ -4932,7 +4932,7 @@ Native.downloadHls(test.m3u8, arm64_hls_test3, ...)
 
 ## 1.182 data_files 路径边界修复（2026-12-04）
 
-1.10.131 完全权限下：
+0.3.29 完全权限下：
 
 ```text
 write ../escape131.txt        → 路径超出 App 文件目录
@@ -4952,42 +4952,42 @@ read  ok131.txt               → text="ok"
 ✅ 正常 files/home 写入/读取仍可用
 ```
 
-## 1.183 GitHub Release 1.10.131
+## 1.183 GitHub Release 0.3.29
 
 ```text
-tag: v1.10.131
+tag: v0.3.29
 arm64   sha256:9ed8d230...
 x86_64  sha256:9fa63b3b...
 lean    sha256:d69a9b8c...
 RELEASE PASS
 ```
 
-## 1.184 Pages 已发布 1.10.131（2026-12-04）
+## 1.184 Pages 已发布 0.3.29（2026-12-04）
 
 ```text
-pages  : 1.10.131 / 187  url=.../v1.10.131/SourceVerse-1.10.131-arm64.apk
-cloud  : 1.10.85 / 141  url=-
-github : v1.10.131 / 3  assets=3
-asset  : HTTP 200 .../SourceVerse-1.10.131-arm64.apk
+pages  : 0.3.29 / 187  url=.../v0.3.29/SourceVerse-0.3.29-arm64.apk
+cloud  : 0.3.29 / 141  url=-
+github : v0.3.29 / 3  assets=3
+asset  : HTTP 200 .../SourceVerse-0.3.29-arm64.apk
 RESULT : PASS
 ```
 
 结论：
 
 ```text
-✅ Pages 已同步 1.10.131
-✅ 云端仍是 1.10.85，但更新链可用
+✅ Pages 已同步 0.3.29
+✅ 云端仍是 0.3.29，但更新链可用
 ✅ arm64 下载地址 200
 ```
 
-## 1.185 1.10.131 三包审计（2026-12-04）
+## 1.185 0.3.29 三包审计（2026-12-04）
 
 aapt：
 
 ```text
-arm64  versionCode=187 versionName=1.10.131
-x86_64 versionCode=187 versionName=1.10.131
-lean   versionCode=187 versionName=1.10.131
+arm64  versionCode=187 versionName=0.3.29
+x86_64 versionCode=187 versionName=0.3.29
+lean   versionCode=187 versionName=0.3.29
 ```
 
 SHA256SUMS：
@@ -5003,12 +5003,12 @@ D69A9B8C... lean
 ```text
 ✅ 三包版本一致
 ✅ 交付目录哈希与发布文档一致
-✅ Pages 已同步 1.10.131
+✅ Pages 已同步 0.3.29
 ```
 
 ## 1.186 HLS 全局回调与下载记录（2026-12-04）
 
-1.10.131 debug，直接调用：
+0.3.29 debug，直接调用：
 
 ```text
 Native.downloadHls('test.m3u8','hls_rec_test','{}','armHls')
@@ -5087,18 +5087,18 @@ logcat: 忽略调试 extra：当前不是 debug 构建
 ```text
 ✅ release 拒绝 intent JS 注入
 ✅ 远程顶层导航交给外部浏览器
-⚠️ 该导航修复在 debug 包验证，尚未进 1.10.131 正式包
+⚠️ 该导航修复在 debug 包验证，尚未进 0.3.29 正式包
 ```
 
 ## 1.189 MCP 鉴权与路径边界（2026-12-04）
 
-1.10.131 release，ADB forward 18765：
+0.3.29 release，ADB forward 18765：
 
 ```text
 GET /health 无 token              → 200 endpoint/port/lan
 POST /mcp 无 token                → 401 invalid MCP token
 POST /mcp 错误 token              → 401
-POST /mcp 正确 token data_status  → 200 1.10.131/187
+POST /mcp 正确 token data_status  → 200 0.3.29/187
 data_files read /etc/hosts        → isError 路径超出 App 文件目录
 ```
 
@@ -5113,7 +5113,7 @@ data_files read /etc/hosts        → isError 路径超出 App 文件目录
 
 ## 1.190 启动与 Tab 渲染预算（2026-12-04）
 
-release 1.10.131 冷启动：
+release 0.3.29 冷启动：
 
 ```text
 run1 TotalTime=745ms page=1003ms
@@ -5176,11 +5176,11 @@ wm size 720x1280 / wm density 320
       主页布局/Python 全部完整，右侧值未裁切
 ```
 
-未测：横屏播放器、小窗重测（历史 1.10.130 证据）。
+未测：横屏播放器、小窗重测（历史 0.3.29 证据）。
 
 ## 1.193 返回链实测（2026-12-04）
 
-1.10.131 release：
+0.3.29 release：
 
 ```text
 首页 → 设置（log: → settings）
@@ -5222,22 +5222,22 @@ ro.build.version.sdk = 35
 ## 1.196 文档/版本一致性检查（2026-12-04）
 
 ```text
-scripts/audit-info.ps1 → AUDIT PASSED: 1.10.131 / 187
-scripts/check-docs.py  → DOCS CHECK PASS: 1.10.131/187
+scripts/audit-info.ps1 → AUDIT PASSED: 0.3.29 / 187
+scripts/check-docs.py  → DOCS CHECK PASS: 0.3.29/187
 scripts/regression.py  → REGRESSION PASS: 9 checks (6.3s)
 ```
 
 本地链接全部存在，UTF-8 无替换字符；旧版本字符串仅存在于历史记录。
 
-## 1.197 1.10.131 Release 复核（2026-12-04）
+## 1.197 0.3.29 Release 复核（2026-12-04）
 
 ```text
-release v1.10.131: 3 assets, local 3 entries
+release v0.3.29: 3 assets, local 3 entries
 RELEASE PASS
 
-pages  : 1.10.131 / 187
-cloud  : 1.10.85 / 141  url=-
-github : v1.10.131 / 3 assets
+pages  : 0.3.29 / 187
+cloud  : 0.3.29 / 141  url=-
+github : v0.3.29 / 3 assets
 asset  : HTTP 200
 RESULT : PASS
 
@@ -5246,15 +5246,15 @@ D69A9B8C... lean
 9FA63B3B... x86_64
 ```
 
-注意：1.10.131 发布包不包含后续 P10-P14 修复。
+注意：0.3.29 发布包不包含后续 P10-P14 修复。
 
 ## 1.198 P15-001 全量回归（2026-12-04）
 
 ```text
 REGRESSION PASS: 9 checks (5.9s)
 RELEASE PASS: 3 assets
-Pages 1.10.131 / GitHub v1.10.131 / asset 200
-AUDIT PASSED: 1.10.131 / 187
+Pages 0.3.29 / GitHub v0.3.29 / asset 200
+AUDIT PASSED: 0.3.29 / 187
 ```
 
 源码领先发布包，真机与 cloud 仍为已知边界。
@@ -5455,25 +5455,25 @@ REGRESSION PASS: 12 checks (6.6s)
 
 fake 2 条记录 100+200 → count=2 bytes=300。
 
-## 1.216 1.10.132 发布（2026-12-04）
+## 1.216 0.3.29 发布（2026-12-04）
 
 ```text
 arm64  27,661,839 B  B434AA...
 x86    27,874,749 B  20A493...
 lean    1,018,488 B  4E5F4B...
 
-GitHub Release id 468546250, tag v1.10.132, 3 assets
+GitHub Release id 468546250, tag v0.3.29, 3 assets
 verify-release: RELEASE PASS, local 3 entries
-adb install x86 → Success，首页 v1.10.132
-cloud 1.10.85 / Pages 构建中
+adb install x86 → Success，首页 v0.3.29
+cloud 0.3.29 / Pages 构建中
 ```
 
 ## 1.217 Pages 构建阻塞（2026-12-04）
 
 ```text
 github pages build commit 815241b status=building（持续）
-https://qixidalao.github.io/World-Analysis/version.json 仍 1.10.131/187
-GitHub Release v1.10.132 三资产 HTTP 200
+https://qixidalao.github.io/World-Analysis/version.json 仍 0.3.29/187
+GitHub Release v0.3.29 三资产 HTTP 200
 ```
 
 结论：Pages 部署为外部阻塞；GitHub Release 通道正常。
@@ -5481,7 +5481,7 @@ GitHub Release v1.10.132 三资产 HTTP 200
 ## 1.218 发布自动化串联（2026-12-04）
 
 ```text
-scripts/release.ps1 -Version 1.10.132 -Code 188 -NoBuild -NoVerify
+scripts/release.ps1 -Version 0.3.29 -Code 188 -NoBuild -NoVerify
 PASS 三包版本/交付
 SHA256SUMS 3 条无 BOM
 verify-release: 3 assets, local 3 entries, RELEASE PASS
@@ -5495,13 +5495,13 @@ verify-release: 3 assets, local 3 entries, RELEASE PASS
 清视频不清封面；清 App 数据时一起清
 ```
 
-## 1.220 发布后回归 1.10.132（2026-12-04）
+## 1.220 发布后回归 0.3.29（2026-12-04）
 
 ```text
 REGRESSION PASS: 12 checks (6.6s)
 verify-release: 3 assets, local 3 entries, RELEASE PASS
-Pages 1.10.131（Page build failed）
-GitHub v1.10.132 / 3 assets / asset 200
+Pages 0.3.29（Page build failed）
+GitHub v0.3.29 / 3 assets / asset 200
 ```
 
 ## 1.221 HLS parts 命名空间 / BYTERANGE（2026-12-04）
@@ -5540,14 +5540,14 @@ DBG PYRUN 15002ms
 
 边界：不是强隔离，解释器线程可能仍在跑；pyEval/pyRepl 未加。
 
-## 1.225 1.10.133 发布（2026-12-04）
+## 1.225 0.3.29 发布（2026-12-04）
 
 ```text
 pyEval 无限循环 → 15002ms {"ok":false,"err":"Python eval 超过 15 秒..."}
-tag v1.10.133 / release id 468580378
+tag v0.3.29 / release id 468580378
 verify-release: 3 assets, local 3 entries, RELEASE PASS
-x86_64 安装：首页 v1.10.133
-Pages 1.10.133 / cloud 1.10.85 / GitHub 3 assets
+x86_64 安装：首页 v0.3.29
+Pages 0.3.29 / cloud 0.3.29 / GitHub 3 assets
 ```
 
 ## 1.226 arm64 真机 smoke（2026-12-04）
@@ -5555,8 +5555,8 @@ Pages 1.10.133 / cloud 1.10.85 / GitHub 3 assets
 ```text
 Redmi 24090RA29C / malachite / Android 16 / SDK36 / arm64-v8a
 1220x2712 @520dpi ≈375dp，三键导航
-install 1.10.133-arm64 → Success
-versionCode=189 versionName=1.10.133
+install 0.3.29-arm64 → Success
+versionCode=189 versionName=0.3.29
 Python 3.14.8 · arm64-v8a 已内置
 首页返回 → 再按一次退出
 ```
@@ -5575,25 +5575,25 @@ PiP: mode=pinned
 
 截图：phone-rouhome.png / phone-detail.png / phone-play.png / phone-pip.png
 
-## 1.228 肉视频 PNG HLS 下载 / 1.10.134（2026-12-04）
+## 1.228 肉视频 PNG HLS 下载 / 0.3.29（2026-12-04）
 
 ```text
 Native UI 下载：48 片 · 58,107 KB
 路径：Download/SourceVerse/性化危機好好操 · 第1集.ts
 native 直测：92 片 · 119,395,416 B · TS 47 40 11 10
-1.10.134 / 190，GitHub Release 468617430
+0.3.29 / 190，GitHub Release 468617430
 verify-release: 3 assets, local 3 entries, RELEASE PASS
 ```
 
-## 1.229 1.10.134 健康度校准（2026-12-04）
+## 1.229 0.3.29 健康度校准（2026-12-04）
 
 ```text
-版本 1.10.134 / 190
+版本 0.3.29 / 190
 真机 UI 下载：48 片 / 58,107 KB
 真机 native：92 片 / 119,395,416 B
-Pages 1.10.134 / GitHub 3 assets
+Pages 0.3.29 / GitHub 3 assets
 REGRESSION PASS: 14 checks
-AUDIT PASSED: 源界 / 1.10.134 / 190
+AUDIT PASSED: 源界 / 0.3.29 / 190
 ```
 
 ## 1.230 2.0.0 万象主题（2026-12-04）

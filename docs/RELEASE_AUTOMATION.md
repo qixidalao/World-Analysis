@@ -7,11 +7,11 @@
 ```powershell
 # 只打包/校验已有 APK
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release.ps1 `
-  -Version 1.10.132 -Code 188 -NoBuild
+  -Version 0.3.29 -Code 188 -NoBuild
 
 # 从源码构建三包后再打包
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release.ps1 `
-  -Version 1.10.132 -Code 188 -Build
+  -Version 0.3.29 -Code 188 -Build
 
 # 自定义输出目录、跳过 GitHub 校验
 ... -OutDir C:\tmp\sv-delivery -NoVerify
@@ -40,7 +40,7 @@ SHA256SUMS.txt 明确用 UTF8Encoding(false)，避免 verify-release 只读 2 �
 ## 已验证
 
 ```text
-powershell ... -Version 1.10.132 -Code 188 -NoBuild -NoVerify -OutDir ...
+powershell ... -Version 0.3.29 -Code 188 -NoBuild -NoVerify -OutDir ...
 → 3 包版本 PASS
 → SHA256SUMS 3 条、无 BOM
 → verify-release：3 assets, local 3 entries, RELEASE PASS

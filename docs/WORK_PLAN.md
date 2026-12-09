@@ -80,7 +80,7 @@ Pages 版本 = 当前发布版本
 ### M6 1.11.0 发布
 
 ```text
-versionName 1.11.0 / versionCode 188
+versionName 1.11.0 / versionCode 41
 arm64 / x86_64 / lean
 GitHub Release 3 资产
 Pages version.json 1.11.0

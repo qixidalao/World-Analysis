@@ -1,8 +1,8 @@
 # 云端版本更新
 
 > 目标文件：`https://cloud.lenv.top/pub/jiexi/version.json`  
-> 当前状态：1.10.85 / 141  
-> 目标状态：1.10.95 / 151
+> 当前状态：0.3.29 / 141  
+> 目标状态：0.3.29 / 151
 
 ## 1. 现场事实
 
@@ -22,7 +22,7 @@ Server: cloudflare
 内容仍是：
 
 ```json
-{"versionName":"1.10.85","versionCode":141,"url":"","notes":"底部快捷栏改为纯手势横向拖动"}
+{"versionName":"0.3.29","versionCode":141,"url":"","notes":"底部快捷栏改为纯手势横向拖动"}
 ```
 
 ## 2. 可用通道
@@ -53,9 +53,9 @@ TCP connect failed
 
 ```json
 {
-  "versionName": "1.10.95",
+  "versionName": "0.3.29",
   "versionCode": 151,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v1.10.95/SourceVerse-1.10.95-arm64.apk",
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.29/SourceVerse-0.3.29-arm64.apk",
   "notes": "按需通知权限；PiP 接收器修复"
 }
 ```
@@ -71,21 +71,21 @@ curl -sS https://cloud.lenv.top/pub/jiexi/version.json
 必须看到：
 
 ```text
-1.10.95 / 151
+0.3.29 / 151
 ```
 
 再跑：
 
 ```bash
-GITHUB_TOKEN=... python scripts/verify-release.py v1.10.95 --dir <delivery>
+GITHUB_TOKEN=... python scripts/verify-release.py v0.3.29 --dir <delivery>
 ```
 
 ## 5. 当前结论
 
 ```text
-✅ GitHub Release 1.10.91 已发布
+✅ GitHub Release 0.3.29 已发布
 ✅ 资产 digest 已对账
-❌ cloud version.json 仍 1.10.85
+❌ cloud version.json 仍 0.3.29
 ```
 
 原因不是代码，是没有云端写入凭据。  

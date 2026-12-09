@@ -1,5 +1,33 @@
 # 发布包
 
+## SourceVerse 0.3.24 / 36
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.24-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.24/SourceVerse-0.3.24-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `478E8B20830F42E6EBE20503132605376B5E26A9F5DEBEF4EA173FDA6F082F1B` |
+| [SourceVerse-0.3.24-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.24/SourceVerse-0.3.24-x86_64.apk) | x86_64 模拟器/设备，含 Python | `C23DD8D3C1BF20421AA3D48933AD7EB04D238B291353DA1FE6A2EF387ADA5BF1` |
+| [SourceVerse-0.3.24-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.24/SourceVerse-0.3.24-lean.apk) | 无 Python 运行时，体积小 | `53BF989971D3BEF90DB925B191A238BFA2D96E3719899000D7CE4D9C38C355B5` |
+
+```text
+- 浏览列表支持分页：脚本返回 next 时，列表底部出现「下一页」，点它把下一页结果追加到当前列表
+  （按 URL 去重、不跳页、保持滚动位置），每页地址照常进缓存。此前应用完全没有分页入口，
+  example.com 的标签页有 97 页却只能看第一页 36 条。
+- /dm 的「3D动画 / 同人作品 / Cosplay」从子分类改为筛选条：点开是单选面板，确认后原地切换，
+  不再往二级页跳。筛选选项现在可以直接带 url，JS 与 Python 站点共用同一份声明。
+- 修复隐藏 WebView 抓取（0.3.23 引入的回归）：
+  · fetchWv/fetchDlg 是 static，Activity 销毁后仍被强引用，重建后复用旧实例 → 改回实例字段并在 detach() 释放；
+  · 队列满 8 个时静默丢弃请求（前端只能等到 22s 超时）→ 改为队列上限 4 个，满即回调错误；
+  · done 标志在取 HTML 前就置 true，兜底超时直接 return，fetchBusy 一旦卡住进程内所有抓取失效 → 改独立 settled 标志，25s 兜底必回调；
+  · 短内容只重取一次 350ms，慢注入的 SPA 会拿到空壳 → 改为 DOM 稳定轮询（250ms × 5）；
+  · 交付后不回 about:blank，旧页面继续在后台跑 → 现在队列空即回 about:blank。
+- example.com 多标签语义按实测更正：/dm/tag/A+B 不是「A 或 B」也不是「A 且 B」，
+  实测返回的页面标题是「A B」、内容与 A 零重合，属于拼成一个不存在的标签名。
+  多标签继续用 union（每标签各抓一页按 URL 去重），docs/BROWSE.md 已按实测改写。
+- site.js / site.py / site_requests.py 同步：分页 next、/dm 类型筛选（选项自带 url）。
+- 审计补强：audit-info.ps1 现在也校验 docs/version.json 与 releases/version.json，
+  避免再次出现「审计全绿但版本号镜像没改」。
+```
+
 ## 0.3.23 / 35
 
 | 文件 | 用途 | SHA-256 |

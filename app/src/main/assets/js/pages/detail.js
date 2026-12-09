@@ -168,7 +168,7 @@ App.pages['detail'] = function (root, params) {
   async function load() {
     Log.info('详情请求 ' + url);
     let res;
-    const cached = App.cachePageGet(siteId, url);
+    const cached = await App.cachePageGet(siteId, url);
     if (cached) res = { ok: true, data: cached, cached: true };
     else {
       try {

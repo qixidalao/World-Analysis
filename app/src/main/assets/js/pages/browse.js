@@ -211,6 +211,17 @@ App.tabs['browse'] = function (root) {
      选择结果保存在 tagSel，切换分类会清空。 */
   let tagSel = [];
   let tagBaseData = null;   // 未筛选的原始数据（清除标签筛选时恢复到它）
+  /* 列表分页状态：{url, cards, next, seen, byUrl, loading}；脚本给 d.next 时启用 */
+  let listPage = null;
+  /* 缓存读写提到页面作用域：分页追加也要写缓存，不能只放在 loadUrl 里 */
+  /* 脚本签名统一由 core.js 提供（与详情页/列表页同一套失效规则） */
+  function scriptSig() { return App.cacheSig(siteId); }
+  async function cacheGet(url) {
+    try { return await CacheStore.get(siteId, url, scriptSig()); } catch (e) { return null; }
+  }
+  function cachePut(url, d) {
+    try { CacheStore.put(siteId, url, d, scriptSig()); } catch (e) { }
+  }
 
   function tagFilterCfg(d) {
     const c = (d && d.tagFilter) || {};
@@ -520,6 +531,11 @@ App.tabs['browse'] = function (root) {
             UI.closeSheet();
             const v = Object.assign({}, filterState);
             v[k] = multi ? Array.from(sel) : (Array.from(sel)[0] || '');
+            /* 单选且选项自带 url：直接跳，不必脚本写 onFilter（Python 站点也能用） */
+            if (!multi) {
+              const o = opts.filter(function (x) { return x && x.value === v[k]; })[0];
+              if (o && o.url) { filterState = v; setLoading(true, '应用筛选…'); loadUrl(String(o.url), false, true); return; }
+            }
             applyFilterValues(d, curUrl, v);
           };
         }
@@ -619,10 +635,15 @@ App.tabs['browse'] = function (root) {
             UI.closeSheet();
             const v = multi ? Array.from(sel) : (Array.from(sel)[0] || '');
             const ctx = { siteId: siteId, url: curUrl, data: d, value: v };
+            /* 选项自带 url 时直接用它：声明式，JS / Python 站点都能用，不必写回调 */
             let next = '';
+            if (!multi) {
+              const o = allOpts.filter(function (x) { return x && x.value === v; })[0];
+              if (o && o.url) next = String(o.url);
+            }
             try {
               const mod = modOf();
-              if (mod && typeof mod.onAction === 'function') next = mod.onAction(spec.action || key, ctx);
+              if (!next && mod && typeof mod.onAction === 'function') next = mod.onAction(spec.action || key, ctx);
               if (next && typeof next.then === 'function') { setLoading(true, '应用筛选…'); next = await next; }
               if (!next) {
                 const res = await Engine.callAction(siteId, spec.action || key, { value: v }, ctx);
@@ -908,26 +929,10 @@ App.tabs['browse'] = function (root) {
       return isFinite(t) && t > 0 ? t * 60000 : 0;
     }
     function isFresh(e) { const t = cacheTtlMs(); return !!e && t > 0 && Date.now() - (e.at || 0) < t; }
-    /* 脚本签名：脚本或站点地址一变，旧缓存自动失效（读取时校验） */
-    function scriptSig() {
-      try {
-        const s = DB.site(siteId) || {};
-        const t = String(s.script || '') + '|' + String(s.site || '');
-        let h = 5381;
-        for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
-        return t.length + ':' + h.toString(36);
-      } catch (e) { return ''; }
-    }
     function quickSig(d) {
       let s = '';
       try { s = JSON.stringify(d) } catch (e) { return '' }
       return s.length + '|' + s.slice(0, 200) + '|' + s.slice(-200);
-    }
-    async function cacheGet(url) {
-      try { return await CacheStore.get(siteId, url, scriptSig()); } catch (e) { return null; }
-    }
-    function cachePut(url, d) {
-      try { CacheStore.put(siteId, url, d, scriptSig()); } catch (e) { }
     }
     /* stale-while-revalidate：先渲染旧缓存，后台静默刷新，内容变了再替换 */
     async function revalidate(url) {
@@ -1037,7 +1042,7 @@ App.tabs['browse'] = function (root) {
       /* 标签索引页：只给标签行 + 一句提示，不显示“0 个结果” */
       h += '<div class="p1-meta"><b>' + esc(d.title || '标签') + '</b><span>·</span><span>点标签筛选内容</span></div>';
     } else {
-      h += '<div class="p1-meta"><b>' + esc(d.title || '') + '</b><span>·</span><span>' + cards.length + ' 个结果</span></div>';
+      h += '<div class="p1-meta"><b>' + esc(d.title || '') + '</b><span>·</span><span id="listCount">' + cards.length + ' 个结果</span></div>';
       h += cards.length
         ? UI.grid(cards)
         : '<div class="st-note">' + esc(d.emptyText || '这个分类暂无内容') + '</div>';
@@ -1045,10 +1050,24 @@ App.tabs['browse'] = function (root) {
     body.innerHTML = '<div class="pad">' + h + '</div><div class="p1-foot" id="listFoot"></div>';
     bindFilterUI(d);
     bindTagChips(url, d);
-    UI.bindCards(body);
-    /* 卡片也可以声明 open：detail（默认）| external | play */
-    $$('.card[data-u]', body).forEach(function (el, i) {
-      const meta = cards[i] || {};
+    /* 分页状态：脚本给 next 时底部出「下一页」，追加而不是换页 */
+    listPage = {
+      url: url, cards: cards.slice(),
+      /* 标签筛选结果是客户端拼出来的，下一页对不上，筛选期间不给分页 */
+      next: tagSel.length ? '' : String(d.next || '').trim(),
+      seen: {}, byUrl: {}, loading: false
+    };
+    cards.forEach(function (c) { if (c && c.url) listPage.seen[c.url] = 1; });
+    cards.forEach(function (c) { if (c && c.url) listPage.byUrl[c.url] = c; });
+    bindListCards();
+    renderListFoot();
+  }
+  /* 卡片也可以声明 open：detail（默认）| external | play。
+     按 URL 查元信息（不是按下标），这样分页追加新卡片时不会错位。 */
+  function bindListCards() {
+    const map = (listPage && listPage.byUrl) || {};
+    $$('.card[data-u]', body).forEach(function (el) {
+      const meta = map[el.dataset.u] || {};
       const mode = meta.open || '';
       el.onclick = function () {
         if (mode === 'external') {
@@ -1061,6 +1080,61 @@ App.tabs['browse'] = function (root) {
         App.go('detail', { url: el.dataset.u, site: siteId });
       };
     });
+  }
+  function renderListFoot() {
+    const foot = document.getElementById('listFoot');
+    if (!foot) return;
+    if (!listPage || !listPage.next) {
+      foot.innerHTML = listPage && listPage.cards.length > 30
+        ? '<div class="st-note" style="padding:10px 0 18px">已经到底了</div>' : '';
+      return;
+    }
+    foot.innerHTML = '<div style="padding:12px 0 20px;text-align:center">' +
+      '<button class="btn ghost" id="listNext" style="min-width:160px;padding:10px 18px">' +
+      (listPage.loading ? '加载中…' : '下一页') + '</button></div>';
+    const b = document.getElementById('listNext');
+    if (b) b.onclick = listMore;
+  }
+  /* 取下一页：追加到当前列表，按 URL 去重；地址本身照常进页面缓存。 */
+  async function listMore() {
+    if (!listPage || listPage.loading || !listPage.next) return;
+    const nextUrl = listPage.next;
+    listPage.loading = true;
+    renderListFoot();
+    let r = null;
+    try { r = await Engine.run(siteId, nextUrl, { intent: 'list' }); }
+    catch (e) { r = { ok: false, error: String((e && e.message) || e) }; }
+    listPage.loading = false;
+    if (killed) return;
+    const d2 = (r && r.ok && r.data && r.data.type) ? r.data : null;
+    if (!d2) {
+      renderListFoot();
+      try { UI.toast('下一页加载失败：' + ((r && r.error) || '未知错误')); } catch (e) { }
+      return;
+    }
+    const fresh = [];
+    (d2.cards || []).forEach(function (c) {
+      const k = c && c.url;
+      if (!k || listPage.seen[k]) return;
+      listPage.seen[k] = 1;
+      listPage.cards.push(c);
+      listPage.byUrl[k] = c;
+      fresh.push(c);
+    });
+    listPage.next = String(d2.next || '').trim();
+    if (fresh.length) {
+      const grid = $('.grid', body);
+      if (grid) {
+        grid.insertAdjacentHTML('beforeend', fresh.map(function (c) { return UI.card(c); }).join(''));
+        bindListCards();
+      }
+    } else {
+      try { UI.toast('这一页没有新内容'); } catch (e) { }
+    }
+    const cnt = document.getElementById('listCount');
+    if (cnt) cnt.textContent = listPage.cards.length + ' 个结果';
+    renderListFoot();
+    setTimeout(function () { cachePut(nextUrl, d2) }, 0);
   }
   function load(force) { return loadUrl(curUrl, force); }
 

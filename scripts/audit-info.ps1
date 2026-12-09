@@ -3,8 +3,8 @@
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $repo = Split-Path $PSScriptRoot -Parent
-$expectedVersion = '0.3.23'
-$expectedCode = '35'
+$expectedVersion = '0.3.24'
+$expectedCode = '36'
 $expectedBrand = '源界'
 $expectedEn = 'SourceVerse'
 $fail = New-Object System.Collections.Generic.List[string]
@@ -36,6 +36,19 @@ foreach ($pair in @(
 )) {
   if ($pair[1] -match [regex]::Escape($expectedVersion) -and $pair[1] -match [regex]::Escape($expectedEn)) { Ok ('docs.' + $pair[0]) ($expectedVersion + ' / ' + $expectedEn) }
   else { Bad ('docs.' + $pair[0]) 'missing version or brand' }
+}
+
+# 版本镜像：两个 version.json 也必须跟 manifest 一致（否则「审计全绿但版本号没改」）
+foreach ($vf in @('docs/version.json', 'releases/version.json')) {
+  $vp = Join-Path $repo $vf
+  if (-not (Test-Path $vp)) { Bad ('json.' + $vf) 'missing'; continue }
+  try {
+    $j = Get-Content $vp -Raw -Encoding UTF8 | ConvertFrom-Json
+    $jv = [string]$j.versionName
+    $jc = [string]$j.versionCode
+    if ($jv -eq $expectedVersion -and $jc -eq $expectedCode) { Ok ('json.' + $vf) ($jv + '/' + $jc) }
+    else { Bad ('json.' + $vf) ($jv + '/' + $jc + ' != ' + $expectedVersion + '/' + $expectedCode) }
+  } catch { Bad ('json.' + $vf) 'parse error' }
 }
 
 # 旧品牌残留（审计文档本身会引用旧名，排除）

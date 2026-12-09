@@ -262,11 +262,37 @@ const App = {
     return { ok: bad.length === 0, at: Date.now(), checks: checks, failures: bad };
   },
 
-  /* 列表/详情页 TTL 缓存，沿用 browseCache 分钟数 */
+  /* 列表/详情页 TTL 缓存，沿用 browseCache 分钟数。
+     数据优先存 IndexedDB（CacheStore，有预算/淘汰/落盘），没装内核时退回 localStorage。 */
   cachePageKey(site, url) {
     return 'cache.page.' + String(site || '') + '.' + encodeURIComponent(String(url || ''));
   },
-  cachePageGet(site, url) {
+  /* 脚本签名：脚本或站点地址一变，旧缓存自动失效（读写时校验） */
+  cacheSig(site) {
+    try {
+      const s = DB.site(site) || {};
+      const t = String(s.script || '') + '|' + String(s.site || '');
+      let h = 5381;
+      for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+      return t.length + ':' + h.toString(36);
+    } catch (e) { return ''; }
+  },
+  async cachePageGet(site, url) {
+    try {
+      const ttl = Number(DB.cfg().browseCache);
+      if (isFinite(ttl) && ttl <= 0) return null;
+      if (window.CacheStore) {
+        const e = await CacheStore.get(site, url, this.cacheSig(site));
+        if (e && e.d) {
+          if (!isFinite(ttl) || Date.now() - (e.at || 0) <= ttl * 60000) return e.d;
+          return null;
+        }
+      }
+    } catch (err) { }
+    return this._lsCacheGet(site, url);
+  },
+  /* 旧 localStorage 正文（历史数据，只读兜底） */
+  _lsCacheGet(site, url) {
     try {
       const ttl = Number(DB.cfg().browseCache);
       if (isFinite(ttl) && ttl <= 0) return null;
@@ -280,6 +306,7 @@ const App = {
   cachePageClear(site) {
     var sid = String(site == null ? '' : site);
     if (!sid) return 0;
+    try { if (window.CacheStore) CacheStore.purgeSite(sid); } catch (e) { }
     var pre = DB.NS + 'cache.page.' + sid + '.';
     var n = 0;
     Object.keys(localStorage).forEach(function (k) {
@@ -287,9 +314,14 @@ const App = {
     });
     return n;
   },
-  cachePagePut(site, url, d) {
+  async cachePagePut(site, url, d) {
     try {
       if (!d) return;
+      if (window.CacheStore) {
+        let ok = false;
+        try { ok = (await CacheStore.put(site, url, d, this.cacheSig(site))) !== false; } catch (e) { ok = false; }
+        if (ok) return;
+      }
       localStorage.setItem(DB.NS + this.cachePageKey(site, url), JSON.stringify({ at: Date.now(), d: d }));
     } catch (e) { }
   },
@@ -1752,7 +1784,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '0.3.23', versionCode: 35, packageName: 'com.rou.parser' };
+App.info = { version: '0.3.24', versionCode: 36, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

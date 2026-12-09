@@ -165,7 +165,8 @@
       right: '重置',
       onClick: function () {
         mcpToken = randomToken(); saveMcp({ token: mcpToken });
-        if (mcpCfg.enabled) { try { Native.mcpStop(); Native.mcpStart(mcpPort, mcpCfg.lan === true, mcpToken); } catch (e) { } }
+        var liveT = {}; try { liveT = mcpStatus(); } catch (e) { }
+        if (liveT.running === true) { try { Native.mcpStop(); Native.mcpStart(mcpPort, mcpCfg.lan === true, mcpToken); } catch (e) { } }
         UI.toast('令牌已重置'); renderMcp();
       }
     }));

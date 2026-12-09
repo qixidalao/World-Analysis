@@ -52,7 +52,8 @@
         onOpen: function (pb) {
           $('[data-bg-close]', pb).onclick = function () { UI.closeSheet() };
           $('[data-bg-clear]', pb).onclick = function () {
-            DB.setCfg({ home: { bgUrl: '', bgData: '' } });
+            /* 必须一起清 bgPath：缩略图/渲染优先用 bgPath，只清 bgUrl+bgData 会让背景看起来还在。 */
+            DB.setCfg({ home: { bgUrl: '', bgData: '', bgPath: '' } });
             UI.closeSheet(); App.renderTab(); UI.toast('已清除背景');
           };
           $('[data-bg-file]', pb).onclick = function () { $('[data-bg-input]', pb).click() };

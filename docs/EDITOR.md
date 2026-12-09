@@ -52,6 +52,26 @@
 
 ## 5. 内置 API 目录与组件库（0.3.31 起）
 
+**组件库升级（0.3.38 起）**：组件清单与参数改为由 `js/blocks-manifest.js` 提供
+（**59 个类型 / 1250 个参数**，覆盖渲染器全部 `case` 与 component-lib 注册类型），面板默认
+**收起**、点开才显示参数表与示例；「全部示例」一次列出所有组件（JS / PY 两版）。
+代码里也可以直接用 PyQt 风格的构建器：
+
+```js
+var btn = W.Button('保存').icon('💾').tooltip('保存草稿').onClick('save');
+return { type: 'detail', detail: { blocks: [btn.build()] } };
+```
+
+```python
+from widgets import Button
+btn = Button('保存').icon('💾').tooltip('保存草稿').onClick('save')
+return {'type': 'detail', 'detail': {'blocks': [btn.build()]}}
+```
+
+`widgets.py` 由 `js/blocks-manifest.js` 生成（`qa/gen_widgets_py.cjs`），两侧类型与参数名保证一致；
+支持 Qt6 风格别名 `setText/setIcon/setToolTip/setEnabled/setValue/...`，未知参数会报错并列出合法名字。
+全量参数表见 [BLOCKS.md](BLOCKS.md)。
+
 **为什么要有**：编辑器以前只认识 `parse/home/search` 这几个钩子；用户在 `UI.` `Net.` `DB.`
 后面能调什么、参数是什么、返回什么，全靠猜。组件库那边更糟——「快速插入」插的是一段
 blocks 字典（`{type:'card',…}`），字段含义与渲染结果都不可见。

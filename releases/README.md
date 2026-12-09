@@ -1,5 +1,43 @@
 # 发布包
 
+## SourceVerse 0.3.38 / 50
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.38-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.38/SourceVerse-0.3.38-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `AC7B9DF88BEB2185B8E60DC695BF0EB03A65559C4B4D23998243514AD4D16567` |
+| [SourceVerse-0.3.38-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.38/SourceVerse-0.3.38-x86_64.apk) | x86_64 模拟器/设备，含 Python | `AFDECD76A751625F689A47018ECC9F9CFF0A6DB8309284A5C01DAF832D74F9BD` |
+| [SourceVerse-0.3.38-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.38/SourceVerse-0.3.38-lean.apk) | 无 Python 运行时，体积小 | `F50A95E772BA50F2BAA420448921DBCE43322451B54EF9685B8041303C6B07E9` |
+
+组件库升级为类组件 API（用户："像 PyQt 那样调用，参数参考 Qt6"）。
+
+```text
+全量清单
+- 新增 js/blocks-manifest.js：从渲染器逐分支抽取，59 个类型 / 1250 个参数
+  （旧组件库只有 24 类型 / 93 字段）；59 个示例都用真实 UI.blocks() 渲染验证通过。
+
+类组件 API（JS / Python 同名同参数）
+- JS：var btn = W.Button('保存').icon('💾').tooltip('草稿').onClick('save'); btn.build()
+- PY：from widgets import Button; Button('保存').icon('💾').onClick('save').build()
+- setter 名字 = 参数名，一律返回自身可链式；支持 Qt6 别名 setText/setIcon/setToolTip/setEnabled/setValue…
+- 未知参数直接报错并列出合法参数名（不会"写了没生效"）。
+- widgets.py 由同一份 manifest 生成（qa/gen_widgets_py.cjs），两侧不会漂移。
+
+组件库面板
+- 59 个组件默认全部收起，点开才显示参数表（含别名/默认值）、示例、预览、插入/复制；
+- 顶部「全部示例 ›」一次看完所有组件，JS / Python 两版可切换、可整份复制；
+- 搜索框按组件名/参数名过滤，「全部展开 / 全部收起」一键切换。
+
+文档
+- docs/BLOCKS.md 重写：组件索引 + 23 个分组的全量参数表 + 每类型 JS/PY 示例 + 构建器速查（2255 行）。
+
+CSS 美化用的 id
+- 组件本来就支持 id / cssId；现在**没写 id 时自动生成** sv-<type>-<序号>（按文档顺序，嵌套子块也计入），
+  站点 CSS 可以直接写 #sv-image-0 { … }。显式 id 优先，不会被覆盖。
+- 实测：blocks 自动得到 sv-title-0 / sv-image-1 / sv-row-2 / sv-button-3 / sv-button-5，
+  自写 id="my-btn" 原样保留；注入 #sv-image-1{outline:…} 后计算样式确实命中。
+- cssId 仍额外产出 data-css-id 与 .ui-css-<名字>，旧写法不受影响。
+```
+
 ## SourceVerse 0.3.37 / 49
 
 | 文件 | 用途 | SHA-256 |

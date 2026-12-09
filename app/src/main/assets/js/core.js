@@ -900,7 +900,27 @@ const UI = {
   },
   blocks(list) {
     if (!Array.isArray(list)) return '';
-    return list.map(b => this.block(b)).join('');
+    /* 自动 id：用户没写 id 时，按文档顺序给每个组件分配 sv-<type>-<序号>，
+       方便站点在 CSS 里直接 #sv-card-3 { … } 美化。显式 id 优先，不会覆盖。
+       序号在一次顶层渲染内连续（嵌套 row/grid/card 的子块也计入），因此只要结构不变，
+       同一个块的 id 就稳定。 */
+    const top = !this._seqOn;
+    if (top) { this._seqOn = true; this._seq = 0; }
+    const out = list.map(b => {
+      let blk = b;
+      if (b && typeof b === 'object') {
+        const uid = (typeof b.id === 'string' || typeof b.id === 'number') ? String(b.id).trim() : '';
+        if (uid) { blk = b; }
+        else if (this.autoId !== false) {
+          const t = String(b.type || 'text').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+          blk = Object.assign({}, b, { id: 'sv-' + (t || 'block') + '-' + (this._seq || 0) });
+        }
+        this._seq = (this._seq || 0) + 1;
+      }
+      return this.block(blk);
+    }).join('');
+    if (top) { this._seqOn = false; this._seq = 0; }
+    return out;
   },
   /* 类型别名：通用名之外，兼容旧名与 Qt 风格名（大小写不敏感） */
   _aliases: {
@@ -1816,7 +1836,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '0.3.37', versionCode: 49, packageName: 'com.rou.parser' };
+App.info = { version: '0.3.38', versionCode: 50, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

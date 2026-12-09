@@ -1675,12 +1675,12 @@ function toggleComment() {
         hideIntel();
         return;
       }
-      res.items = res.items.slice(0, 5);
+      res.items = res.items.slice(0, 8);
       intelState = { items: res.items, idx: 0, start: res.start, end: res.end, doc: null };
       intelbar.hidden = false;      intelbar.innerHTML = '<div class="ed-intel-head"><b>自动补全</b><span>' + esc(res.prefix) + ' · ' + res.items.length + ' 项</span></div>' +
         '<div class="ed-intel-list">' + res.items.map(function (it, i) {
           return '<button type="button" data-intel-i="' + i + '" class="' + (i === 0 ? 'on' : '') + '">' +
-            '<b>' + esc(it.name) + '</b><small>' + esc(it.kind || '') + (it.file ? ' · ' + esc(it.file) : '') + '</small>' +
+            '<b>' + esc(it.name || it.label) + '</b><small>' + esc(it.detail || it.kind || '') + (it.file ? ' · ' + esc(it.file) : '') + '</small>' +
             '<span>' + esc(it.doc || '') + '</span></button>';
         }).join('') + '</div>' +
         '<div class="ed-intel-actions"><button type="button" data-intel-def>定义</button>' +
@@ -1698,7 +1698,7 @@ function toggleComment() {
       var it = intelState.items[i];
       if (!it || !ta) return;
       var start = Math.max(0, intelState.start), end = Math.max(start, intelState.end);
-      var insert = it.name;
+      var insert = it.name || it.label || '';
       if (ed && ed.replaceRange) ed.replaceRange(start, end, insert, start, start + insert.length);
       else {
         ta.setRangeText(insert, start, end, 'end');
@@ -1803,7 +1803,11 @@ function toggleComment() {
         if (!ta || composing || ta.selectionStart !== ta.selectionEnd) return;
         var v = ta.value, p = ta.selectionStart;
         var ch = v.charAt(p - 1);
-        if (!/[A-Za-z0-9_$]/.test(ch)) { hideIntel(); return; }
+        /* 输入 "UI." 之后光标前是点号，旧逻辑会直接 hideIntel()，
+           于是"模块."后面永远弹不出成员列表——必须再敲一个字母才行。 */
+        var tail = v.slice(Math.max(0, p - 64), p);
+        var afterDot = /[A-Za-z_$][A-Za-z0-9_$]*\.$/.test(tail);
+        if (!/[A-Za-z0-9_$]/.test(ch) && !afterDot) { hideIntel(); return; }
         if (window.CodeIntel && CodeIntel.inCode && !CodeIntel.inCode(v, p, lang)) { hideIntel(); return; }
         showCompletion(false);
       }, 140);

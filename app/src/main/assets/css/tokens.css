@@ -6,6 +6,7 @@
   --txt:#E6EDF3; --txt2:#A9B6BF; --txt3:#8A8F98;
   --accent:#FF5A3C; --ok:#4CAF50; --warn:#FFB300; --err:#FF5252; --info:#7DD3FC;
   /* 2.0 语义层：主题/组件只消费这些，不直接写颜色 */
+  --bg2:var(--surface2);   /* 被 .cb-img/.file-tab/.wiz-ce 等大量引用，但此前从未定义 → 全部透明 */
   --bg-deep:var(--bg); --surface-glass:color-mix(in srgb,var(--surface) 76%,transparent);
   --line-strong:color-mix(in srgb,var(--line) 55%,var(--txt2));
   --on-accent:#fff; --accent-soft:color-mix(in srgb,var(--accent) 13%,transparent);

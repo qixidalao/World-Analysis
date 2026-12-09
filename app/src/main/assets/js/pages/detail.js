@@ -101,8 +101,8 @@ App.pages['detail'] = function (root, params) {
     }
 
     body.innerHTML = `
-      <div class="dt-hero">
-        ${d.pic ? `<img src="${esc(d.pic)}" alt="" onerror="this.style.display='none'">` : `<div class="phg" style="position:absolute;inset:0"></div>`}
+      <div class="dt-hero${d.pic ? '' : ' noimg'}">
+        ${d.pic ? `<img src="${esc(d.pic)}" alt="" onerror="this.parentNode.classList.add('noimg');this.style.display='none'">` : ''}
         <div class="dt-mask"></div>
       </div>
       <div class="dt-main">

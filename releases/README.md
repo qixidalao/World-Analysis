@@ -1,5 +1,26 @@
 # 发布包
 
+## SourceVerse 0.3.37 / 49
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.37-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.37/SourceVerse-0.3.37-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `9AA2AE85DD80B7F91353DBEC3C388B44E9E4BCC8FFA5209A541F317D523651AD` |
+| [SourceVerse-0.3.37-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.37/SourceVerse-0.3.37-x86_64.apk) | x86_64 模拟器/设备，含 Python | `5205C9033BC62B530807D13F680A3573F56F2DCF76AC7F7D5295E23C01747AB7` |
+| [SourceVerse-0.3.37-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.37/SourceVerse-0.3.37-lean.apk) | 无 Python 运行时，体积小 | `E44FA19B9D8FBE9B161BAEDBEDF2D013B29E09258675C8B3EA6B529A45B3A7DC` |
+
+编辑器信息条瘦身（用户截图反馈"框里的块太大"）。
+
+```text
+- 符号信息条从"标题行 + 文档行 + 5 个大按钮"改成单行：
+  符号名 · 说明（单行省略）· 行号 · 一排 22px 小按钮（⌕ # ⇥ → 定义 ✕）。
+  实测高度 29px，占屏 3%（原来约 190px ≈ 18%）。
+- 补全面板的列表与动作栏不变（仍是紧凑胶囊）。
+
+- 组件库「还没有 detail.blocks」不再只弹一句提示：
+  改为说明"它必须作为 parse() 返回值的 detail.blocks 存在" + JS/PY 两种写法示例
+  + 刚才选中组件的代码 + 一键复制 + 示例文档入口。
+```
+
 ## SourceVerse 0.3.36 / 48
 
 | 文件 | 用途 | SHA-256 |

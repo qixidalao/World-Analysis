@@ -51,6 +51,18 @@ foreach ($vf in @('docs/version.json', 'releases/version.json')) {
   } catch { Bad ('json.' + $vf) 'parse error' }
 }
 
+# 下载链接版本：README / docs/index.md 里的 releases/download/vX.Y.Z 必须等于当前版本
+$linkFiles = @((Join-Path $repo 'README.md'), (Join-Path $repo 'docs/index.md'))
+$badLinks = @()
+foreach ($lf in $linkFiles) {
+  if (-not (Test-Path $lf)) { continue }
+  $tx = Get-Content $lf -Raw -Encoding UTF8
+  foreach ($m in [regex]::Matches($tx, 'releases/download/v([0-9]+\.[0-9]+\.[0-9]+)/')) {
+    if ($m.Groups[1].Value -ne $expectedVersion) { $badLinks += ((Split-Path $lf -Leaf) + ' -> v' + $m.Groups[1].Value) }
+  }
+}
+if ($badLinks.Count -gt 0) { Bad 'docs.downloadLinks' ($badLinks -join ', ') }
+else { Ok 'docs.downloadLinks' ('all v' + $expectedVersion) }
 # 旧品牌残留（审计文档本身会引用旧名，排除）
 $scan = Get-ChildItem (Join-Path $repo 'app/src/main'), (Join-Path $repo 'docs'), (Join-Path $repo 'README.md') -Recurse -File -ErrorAction SilentlyContinue |
   Where-Object { $_.Extension -in '.js', '.html', '.md', '.xml', '.css', '.yml' -and $_.FullName -notmatch '\\docs\\(AUDIT|MINDMAP)\.md$' }

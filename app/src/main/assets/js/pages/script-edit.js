@@ -745,6 +745,13 @@ const RULE_FORM = [
       });
     }
 
+    /* ================= 组件库：组件卡片式目录 =================
+       数据来源（真实渲染逻辑，不凭空造字段）：
+       · core.js  UI.block() 的 switch 分支（text/title/image/card/list/row/section/divider…）
+       · component-lib.js 注册到 UI.components 的类型（callout/code/table/tabs/accordion/
+         steps/timeline/split/quote/button），index.html:443-444 先 core 后 component-lib，
+         所以同名分支会被注册渲染器覆盖——下面按“当前实际生效的渲染器”列字段。
+       面板本身只用内联 style，不改 css。 */
     function openBlocks() {
       if (!ceEd) { UI.toast('编辑器未就绪'); return }
       const py = type === 'py';
@@ -772,319 +779,408 @@ const RULE_FORM = [
         }
         return lit(v);
       };
-      const defs = [
+
+      /* 每项：[字段名, 类型, 是否必填, 说明]；字段名与 core.js / component-lib.js 的读取键一致。 */
+      const catalog = [
         {
-          name: '🖼 图片框', type: 'image',
-          desc: '按宽高比展示图片，可选圆角、固定高度和底部图注。',
-          req: [{ k: 'url', label: '图片地址', type: 'string', desc: 'http(s) 图片地址；空字符串会显示占位块' }],
-          opt: [
-            { k: 'ratio', label: '宽高比', type: 'number', def: '1.5', range: '0.3–4', desc: '宽/高；1 为正方形，1.78 接近 16:9' },
-            { k: 'height', label: '固定高度', type: 'number', def: '自动', range: '20–600', desc: '设置后忽略 ratio，单位 px' },
-            { k: 'minHeight', label: '最小高度', type: 'number', def: '无', range: '0–600', desc: 'px' },
-            { k: 'maxHeight', label: '最大高度', type: 'number', def: '400', range: '20–800', desc: 'px，超出裁剪' },
-            { k: 'fit', label: '填充方式', type: 'string', def: 'cover', range: 'cover/contain/fill/none/scale-down', desc: 'cover 铺满裁剪；contain 完整显示' },
-            { k: 'position', label: '裁剪位置', type: 'string', def: 'center', range: 'center/top/bottom/left/right', desc: 'object-position' },
-            { k: 'radius', label: '圆角', type: 'number', def: '12', range: '0–60', desc: 'px；0 直角' },
-            { k: 'radiusTL/TR/BL/BR', label: '四角圆角', type: 'number', def: '跟随 radius', range: '0–60', desc: '分别设置左上/右上/左下/右下' },
-            { k: 'border', label: '边框宽度', type: 'number', def: '0', range: '0–10', desc: 'px' },
-            { k: 'borderColor', label: '边框颜色', type: 'string', def: '主题线色', range: '#hex/rgb()/var()', desc: '配合 border 使用' },
-            { k: 'shadow', label: '阴影', type: 'string', def: 'none', range: 'none/sm/md/lg', desc: '预设三级阴影' },
-            { k: 'bg', label: '背景色', type: 'string', def: '透明', range: '#hex/rgb()/var()', desc: '图片加载前的底色' },
-            { k: 'caption', label: '图注', type: 'string', def: '无', desc: '图片说明文字' },
-            { k: 'captionPos', label: '图注位置', type: 'string', def: 'overlay', range: 'overlay/below', desc: 'overlay 叠在底部；below 在图下方' },
-            { k: 'captionColor', label: '图注颜色', type: 'string', def: '#fff/主题', range: '#hex', desc: 'overlay 默认白色，below 默认次要色' },
-            { k: 'overlay', label: '底部渐变', type: 'boolean', def: 'false', desc: '为 true 时加黑色渐变，便于白字' },
-            { k: 'link', label: '点击跳转', type: 'string', def: '无', desc: '点击图片打开的详情 URL' },
-            { k: 'alt', label: '替代文本', type: 'string', def: '空', desc: '图片加载失败/无障碍' },
-            { k: 'lazy', label: '懒加载', type: 'boolean', def: 'true', desc: 'false 时立即加载' },
-            { k: 'width', label: '宽度', type: 'string', def: '100%', range: 'full/half/third', desc: '半宽/三分之一宽' },
-            { k: 'mt/mb', label: '上下外边距', type: 'number', def: '0/10', range: '0–80', desc: 'px' },
-            { k: 'padding', label: '内边距', type: 'number', def: '0', range: '0–40', desc: 'px' }
+          type: 'text', icon: '📝', name: '段落', group: '文本',
+          desc: '一段正文，可弱化、限制行数。',
+          fields: [
+            ['text', 'string', true, '正文内容（纯文本，换行用 \\n）'],
+            ['size', 'string', false, 'xs / sm / md / lg，默认 md'],
+            ['muted', 'boolean', false, 'true 时用次要文字色'],
+            ['lines', 'number', false, '最大显示行数 1–30，默认 6'],
+            ['color', 'color', false, '#hex / rgb() / var(--x)'],
+            ['lineHeight', 'number', false, '行高倍数 1–3']
           ],
-          min: { type: 'image', url: 'https://example.com/cover.jpg' },
-          full: { type: 'image', url: 'https://example.com/cover.jpg', ratio: 1.6, radius: 12, fit: 'cover', position: 'center', border: 1, borderColor: '#333', shadow: 'md', caption: '封面', captionPos: 'below', overlay: true, link: 'https://example.com/detail/1', alt: '封面' },
-          notes: ['ratio 与 height 同时存在时，height 优先。', '圆角上限 40px，超过按 40 处理。']
+          sample: { type: 'text', text: '这里是一段说明文字，支持换行和弱化样式。', muted: false, lines: 3 }
         },
         {
-          name: '🔠 标题', type: 'title',
+          type: 'title', icon: '🔠', name: '标题', group: '文本',
           desc: '详情/分区标题，按字号层级显示。',
-          req: [{ k: 'text', label: '标题文字', type: 'string', desc: '必填，纯文本（不支持 HTML）' }],
-          opt: [
-            { k: 'size', label: '字号', type: 'string', def: 'lg', range: 'xl/lg/md/sm', desc: 'xl 最大，sm 最小' },
-            { k: 'color', label: '颜色', type: 'string', def: '主题色', range: '#hex', desc: '例如 #FF5A3C；留空用主题文字色' }
+          fields: [
+            ['text', 'string', true, '标题文字（纯文本）'],
+            ['size', 'string', false, 'xs / sm / md / lg / xl / xxl，默认 lg'],
+            ['weight', 'string', false, '400 / 600 / 700 / 800 / 900'],
+            ['color', 'color', false, '#hex / rgb() / var(--x)']
           ],
-          min: { type: 'title', text: '标题文字' },
-          full: { type: 'title', text: '标题文字', size: 'xl', color: '#FF5A3C' },
-          notes: ['text 中的换行会保留。']
+          sample: { type: 'title', text: '分区标题', size: 'lg' }
         },
         {
-          name: '📝 正文', type: 'text',
-          desc: '多行正文，可弱化颜色或限制显示行数。',
-          req: [{ k: 'text', label: '正文内容', type: 'string', desc: '必填，纯文本；换行用 \\n' }],
-          opt: [
-            { k: 'muted', label: '弱化', type: 'boolean', def: 'false', range: 'true/false', desc: 'true 使用次要文字颜色' },
-            { k: 'lines', label: '最大行数', type: 'number', def: '3', range: '1–12', desc: '超出后省略号截断' }
+          type: 'badge', icon: '🏷', name: '标签', group: '文本',
+          desc: '小号胶囊标签，适合评分、年份、状态。',
+          fields: [['text', 'string', true, '标签文字']],
+          sample: { type: 'badge', text: '9.0 分' }
+        },
+        {
+          type: 'chips', icon: '🔖', name: '标签组', group: '文本',
+          desc: '一排可换行的圆角小标签。',
+          fields: [
+            ['items', 'array', true, '字符串，或 {text, on, action}'],
+            ['items[].text', 'string', false, '单个标签文字'],
+            ['items[].on', 'boolean', false, 'true 时高亮'],
+            ['items[].action', 'object', false, '{type,url,name,args} 点击动作']
           ],
-          min: { type: 'text', text: '这里是一段简介' },
-          full: { type: 'text', text: '这里是一段简介，可以换行。', muted: false, lines: 4 },
-          notes: []
+          sample: { type: 'chips', items: ['连载中', '2026', '治愈'] }
         },
         {
-          name: '🏷 标签', type: 'chips',
-          desc: '一组圆角小标签，适合分类/属性。',
-          req: [{ k: 'items', label: '标签数组', type: 'array', desc: '必填；元素是字符串，或 {"text":"..."}' }],
-          opt: [],
-          min: { type: 'chips', items: ['标签1', '标签2'] },
-          full: { type: 'chips', items: ['标签1', '标签2', '标签3'] },
-          notes: ['items 最多建议 12 个，超出自动换行。']
-        },
-        {
-          name: '▦ 两列网格', type: 'grid',
-          desc: '把子组件按列排列，子项放在 items 数组里。',
-          req: [{ k: 'items', label: '子组件', type: 'array', desc: '必填；每个元素也是组件对象（image/title/text/...）' }],
-          opt: [
-            { k: 'cols', label: '列数', type: 'number', def: '2', range: '1–6', desc: '手机竖屏建议 2–3' },
-            { k: 'gap', label: '间距', type: 'number', def: '8', range: '0–40', desc: '子项之间的间距，单位 px' }
+          type: 'divider', icon: '➖', name: '分隔线', group: '布局',
+          desc: '一条可调粗细/虚线/缩进的分隔线。',
+          fields: [
+            ['thickness', 'number', false, '1–6px，默认 1'],
+            ['dashed', 'boolean', false, 'true 为虚线'],
+            ['inset', 'number', false, '左侧缩进 0–80px']
           ],
-          min: { type: 'grid', cols: 2, items: [{ type: 'image', url: 'https://example.com/a.jpg' }, { type: 'image', url: 'https://example.com/b.jpg' }] },
-          full: { type: 'grid', cols: 2, gap: 10, items: [
-            { type: 'image', url: 'https://example.com/a.jpg', ratio: 1, radius: 20 },
-            { type: 'title', text: '子标题' }
-          ] },
-          notes: ['items 里可以继续嵌套 row/grid。']
+          sample: { type: 'divider' }
         },
         {
-          name: '↔ 横排', type: 'row',
-          desc: '子组件横向平均排列，适合封面+文字。',
-          req: [{ k: 'items', label: '子组件', type: 'array', desc: '必填；横向排列的组件数组' }],
-          opt: [{ k: 'gap', label: '间距', type: 'number', def: '8', range: '0–40', desc: '子项间距 px' }],
-          min: { type: 'row', items: [{ type: 'image', url: 'https://example.com/a.jpg' }, { type: 'text', text: '说明' }] },
-          full: { type: 'row', gap: 10, items: [{ type: 'image', url: 'https://example.com/a.jpg', ratio: 1 }, { type: 'text', text: '说明文字' }] },
-          notes: ['子项平均分宽度；图片建议设 ratio=1。']
-        },
-        {
-          name: '➖ 分隔线', type: 'divider',
-          desc: '一条 1px 分隔线。',
-          req: [], opt: [],
-          min: { type: 'divider' }, full: { type: 'divider' },
-          notes: ['上下自带间距，无需再写 spacer。']
-        },
-        {
-          name: '⬍ 空白间距', type: 'spacer',
+          type: 'spacer', icon: '⬍', name: '空白间距', group: '布局',
           desc: '插入一段固定高度的空白。',
-          req: [],
-          opt: [{ k: 'height', label: '高度', type: 'number', def: '12', range: '0–200', desc: '单位 px' }],
-          min: { type: 'spacer' }, full: { type: 'spacer', height: 24 },
-          notes: []
+          fields: [['height', 'number', false, '0–300px，默认 12']],
+          sample: { type: 'spacer', height: 16 }
         },
         {
-          name: '🏅 徽章', type: 'badge',
-          desc: '小号胶囊标签，适合评分/年份/状态。',
-          req: [{ k: 'text', label: '文字', type: 'string', desc: '必填' }],
-          opt: [],
-          min: { type: 'badge', text: '评分 9.0' }, full: { type: 'badge', text: '2026' },
-          notes: []
-        },
-        {
-          name: '▶ 按钮', type: 'button',
-          desc: '主/次按钮；可触发播放，或跳转到详情地址。',
-          req: [],
-          opt: [
-            { k: 'text', label: '按钮文字', type: 'string', def: '打开', desc: '显示在按钮上的文字' },
-            { k: 'style', label: '样式', type: 'string', def: 'ghost', range: 'pri/ghost', desc: 'pri 主按钮（橙），ghost 次按钮' },
-            { k: 'action', label: '动作', type: 'string', def: '无', range: 'play', desc: 'play 表示立即播放当前详情' },
-            { k: 'url', label: '跳转地址', type: 'string', def: '无', desc: '非 play 时点击打开的详情 URL' }
+          type: 'image', icon: '🖼', name: '图片', group: '图文',
+          desc: '按比例或固定高度展示图片，可加图注。',
+          fields: [
+            ['url', 'string', true, '图片地址（也接受 src）；空串显示占位块'],
+            ['ratio', 'number', false, '宽高比 0.3–4，默认 1.5'],
+            ['height', 'number', false, '固定高度 20–600px；设了忽略 ratio'],
+            ['fit', 'string', false, 'cover / contain / fill / none / scale-down'],
+            ['position', 'string', false, 'center / top / bottom / left / right'],
+            ['caption', 'string', false, '图注文字'],
+            ['captionPos', 'string', false, 'overlay（默认）/ below'],
+            ['overlay', 'boolean', false, '底部黑色渐变，便于白字'],
+            ['link', 'string', false, '点击打开的详情 URL'],
+            ['alt', 'string', false, '替代文本']
           ],
-          min: { type: 'button', text: '▶ 播放', style: 'pri', action: 'play' },
-          full: { type: 'button', text: '打开链接', style: 'ghost', url: 'https://example.com/detail/1' },
-          notes: ['action=play 时忽略 url。', 'url 是站内详情地址时按详情页打开。']
+          sample: { type: 'image', url: 'https://picsum.photos/seed/cover/640/400', ratio: 1.6, caption: '封面图' }
         },
         {
-          name: '👤 头像', type: 'avatar',
-          desc: '圆形/圆角头像，可带描边和点击跳转。',
-          req: [],
-          opt: [
-            { k: 'url', label: '头像地址', type: 'string', def: '无', desc: '为空时显示 fallback 文字' },
-            { k: 'size', label: '尺寸', type: 'number', def: '48', range: '20–120', desc: '宽高相等，px' },
-            { k: 'radius', label: '圆角', type: 'number', def: '999', range: '0–60', desc: '999 为圆形' },
-            { k: 'fallback', label: '占位文字', type: 'string', def: '?', desc: '最多显示 2 个字' },
-            { k: 'ring', label: '描边', type: 'boolean', def: 'false', desc: '主题色 2px 外圈' },
-            { k: 'link', label: '点击跳转', type: 'string', def: '无', desc: '详情 URL' }
+          type: 'hero', icon: '🌄', name: '头图', group: '图文',
+          desc: '大图 + 标题/简介的头部横幅。',
+          fields: [
+            ['url', 'string', true, '图片地址（也接受 src）'],
+            ['title', 'string', false, '图上的大标题'],
+            ['desc', 'string', false, '图上的简介'],
+            ['height', 'number', false, '100–600px，默认 200'],
+            ['link', 'string', false, '点击打开的详情 URL']
           ],
-          min: { type: 'avatar', url: 'https://example.com/avatar.jpg' },
-          full: { type: 'avatar', url: 'https://example.com/avatar.jpg', size: 56, ring: true, fallback: '用', link: 'https://example.com/u/1' },
-          notes: ['url 为空时显示 fallback 文字。']
+          sample: { type: 'hero', url: 'https://picsum.photos/seed/hero/800/400', title: '主标题', desc: '一句话简介', height: 200 }
         },
         {
-          name: '🌄 头图', type: 'hero',
-          desc: '大图 + 标题/简介的头部横幅，可点击。',
-          req: [{ k: 'url', label: '图片地址', type: 'string', desc: '必填' }],
-          opt: [
-            { k: 'title', label: '标题', type: 'string', def: '无', desc: '图片上的大标题' },
-            { k: 'desc', label: '简介', type: 'string', def: '无', desc: '最多两行' },
-            { k: 'height', label: '高度', type: 'number', def: '200', range: '100–600', desc: 'px' },
-            { k: 'link', label: '点击跳转', type: 'string', def: '无', desc: '详情 URL' }
+          type: 'gallery', icon: '🌁', name: '图集', group: '图文',
+          desc: '多图网格，可设列数、间距、圆角。',
+          fields: [
+            ['items', 'array', true, '字符串 URL，或 {url, link}'],
+            ['cols', 'number', false, '每行 1–6 张，默认 3'],
+            ['gap', 'number', false, '0–30px，默认 6'],
+            ['radius', 'number', false, '0–40px，默认 8'],
+            ['ratio', 'number', false, '单图宽高比 0.3–4，默认 1']
           ],
-          min: { type: 'hero', url: 'https://example.com/hero.jpg' },
-          full: { type: 'hero', url: 'https://example.com/hero.jpg', title: '标题', desc: '简介文字', height: 220, link: 'https://example.com/detail/1' },
-          notes: ['文字自动带底部渐变。']
+          sample: { type: 'gallery', cols: 3, items: ['https://picsum.photos/seed/g1/300/300', 'https://picsum.photos/seed/g2/300/300', 'https://picsum.photos/seed/g3/300/300'] }
         },
         {
-          name: '📊 键值信息', type: 'meta',
-          desc: '两列/多列“标签: 值”信息块。',
-          req: [{ k: 'items', label: '信息数组', type: 'array', desc: '必填；[{label,value}]' }],
-          opt: [{ k: 'cols', label: '列数', type: 'number', def: '2', range: '1–4', desc: '每行几个' }],
-          min: { type: 'meta', items: [{ label: '作者', value: '未知' }, { label: '年份', value: '2026' }] },
-          full: { type: 'meta', cols: 2, items: [{ label: '评分', value: '9.0' }, { label: '时长', value: '120 分钟' }, { label: '地区', value: '日本' }] },
-          notes: []
-        },
-        {
-          name: '📈 数据统计', type: 'stats',
-          desc: '大数字 + 单位的统计卡片组。',
-          req: [{ k: 'items', label: '统计数组', type: 'array', desc: '必填；[{label,value,unit}]' }],
-          opt: [{ k: 'cols', label: '列数', type: 'number', def: '3', range: '1–4', desc: '每行几个' }],
-          min: { type: 'stats', items: [{ label: '播放', value: 1234 }, { label: '收藏', value: 56 }] },
-          full: { type: 'stats', cols: 3, items: [{ label: '播放', value: '12.3', unit: '万' }, { label: '评分', value: '9.0' }, { label: '集数', value: 14 }] },
-          notes: []
-        },
-        {
-          name: '▰ 进度条', type: 'progress',
-          desc: '带标签和百分比的进度条。',
-          req: [{ k: 'value', label: '当前值', type: 'number', desc: '必填' }],
-          opt: [
-            { k: 'max', label: '最大值', type: 'number', def: '100', desc: 'value/max 计算百分比' },
-            { k: 'label', label: '标签', type: 'string', def: '无', desc: '左侧文字' },
-            { k: 'color', label: '颜色', type: 'string', def: '主题橙', desc: '#hex/rgb()' },
-            { k: 'height', label: '粗细', type: 'number', def: '6', range: '2–20', desc: 'px' },
-            { k: 'showValue', label: '显示百分比', type: 'boolean', def: 'true', desc: '右侧数值' }
+          type: 'card', icon: '🃏', name: '卡片', group: '布局',
+          desc: '带标题/内容/页脚的容器，children 里放子组件。',
+          fields: [
+            ['title', 'string', false, '卡片标题'],
+            ['children', 'array', true, '子组件数组（blocks）'],
+            ['footer', 'string', false, '底部说明文字']
           ],
-          min: { type: 'progress', value: 60 },
-          full: { type: 'progress', value: 7, max: 14, label: '已看 7 集', color: '#FF5A3C', height: 8 },
-          notes: []
+          sample: { type: 'card', title: '卡片标题', children: [{ type: 'text', text: '卡片里的内容' }], footer: '底部说明' }
         },
         {
-          name: '⭐ 评分', type: 'rating',
-          desc: '五星评分（支持自定义星数）。',
-          req: [{ k: 'value', label: '评分', type: 'number', desc: '必填，0–max' }],
-          opt: [
-            { k: 'max', label: '星数', type: 'number', def: '5', range: '1–10', desc: '总星数' },
-            { k: 'color', label: '颜色', type: 'string', def: '#f5a524', desc: '星星颜色' },
-            { k: 'showValue', label: '显示数值', type: 'boolean', def: 'true', desc: '右侧数字' }
-          ],
-          min: { type: 'rating', value: 4.5 },
-          full: { type: 'rating', value: 4.5, max: 5, color: '#f5a524' },
-          notes: ['星星按四舍五入点亮。']
-        },
-        {
-          name: '💡 提示条', type: 'notice',
-          desc: 'info/warn/err/ok 四种状态的提示条。',
-          req: [{ k: 'text', label: '文字', type: 'string', desc: '必填' }],
-          opt: [
-            { k: 'kind', label: '类型', type: 'string', def: 'info', range: 'info/warn/err/ok', desc: '颜色与语义' },
-            { k: 'icon', label: '图标', type: 'string', def: '无', desc: 'emoji' }
-          ],
-          min: { type: 'notice', text: '这是一条提示' },
-          full: { type: 'notice', text: '资源来自网络，仅供学习', kind: 'warn', icon: '⚠️' },
-          notes: []
-        },
-        {
-          name: '🔗 链接行', type: 'link',
-          desc: '一行可点击链接，右侧箭头。',
-          req: [{ k: 'url', label: '链接地址', type: 'string', desc: '必填' }],
-          opt: [{ k: 'text', label: '显示文字', type: 'string', def: 'URL', desc: '为空时显示 URL' }, { k: 'icon', label: '图标', type: 'string', def: '↗', desc: 'emoji' }],
-          min: { type: 'link', url: 'https://example.com' },
-          full: { type: 'link', text: '打开原站', url: 'https://example.com', icon: '🌐' },
-          notes: []
-        },
-        {
-          name: '📃 列表', type: 'list',
-          desc: '带封面/标题/描述的列表项。',
-          req: [{ k: 'items', label: '列表项', type: 'array', desc: '必填；[{title,desc,pic,url}]' }],
-          opt: [],
-          min: { type: 'list', items: [{ title: '项目一', desc: '描述', url: 'https://example.com/1' }] },
-          full: { type: 'list', items: [
-            { title: '项目一', desc: '描述一', pic: 'https://example.com/1.jpg', url: 'https://example.com/1' },
-            { title: '项目二', desc: '描述二', url: 'https://example.com/2' }
-          ] },
-          notes: ['有 url 的项可点击。']
-        },
-        {
-          name: '🖼 图集', type: 'gallery',
-          desc: '九宫格图片，可设置列数/间距/圆角。',
-          req: [{ k: 'items', label: '图片数组', type: 'array', desc: '必填；字符串 URL 或 {url,link}' }],
-          opt: [
-            { k: 'cols', label: '列数', type: 'number', def: '3', range: '1–6', desc: '每行几张' },
-            { k: 'gap', label: '间距', type: 'number', def: '6', range: '0–30', desc: 'px' },
-            { k: 'radius', label: '圆角', type: 'number', def: '8', range: '0–40', desc: 'px' },
-            { k: 'ratio', label: '单图比例', type: 'number', def: '1', range: '0.3–4', desc: '宽/高' }
-          ],
-          min: { type: 'gallery', items: ['https://example.com/1.jpg', 'https://example.com/2.jpg'] },
-          full: { type: 'gallery', cols: 3, gap: 8, radius: 10, ratio: 1, items: ['https://example.com/1.jpg', 'https://example.com/2.jpg', 'https://example.com/3.jpg'] },
-          notes: []
-        },
-        {
-          name: '❝ 引用', type: 'quote',
-          desc: '带左边线的引用块，可附作者。',
-          req: [{ k: 'text', label: '引用文字', type: 'string', desc: '必填' }],
-          opt: [{ k: 'author', label: '作者/来源', type: 'string', def: '无', desc: '显示在右下' }],
-          min: { type: 'quote', text: '一句话引用' },
-          full: { type: 'quote', text: '一句话引用', author: '来源' },
-          notes: []
-        },
-        {
-          name: '📚 分区', type: 'section',
+          type: 'section', icon: '📚', name: '分区', group: '布局',
           desc: '标题 + 子组件的分组容器。',
-          req: [{ k: 'title', label: '分区标题', type: 'string', desc: '必填' }, { k: 'items', label: '子组件', type: 'array', desc: '必填' }],
-          opt: [{ k: 'more', label: '右侧文字', type: 'string', def: '无', desc: '如“更多”' }],
-          min: { type: 'section', title: '分区', items: [{ type: 'text', text: '内容' }] },
-          full: { type: 'section', title: '推荐', more: '更多', items: [{ type: 'title', text: '子标题' }, { type: 'text', text: '内容' }] },
-          notes: []
+          fields: [
+            ['title', 'string', true, '分区标题'],
+            ['more', 'string', false, '右侧文字，如“更多”'],
+            ['items', 'array', true, '子组件数组（blocks）']
+          ],
+          sample: { type: 'section', title: '推荐', more: '更多', items: [{ type: 'text', text: '分区内容' }] }
+        },
+        {
+          type: 'row', icon: '↔', name: '横排', group: '布局',
+          desc: '子组件横向平均排列。',
+          fields: [
+            ['items', 'array', true, '子组件数组（也接受 children）'],
+            ['gap', 'number', false, '0–40px，默认 8']
+          ],
+          sample: { type: 'row', gap: 8, items: [{ type: 'image', url: 'https://picsum.photos/seed/r1/200/200', ratio: 1 }, { type: 'text', text: '横排说明' }] }
+        },
+        {
+          type: 'grid', icon: '▦', name: '网格', group: '布局',
+          desc: '子组件按列网格排列。',
+          fields: [
+            ['items', 'array', true, '子组件数组（也接受 children）'],
+            ['cols', 'number', false, '1–6 列，默认 2'],
+            ['gap', 'number', false, '0–40px，默认 8']
+          ],
+          sample: { type: 'grid', cols: 2, gap: 8, items: [{ type: 'text', text: '左' }, { type: 'text', text: '右' }] }
+        },
+        {
+          type: 'list', icon: '📃', name: '列表', group: '列表与交互',
+          desc: '带封面/标题/描述的列表项。',
+          fields: [
+            ['items', 'array', true, '列表项数组'],
+            ['items[].title', 'string', false, '标题'],
+            ['items[].desc', 'string', false, '描述'],
+            ['items[].pic', 'string', false, '封面图片地址'],
+            ['items[].url', 'string', false, '点击打开的详情 URL'],
+            ['items[].action', 'object', false, '{type,url,name,args} 点击动作']
+          ],
+          sample: { type: 'list', items: [{ title: '第一项', desc: '描述文字', url: 'https://example.com/1' }, { title: '第二项', desc: '描述文字' }] }
+        },
+        {
+          type: 'button', icon: '▶', name: '按钮', group: '列表与交互', registered: true,
+          desc: '可跳转/加载/触发脚本动作的按钮（由 component-lib 注册渲染）。',
+          note: '当前构建里 button 走 component-lib.js 的 C.button：只认 text/label、href 与 action 对象；core.js 分支里的 style/size/action:"play" 已被覆盖，不生效。',
+          fields: [
+            ['text', 'string', true, '按钮文字（也接受 label）'],
+            ['href', 'string', false, '点击跳转的详情 URL'],
+            ['action', 'object', false, '{type:"load"|"detail"|"external"|"fn", url, name, args}'],
+            ['id', 'string', false, '实例 id，可用于事件/局部更新'],
+            ['cssId', 'string', false, '对应 UI.injectStyles 的样式 id']
+          ],
+          sample: { type: 'button', text: '打开链接', action: { type: 'load', url: 'https://example.com/list' } }
+        },
+        {
+          type: 'link', icon: '🔗', name: '链接行', group: '列表与交互',
+          desc: '一行可点击链接，右侧箭头。',
+          fields: [
+            ['url', 'string', true, '链接地址'],
+            ['text', 'string', false, '显示文字；为空显示 URL'],
+            ['icon', 'string', false, '左侧图标，默认 ↗']
+          ],
+          sample: { type: 'link', text: '打开原站', url: 'https://example.com' }
+        },
+        {
+          type: 'notice', icon: '💡', name: '提示条', group: '列表与交互',
+          desc: 'info/warn/err/ok 四种状态的提示条。',
+          fields: [
+            ['text', 'string', true, '提示文字'],
+            ['kind', 'string', false, 'info / warn / err / ok，默认 info'],
+            ['icon', 'string', false, '左侧 emoji']
+          ],
+          sample: { type: 'notice', text: '资源来自网络，仅供学习', kind: 'warn' }
+        },
+        {
+          type: 'tabs', icon: '🗂', name: '标签页', group: '列表与交互', registered: true,
+          desc: '多标签页切换内容（由 component-lib 注册渲染）。',
+          fields: [
+            ['items', 'array', true, '页签数组'],
+            ['items[].title', 'string', false, '页签标题'],
+            ['items[].text', 'string', false, '纯文本内容'],
+            ['items[].html', 'string', false, 'HTML 内容（优先于 text）']
+          ],
+          sample: { type: 'tabs', items: [{ title: '简介', text: '第一页内容' }, { title: '详情', text: '第二页内容' }] }
+        },
+        {
+          type: 'accordion', icon: '📂', name: '折叠面板', group: '列表与交互', registered: true,
+          desc: '可展开/收起的条目，第一个默认展开。',
+          fields: [
+            ['items', 'array', true, '条目数组'],
+            ['items[].title', 'string', false, '条目标题'],
+            ['items[].text', 'string', false, '纯文本内容'],
+            ['items[].html', 'string', false, 'HTML 内容（优先于 text）']
+          ],
+          sample: { type: 'accordion', items: [{ title: '第一章', text: '展开后的内容' }] }
+        },
+        {
+          type: 'steps', icon: '🪜', name: '步骤', group: '列表与交互', registered: true,
+          desc: '带序号的分步说明。',
+          fields: [
+            ['items', 'array', true, '步骤数组'],
+            ['items[].title', 'string', false, '步骤标题'],
+            ['items[].desc', 'string', false, '步骤说明']
+          ],
+          sample: { type: 'steps', items: [{ title: '第一步', desc: '说明' }, { title: '第二步', desc: '说明' }] }
+        },
+        {
+          type: 'code', icon: '⌨', name: '代码块', group: '数据与代码', registered: true,
+          desc: '只展示/复制、不执行的代码卡片。',
+          note: '由 component-lib.js 的 C.code 渲染；会显示语言、行数与复制按钮。',
+          fields: [
+            ['code', 'string', true, '代码内容（也接受 text）'],
+            ['lang', 'string', false, '语言名，默认 text'],
+            ['lineNumbers', 'boolean', false, 'true 时多行逐行显示']
+          ],
+          sample: { type: 'code', code: 'console.log("hi")', lang: 'js' }
+        },
+        {
+          type: 'table', icon: '▤', name: '表格', group: '数据与代码', registered: true,
+          desc: '表头 + 数据行的表格。',
+          fields: [
+            ['headers', 'array', true, '表头字符串数组'],
+            ['rows', 'array', true, '二维数组，每行与 headers 对齐'],
+            ['editable', 'boolean', false, 'true 时单元格可编辑']
+          ],
+          sample: { type: 'table', headers: ['名称', '数量'], rows: [['甲', 1], ['乙', 2]] }
+        },
+        {
+          type: 'quote', icon: '❝', name: '引用', group: '数据与代码', registered: true,
+          desc: '引用/提示块（注册实现复用 callout）。',
+          note: '注册实现是 C.callout：kind 默认 info；core.js 分支里的 author 不生效。',
+          fields: [
+            ['text', 'string', true, '引用文字'],
+            ['title', 'string', false, '标题，默认“引用”'],
+            ['kind', 'string', false, 'info / success / warn / danger']
+          ],
+          sample: { type: 'quote', text: '一句话引用', title: '引用' }
+        },
+        {
+          type: 'progress', icon: '▰', name: '进度条', group: '数据与代码',
+          desc: '带标签和百分比的进度条。',
+          fields: [
+            ['value', 'number', true, '当前值'],
+            ['max', 'number', false, '最大值，默认 100'],
+            ['label', 'string', false, '左侧文字'],
+            ['color', 'color', false, '进度颜色'],
+            ['height', 'number', false, '2–20px，默认 6'],
+            ['showValue', 'boolean', false, 'false 隐藏右侧百分比']
+          ],
+          sample: { type: 'progress', value: 7, max: 14, label: '已看 7 集' }
         }
       ];
 
-      function showHelp(def) {
-        const prow = (x, opt) => {
-          const meta = [x.type];
-          if (opt) meta.push('默认 ' + x.def);
-          if (x.range) meta.push(x.range);
-          return '<div class="row"><div class="t">' +
-            '<div class="nm"><span class="mono">' + esc(x.k) + '</span> <span class="tag">' + esc(x.label) + '</span></div>' +
-            '<div class="ds">' + esc(meta.join(' · ')) + '</div>' +
-            '<div class="ds">' + esc(x.desc) + '</div></div></div>';
-        };
-        const min = pretty(def.min), full = pretty(def.full);
-        let h = '<div class="d1-pad"><div class="d1-sheet-h">' + esc(def.name) + ' · ' + esc(def.type) + '</div>' +
-          '<div class="d1-note">' + esc(def.desc) + '</div>' +
-          '<div class="d1-note"><b>放在哪</b>：<span class="mono">detail.blocks</span> 数组中的一项；多个组件按数组顺序渲染。</div>' +
-          '<div class="d1-note"><b>所有组件通用</b>：<span class="mono">mt mb padding bg border borderColor radius shadow width align</span>（宽度 full/half/third，对齐 left/center/right）。</div>' +
-          '<div class="st-grp">必填参数</div>' +
-          (def.req.length ? def.req.map(x => prow(x, false)).join('') : '<div class="ms-empty">无（全部可选）</div>') +
-          '<div class="st-grp">可选参数 / 默认值</div>' +
-          (def.opt.length ? def.opt.map(x => prow(x, true)).join('') : '<div class="ms-empty">无</div>') +
-          (def.notes && def.notes.length ? '<div class="st-grp">说明</div>' +
-            def.notes.map(n => '<div class="d1-note">· ' + esc(n) + '</div>').join('') : '') +
-          '<div class="st-grp">最小示例（' + (py ? 'Python dict' : 'JS 对象') + '）</div>' +
-          '<pre class="d1-codebox d1-codebox-pre">' + esc(min) + '</pre>' +
-          '<div class="st-grp">完整示例</div>' +
-          '<pre class="d1-codebox d1-codebox-pre">' + esc(full) + '</pre>' +
-          '<div class="d1-steprow"><button class="btn ghost" data-hc>关闭</button>' +
-          '<button class="btn pri" data-hi>插入完整示例</button></div></div>';
-        UI.sheet(h, {
-          onOpen: function (pb) {
-            $('[data-hc]', pb).onclick = function () { UI.closeSheet() };
-            $('[data-hi]', pb).onclick = function () {
-              try { ceEd.insert('\n' + full + ','); } catch (e) { UI.toast('插入失败'); return }
-              UI.closeSheet(); setDirty(true);
-            };
-          }
-        });
+      let selected = 0;
+      const cards = [];
+      let qEl = null, countEl = null, emptyEl = null, selEl = null, insBtn = null, copyBtn = null;
+
+      function fieldsHTML(def) {
+        return def.fields.map(function (f) {
+          return '<tr>' +
+            '<td style="padding:5px 4px 5px 0;border-top:1px solid var(--line);font-family:var(--mono-font);color:var(--txt);word-break:break-all">' + esc(f[0]) + '</td>' +
+            '<td style="padding:5px 4px;border-top:1px solid var(--line);color:var(--txt3)">' + esc(f[1]) + '</td>' +
+            '<td style="padding:5px 4px;border-top:1px solid var(--line)">' + (f[2] ? '<b style="color:var(--accent)">是</b>' : '否') + '</td>' +
+            '<td style="padding:5px 0;border-top:1px solid var(--line)">' + esc(f[3]) + '</td>' +
+            '</tr>';
+        }).join('');
       }
 
+      function cardHTML(def, i) {
+        const code = pretty(def.sample);
+        return '<section data-blk-card="' + i + '" style="border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden">' +
+          '<div data-blk-head="' + i + '" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;cursor:pointer">' +
+            '<div style="flex:0 0 26px;font-size:20px;line-height:1.25;text-align:center">' + def.icon + '</div>' +
+            '<div style="flex:1;min-width:0">' +
+              '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' +
+                '<b style="font:600 14px/1.3 var(--font);color:var(--txt)">' + esc(def.name) + '</b>' +
+                '<code style="font:11px/1.4 var(--mono-font);color:var(--accent)">' + esc(def.type) + '</code>' +
+                (def.registered ? '<span style="font:10px/1.4 var(--font);color:var(--txt3);border:1px solid var(--line);border-radius:6px;padding:0 4px">已注册</span>' : '') +
+                '<span style="font:10px/1.4 var(--font);color:var(--txt3);margin-left:auto">' + esc(def.group) + '</span>' +
+              '</div>' +
+              '<div style="font:var(--cap);color:var(--txt3);margin-top:2px;line-height:1.55">' + esc(def.desc) + '</div>' +
+            '</div>' +
+            '<div data-blk-pick="' + i + '" style="flex:0 0 auto;width:18px;text-align:center;color:var(--txt3);font-size:15px;line-height:24px">○</div>' +
+          '</div>' +
+          '<div style="padding:0 12px 12px">' +
+            '<table style="width:100%;border-collapse:collapse;table-layout:fixed;font:11px/1.5 var(--font);color:var(--txt2)">' +
+              '<thead><tr>' +
+                '<th style="text-align:left;padding:2px 4px 4px 0;color:var(--txt3);font-weight:400;width:27%">字段</th>' +
+                '<th style="text-align:left;padding:2px 4px 4px;color:var(--txt3);font-weight:400;width:15%">类型</th>' +
+                '<th style="text-align:left;padding:2px 4px 4px;color:var(--txt3);font-weight:400;width:11%">必填</th>' +
+                '<th style="text-align:left;padding:2px 0 4px;color:var(--txt3);font-weight:400;width:47%">说明</th>' +
+              '</tr></thead><tbody>' + fieldsHTML(def) + '</tbody>' +
+            '</table>' +
+            (def.note ? '<div style="margin-top:6px;font:var(--cap);color:var(--warn);line-height:1.55">' + esc(def.note) + '</div>' : '') +
+            '<div style="margin-top:8px;font:10px/1.4 var(--font);color:var(--txt3)">示例（' + (py ? 'Python dict' : 'JS 对象') + '，可直接插入）</div>' +
+            '<pre style="margin:4px 0 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--txt2);font:11px/1.55 var(--mono-font);white-space:pre-wrap;word-break:break-word;max-height:170px;overflow:auto">' + esc(code) + '</pre>' +
+            '<div style="display:flex;align-items:center;gap:8px;margin-top:8px">' +
+              '<button type="button" class="btn ghost" data-blk-pv="' + i + '" style="flex:0 0 auto;height:32px;min-height:32px;min-width:64px;padding:0 12px;font-size:12px">预览</button>' +
+              '<span style="font:10px/1.4 var(--font);color:var(--txt3)">点“预览”才用 UI.blocks 实际渲染</span>' +
+            '</div>' +
+            '<div data-blk-preview="' + i + '" style="display:none;margin-top:8px;padding:10px;border:1px dashed var(--line);border-radius:8px;background:var(--bg);overflow:hidden"></div>' +
+          '</div>' +
+        '</section>';
+      }
+
+      function setSelected(i) {
+        if (!catalog[i]) return;
+        selected = i;
+        catalog.forEach(function (def, k) {
+          const card = cards[k];
+          if (!card) return;
+          const on = k === i;
+          card.style.borderColor = on ? 'var(--accent)' : 'var(--line)';
+          card.style.background = on ? 'color-mix(in srgb, var(--accent) 7%, var(--surface))' : 'var(--surface)';
+          const dot = card.querySelector('[data-blk-pick]');
+          if (dot) { dot.textContent = on ? '●' : '○'; dot.style.color = on ? 'var(--accent)' : 'var(--txt3)'; }
+        });
+        selEl.textContent = '当前：' + catalog[i].name + ' · ' + catalog[i].type;
+        if (insBtn) insBtn.disabled = false;
+        if (copyBtn) copyBtn.disabled = false;
+      }
+
+      function applyFilter() {
+        const q = String(qEl.value || '').trim().toLowerCase();
+        const vis = [];
+        catalog.forEach(function (def, i) {
+          const hay = [def.name, def.type, def.desc, def.group, def.note || ''].concat(
+            def.fields.map(function (f) { return f[0] + ' ' + f[1] + ' ' + f[3]; })
+          ).join(' ').toLowerCase();
+          const ok = !q || hay.indexOf(q) >= 0;
+          cards[i].style.display = ok ? '' : 'none';
+          if (ok) vis.push(i);
+        });
+        countEl.textContent = q
+          ? ('匹配 ' + vis.length + ' / ' + catalog.length + ' 个组件')
+          : (catalog.length + ' 个组件 · 字段来自当前 UI.block()/注册渲染器');
+        emptyEl.style.display = vis.length ? 'none' : '';
+        if (!vis.length) {
+          if (insBtn) insBtn.disabled = true;
+          if (copyBtn) copyBtn.disabled = true;
+          selEl.textContent = '没有匹配的组件';
+          return;
+        }
+        setSelected(vis.indexOf(selected) >= 0 ? selected : vis[0]);
+      }
+
+      function renderPreview(i, box) {
+        const def = catalog[i];
+        if (!window.UI || typeof UI.blocks !== 'function') {
+          box.innerHTML = '<div style="font:var(--cap);color:var(--txt3)">当前环境没有 UI.blocks，无法预览</div>';
+          return;
+        }
+        try {
+          box.innerHTML = UI.blocks([def.sample]);
+          if (typeof UI.bindBlocks === 'function') {
+            UI.bindBlocks(box, {
+              open: function (u) { UI.toast('预览链接：' + (u || '')); },
+              load: function (u) { UI.toast('预览链接：' + (u || '')); },
+              play: function () { UI.toast('预览：play（真实页面会播放）'); }
+            });
+          }
+        } catch (e) {
+          box.innerHTML = '<div style="font:var(--cap);color:var(--err)">预览失败：' + esc((e && e.message) || e) + '</div>';
+        }
+      }
+
+      function togglePreview(i, btn) {
+        const card = cards[i];
+        if (!card) return;
+        const box = card.querySelector('[data-blk-preview]');
+        if (!box) return;
+        if (box.style.display !== 'none') {
+          box.style.display = 'none';
+          btn.textContent = '预览';
+          return;
+        }
+        if (!box.dataset.rendered) {
+          box.dataset.rendered = '1';
+          renderPreview(i, box);
+        }
+        box.style.display = 'block';
+        btn.textContent = '收起预览';
+      }
+
+      /* 兼容 detail: { blocks: [...] }、detail["blocks"] = [...]、detail.blocks = [...] */
       function blocksRange(text) {
         text = String(text || '');
-        var m = /["']?blocks["']?\s*:\s*\[/g, best = null, x;
-        while ((m = x = m.exec(text)) !== null) {
-          var start = text.indexOf('[', x.index);
+        var re = /["']?blocks["']?\s*:\s*\[|(?:\.\s*blocks|\[\s*["']blocks["']\s*\]|\bblocks)\s*=\s*\[/g, m, best = null;
+        while ((m = re.exec(text)) !== null) {
+          var start = text.indexOf('[', m.index);
           if (start < 0) continue;
           var depth = 0, quote = '', esc = false, end = -1;
           for (var i = start; i < text.length; i++) {
@@ -1103,62 +1199,121 @@ const RULE_FORM = [
         }
         return best;
       }
+
+      /* 插入到当前 detail.blocks 数组末尾；用 replaceRange 保留撤销并定位光标。 */
       function insertBlock(def) {
-        var text = String(ceEd.getValue() || '');
-        var r = blocksRange(text);
+        if (!ceEd) { UI.toast('编辑器未就绪'); return }
+        const text = String(ceEd.getValue() || '');
+        const r = blocksRange(text);
         if (!r) {
-          UI.toast('没找到 detail.blocks 数组，先把 blocks: [ ... ] 写在 detail 里', 3200);
+          if (!UI._blkNoDetailTip) {
+            UI._blkNoDetailTip = true;
+            UI.toast('没找到 detail.blocks 数组：blocks 只在 detail 结果里生效，先写 detail.blocks = [ ]', 4000);
+          } else {
+            UI.toast('仍没找到 detail.blocks 数组，先补上再插入', 2600);
+          }
           return;
         }
-        var line = text.slice(r.lineStart, r.start);
-        var indent = (line.match(/^\s*/) || [''])[0];
-        var inner = text.slice(r.start + 1, r.end);
-        var body = pretty(def.full);
-        var add = (inner.trim() ? ',\n' : '\n') + indent + '  ' + body.split('\n').join('\n' + indent + '  ') + '\n' + indent;
-        var next = text.slice(0, r.end) + add + text.slice(r.end);
-        try { ceEd.setValue(next); } catch (e) { UI.toast('插入失败'); return; }
+        const line = text.slice(r.lineStart, r.start);
+        const indent = (line.match(/^\s*/) || [''])[0];
+        const inner = text.slice(r.start + 1, r.end);
+        const body = pretty(def.sample);
+        const trimmed = inner.trim();
+        const hasContent = !!trimmed;
+        /* 旧数组最后一项已带逗号时不再补逗号；插在最后一项之后、替换尾部空白，避免出现 "\n,"。 */
+        const needComma = hasContent && !/,$/.test(trimmed);
+        const tail = /\s*$/.exec(inner);
+        const at = hasContent ? r.end - (tail ? tail[0].length : 0) : r.start + 1;
+        const lead = indent + '  ';
+        const add = (needComma ? ',\n' : '\n') + lead + body.split('\n').join('\n' + lead) + '\n' + indent;
+        const bodyStart = at + (needComma ? 2 : 1) + lead.length;
+        try {
+          if (typeof ceEd.replaceRange === 'function') {
+            ceEd.replaceRange(at, r.end, add, bodyStart, bodyStart);
+          } else {
+            const next = text.slice(0, at) + add + text.slice(r.end);
+            ceEd.setValue(next);
+            if (ceShell && ceShell.select) ceShell.select(bodyStart, 0);
+            else if (ceEd.focus) ceEd.focus();
+          }
+        } catch (e) {
+          UI.toast('插入失败：' + ((e && e.message) || e));
+          return;
+        }
         setDirty(true);
         UI.closeSheet();
-        UI.toast('已插入 detail.blocks 末尾，点测试运行预览');
+        /* 关掉面板后再定位：光标放到刚插入的片段开头，并滚动到可见位置。 */
+        setTimeout(function () {
+          if (ceShell && ceShell.select) { try { ceShell.select(bodyStart, 0) } catch (e) { } }
+          else if (ceEd && ceEd.focus) { try { ceEd.focus() } catch (e) { } }
+        }, 60);
+        UI.toast('已插入「' + def.name + '」到 detail.blocks 末尾');
       }
-      let h = '<div class="d1-pad"><div class="d1-sheet-h">组件库（插入到 detail.blocks）</div>' +
-        '<div class="d1-note"><b>怎么用</b>：文件里先有 <span class="mono">detail.blocks = [ ... ]</span>（或 <span class="mono">detail: { blocks: [ ... ] }</span>）。轻点组件会自动插入数组末尾；长按查看参数。JS 对象与 Python dict 字段一致。</div>' +
-        '<div class="rows">';
-      for (let i = 0; i < defs.length; i++) {
-        h += '<div class="row tap" data-blk="' + i + '"><div class="t"><div class="nm">' + defs[i].name +
-          '</div><div class="ds">' + esc(defs[i].desc) + '</div></div><div class="arw">＋</div></div>';
-      }
-      h += '</div></div>';
+
+      const cardsHTML = catalog.map(function (def, i) { return cardHTML(def, i); }).join('');
+      const h = '<div style="padding-bottom:0">' +
+        '<div style="padding:10px var(--pad) 0;display:flex;align-items:baseline;gap:8px">' +
+          '<div class="d1-sheet-h" style="padding:0;flex:1">组件库</div>' +
+          '<span style="font:var(--cap);color:var(--txt3)">插入到 detail.blocks</span>' +
+        '</div>' +
+        '<div style="padding:2px var(--pad) 8px;font:var(--cap);color:var(--txt3);line-height:1.55">点卡片选中，底部「插入」把示例追加到 detail.blocks 末尾；「预览」才用 UI.blocks 实际渲染。</div>' +
+        '<details style="margin:0 var(--pad) 8px;border:1px solid var(--line);border-radius:10px;background:var(--surface2)">' +
+          '<summary style="padding:8px 10px;font:var(--cap);color:var(--txt2);cursor:pointer">通用字段与三种写法</summary>' +
+          '<div style="padding:0 10px 10px;font:var(--cap);color:var(--txt3);line-height:1.7">' +
+            '<div>放在 detail 返回值的 blocks 数组里：<code>detail: { blocks: [ ... ] }</code>（JS）或 <code>return {"blocks": [ ... ]}</code>（Python）。</div>' +
+            '<div style="margin-top:4px">core 渲染的组件都支持通用外观：<code>mt mb padding bg border borderColor radius shadow width(half|third) align(center|right)</code>；通用属性：<code>id cssId className style tip on</code>。</div>' +
+            '<div style="margin-top:4px">标「已注册」的类型由 component-lib.js 覆盖渲染：支持自己的字段与 <code>id cssId className style on</code>，但不吃上面的 mt/mb/… 外观字段。</div>' +
+          '</div>' +
+        '</details>' +
+        '<div style="position:sticky;top:0;z-index:3;background:var(--bg);padding:0 var(--pad) 8px">' +
+          '<input data-blk-q class="input" type="search" placeholder="搜索组件名 / 用途 / 字段名" autocomplete="off" style="width:100%;box-sizing:border-box;height:38px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);color:var(--txt);font:13px/1.4 var(--font);outline:0">' +
+        '</div>' +
+        '<div data-blk-count style="padding:0 var(--pad) 8px;font:var(--cap);color:var(--txt3)"></div>' +
+        '<div data-blk-list style="padding:0 var(--pad);display:flex;flex-direction:column;gap:10px">' + cardsHTML + '</div>' +
+        '<div data-blk-empty style="display:none;padding:24px var(--pad);text-align:center;font:var(--cap);color:var(--txt3)">没有匹配的组件，换个关键词试试。</div>' +
+        '<div style="height:10px"></div>' +
+        '<div style="position:sticky;bottom:0;z-index:3;background:var(--bg);border-top:1px solid var(--line);padding:8px var(--pad) calc(8px + env(safe-area-inset-bottom))">' +
+          '<div data-blk-sel style="font:var(--cap);color:var(--txt3);margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">当前：段落 · text</div>' +
+          '<div class="d1-steprow" style="margin:0">' +
+            '<button type="button" class="btn pri" data-blk-insert style="flex:1">插入</button>' +
+            '<button type="button" class="btn ghost" data-blk-copy style="flex:1">复制</button>' +
+            '<button type="button" class="btn ghost" data-blk-done style="flex:0 0 88px">完成</button>' +
+          '</div>' +
+        '</div>' +
+        '</div>';
+
       UI.sheet(h, {
         onOpen: function (pb) {
-          $$('[data-blk]', pb).forEach(function (el) {
-            const def = defs[+el.dataset.blk];
-            let timer = null, moved = false, down = false;
-            const cancel = function () { if (timer) clearTimeout(timer); timer = null };
-            el.addEventListener('pointerdown', function (e) {
-              down = true; moved = false;
-              el._sx = e.clientX; el._sy = e.clientY;
-              if (e.preventDefault) e.preventDefault();
-              timer = setTimeout(function () {
-                timer = null; el._lpAt = Date.now(); showHelp(def);
-              }, 550);
+          cards.length = 0;
+          $$('[data-blk-card]', pb).forEach(function (n) { cards.push(n); });
+          qEl = $('[data-blk-q]', pb);
+          countEl = $('[data-blk-count]', pb);
+          emptyEl = $('[data-blk-empty]', pb);
+          selEl = $('[data-blk-sel]', pb);
+          insBtn = $('[data-blk-insert]', pb);
+          copyBtn = $('[data-blk-copy]', pb);
+
+          cards.forEach(function (card) {
+            card.addEventListener('click', function (e) {
+              const pv = e.target.closest ? e.target.closest('[data-blk-pv]') : null;
+              if (pv) { togglePreview(Number(pv.dataset.blkPv), pv); return; }
+              if (e.target.closest && e.target.closest('a,button,input,select,textarea')) return;
+              setSelected(Number(card.dataset.blkCard));
             });
-            el.addEventListener('pointermove', function (e) {
-              if (!down) return;
-              if (Math.abs(e.clientX - el._sx) > 10 || Math.abs(e.clientY - el._sy) > 10) {
-                moved = true; cancel();
-              }
-            });
-            el.addEventListener('pointerup', function () { down = false; cancel() });
-            el.addEventListener('pointercancel', function () { down = false; cancel() });
-            el.onclick = function () {
-              if (el._lpAt && Date.now() - el._lpAt < 900) return;
-              insertBlock(def);
-            };
           });
+          qEl.addEventListener('input', applyFilter);
+          insBtn.onclick = function () { insertBlock(catalog[selected]); };
+          copyBtn.onclick = function () {
+            const def = catalog[selected];
+            UI.copyText(pretty(def.sample), '已复制「' + def.name + '」示例代码');
+          };
+          $('[data-blk-done]', pb).onclick = function () { UI.closeSheet(); };
+          setSelected(0);
+          applyFilter();
         }
       });
     }
+
     function check() {
       hideResult();
       if (type === 'rule' && mode === 'form') {

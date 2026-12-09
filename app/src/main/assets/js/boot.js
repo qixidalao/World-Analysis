@@ -269,8 +269,15 @@ try {
         '<button type="button" data-r-go style="padding:7px 12px;border-radius:9px;border:0;background:#ff6f91;color:#1a1117;font-weight:700">继续</button>' +
         '<button type="button" data-r-x style="padding:7px 9px;border-radius:9px;border:1px solid #51485a;background:transparent;color:#f4eef7">×</button>';
       document.body.appendChild(bar);
-      bar.querySelector('[data-r-x]').onclick = function () { bar.remove(); try { localStorage.removeItem(DB.NS + 'resume'); } catch (e) { } };
-      bar.querySelector('[data-r-go]').onclick = function () { bar.remove(); try { App.go(r.name, r.params || {}); } catch (e) { } };
+      /* 浮条是 position:fixed，不占布局 → 会压住列表最后一行。
+         给滚动容器加底部留白，收起时还原。 */
+      try { document.documentElement.classList.add('resume-bar-on'); } catch (e) { }
+      var dropBar = function () {
+        bar.remove();
+        try { document.documentElement.classList.remove('resume-bar-on'); } catch (e) { }
+      };
+      bar.querySelector('[data-r-x]').onclick = function () { dropBar(); try { localStorage.removeItem(DB.NS + 'resume'); } catch (e) { } };
+      bar.querySelector('[data-r-go]').onclick = function () { dropBar(); try { App.go(r.name, r.params || {}); } catch (e) { } };
     } catch (e) { }
   }, 350);
 })();

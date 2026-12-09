@@ -210,27 +210,100 @@
     return !quote;
   }
 
+  /* ---- 内置模块清单缓存（api-manifest.js） ----
+     清单是静态数据：按 version + 模块数做键，命中后按键只做过滤，不重建大数组。 */
+  var MANIFEST_STATE = { key: '', modules: [], byName: {} };
+  var MEMBER_ITEMS = {};
+
+  function manifestState() {
+    var mf = window.ApiManifest;
+    if (!mf || !mf.modules) return null;
+    var key = String(mf.version || '') + '#' + mf.modules.length;
+    if (MANIFEST_STATE.key === key) return MANIFEST_STATE;
+    var modules = [], byName = {};
+    for (var i = 0; i < mf.modules.length; i++) {
+      var mod = mf.modules[i] || {};
+      var name = String(mod.name || '');
+      if (!name) continue;
+      var doc = String(mod.doc || '');
+      modules.push({ label: name, name: name, detail: doc, doc: doc, kind: 'module' });
+      var arr = [], ms = mod.methods || [];
+      for (var j = 0; j < ms.length; j++) {
+        var m = ms[j] || {};
+        var label = String(m.name || '');
+        if (!label) continue;
+        var example = String(m.example || '');
+        var info = String(m.doc || '');
+        if (example) info += '\n例：' + example;
+        arr.push({
+          label: label, name: label,
+          detail: String(m.sig || (name + '.' + label)),
+          doc: info, kind: 'api', file: ''
+        });
+      }
+      byName[name.toLowerCase()] = arr;
+    }
+    MANIFEST_STATE.key = key;
+    MANIFEST_STATE.modules = modules;
+    MANIFEST_STATE.byName = byName;
+    MEMBER_ITEMS = {};
+    return MANIFEST_STATE;
+  }
+
+  /* 模块成员补全：UI. / UI.to 只列该模块的方法，结果按「模块.前缀」缓存。 */
+  function manifestMembers(moduleName, prefix) {
+    var state = manifestState();
+    if (!state) return null;
+    var key = String(moduleName || '').toLowerCase() + '.' + String(prefix || '').toLowerCase();
+    if (MEMBER_ITEMS[key]) return MEMBER_ITEMS[key];
+    var arr = state.byName[String(moduleName || '').toLowerCase()];
+    if (!arr) return null;
+    var pre = String(prefix || '').toLowerCase();
+    var out = [];
+    for (var i = 0; i < arr.length; i++) {
+      if (pre && arr[i].name.toLowerCase().indexOf(pre) !== 0) continue;
+      out.push(arr[i]);
+    }
+    MEMBER_ITEMS[key] = out;
+    return out;
+  }
+
   function complete(text, pos, lang, extra) {
     text = String(text || '');
     lang = langOf(lang);
     var start = Math.max(0, Math.min(text.length, pos || 0));
     while (start > 0 && /[A-Za-z0-9_$]/.test(text.charAt(start - 1))) start--;
     var prefix = text.slice(start, pos);
+    /* 光标前是「模块名.」：改用内置模块清单补全，detail 为签名、doc 为说明+示例。 */
+    var dotAt = start > 0 && text.charAt(start - 1) === '.' ? start - 1 : -1;
+    if (dotAt >= 0) {
+      var owner = /([A-Za-z_$][\w$]*)\s*$/.exec(text.slice(0, dotAt));
+      if (owner) {
+        var members = manifestMembers(owner[1], prefix);
+        if (members && members.length) {
+          /* 命中缓存时直接复用同一数组，避免每次按键复制大列表。 */
+          return { start: start, end: pos, prefix: prefix, items: members.length > 60 ? members.slice(0, 60) : members };
+        }
+      }
+    }
     if (!prefix) return { start: start, end: pos, prefix: '', items: [] };
     var seen = {}, items = [];
-    function add(name, kind, doc, file) {
+    function add(name, kind, doc, file, detail) {
       if (!name || seen[name] || name.indexOf(prefix) !== 0) return;
       seen[name] = 1;
-      items.push({ name: name, kind: kind, doc: doc || '', file: file || '' });
+      items.push({ label: name, name: name, kind: kind, doc: doc || '', detail: detail || '', file: file || '' });
     }
-    extractSymbols(text, lang).forEach(function (s) { add(s.name, s.kind, s.doc, ''); });
-    Object.keys(API[lang] || {}).forEach(function (n) { add(n, 'api', API[lang][n], ''); });
-    (KEYWORDS[lang] || []).forEach(function (n) { add(n, 'keyword', '', ''); });
+    extractSymbols(text, lang).forEach(function (s) { add(s.name, s.kind, s.doc, '', s.signature); });
+    Object.keys(API[lang] || {}).forEach(function (n) { add(n, 'api', API[lang][n], '', API[lang][n]); });
+    /* 内置模块名也作为候选：UI / Net / DB …，detail 是模块说明。 */
+    var state = manifestState();
+    if (state) state.modules.forEach(function (m) { add(m.name, 'module', m.doc, '', m.detail); });
+    (KEYWORDS[lang] || []).forEach(function (n) { add(n, 'keyword', '', '', ''); });
     extra = extra || {};
     Object.keys(extra).forEach(function (file) {
       if (!file || !extra[file] || file === (extra.__current || '')) return;
       var fileLang = /\.py$/i.test(file) ? 'py' : 'js';
-      extractSymbols(extra[file], fileLang).forEach(function (s) { add(s.name, s.kind, s.doc, file); });
+      extractSymbols(extra[file], fileLang).forEach(function (s) { add(s.name, s.kind, s.doc, file, s.signature); });
     });
     items.sort(function (a, b) {
       var af = a.file ? 1 : 0, bf = b.file ? 1 : 0;

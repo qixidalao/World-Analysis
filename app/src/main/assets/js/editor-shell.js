@@ -136,6 +136,7 @@
     function save() {
       const cfg = fmtCfg();
       if (cfg.formatOnSave) { try { formatCurrent(true); } catch (e) { } }
+      try { if (maybeAutoImport()) UI.toast('已自动补上缺失的 import'); } catch (e) { }
       const v = getValue();
       /* 先写盘再动草稿：保存失败时草稿和 dirty 都要留着，否则用户的内容就真丢了。
          宿主 onSave 返回 false 或抛错 = 失败；返回 undefined/null/true = 成功。 */
@@ -1011,7 +1012,7 @@ function toggleComment() {
           '<b class="cm-adv-title">高级编辑</b><span class="cm-adv-sub">结构折叠 · 点折叠卡展开</span>' +
           '<div class="cm-adv-actions"><button type="button" data-cm-fold class="btn ghost">折叠</button><button type="button" data-cm-cancel class="btn ghost">取消</button><button type="button" data-cm-save class="btn pri">保存</button></div></div>' +
           '<div class="cm-adv-subbar"><select class="cm-adv-file" data-cm-file>' + fileOptions + '</select><span class="cm-adv-dirty" data-cm-dirty>● 未保存</span>' +
-          '<button type="button" class="mini" data-cm-undo>撤销</button><button type="button" class="mini" data-cm-redo>重做</button><button type="button" class="mini" data-cm-find>查找</button><button type="button" class="mini" data-cm-history>历史</button></div>' +
+          '<button type="button" class="mini" data-cm-undo>撤销</button><button type="button" class="mini" data-cm-redo>重做</button><button type="button" class="mini" data-cm-find>查找</button><button type="button" class="mini" data-cm-history>历史</button><button type="button" class="mini" data-cm-api>API</button></div>' +
           '<div data-cm-host style="flex:1;min-height:0;overflow:auto"></div>';
         document.body.appendChild(layer);
         var host = layer.querySelector('[data-cm-host]');
@@ -1156,6 +1157,8 @@ function toggleComment() {
         var findBtn = layer.querySelector('[data-cm-find]');
         if (findBtn) findBtn.onclick = function () { try { CM.openSearchPanel(view); } catch (e) { UI.toast('查找不可用'); } };
         var histBtn = layer.querySelector('[data-cm-history]');
+        var apiBtn = layer.querySelector('[data-cm-api]');
+        if (apiBtn) apiBtn.onclick = function () { openApiPanel(); };
         if (histBtn) histBtn.onclick = function () {
           var goHist = function () { closeNow(); openHistory(); };
           if (!cmDirty) { goHist(); return; }
@@ -1479,6 +1482,133 @@ function toggleComment() {
       if (ind) ind.onclick = function () { hideIntel(); indentBlock(false); };
     }
 
+    /* ---------- 内置 API 目录（js/api-manifest.js 驱动） ----------
+       之前编辑器只知道 parse/home/search 这几个钩子，用户在 UI./Net./DB. 后面能调什么、
+       参数是什么全靠猜；组件库那边又只插一段字典。这里把内置模块变成可浏览、可搜索、
+       点一下就插入调用模板的目录。 */
+    function apiRowsHtml(q) {
+      var M = window.ApiManifest;
+      if (!M || !M.modules) return '<div class="d1-pad"><div class="st-note">API 目录未加载（js/api-manifest.js 缺失）</div></div>';
+      var wantPy = lang === 'py';
+      var kw = String(q || '').trim().toLowerCase();
+      var out = '', n = 0;
+      M.modules.forEach(function (mod) {
+        if (wantPy && mod.kind === 'js') return;
+        if (!wantPy && mod.kind === 'py') return;
+        var rows = '';
+        (mod.methods || []).forEach(function (m) {
+          var hay = (mod.name + ' ' + (m.name || '') + ' ' + (m.sig || '') + ' ' + (m.doc || '')).toLowerCase();
+          if (kw && hay.indexOf(kw) < 0) return;
+          n++;
+          rows += '<button type="button" class="api-row" data-api-mod="' + esc(mod.name) + '" data-api-name="' + esc(m.name || '') + '">' +
+            '<code class="api-sig">' + esc(m.sig || (mod.name + '.' + (m.name || '') + '()')) + '</code>' +
+            '<span class="api-doc">' + esc(m.doc || '') + '</span></button>';
+        });
+        if (!rows) return;
+        out += '<div class="api-mod"><div class="api-mod-hd"><b>' + esc(mod.name) + '</b><span>' + esc(mod.doc || '') + '</span></div>' + rows + '</div>';
+      });
+      return n ? out : '<div class="d1-pad"><div class="st-note">没有匹配的 API</div></div>';
+    }
+
+    function insertApiCall(modName, methodName) {
+      var M = window.ApiManifest;
+      var m = null;
+      (M && M.modules || []).forEach(function (x) {
+        if (x.name !== modName) return;
+        (x.methods || []).forEach(function (y) { if (y.name === methodName) m = y; });
+      });
+      if (!m) return;
+      if (lang === 'py') { UI.toast(m.doc || m.sig || ''); return; }
+      var params = (m.params || []).filter(function (p) { return p && p.name; });
+      var first = params.length ? String(params[0].name) : '';
+      var text = modName + '.' + methodName + '(' + first + ')';
+      var a = ta.selectionStart;
+      replaceIntelRange(text);
+      if (first) {
+        var s = a + text.length - 1 - first.length;
+        try { ta.focus(); ta.setSelectionRange(s, s + first.length); } catch (e) { }
+      }
+    }
+
+    function openApiPanel() {
+      if (!window.ApiManifest) { UI.toast('API 目录未加载'); return; }
+      UI.sheet(
+        '<style>' +
+        '.api-wrap{padding:0 0 10px}' +
+        '.api-q{margin:10px 12px;width:calc(100% - 24px)}' +
+        '.api-body{max-height:56vh;overflow:auto;-webkit-overflow-scrolling:touch}' +
+        '.api-mod{padding:2px 0 6px}' +
+        '.api-mod-hd{display:flex;gap:8px;align-items:baseline;padding:8px 12px 4px}' +
+        '.api-mod-hd b{font:700 12px var(--mono);color:var(--accent2,#ff8fb0)}' +
+        '.api-mod-hd span{font:11px var(--sans);color:var(--txt3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+        '.api-row{display:block;width:100%;text-align:left;padding:7px 12px;border:0;background:transparent;color:var(--txt)}' +
+        '.api-row:active{background:rgba(255,255,255,.06)}' +
+        '.api-sig{display:block;font:600 11.5px var(--mono);color:var(--info,#7dd3fc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+        '.api-doc{display:block;font:11px var(--sans);color:var(--txt2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+        '</style>' +
+        '<div class="api-wrap">' +
+        '<div class="d1-sheet-h">内置 API 目录 <span style="font:11px var(--sans);color:var(--txt3)">点一行插入调用模板</span></div>' +
+        '<input class="input api-q" placeholder="搜索：toast / 抓取 / 收藏 / 缓存 …">' +
+        '<div class="api-body"></div>' +
+        '<div class="btn-row" style="padding:8px 12px 0"><button class="btn ghost" data-api-close>关闭</button></div></div>',
+        {
+          onOpen: function (pb) {
+            var qEl = pb.querySelector('.api-q');
+            var body = pb.querySelector('.api-body');
+            if (body) body.innerHTML = apiRowsHtml('');
+            if (qEl) qEl.oninput = function () { if (body) body.innerHTML = apiRowsHtml(qEl.value); };
+            if (body) body.onclick = function (e) {
+              var btn = e.target && e.target.closest ? e.target.closest('[data-api-name]') : null;
+              if (!btn) return;
+              insertApiCall(btn.getAttribute('data-api-mod'), btn.getAttribute('data-api-name'));
+              UI.closeSheet();
+            };
+            var cl = pb.querySelector('[data-api-close]');
+            if (cl) cl.onclick = function () { UI.closeSheet(); };
+          }
+        }
+      );
+    }
+
+    /* Python 缺 import 的检测：脚本里用了 lxml./json. 之类但顶部没有对应 import。
+       JS 侧的内置模块（UI/Net/DB…）都是全局，不需要 import；Python 的第三方/标准库需要。 */
+    function missingPyImports(src) {
+      var s = String(src || '');
+      var cands = ['lxml', 'bs4', 'requests', 'numpy', 'pandas', 'PIL', 'json', 're', 'time', 'urllib', 'html', 'os', 'sys'];
+      var miss = [];
+      cands.forEach(function (n) {
+        var used = new RegExp('(^|[^\\w.])' + n + '\\.', 'm').test(s);
+        if (!used) return;
+        var imported = new RegExp('^\\s*(import\\s+' + n + '\\b|from\\s+' + n + '\\b)', 'm').test(s);
+        if (!imported) miss.push(n);
+      });
+      return miss;
+    }
+    function importLineFor(n) {
+      if (n === 'lxml') return 'import lxml.html';
+      if (n === 'urllib') return 'import urllib.parse';
+      if (n === 'PIL') return 'from PIL import Image';
+      if (n === 'bs4') return 'from bs4 import BeautifulSoup';
+      return 'import ' + n;
+    }
+    /* 保存前自动把缺的 import 补到文件顶部（用户要求：需要引入就自动顶部引入）。 */
+    function maybeAutoImport() {
+      if (lang !== 'py' || !ta) return false;
+      var miss = missingPyImports(ta.value);
+      if (!miss.length) return false;
+      var text = miss.map(importLineFor).join('\n') + '\n';
+      var cur = ta.selectionStart;
+      var v = ta.value;
+      var head = 0;
+      var m = /^(#[^\n]*\n|\s*\n)+/.exec(v);
+      if (m) head = m[0].length;
+      ta.setSelectionRange(head, head);
+      replaceIntelRange(text);
+      try { ta.setSelectionRange(cur + text.length, cur + text.length); } catch (e) { }
+      status('已自动补 import: ' + miss.join(', '));
+      return true;
+    }
+
     function replaceIntelRange(text) {
       if (!ta) return;
       var a = ta.selectionStart, b = ta.selectionEnd;
@@ -1747,6 +1877,10 @@ function toggleComment() {
          宿主（core.js 的 __codeOverlayBack）可：if (shell.isFinding && shell.isFinding()) { shell.closeFind(); return true } */
       isFinding: function () { return !findbar.hidden; },
       closeFind: function () { closeFind(true); return !findbar.hidden; },
+      /* 宿主（script-edit 的 ⋮ 菜单 / 底部命令栏）也能打开内置 API 目录与补 import */
+      openApi: function () { openApiPanel(); },
+      addImports: function () { return maybeAutoImport(); },
+      missingImports: function () { return missingPyImports(getValue()); },
       destroy: function () {
         destroyed = true;   /* 关掉页面后还在路上的 800ms 自动保存不能再写盘 */
         if (autoTimer) clearTimeout(autoTimer);

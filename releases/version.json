@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.36",
-  "versionCode": 48,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.36/SourceVerse-0.3.36-arm64.apk",
-  "notes": "0.3.36：组件库卡片紧凑化、符号信息条加说明、同步提示去重、滚动期关闭背景模糊并下调全量渲染阈值（实测 p90 17ms）。",
-  "at": "2026-12-09"
+  "versionName": "0.3.37",
+  "versionCode": 49,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.37/SourceVerse-0.3.37-arm64.apk",
+  "notes": "0.3.37：符号信息条压到单行 29px（占屏 3%）；组件库\"没有 detail.blocks\"时直接给出可复制代码与写法说明。",
+  "at": "2026-12-10"
 }

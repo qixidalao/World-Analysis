@@ -1269,31 +1269,38 @@ const RULE_FORM = [
       }
 
 
-      /* 找不到 detail.blocks 时的说明：以前只弹一句「仍没找到 detail.blocks 数组，先补上再插入」，
-         用户不知道 blocks 是什么、该写在哪。改成对话框 + 一键插入示例骨架。 */
-      function showBlocksMissingHelp() {
+      /* 找不到 detail.blocks 时：说清"它是什么、写在哪"，并直接把组件代码给到手
+         （用户反馈：只弹一句「仍没找到 detail.blocks 数组」完全不知道前置条件）。 */
+      function showBlocksMissingHelp(def) {
         const pyNow = type === 'py';
-        UI.dialog({
-          title: '还没有 detail.blocks',
-          msg: '组件库插入的是 parse() 返回值里 detail.blocks 数组中的一项。\n\n' +
-            '当前脚本里没有找到这个数组，所以无处可插。\n\n' +
-            '可以先在文件末尾插入一段示例骨架（只是注释，不影响运行），再回来插入组件。',
-          okText: '插入示例骨架',
-          cancelText: '看示例文档',
-          onOk: function () {
-            const t = String(ceEd.getValue() || '');
-            const scaffold = pyNow
-              ? "\n\n# 详情页自定义组件：把 blocks 放进 parse() 返回的 detail 里\n# return {'type': 'detail', 'detail': {'blocks': []}}\n"
-              : "\n\n/* 详情页自定义组件：把 blocks 放进 parse() 返回的 detail 里\n   return { type: 'detail', detail: { blocks: [] } } */\n";
-            ceEd.setValue(t + scaffold);
-            if (ceShell && ceShell.select) ceShell.select(t.length, 0);
-            UI.toast('已插入示例骨架：把 detail.blocks 接进 parse() 返回值即可');
+        const sample = def ? pretty(def.sample) : '';
+        const where = pyNow
+          ? "放在 parse() 返回的字典里：\nreturn {'type': 'detail', 'detail': {'blocks': [ …这里… ]}}"
+          : "放在 parse() 返回的对象里：\nreturn { type: 'detail', detail: { blocks: [ …这里… ] } }";
+        UI.sheet(
+          '<div class="d1-pad"><div class="d1-sheet-h">组件要插到哪里？</div>' +
+          '<div class="d1-note">组件库插入的是 <b>detail.blocks</b> 数组里的一项。' +
+          '这个数组不是全局变量，它必须作为 parse() 返回值的 detail.blocks 存在——当前脚本里没找到它，所以没有可插入的位置。</div>' +
+          '<div class="d1-note" style="margin-top:8px">写法：</div>' +
+          '<pre style="margin:4px 0 0;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);font:10.5px/1.5 var(--mono-font);white-space:pre-wrap;word-break:break-word">' + esc(where) + '</pre>' +
+          (sample ? '<div class="d1-note" style="margin-top:8px">刚才选的组件代码（可直接粘进去）：</div>' +
+            '<pre style="margin:4px 0 0;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);font:10.5px/1.5 var(--mono-font);white-space:pre-wrap;word-break:break-word;max-height:120px;overflow:auto">' + esc(sample) + '</pre>' : '') +
+          '<div class="btn-row" style="margin-top:10px">' +
+            (sample ? '<button class="btn pri" data-copy>复制组件代码</button>' : '') +
+            '<button class="btn ghost" data-doc>看示例文档（JS/PY）</button>' +
+          '</div></div>',
+          {
+            onOpen: function (pb) {
+              const cp = pb.querySelector('[data-copy]');
+              if (cp) cp.onclick = function () {
+                UI.closeSheet();
+                UI.copyText(sample, '已复制，粘到 detail.blocks 数组里即可');
+              };
+              const dc = pb.querySelector('[data-doc]');
+              if (dc) dc.onclick = function () { UI.closeSheet(); openBlocksDoc(); };
+            }
           }
-        });
-        setTimeout(function () {
-          const no = document.querySelector('#dialog [data-no]');
-          if (no) no.onclick = function () { UI.closeDialog(); openBlocksDoc(); };
-        }, 0);
+        );
       }
 
       /* 插入到当前 detail.blocks 数组末尾；用 replaceRange 保留撤销并定位光标。 */
@@ -1302,7 +1309,7 @@ const RULE_FORM = [
         const text = String(ceEd.getValue() || '');
         const r = blocksRange(text);
         if (!r) {
-          showBlocksMissingHelp();
+          showBlocksMissingHelp(def);
           return;
         }
         const line = text.slice(r.lineStart, r.start);

@@ -319,7 +319,18 @@
 .code-actionbar .ed-lang{flex:0 0 auto;height:32px;border:1px solid var(--line);border-radius:9px;background:var(--surface2);color:var(--txt2);font:11px var(--mono);padding:0 4px}
 .ed-bottom{flex:0 0 auto;border-top:1px solid var(--line);background:color-mix(in srgb,var(--surface) 94%,transparent);padding-bottom:env(safe-area-inset-bottom)}
 /* 补全面板：整体压缩（原来动作栏 5 个等高按钮，占掉半屏） */
-.ed-intel{flex:0 0 auto;max-height:26vh;overflow:auto;border-top:1px solid var(--line);background:color-mix(in srgb,var(--surface2) 96%,transparent);color:var(--txt2)}
+.ed-intel{flex:0 0 auto;max-height:18vh;overflow:auto;border-top:1px solid var(--line);background:color-mix(in srgb,var(--surface2) 96%,transparent);color:var(--txt2)}
+/* 符号信息条：单行高度（用户反馈"框里的块太大"）。
+   原来是标题行 + 文档行 + 5 个大胶囊按钮，整块接近 1/4 屏。 */
+.ed-intel-doc{display:flex;align-items:center;gap:6px;padding:3px 8px;min-width:0}
+.ed-intel-doc b{flex:0 0 auto;color:var(--accent);font:600 11px var(--mono);max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ed-intel-doc span{color:var(--txt2);font:10px/1.3 var(--sans);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ed-intel-doc em{flex:0 0 auto;color:var(--txt3);font:9px var(--mono);white-space:nowrap}
+.ed-intel-btns{display:flex;flex:0 0 auto;gap:3px;font-style:normal}
+.ed-intel-btns button{height:22px;min-width:22px;padding:0 7px;border:1px solid var(--line);border-radius:999px;
+  background:var(--surface);color:var(--txt2);font:11px/1 var(--sans);cursor:pointer}
+.ed-intel-btns button:active{color:var(--txt);border-color:var(--accent)}
+.ed-intel-btns button[data-intel-def]{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
 .ed-intel[hidden]{display:none}
 .ed-intel-head{display:flex;align-items:center;gap:6px;padding:4px 9px 2px;font:10.5px var(--mono);color:var(--txt3)}
 .ed-intel-head b{color:var(--accent);font-size:10.5px}
@@ -329,12 +340,12 @@
 .ed-intel-list button b{font:600 11.5px var(--mono);color:var(--accent)}
 .ed-intel-list button small{font:9.5px var(--mono);color:var(--txt3);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ed-intel-list button span{grid-column:1/-1;color:var(--txt3);font:9.5px/1.3 var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ed-intel-title{display:flex;align-items:baseline;gap:6px;padding:4px 10px 0;font:600 10px var(--sans);color:var(--txt3);letter-spacing:.02em}
-.ed-intel-title span{font:400 9.5px var(--sans);color:var(--txt3);opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ed-intel-doc{display:flex;align-items:baseline;gap:6px;padding:5px 10px 2px;min-width:0}
-.ed-intel-doc b{color:var(--accent);font:600 11.5px var(--mono)}
-.ed-intel-doc span{color:var(--txt2);font:10.5px/1.35 var(--sans);flex:1;min-width:0}
-.ed-intel-doc em{color:var(--txt3);font:9.5px var(--mono);white-space:nowrap}
+
+
+
+
+
+
 /* 动作改成小胶囊、靠右、可横滚：不再每个都撑满一列 */
 .ed-intel-actions{display:flex;flex-wrap:nowrap;gap:5px;overflow-x:auto;justify-content:flex-end;padding:1px 8px 4px;scrollbar-width:none}
 .ed-intel-actions::-webkit-scrollbar{display:none}

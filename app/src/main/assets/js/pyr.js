@@ -15,6 +15,14 @@
  *   Py.run(src, url, html)         -> {ok, data} | {ok:false, err}   （编辑器测试运行）
  *   Py.dispatch(site, url, html)   -> {ok, data} | {ok:false, err}   （站点解析）
  */
+/* 异步 Python 调用的回调表：Native.pyAsync 完成后会调 window.__pyCb(id, json) */
+const _pyPend = {};
+window.__pyCb = function (id, raw) {
+  const f = _pyPend[id];
+  if (!f) return;
+  try { f(raw); } catch (e) { }
+};
+
 const Py = {
   _info: null,
   _asked: false,
@@ -68,10 +76,34 @@ const Py = {
     }
   },
 
+  /* 异步调用：走 Native.pyAsync（后台线程 + window.__pyCb 回填）。
+     同步版会占住 JavaBridge 线程最长 15s，终端 Python 模式正是这样卡死的。
+     老安装包没有 pyAsync 时自动退回同步版本。 */
+  _async(op, args, timeoutMs) {
+    const n = this.native();
+    if (!n || typeof n.pyAsync !== 'function') {
+      const map = { repl: 'pyRepl', eval: 'pyEval', execCode: 'pyExecCode', execFile: 'pyExecFile', dispatch: 'pyDispatch', run: 'pyRun' };
+      const fn = map[op];
+      return Promise.resolve(fn && typeof n[fn] === 'function' ? this._raw(fn, args) : { ok: false, err: 'python-not-linked' });
+    }
+    return new Promise((resolve) => {
+      const id = 'py' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      let done = false;
+      const finish = (j) => { if (done) return; done = true; clearTimeout(timer); delete _pyPend[id]; resolve(j); };
+      const timer = setTimeout(() => finish({ ok: false, err: 'timeout' }), Math.max(5000, Number(timeoutMs) || 120000));
+      _pyPend[id] = (raw) => {
+        try {
+          const j = JSON.parse(raw || '{}');
+          finish(j && typeof j.ok === 'boolean' ? j : { ok: false, err: 'bad-json', raw: raw });
+        } catch (e) { finish({ ok: false, err: 'bad-json', raw: raw }); }
+      };
+      try { n.pyAsync(op, JSON.stringify((args || []).map((x) => String(x == null ? '' : x))), id); }
+      catch (e) { finish({ ok: false, err: e.message || String(e) }); }
+    });
+  },
+
   eval(code) {
-    const j = this._raw('pyEval', [String(code == null ? '' : code)]);
-    if (j.ok && j.err === 'python-not-linked') return Promise.resolve({ ok: false, err: 'python-not-linked' });
-    return Promise.resolve(j);
+    return this._async('eval', [String(code == null ? '' : code)]);
   },
 
   check(src) {
@@ -101,11 +133,13 @@ const Py = {
   },
 
   run(src, url, html) {
-    const j = this._raw('pyRun', [String(src == null ? '' : src), String(url || ''), String(html == null ? '' : html)]);
-    if (!j.ok) return Promise.resolve({ ok: false, err: j.err });
-    const box = j.data || {};
-    if (box.ok === false) return Promise.resolve({ ok: false, err: box.error || '脚本返回失败', trace: box.trace });
-    return Promise.resolve({ ok: true, data: box.data });
+    return this._async('run', [String(src == null ? '' : src), String(url || ''), String(html == null ? '' : html)])
+      .then((j) => {
+        if (!j.ok) return { ok: false, err: j.err };
+        const box = j.data || {};
+        if (box.ok === false) return { ok: false, err: box.error || '脚本返回失败', trace: box.trace };
+        return { ok: true, data: box.data };
+      });
   },
 
   reset() {
@@ -116,17 +150,15 @@ const Py = {
   /* ---- 终端用：真交互解释器 / 脚本执行 ---- */
   /* repl 返回 {ok, more} 或 {ok, out, err, exit}；cwd 让 os.getcwd() 与终端一致 */
   repl(code, cwd) {
-    return Promise.resolve(this._raw('pyRepl', [String(code == null ? '' : code), String(cwd || '')]));
+    return this._async('repl', [String(code == null ? '' : code), String(cwd || '')]);
   },
   /* python <file> [args] → {ok, code, out, err} */
   execFile(path, argv, cwd) {
-    return Promise.resolve(this._raw('pyExecFile', [String(path || ''),
-      JSON.stringify(argv || []), String(cwd || '')]));
+    return this._async('execFile', [String(path || ''), JSON.stringify(argv || []), String(cwd || '')]);
   },
   /* python -c 'code' → {ok, code, out, err} */
   execCode(code, argv, cwd) {
-    return Promise.resolve(this._raw('pyExecCode', [String(code == null ? '' : code),
-      JSON.stringify(argv || []), String(cwd || '')]));
+    return this._async('execCode', [String(code == null ? '' : code), JSON.stringify(argv || []), String(cwd || '')]);
   },
   /* 交互会话变量 [{n,r,t}] */
   vars() {
@@ -134,11 +166,13 @@ const Py = {
   },
 
   dispatch(site, url, html) {
-    const j = this._raw('pyDispatch', [String(site), String(url || ''), String(html == null ? '' : html)]);
-    if (!j.ok) return Promise.resolve({ ok: false, err: j.err });
-    const box = j.data || {};
-    if (box.ok === false) return Promise.resolve({ ok: false, err: box.error || '解析失败', trace: box.trace });
-    return Promise.resolve({ ok: true, data: box.data });
+    return this._async('dispatch', [String(site), String(url || ''), String(html == null ? '' : html)])
+      .then((j) => {
+        if (!j.ok) return { ok: false, err: j.err };
+        const box = j.data || {};
+        if (box.ok === false) return { ok: false, err: box.error || '解析失败', trace: box.trace };
+        return { ok: true, data: box.data };
+      });
   },
   setConfig(site, cfg) {
     return Promise.resolve(this._raw('pySetConfig', [String(site || ''), JSON.stringify(cfg || {})]));

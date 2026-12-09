@@ -868,6 +868,55 @@ public class JsBridge {
         return pyTimed(() -> py3("execCodeJson", code, argvJson == null ? "[]" : argvJson, cwd), "execCode");
     }
 
+    /** 异步版 Python 调用：后台线程执行，结果通过 window.__pyCb(cbId, json) 回填。
+     *  同步版本（pyRepl/pyEval/pyExecCode/pyDispatch/pyRun）会占住唯一 JavaBridge 线程，
+     *  最长 15 秒，期间整页 Native.* 排队、JS 线程一起冻结——终端 Python 模式就是这么卡的。
+     *  op: repl | eval | execCode | execFile | dispatch | run；argsJson 是字符串数组。 */
+    @JavascriptInterface
+    public void pyAsync(final String op, final String argsJson, final String cbId) {
+        final String id = cbId == null ? "" : cbId;
+        Thread t = new Thread(new Runnable() {
+            @Override public void run() {
+                String out;
+                try {
+                    JSONArray a = new JSONArray(argsJson == null || argsJson.isEmpty() ? "[]" : argsJson);
+                    String s0 = a.optString(0, "");
+                    String s1 = a.optString(1, "");
+                    String s2 = a.optString(2, "");
+                    if ("repl".equals(op)) out = pyRepl(s0, s1);
+                    else if ("eval".equals(op)) out = pyEval(s0);
+                    else if ("execCode".equals(op)) out = pyExecCode(s0, s1, s2);
+                    else if ("execFile".equals(op)) out = pyExecFile(s0, s1, s2);
+                    else if ("dispatch".equals(op)) out = pyDispatch(s0, s1, s2);
+                    else if ("run".equals(op)) out = pyRun(s0, s1, s2);
+                    else out = "{\"ok\":false,\"err\":\"unknown-op:" + op + "\"}";
+                } catch (Throwable e) {
+                    try {
+                        JSONObject o = new JSONObject();
+                        o.put("ok", false);
+                        o.put("err", String.valueOf(e.getMessage()));
+                        out = o.toString();
+                    } catch (Throwable ignored) { out = "{\"ok\":false,\"err\":\"py async failed\"}"; }
+                }
+                final String payload = out == null ? "{}" : out;
+                final WebView w = web;
+                if (w == null) return;
+                try {
+                    w.post(new Runnable() {
+                        @Override public void run() {
+                            try {
+                                w.evaluateJavascript("window.__pyCb&&window.__pyCb(" +
+                                        JSONObject.quote(id) + "," + JSONObject.quote(payload) + ");", null);
+                            } catch (Throwable ignored) { }
+                        }
+                    });
+                } catch (Throwable ignored) { }
+            }
+        }, "sv-py-async");
+        t.setDaemon(true);
+        t.start();
+    }
+
     /** 交互会话变量（终端 ƒ 面板）。 */
     @JavascriptInterface
     public String pyVars() {

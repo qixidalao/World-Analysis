@@ -753,7 +753,214 @@ const RULE_FORM = [
          steps/timeline/split/quote/button），index.html:443-444 先 core 后 component-lib，
          所以同名分支会被注册渲染器覆盖——下面按“当前实际生效的渲染器”列字段。
        面板本身只用内联 style，不改 css。 */
+      /* ================= 组件库（manifest 驱动 · 默认收起 · 全量示例） =================
+         用户要求：①示例文档要是"所有组件"的示例，不是一个；
+                  ②组件列表默认收起、可展开查阅，不然太长太乱；
+                  ③参数要全。参数与示例都来自 js/blocks-manifest.js（59 类型 1250 字段）。 */
+      function blocksM() {
+        const M = window.BlocksManifest;
+        return (M && M.types && M.types.length) ? M : null;
+      }
+      function libIsPy() { return type === 'py'; }
+      /* 自己的 JSON 美化：页面里的 pretty() 在另一个作用域，这里直接用会 ReferenceError */
+      function libPretty(o) { try { return JSON.stringify(o, null, 2); } catch (e) { return String(o); } }
+      function libExample(d) {
+        return libIsPy() ? String(d.pyExample || '') : libPretty(d.example);
+      }
+      function libFields(d) {
+        const ps = d.params || [];
+        if (!ps.length) return '<div class="lib-doc">这个组件没有专有参数。</div>';
+        return '<table class="lib-tb"><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody>' +
+          ps.map(function (p) {
+            const nm = esc(p.name) + (p.alias && p.alias.length ? '<i class="lib-al"> / ' + esc(p.alias.join(' / ')) + '</i>' : '');
+            const dv = (p.def !== undefined && p.def !== '' && p.def !== null) ? '<i class="lib-al"> 默认 ' + esc(String(p.def)) + '</i>' : '';
+            return '<tr><td class="lib-pn">' + nm + '</td><td class="lib-pt">' + esc(p.type || '') + '</td>' +
+              '<td class="lib-pr">' + (p.required ? '<b>是</b>' : '') + '</td>' +
+              '<td class="lib-pd">' + esc(p.doc || '') + dv + '</td></tr>';
+          }).join('') + '</tbody></table>';
+      }
+      function libItem(d) {
+        const kw = [d.type, d.name, d.doc, d.group]
+          .concat((d.params || []).map(function (p) { return p.name + ' ' + (p.doc || ''); }))
+          .join(' ').toLowerCase();
+        return '<details class="lib-item" data-t="' + esc(d.type) + '" data-kw="' + esc(kw) + '">' +
+          '<summary class="lib-sum">' +
+            '<span class="lib-ic">' + (d.icon || '▪') + '</span>' +
+            '<b class="lib-nm">' + esc(d.name) + '</b>' +
+            '<code class="lib-ty">' + esc(d.type) + '</code>' +
+            '<span class="lib-ct">' + (d.params || []).length + ' 参数</span>' +
+          '</summary>' +
+          '<div class="lib-body">' +
+            '<div class="lib-doc">' + esc(d.doc || '') + '</div>' +
+            libFields(d) +
+            '<div class="lib-exlab">示例（' + (libIsPy() ? 'Python' : 'JS') + '）</div>' +
+            '<pre class="lib-ex">' + esc(libExample(d)) + '</pre>' +
+            '<div class="lib-acts">' +
+              '<button type="button" class="btn pri" data-insert>插入到 detail.blocks</button>' +
+              '<button type="button" class="btn ghost" data-copy>复制</button>' +
+              '<button type="button" class="btn ghost" data-pv>预览</button>' +
+            '</div>' +
+            '<div class="lib-pv" hidden></div>' +
+          '</div>' +
+        '</details>';
+      }
+
+      function openLibrary() {
+        const M = blocksM();
+        if (!M) { return openBlocksLegacy(); }
+        const totalFields = M.types.reduce(function (a, d) { return a + (d.params || []).length; }, 0);
+        const groups = [];
+        M.types.forEach(function (d) { const g = d.group || '其他'; if (groups.indexOf(g) < 0) groups.push(g); });
+        const listHTML = groups.map(function (g) {
+          const items = M.types.filter(function (d) { return (d.group || '其他') === g; });
+          return '<div class="lib-g"><div class="lib-gt">' + esc(g) + ' <em>' + items.length + '</em></div>' +
+            items.map(libItem).join('') + '</div>';
+        }).join('');
+        const h = '<div class="d1-pad" style="padding-bottom:0">' +
+          '<div class="lib-hd">' +
+            '<div class="d1-sheet-h" style="padding:0;flex:1">组件库 <em class="lib-cnt">' + M.types.length + ' 类型 · ' + totalFields + ' 参数</em></div>' +
+            '<button type="button" class="lib-docbtn" data-lib-doc>全部示例 ›</button>' +
+          '</div>' +
+          '<div class="lib-note">插入位置：脚本 <code>parse()</code> 返回的 <code>detail.blocks</code> 数组。' +
+            '也可用 <code>W.Button(\'文字\').icon(...).build()</code>（JS）或 <code>import widgets</code>（Python）在代码里构建。<br>' +
+            'CSS 美化：没写 <code>id</code> 的组件会自动得到 <code>sv-&lt;type&gt;-&lt;序号&gt;</code>（如 <code>#sv-image-0</code>），' +
+            '写了 <code>id</code> 就用你的；<code>cssId</code> 会额外加 <code>data-css-id</code> 与 <code>.ui-css-&lt;名字&gt;</code>。</div>' +
+          '<div class="lib-tools">' +
+            '<input class="lib-q" data-lib-q type="search" placeholder="搜索组件 / 参数名" autocomplete="off">' +
+            '<button type="button" class="lib-tog" data-lib-tog>全部展开</button>' +
+          '</div>' +
+          '<div class="lib-list" data-lib-list>' + listHTML + '</div>' +
+          '<div class="lib-empty" data-lib-empty hidden>没有匹配的组件。</div>' +
+          '<div style="height:86px"></div>' +
+          '<div class="lib-foot">' +
+            '<span class="lib-sel" data-lib-sel></span>' +
+            '<button type="button" class="btn ghost" data-lib-done style="flex:0 0 96px">完成</button>' +
+          '</div></div>';
+
+        UI.sheet(h, {
+          onOpen: function (pb) {
+            const q = pb.querySelector('[data-lib-q]');
+            const list = pb.querySelector('[data-lib-list]');
+            const empty = pb.querySelector('[data-lib-empty]');
+            const sel = pb.querySelector('[data-lib-sel]');
+            const tog = pb.querySelector('[data-lib-tog]');
+            let expandedAll = false;
+            function markSel(it, label) {
+              Array.prototype.forEach.call(pb.querySelectorAll('.lib-item.on'), function (n) { n.classList.remove('on'); });
+              if (it) it.classList.add('on');
+              if (sel) sel.textContent = label || '';
+            }
+            list.addEventListener('toggle', function (e) {
+              const it = e.target;
+              if (!it || !it.classList || !it.classList.contains('lib-item')) return;
+              if (!it.open) return;
+              const ty = it.querySelector('.lib-ty');
+              markSel(it, '当前：' + (ty ? ty.textContent : '') + ' · 点「插入」追加到数组末尾');
+            }, true);
+            list.addEventListener('click', function (e) {
+              const it = e.target.closest ? e.target.closest('.lib-item') : null;
+              if (!it) return;
+              const d = M.byType ? M.byType(it.getAttribute('data-t')) : null;
+              if (!d) return;
+              if (e.target.closest('[data-copy]')) { UI.copyText(libExample(d), '已复制示例'); return; }
+              if (e.target.closest('[data-insert]')) {
+                insertBlock({ name: d.name, sample: d.example, literal: libIsPy() ? d.pyExample : '' });
+                return;
+              }
+              const pvBtn = e.target.closest('[data-pv]');
+              if (pvBtn) {
+                const box = it.querySelector('.lib-pv');
+                if (!box) return;
+                if (!box.hidden) { box.hidden = true; pvBtn.textContent = '预览'; return; }
+                try {
+                  box.innerHTML = '<div class="blk">' + UI.blocks([d.example]) + '</div>';
+                  box.hidden = false;
+                  pvBtn.textContent = '收起预览';
+                } catch (err) {
+                  UI.toast('预览失败：' + ((err && err.message) || err));
+                }
+              }
+            });
+            if (q) q.addEventListener('input', function () {
+              const v = String(q.value || '').trim().toLowerCase();
+              let shown = 0;
+              Array.prototype.forEach.call(list.querySelectorAll('.lib-item'), function (n) {
+                const hit = !v || (n.getAttribute('data-kw') || '').indexOf(v) >= 0;
+                n.hidden = !hit;
+                if (hit) shown++;
+              });
+              Array.prototype.forEach.call(list.querySelectorAll('.lib-g'), function (g) {
+                let any = false;
+                Array.prototype.forEach.call(g.querySelectorAll('.lib-item'), function (n) { if (!n.hidden) any = true; });
+                g.hidden = !any;
+              });
+              if (empty) empty.hidden = shown > 0;
+            });
+            if (tog) tog.onclick = function () {
+              expandedAll = !expandedAll;
+              Array.prototype.forEach.call(list.querySelectorAll('.lib-item'), function (n) { n.open = expandedAll; });
+              tog.textContent = expandedAll ? '全部收起' : '全部展开';
+            };
+            const docBtn = pb.querySelector('[data-lib-doc]');
+            if (docBtn) docBtn.onclick = function () { UI.closeSheet(); openLibraryDoc(); };
+            const done = pb.querySelector('[data-lib-done]');
+            if (done) done.onclick = function () { UI.closeSheet(); };
+          }
+        });
+      }
+
+      /* 全部组件示例：一次看完所有组件，JS / PY 两个版本（用户要求"示例文档是所有组件示例"） */
+      function openLibraryDoc() {
+        const M = blocksM();
+        if (!M) { return openBlocksDoc(); }
+        const js = !libIsPy();
+        const body = M.types.map(function (d) {
+          return '<div class="lb-item"><div class="lb-hd"><b>' + esc(d.name) + '</b><code>' + esc(d.type) + '</code>' +
+            '<span>' + (d.params || []).length + ' 参数</span></div>' +
+            '<div class="lb-doc">' + esc(d.doc || '') + '</div>' +
+            '<pre class="lb-ex">' + esc(js ? libPretty(d.example) : String(d.pyExample || '')) + '</pre></div>';
+        }).join('');
+        const usage = js
+          ? "用构建器（推荐）：\nvar btn = W.Button('保存').icon('💾').tooltip('保存草稿').onClick('save');\n" +
+            "return { type: 'detail', detail: { blocks: [ btn.build() ] } };\n\n" +
+            "直接写对象也行：\nreturn { type: 'detail', detail: { blocks: [ { type: 'button', text: '保存', action: 'save' } ] } };"
+          : "用构建器（推荐）：\nfrom widgets import Button, Image, row\n\nbtn = Button('保存').icon('💾').tooltip('保存草稿').onClick('save')\n" +
+            "return {'type': 'detail', 'detail': {'blocks': [btn.build()]}}\n\n" +
+            "直接写字典也行：\nreturn {'type': 'detail', 'detail': {'blocks': [{'type': 'button', 'text': '保存', 'action': 'save'}]}}";
+        const h = '<div class="d1-pad" style="padding-bottom:0">' +
+          '<div class="lib-hd"><div class="d1-sheet-h" style="padding:0;flex:1">组件库示例（全部 ' + M.types.length + ' 个）</div>' +
+          '<button type="button" class="lib-docbtn" data-lb-lang>' + (js ? '切换到 Python' : '切换到 JS') + '</button></div>' +
+          '<div class="lib-note">下面是全部组件的可直接使用示例（含全部参数），都能被 <code>UI.blocks()</code> 直接渲染。</div>' +
+          '<pre class="lb-usage">' + esc(usage) + '</pre>' +
+          '<div class="lb-list">' + body + '</div>' +
+          '<div style="height:70px"></div>' +
+          '<div class="lib-foot"><span class="lib-sel">' + (js ? 'JS 版本' : 'Python 版本') + '</span>' +
+          '<button type="button" class="btn ghost" data-lb-copy style="flex:0 0 96px">复制全部</button>' +
+          '<button type="button" class="btn ghost" data-lb-done style="flex:0 0 80px">关闭</button></div></div>';
+        UI.sheet(h, {
+          onOpen: function (pb) {
+            const lang = pb.querySelector('[data-lb-lang]');
+            if (lang) lang.onclick = function () { UI.closeSheet(); openLibraryDoc(); };
+            const cp = pb.querySelector('[data-lb-copy]');
+            if (cp) cp.onclick = function () {
+              const all = M.types.map(function (d) {
+                return '# ' + d.type + ' · ' + d.name + '\n' + (js ? libPretty(d.example) : String(d.pyExample || ''));
+              }).join('\n\n');
+              UI.copyText(all, '已复制全部示例');
+            };
+            const dn = pb.querySelector('[data-lb-done]');
+            if (dn) dn.onclick = function () { UI.closeSheet(); };
+          }
+        });
+      }
+
     function openBlocks() {
+      /* 有 manifest 时走新的折叠式组件库；否则退回旧的 24 组件卡片 */
+      if (blocksM()) return openLibrary();
+      return openBlocksLegacy();
+    }
+
+    function openBlocksLegacy() {
       if (!ceEd) { UI.toast('编辑器未就绪'); return }
       const py = type === 'py';
       const qs = (s) => py ? ("'" + String(s).replace(/'/g, "\\'") + "'") : JSON.stringify(s);
@@ -1315,7 +1522,8 @@ const RULE_FORM = [
         const line = text.slice(r.lineStart, r.start);
         const indent = (line.match(/^\s*/) || [''])[0];
         const inner = text.slice(r.start + 1, r.end);
-        const body = pretty(def.sample);
+        /* py 脚本要插 Python 字面量，js 脚本插 JS 对象字面量（由调用方给 literal） */
+        const body = def && def.literal ? String(def.literal) : pretty(def.sample);
         const trimmed = inner.trim();
         const hasContent = !!trimmed;
         /* 旧数组最后一项已带逗号时不再补逗号；插在最后一项之后、替换尾部空白，避免出现 "\n,"。 */

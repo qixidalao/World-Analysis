@@ -126,8 +126,9 @@ body.is-loading, .is-loading{opacity:.45;pointer-events:none;transition:opacity 
    浏览器不会插值，mask 的 opacity 与 pane 的 transform 过渡实际上全被跳过（浮层是"啪"一下出现）。
    关闭时延迟到动画结束再隐藏，且隐藏态不接收指针事件。 */
 #sheet{position:fixed;inset:0;z-index:80;display:block;visibility:hidden;
-  pointer-events:none;transition:visibility 0s linear var(--slow)}
-#sheet.on{visibility:visible;pointer-events:auto;transition:visibility 0s linear 0s}
+  pointer-events:none;transition:visibility 0s linear 280ms}
+#sheet.on{visibility:visible;pointer-events:auto;transition:none}
+:root[data-motion="off"] #sheet{transition:none}
 #sheet .mask{position:absolute;inset:0;background:#000a;opacity:0;transition:opacity var(--slow)}
 #sheet.on .mask{opacity:1}
 #sheet .pane{position:absolute;left:0;right:0;bottom:0;max-height:88%;background:var(--bg);

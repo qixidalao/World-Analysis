@@ -190,7 +190,10 @@ App.pages['detail'] = function (root, params) {
     }
     const data = res.data || {};
     if (data.type === 'player') {
-      return App.go('player', { site: siteId, url: url, play: data.play, title: data.title || '' });
+      /* 用 replace 而不是 go：go 会把播放器压在详情页上面，
+         而详情页此时只画了骨架、渲染被这个 return 中断了，
+         用户从播放器返回就会看到一个永远是骨架的详情页。 */
+      return App.replace('player', { site: siteId, url: url, play: data.play, title: data.title || '' });
     }
     const d = data.detail || (data.type === 'detail' ? data.detail : data);
     if (!d) { body.innerHTML = ''; return UI.state(body, 'empty', { msg: '没有解析到内容' }); }

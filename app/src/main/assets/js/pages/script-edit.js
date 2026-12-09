@@ -1201,18 +1201,108 @@ const RULE_FORM = [
         return best;
       }
 
+      /* 组件库示例文档：JS / Python 两版并排，说明 blocks 放在哪里。
+         完整版在仓库 docs/BLOCKS.md（同一份内容，方便离线查阅）。 */
+      function openBlocksDoc() {
+        const jsEx = [
+          "export default {",
+          "  name: 'demo', site: 'https://example.com',",
+          "  async parse(url, html) {",
+          "    return {",
+          "      type: 'detail',",
+          "      detail: {",
+          "        title: '示例标题',",
+          "        blocks: [",
+          "          { type: 'title', text: '正文标题' },",
+          "          { type: 'text',  text: '一段说明文字。' },",
+          "          { type: 'image', url: 'https://x/cover.jpg', caption: '图注' },",
+          "          { type: 'btn',   text: '打开原站', url: SITE + '/a/1' }",
+          "        ]",
+          "      }",
+          "    };",
+          "  }",
+          "};"
+        ].join('\n');
+        const pyEx = [
+          "NAME = 'demo'",
+          "SITE = 'https://example.com'",
+          "",
+          "def parse(url, html):",
+          "    return {",
+          "        'type': 'detail',",
+          "        'detail': {",
+          "            'title': '示例标题',",
+          "            'blocks': [",
+          "                {'type': 'title', 'text': '正文标题'},",
+          "                {'type': 'text',  'text': '一段说明文字。'},",
+          "                {'type': 'image', 'url': 'https://x/cover.jpg', 'caption': '图注'},",
+          "                {'type': 'btn',   'text': '打开原站', 'url': SITE + '/a/1'},",
+          "            ],",
+          "        },",
+          "    }"
+        ].join('\n');
+        const code = function (t) {
+          return '<pre style="margin:6px 0 0;padding:9px 10px;background:var(--surface2);border-radius:9px;overflow:auto;font:11px/1.6 var(--mono);white-space:pre">' + esc(t) + '</pre>';
+        };
+        UI.sheet(
+          '<div class="d1-pad">' +
+          '<div class="d1-sheet-h">组件库示例文档</div>' +
+          '<div style="font:var(--cap);color:var(--txt3);line-height:1.7">' +
+          '组件是 <b>普通字典对象</b>，放在 <code>parse()</code> 返回值的 <code>detail.blocks</code> 数组里；' +
+          'App 用 <code>UI.blocks()</code> 按 <code>type</code> 渲染。' +
+          '<br>JS 与 Python 的写法只差引号与逗号，字段名完全一样。' +
+          '</div>' +
+          '<div class="sh-grp">JavaScript</div>' + code(jsEx) +
+          '<div class="sh-grp">Python</div>' + code(pyEx) +
+          '<div style="font:var(--cap);color:var(--txt3);margin-top:8px;line-height:1.7">' +
+          '完整字段表（24 个组件、93 个字段）：仓库 <code>docs/BLOCKS.md</code>；' +
+          '面板里点「预览」可以直接看渲染效果。' +
+          '</div>' +
+          '<div class="btn-row"><button class="btn ghost" data-doc-close>关闭</button></div></div>',
+          {
+            onOpen: function (pb) {
+              const c = $('[data-doc-close]', pb);
+              if (c) c.onclick = function () { UI.closeSheet(); };
+            }
+          }
+        );
+      }
+
+
+      /* 找不到 detail.blocks 时的说明：以前只弹一句「仍没找到 detail.blocks 数组，先补上再插入」，
+         用户不知道 blocks 是什么、该写在哪。改成对话框 + 一键插入示例骨架。 */
+      function showBlocksMissingHelp() {
+        const pyNow = type === 'py';
+        UI.dialog({
+          title: '还没有 detail.blocks',
+          msg: '组件库插入的是 parse() 返回值里 detail.blocks 数组中的一项。\n\n' +
+            '当前脚本里没有找到这个数组，所以无处可插。\n\n' +
+            '可以先在文件末尾插入一段示例骨架（只是注释，不影响运行），再回来插入组件。',
+          okText: '插入示例骨架',
+          cancelText: '看示例文档',
+          onOk: function () {
+            const t = String(ceEd.getValue() || '');
+            const scaffold = pyNow
+              ? "\n\n# 详情页自定义组件：把 blocks 放进 parse() 返回的 detail 里\n# return {'type': 'detail', 'detail': {'blocks': []}}\n"
+              : "\n\n/* 详情页自定义组件：把 blocks 放进 parse() 返回的 detail 里\n   return { type: 'detail', detail: { blocks: [] } } */\n";
+            ceEd.setValue(t + scaffold);
+            if (ceShell && ceShell.select) ceShell.select(t.length, 0);
+            UI.toast('已插入示例骨架：把 detail.blocks 接进 parse() 返回值即可');
+          }
+        });
+        setTimeout(function () {
+          const no = document.querySelector('#dialog [data-no]');
+          if (no) no.onclick = function () { UI.closeDialog(); openBlocksDoc(); };
+        }, 0);
+      }
+
       /* 插入到当前 detail.blocks 数组末尾；用 replaceRange 保留撤销并定位光标。 */
       function insertBlock(def) {
         if (!ceEd) { UI.toast('编辑器未就绪'); return }
         const text = String(ceEd.getValue() || '');
         const r = blocksRange(text);
         if (!r) {
-          if (!UI._blkNoDetailTip) {
-            UI._blkNoDetailTip = true;
-            UI.toast('没找到 detail.blocks 数组：blocks 只在 detail 结果里生效，先写 detail.blocks = [ ]', 4000);
-          } else {
-            UI.toast('仍没找到 detail.blocks 数组，先补上再插入', 2600);
-          }
+          showBlocksMissingHelp();
           return;
         }
         const line = text.slice(r.lineStart, r.start);
@@ -1255,9 +1345,10 @@ const RULE_FORM = [
       const h = '<div style="padding-bottom:0">' +
         '<div style="padding:10px var(--pad) 0;display:flex;align-items:baseline;gap:8px">' +
           '<div class="d1-sheet-h" style="padding:0;flex:1">组件库</div>' +
-          '<span style="font:var(--cap);color:var(--txt3)">插入到 detail.blocks</span>' +
+          /* 用户要求的「右上角一行」：一行说明 + 示例文档入口（JS / Python 两版） */
+          '<button type="button" data-blk-doc style="border:0;background:none;color:var(--accent);font:var(--cap);padding:2px 0">示例文档（JS / PY）</button>' +
         '</div>' +
-        '<div style="padding:2px var(--pad) 8px;font:var(--cap);color:var(--txt3);line-height:1.55">点卡片选中，底部「插入」把示例追加到 detail.blocks 末尾；「预览」才用 UI.blocks 实际渲染。</div>' +
+        '<div style="padding:2px var(--pad) 8px;font:var(--cap);color:var(--txt3);line-height:1.55">插入位置：脚本 <code>parse()</code> 返回的 <code>detail.blocks</code> 数组。点卡片选中，底部「插入」追加到数组末尾。</div>' +
         '<details style="margin:0 var(--pad) 8px;border:1px solid var(--line);border-radius:10px;background:var(--surface2)">' +
           '<summary style="padding:8px 10px;font:var(--cap);color:var(--txt2);cursor:pointer">通用字段与三种写法</summary>' +
           '<div style="padding:0 10px 10px;font:var(--cap);color:var(--txt3);line-height:1.7">' +
@@ -1293,6 +1384,8 @@ const RULE_FORM = [
           selEl = $('[data-blk-sel]', pb);
           insBtn = $('[data-blk-insert]', pb);
           copyBtn = $('[data-blk-copy]', pb);
+          const docBtn = $('[data-blk-doc]', pb);
+          if (docBtn) docBtn.onclick = function () { openBlocksDoc(); };
 
           cards.forEach(function (card) {
             card.addEventListener('click', function (e) {
@@ -1442,10 +1535,17 @@ const RULE_FORM = [
           });
           if (!Object.keys(p).length) return;
           try {
+            /* 只有真的改动了才提示：以前每次保存都弹「已同步站点配置」，
+               连续保存几次就刷屏了。 */
+            var changed = {};
+            Object.keys(p).forEach(function (k) { if (String(site[k] || '') !== String(p[k] || '')) changed[k] = p[k]; });
             DB.saveSite(Object.assign({ id: id }, p));
             if (p.name) site.name = p.name;
             App.invalidateHome();
-            UI.toast('已同步站点配置：' + (p.name || p.site || p.icon || p.group));
+            var keys = Object.keys(changed);
+            if (keys.length) {
+              UI.toast('已同步站点配置：' + keys.map(function (k) { return p[k]; }).join(' · '));
+            }
           } catch (e) {
             if (e && e.code === 'DUPLICATE_NAME') UI.toast(e.message);
           }

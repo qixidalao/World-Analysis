@@ -318,22 +318,25 @@
 .code-actionbar .ed-auto input{width:15px;height:15px;accent-color:var(--accent)}
 .code-actionbar .ed-lang{flex:0 0 auto;height:32px;border:1px solid var(--line);border-radius:9px;background:var(--surface2);color:var(--txt2);font:11px var(--mono);padding:0 4px}
 .ed-bottom{flex:0 0 auto;border-top:1px solid var(--line);background:color-mix(in srgb,var(--surface) 94%,transparent);padding-bottom:env(safe-area-inset-bottom)}
-.ed-intel{flex:0 0 auto;max-height:32vh;overflow:auto;border-top:1px solid var(--line);background:color-mix(in srgb,var(--surface2) 96%,transparent);color:var(--txt2)}
+/* 补全面板：整体压缩（原来动作栏 5 个等高按钮，占掉半屏） */
+.ed-intel{flex:0 0 auto;max-height:26vh;overflow:auto;border-top:1px solid var(--line);background:color-mix(in srgb,var(--surface2) 96%,transparent);color:var(--txt2)}
 .ed-intel[hidden]{display:none}
-.ed-intel-head{display:flex;align-items:center;gap:8px;padding:7px 10px 4px;font:11px var(--mono);color:var(--txt3)}
-.ed-intel-head b{color:var(--accent);font-size:11px}
-.ed-intel-list{display:flex;flex-direction:column;gap:1px;padding:0 6px 4px}
-.ed-intel-list button{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;text-align:left;border:0;border-radius:7px;background:transparent;color:var(--txt2);padding:6px 8px;font:11px/1.35 var(--mono);cursor:pointer}
+.ed-intel-head{display:flex;align-items:center;gap:6px;padding:4px 9px 2px;font:10.5px var(--mono);color:var(--txt3)}
+.ed-intel-head b{color:var(--accent);font-size:10.5px}
+.ed-intel-list{display:flex;flex-direction:column;gap:0;padding:0 5px 2px}
+.ed-intel-list button{display:grid;grid-template-columns:auto 1fr;gap:1px 6px;text-align:left;border:0;border-radius:6px;background:transparent;color:var(--txt2);padding:3px 7px;font:11px/1.3 var(--mono);cursor:pointer}
 .ed-intel-list button.on,.ed-intel-list button:active{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--txt)}
-.ed-intel-list button b{font:600 12px var(--mono);color:var(--accent)}
-.ed-intel-list button small{font:10px var(--mono);color:var(--txt3);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ed-intel-list button span{grid-column:1/-1;color:var(--txt3);font:10px/1.4 var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ed-intel-doc{display:flex;align-items:baseline;gap:7px;padding:9px 11px 3px;min-width:0}
-.ed-intel-doc b{color:var(--accent);font:600 12px var(--mono)}
-.ed-intel-doc span{color:var(--txt2);font:11px/1.45 var(--sans);flex:1;min-width:0}
-.ed-intel-doc em{color:var(--txt3);font:10px var(--mono);white-space:nowrap}
-.ed-intel-actions{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;overflow-x:auto;padding:4px 8px 7px}
-.ed-intel-actions button{border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--txt2);font:11px var(--sans);padding:5px 10px;cursor:pointer}
+.ed-intel-list button b{font:600 11.5px var(--mono);color:var(--accent)}
+.ed-intel-list button small{font:9.5px var(--mono);color:var(--txt3);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ed-intel-list button span{grid-column:1/-1;color:var(--txt3);font:9.5px/1.3 var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ed-intel-doc{display:flex;align-items:baseline;gap:6px;padding:5px 10px 2px;min-width:0}
+.ed-intel-doc b{color:var(--accent);font:600 11.5px var(--mono)}
+.ed-intel-doc span{color:var(--txt2);font:10.5px/1.35 var(--sans);flex:1;min-width:0}
+.ed-intel-doc em{color:var(--txt3);font:9.5px var(--mono);white-space:nowrap}
+/* 动作改成小胶囊、靠右、可横滚：不再每个都撑满一列 */
+.ed-intel-actions{display:flex;flex-wrap:nowrap;gap:5px;overflow-x:auto;justify-content:flex-end;padding:1px 8px 4px;scrollbar-width:none}
+.ed-intel-actions::-webkit-scrollbar{display:none}
+.ed-intel-actions button{flex:0 0 auto;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--txt2);font:10.5px var(--sans);padding:2px 9px;line-height:1.7;cursor:pointer}
 .ed-intel-actions button[data-intel-def]{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
 .ed-symbols{display:flex;align-items:center;gap:3px;height:36px;padding:0 6px;overflow-x:auto;scrollbar-width:none}
 .ed-symbols::-webkit-scrollbar{display:none}

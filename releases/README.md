@@ -1,12 +1,25 @@
 # 发布包
 
-## SourceVerse 0.3.31 / 43
+## SourceVerse 0.3.32 / 44
 
 | 文件 | 用途 | SHA-256 |
 |---|---|---|
-| [SourceVerse-0.3.31-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.31/SourceVerse-0.3.31-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `66BDBB2A84F0504BF881E10E7C05AF37F0AC44E3DB00D119E9B38E0AC8F97ED2` |
-| [SourceVerse-0.3.31-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.31/SourceVerse-0.3.31-x86_64.apk) | x86_64 模拟器/设备，含 Python | `A98CF06CBB8A6CE1E8EADD77912751B988FDE65A9E55A868F751E3142040B494` |
-| [SourceVerse-0.3.31-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.31/SourceVerse-0.3.31-lean.apk) | 无 Python 运行时，体积小 | `024BAF97D106A5810A5BBA115AF8D4E932911C59F0441BF62FD4337F8480CC10` |
+| [SourceVerse-0.3.32-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.32/SourceVerse-0.3.32-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `4CFA915A5C7E978A66FE8EF134D0ADA932C28C620753700480FA6A90CDADB575` |
+| [SourceVerse-0.3.32-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.32/SourceVerse-0.3.32-x86_64.apk) | x86_64 模拟器/设备，含 Python | `5D08D897A8517928B9614E157E2FBC0B200F4B72F832F30BBC806AD3BF152291` |
+| [SourceVerse-0.3.32-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.32/SourceVerse-0.3.32-lean.apk) | 无 Python 运行时，体积小 | `0803814529F4ED5A64F1599263327B96B9AAA653466EB46B3246C5670B1A10D6` |
+
+编辑器补全体验补完（承接 0.3.31 的内置 API 目录）。
+
+```text
+- 输入 "UI." 之后立即弹出成员列表：旧触发条件要求光标前是字母数字，
+  点号会被直接判为"不需要补全"，所以必须再敲一个字母才看得到成员。
+- 标准编辑器（非高级编辑）的候选行现在显示签名（detail），不再只有名字与类别。
+- ⋮ 菜单新增「内置 API 目录」入口：不必先切到高级编辑才能打开 API 面板。
+- 候选列表从 5 项放宽到 8 项，点选插入更顺手。
+- 修 0.3.31 发布说明被重复写入一次的问题（本次已去重）。
+```
+
+## SourceVerse 0.3.31 / 43
 
 编辑器「内置函数 ↔ 组件库」交互重做 + py* 异步化。
 

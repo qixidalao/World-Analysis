@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.31",
-  "versionCode": 43,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.31/SourceVerse-0.3.31-arm64.apk",
-  "notes": "0.3.31：编辑器内置 API 目录（14 模块 198 方法，UI. 成员补全 + 签名说明）、API 面板一键插模板、组件库改为字段表+预览卡片、Python 保存自动补 import、py* 调用改异步（终端不再冻结）、底部浮条不再压内容。",
+  "versionName": "0.3.32",
+  "versionCode": 44,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.32/SourceVerse-0.3.32-arm64.apk",
+  "notes": "0.3.32：编辑器补全体验补完——输入\"UI.\"即弹出成员列表、候选显示签名、API 目录进 ⋮ 菜单。",
   "at": "2026-12-09"
 }

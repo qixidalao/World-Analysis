@@ -500,9 +500,10 @@ const RULE_FORM = [
             allowBack = true; App.back();
           },
           extraActions: [
+            { label: '内置 API 目录', onClick: function () { if (ceShell && ceShell.openApi) ceShell.openApi(); else UI.toast('当前编辑器不支持 API 面板'); } },
+            { label: '组件库', onClick: openBlocks },
             { label: '语法检查', onClick: check },
             { label: '测试运行', onClick: run },
-            { label: '组件库', onClick: openBlocks },
             { label: '站点参数', onClick: openConfig },
             { label: '在终端里跑', onClick: toTerminal },
             { label: '关闭编辑器', onClick: function () { if (dirty) confirmUnsaved(); else { allowBack = true; App.back(); } } }

@@ -751,7 +751,8 @@
     /* ---------- 竖屏内容页：标题/元信息 · 操作行 · 选集 · 相关推荐 ---------- */
     function refreshFav() {
       if (!actFav) return;
-      const on = !!(state.url && DB.isFav(state.url));
+      const link = state.detailUrl || state.url;
+      const on = !!(link && DB.isFav(link));
       actFav.textContent = on ? '♥ 已收藏' : '♡ 收藏';
       actFav.classList.toggle('on', on);
     }
@@ -1706,8 +1707,11 @@
     if (actShare) actShare.onclick = shareLink;
     if (actMore) actMore.onclick = function () { showCtl(); openMore() };
     if (actFav) actFav.onclick = function () {
-      if (!state.url) return toast('没有可收藏的地址');
-      const on = DB.toFav({ site: site, title: state.title || '', pic: state.pic || '', url: state.url });
+      /* 收藏统一用详情页地址：以前在播放器里收藏记的是当前播放/选集地址，
+         从详情页收藏记的是详情地址，同一部剧会变成两条且 isFav 自相矛盾。 */
+      const link = state.detailUrl || state.url;
+      if (!link) return toast('没有可收藏的地址');
+      const on = DB.toFav({ site: site, title: state.title || '', pic: state.pic || '', url: link });
       refreshFav();
       toast(on ? '已收藏' : '已取消收藏');
     };

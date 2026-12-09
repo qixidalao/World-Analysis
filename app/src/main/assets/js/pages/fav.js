@@ -366,20 +366,31 @@
 
   function askClearHist() {
     const n = DB.hist().length;
-    UI.dialog({
-      title: '清空历史',
-      msg: '清空后不可恢复，共 ' + n + ' 条观看记录',
-      okText: '清空',
-      danger: true,
-      onOk: () => {
-        DB.clearHist();
-        const pane = $('[data-pane]');
-        if (pane) renderHist(pane, []);
-        updateCounts();
-        const clearBtn = $('[data-act="clear"]');
-        if (clearBtn) clearBtn.remove();
-        UI.toast('已清空历史');
+    /* 两个选项：只清历史 / 连播放进度一起清。
+       以前只有一个「清空」，进度留在库里，用户清完发现详情页还提示续播。 */
+    UI.sheet(
+      '<div class="d1-pad"><div class="d1-sheet-h">清空历史</div>' +
+      '<div class="d1-note">共 ' + n + ' 条观看记录，清空后不可恢复。<br>' +
+      '「连播放进度一起清」会让详情页不再提示上次看到哪里。</div>' +
+      '<div class="btn-row"><button class="btn ghost" data-just>只清历史</button>' +
+      '<button class="btn danger" data-both>连播放进度一起清</button></div></div>',
+      {
+        onOpen: function (pb) {
+          const doClear = function (withProgress) {
+            DB.clearHist();
+            if (withProgress) { try { DB.clearProgress(); } catch (e) { } }
+            const pane = $('[data-pane]');
+            if (pane) renderHist(pane, []);
+            updateCounts();
+            const clearBtn = $('[data-act="clear"]');
+            if (clearBtn) clearBtn.remove();
+            UI.toast(withProgress ? '已清空历史与播放进度' : '已清空历史');
+          };
+          const a = $('[data-just]', pb), b = $('[data-both]', pb);
+          if (a) a.onclick = function () { UI.closeSheet(); doClear(false); };
+          if (b) b.onclick = function () { UI.closeSheet(); doClear(true); };
+        }
       }
-    });
+    );
   }
 })();

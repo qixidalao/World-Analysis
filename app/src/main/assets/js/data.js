@@ -734,8 +734,7 @@ const DB = {
     this._trimMap(m, this.PROGRESS_MAX);
     this._set('progress', m);
   },
-  lastProgress(site, id) {
-    const m = this._get('progress', {});
+  lastProgress(site, id) {    const m = this._get('progress', {});
     const rows = [];
     for (const k in m) {
       const v = m[k];
@@ -745,6 +744,13 @@ const DB = {
     }
     rows.sort((a, b) => ((+b.v.at) || 0) - ((+a.v.at) || 0));
     return rows[0] ? Object.assign({ ep: +rows[0].k.split('|')[2] }, rows[0].v) : null;
+  },
+  /* 清空历史时可选择一并清进度：清完详情页不再提示续播、观看时长归零。
+     （以前清历史只删历史表，进度还留着，用户以为"没清干净"。） */
+  clearProgress() {
+    this._snapshot('progress', 'clearProgress');
+    this._set('progress', {});
+    this._set('intro', {});
   },
 
   /* 片头尾：key = site|seriesId|ep */

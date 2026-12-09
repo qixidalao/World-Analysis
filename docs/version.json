@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.38",
-  "versionCode": 50,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.38/SourceVerse-0.3.38-arm64.apk",
-  "notes": "0.3.38：组件库升级为 PyQt 式 API（W.* / import widgets），59 类型 1250 参数，面板默认收起、全部示例一键查看。",
+  "versionName": "0.3.39",
+  "versionCode": 51,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.39/SourceVerse-0.3.39-arm64.apk",
+  "notes": "0.3.39：组件参数拆出 20 个通用参数（id/CSS/间距/圆角…）集中说明，每组件只列专有参数；文档 2255→1406 行。",
   "at": "2026-12-10"
 }

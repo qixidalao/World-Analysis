@@ -47,74 +47,96 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 > 自动 id 在结构不变时是稳定的：增删中间某个块会让它后面的序号顺移，
 > 需要长期稳定就显式写 `id`。
 
-## 通用字段
+## 通用参数（所有组件都支持）
 
-所有类型通用：`id` `cssId` `className` `style` `tip`（提示文字） `on`（动作名） `action`；
-外观：`mt` `mb` `padding` `bg` `border` `borderColor` `radius` `shadow` `align` `width`。
+下面 20 个参数每个组件都支持，组件表里不再重复列：
+
+| 参数 | 类型 | 说明 |
+|---|---|---|
+| `align` | string | 文字对齐 center / right |
+| `bg` | color | 背景色 #hex / rgb() / var(--x) |
+| `border` | number | 边框宽度 0–10px；不写就没有边框（默认 `1`） |
+| `borderColor` | color | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
+| `className` | string | 额外 CSS 类，也可写 cls |
+| `cssId` | string | UI.injectStyles 的样式 id，也可写 styleId |
+| `id` | string | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
+| `mb` | number | 下边距 0–80px（默认 `10`） |
+| `mt` | number | 上边距 0–80px（默认 `0`） |
+| `on` | object | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
+| `padding` | number | 内边距 0–40px（默认 `0`） |
+| `radius` | number | 圆角 0–60px；默认 999px（正圆），同时作用于外层容器 |
+| `radiusBL` | number | 左下圆角 |
+| `radiusBR` | number | 右下圆角 |
+| `radiusTL` | number | 左上圆角；四角任一存在时按四角分别取值 |
+| `radiusTR` | number | 右上圆角 |
+| `shadow` | string | 阴影 sm / md / lg；none 表示不加 |
+| `style` | string|object | 内联样式（注册渲染器当 CSS 用）；core.js 分支里同名字段是 pri/ghost/soft/danger（被覆盖，不生效） |
+| `tip` | string | 长按/悬停提示文字（title + data-tip） |
+| `width` | string | half=50%，third=33.3%（放 row 里并排时用） |
 
 ## 组件索引
 
-| 类型 | 名称 | 参数数 | 分组 |
+| 类型 | 名称 | 专有参数 | 分组 |
 |---|---|---|---|
-| `image` | 图片 | 34 | 内容 |
-| `avatar` | 头像 | 26 | 内容 |
-| `hero` | 头图 | 25 | 内容 |
-| `title` | 标题 | 24 | 内容 |
-| `text` | 段落 | 26 | 内容 |
-| `badge` | 标签 | 21 | 内容 |
-| `banner` | 横幅 | 26 | 内容 |
-| `chips` | 标签组 | 25 | 内容 |
-| `icon` | 图标 | 21 | 内容 |
-| `meta` | 信息栏 | 24 | 内容 |
-| `stats` | 数据格 | 25 | 内容 |
-| `list` | 列表 | 26 | 内容 |
-| `gallery` | 图集 | 26 | 内容 |
-| `calendar` | 日历 | 24 | 内容 |
-| `divider` | 分隔线 | 23 | 布局 |
+| `image` | 图片 | 14 | 内容 |
+| `avatar` | 头像 | 6 | 内容 |
+| `hero` | 头图 | 5 | 内容 |
+| `title` | 标题 | 4 | 内容 |
+| `text` | 段落 | 6 | 内容 |
+| `badge` | 标签 | 1 | 内容 |
+| `banner` | 横幅 | 6 | 内容 |
+| `chips` | 标签组 | 5 | 内容 |
+| `icon` | 图标 | 1 | 内容 |
+| `meta` | 信息栏 | 4 | 内容 |
+| `stats` | 数据格 | 5 | 内容 |
+| `list` | 列表 | 6 | 内容 |
+| `gallery` | 图集 | 6 | 内容 |
+| `calendar` | 日历 | 4 | 内容 |
+| `divider` | 分隔线 | 3 | 布局 |
 | `spacer` | 空白间距 | 1 | 布局 |
-| `row` | 横排 | 22 | 布局 |
-| `grid` | 网格 | 23 | 布局 |
-| `card` | 卡片 | 23 | 布局 |
-| `frame` | 可刷新区 | 21 | 布局 |
-| `group` | 分组框 | 22 | 布局 |
-| `vstack` | 纵排 | 22 | 布局 |
-| `stack` | 多面板 | 22 | 布局 |
-| `scroll` | 滚动区 | 22 | 布局 |
-| `section` | 分区 | 23 | 布局 |
-| `statusbar` | 状态栏 | 21 | 布局 |
-| `split` | 分栏 | 11 | 布局 |
-| `form` | 表单 | 24 | 表单 |
-| `button` | 按钮 | 14 | 表单 |
-| `iconbutton` | 图标按钮 | 23 | 表单 |
-| `input` | 输入框 | 24 | 表单 |
-| `textarea` | 多行文本 | 24 | 表单 |
-| `select` | 下拉选择 | 26 | 表单 |
-| `checkbox` | 复选框 | 23 | 表单 |
-| `radio` | 单选组 | 26 | 表单 |
-| `switch` | 开关 | 23 | 表单 |
-| `number` | 数字步进 | 25 | 表单 |
-| `slider` | 滑块 | 25 | 表单 |
-| `date` | 日期 | 22 | 表单 |
-| `time` | 时间 | 22 | 表单 |
-| `link` | 链接行 | 24 | 导航 |
-| `menu` | 折叠菜单 | 25 | 导航 |
-| `menubar` | 菜单栏 | 23 | 导航 |
-| `breadcrumb` | 面包屑 | 23 | 导航 |
-| `pagination` | 分页器 | 23 | 导航 |
-| `toolbar` | 工具条 | 23 | 导航 |
-| `tree` | 树形 | 26 | 导航 |
-| `notice` | 提示条 | 23 | 反馈 |
-| `progress` | 进度条 | 26 | 反馈 |
-| `rating` | 评分 | 24 | 反馈 |
-| `dialog` | 消息框 | 25 | 反馈 |
-| `quote` | 引用 | 10 | 富文本 |
-| `callout` | 提示块 | 9 | 富文本 |
-| `code` | 代码块 | 9 | 富文本 |
-| `table` | 表格 | 9 | 富文本 |
-| `tabs` | 标签页 | 10 | 导航 |
-| `accordion` | 折叠面板 | 10 | 富文本 |
-| `steps` | 步骤 | 9 | 富文本 |
-| `timeline` | 时间线 | 9 | 富文本 |
+| `row` | 横排 | 2 | 布局 |
+| `grid` | 网格 | 3 | 布局 |
+| `card` | 卡片 | 3 | 布局 |
+| `frame` | 可刷新区 | 1 | 布局 |
+| `group` | 分组框 | 2 | 布局 |
+| `vstack` | 纵排 | 2 | 布局 |
+| `stack` | 多面板 | 2 | 布局 |
+| `scroll` | 滚动区 | 2 | 布局 |
+| `section` | 分区 | 3 | 布局 |
+| `statusbar` | 状态栏 | 1 | 布局 |
+| `split` | 分栏 | 6 | 布局 |
+| `form` | 表单 | 4 | 表单 |
+| `button` | 按钮 | 9 | 表单 |
+| `iconbutton` | 图标按钮 | 3 | 表单 |
+| `input` | 输入框 | 4 | 表单 |
+| `textarea` | 多行文本 | 4 | 表单 |
+| `select` | 下拉选择 | 6 | 表单 |
+| `checkbox` | 复选框 | 3 | 表单 |
+| `radio` | 单选组 | 6 | 表单 |
+| `switch` | 开关 | 3 | 表单 |
+| `number` | 数字步进 | 5 | 表单 |
+| `slider` | 滑块 | 5 | 表单 |
+| `date` | 日期 | 2 | 表单 |
+| `time` | 时间 | 2 | 表单 |
+| `link` | 链接行 | 4 | 导航 |
+| `menu` | 折叠菜单 | 5 | 导航 |
+| `menubar` | 菜单栏 | 3 | 导航 |
+| `breadcrumb` | 面包屑 | 3 | 导航 |
+| `pagination` | 分页器 | 3 | 导航 |
+| `toolbar` | 工具条 | 3 | 导航 |
+| `tree` | 树形 | 6 | 导航 |
+| `notice` | 提示条 | 3 | 反馈 |
+| `progress` | 进度条 | 6 | 反馈 |
+| `rating` | 评分 | 4 | 反馈 |
+| `dialog` | 消息框 | 5 | 反馈 |
+| `quote` | 引用 | 5 | 富文本 |
+| `callout` | 提示块 | 4 | 富文本 |
+| `code` | 代码块 | 4 | 富文本 |
+| `table` | 表格 | 4 | 富文本 |
+| `tabs` | 标签页 | 5 | 导航 |
+| `accordion` | 折叠面板 | 5 | 富文本 |
+| `steps` | 步骤 | 4 | 富文本 |
+| `timeline` | 时间线 | 4 | 富文本 |
 
 ## 内容
 
@@ -138,26 +160,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `lazy` | boolean |  |  | false 时改成立即加载 |
 | `alt` | string |  |  | 图片替代文本 |
 | `link` | string |  |  | 点击打开的详情 URL |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -180,30 +184,12 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 |---|---|---|---|---|
 | `url` <br>别名：`src` | string |  |  | 头像地址；为空时只显示 fallback |
 | `size` | number |  | `48` | 尺寸 20–120px |
-| `radius` | number |  |  | 圆角 0–60px；默认 999px（正圆），同时作用于外层容器 |
 | `fallback` | string |  | `?` | 无图时显示的文字，只取前 2 个字符 |
 | `ring` | boolean |  |  | true 时加一圈描边 |
 | `alt` | string |  |  | 替代文本 |
 | `link` | string |  |  | 点击打开的详情 URL |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -229,26 +215,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `title` | string |  |  | 图上的大标题 |
 | `desc` | string |  |  | 图上的简介 |
 | `link` | string |  |  | 点击打开的详情 URL |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -274,26 +242,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `size` | string |  | `lg` | xs / sm / md / lg / xl / xxl |
 | `weight` | string |  |  | 字重 400 / 600 / 700 / 800 / 900 |
 | `color` | color |  |  | 文字颜色 #hex / rgb() / var(--x) |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -319,26 +269,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `lines` | number |  | `6` | 最多显示行数 1–30 |
 | `color` | color |  |  | 文字颜色 |
 | `lineHeight` | number |  |  | 行高倍数 1–3（不写时用样式表默认 1.6） |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -360,26 +292,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | 参数 | 类型 | 必填 | 默认 | 说明 |
 |---|---|---|---|---|
 | `text` | string | 是 |  | 标签文字 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -404,26 +318,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `kicker` | string |  |  | 眉题（标题上方的小字） |
 | `title` | string |  |  | 主标题 |
 | `desc` | string |  |  | 简介 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -449,26 +345,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `items[].title` | string |  |  | text 为空时的兜底文字 |
 | `items[].on` | boolean |  |  | true 时高亮当前项 |
 | `items[].action` | object |  |  | 点击动作 {type, url, name, args} |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -492,26 +370,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | 参数 | 类型 | 必填 | 默认 | 说明 |
 |---|---|---|---|---|
 | `text` <br>别名：`icon` | string | 是 |  | 图标字符（emoji 也可以），也可写 icon |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -534,26 +394,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `items[].label` | string |  |  | 左侧标签 |
 | `items[].value` | string|number |  |  | 右侧值，null 显示空 |
 | `cols` | number |  | `2` | 列数 1–4 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -587,26 +429,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `items[].unit` | string |  |  | 数字后的单位 |
 | `items[].label` | string |  |  | 下方说明 |
 | `cols` | number |  | `3` | 列数 1–4 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -642,26 +466,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `items[].pic` | string |  |  | 封面图片地址 |
 | `items[].url` | string |  |  | 点击打开的详情 URL |
 | `items[].action` | object |  |  | 点击动作 {type, url, name, args} |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -694,27 +500,9 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `items[].link` | string |  |  | 单图点击打开的详情 URL |
 | `cols` | number |  | `3` | 每行 1–6 张 |
 | `gap` | number |  | `6` | 0–30px |
-| `radius` | number |  | `8` | 缩略图圆角 0–40px（容器本身也吃这个键） |
 | `ratio` | number |  | `1` | 单图宽高比 0.3–4 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -742,26 +530,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `month` | number |  |  | 月份 0–11（0 是一月），默认本月 |
 | `value` | string |  |  | 选中日期 YYYY-MM-DD |
 | `week` | boolean |  |  | true 时显示一周 7 天（从 value 或今天起算） |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -787,26 +557,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `thickness` | number |  | `1` | 线宽 1–6px |
 | `dashed` | boolean |  |  | true 为虚线 |
 | `inset` | number |  | `0` | 左侧缩进 0–80px |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -828,6 +580,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 |---|---|---|---|---|
 | `height` | number |  | `12` | 高度 0–300px |
 
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
+
 ```js
 {
   "type": "spacer",
@@ -847,26 +601,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 |---|---|---|---|---|
 | `items` <br>别名：`children` | array | 是 |  | 子组件数组（也接受 children） |
 | `gap` | number |  | `8` | 间距 0–40px |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -898,26 +634,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `items` <br>别名：`children` | array | 是 |  | 子组件数组（也接受 children） |
 | `cols` | number |  | `2` | 列数 1–6 |
 | `gap` | number |  | `8` | 间距 0–40px |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -949,26 +667,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `title` | string |  |  | 卡片标题 |
 | `children` <br>别名：`blocks` | array | 是 |  | 子组件数组（也接受 blocks） |
 | `footer` | string |  |  | 底部说明文字 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -995,26 +695,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | 参数 | 类型 | 必填 | 默认 | 说明 |
 |---|---|---|---|---|
 | `children` <br>别名：`blocks` | array | 是 |  | 子组件数组（也接受 blocks） |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -1040,26 +722,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 |---|---|---|---|---|
 | `title` | string |  |  | 分组标题（图例） |
 | `children` | array | 是 |  | 子组件数组 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -1086,26 +750,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 |---|---|---|---|---|
 | `children` <br>别名：`items` | array | 是 |  | 子组件数组（也接受 items） |
 | `gap` | number |  | `8` | 间距 0–40px |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -1136,26 +782,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 |---|---|---|---|---|
 | `children` <br>别名：`panes` | array | 是 |  | 面板数组（也接受 panes）；每项是 blocks 或 {blocks\|children} |
 | `index` | number |  | `0` | 当前显示的面板序号 0–50 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -1190,26 +818,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 |---|---|---|---|---|
 | `children` | array | 是 |  | 子组件数组 |
 | `maxHeight` | number |  | `300` | 最大高度 20–4000px；不写时用样式表默认 320px |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -1237,26 +847,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `title` | string |  |  | 分区标题；为空则不显示标题栏 |
 | `more` | string |  |  | 标题右侧的小字，如「更多」 |
 | `items` | array | 是 |  | 子组件数组 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -1283,26 +875,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | 参数 | 类型 | 必填 | 默认 | 说明 |
 |---|---|---|---|---|
 | `text` | string | 是 |  | 状态文字 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -1326,12 +900,9 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `children` | array |  |  | core.js 分支的两个面板（被注册渲染器覆盖，不生效） |
 | `orientation` | string |  |  | core.js 分支取值 vertical（被覆盖，不生效） |
 | `ratio` | number |  | `0.5` | core.js 分支的分栏比例 0.1–0.9（被覆盖，不生效） |
-| `id` | string |  |  | 实例 id，事件与局部更新用 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` | string |  |  | 额外 CSS 类 |
-| `style` | string|object |  |  | 内联样式；对象会转成 CSS 文本 |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}} |
 | `attrs` | object |  |  | 额外 HTML 属性；on* 开头与非法属性名会被丢弃 |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -1357,26 +928,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `items[].label` | string |  |  | 左侧标签；没有 label 的行会被跳过 |
 | `items[].children` | array |  |  | 右侧控件（blocks） |
 | `items[].items` | array |  |  | 右侧控件的另一种写法 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -1408,17 +961,14 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `text` <br>别名：`label` | string | 是 |  | 按钮文字，也可写 label |
 | `href` | string |  |  | 点击跳转的详情 URL |
 | `action` | object |  |  | {type:"load"\|"detail"\|"external"\|"fn", url, name, args}；core 分支还认字符串 "play" |
-| `style` | string|object |  |  | 内联样式（注册渲染器当 CSS 用）；core.js 分支里同名字段是 pri/ghost/soft/danger（被覆盖，不生效） |
 | `size` | string |  |  | core.js 分支的 sm/md/lg（被注册渲染器覆盖，不生效） |
 | `icon` | string |  |  | core.js 分支的按钮图标（被注册渲染器覆盖，不生效） |
 | `disabled` | boolean |  |  | core.js 分支的禁用态（被注册渲染器覆盖，不生效） |
 | `url` | string |  |  | core.js 分支的跳转地址（被覆盖，注册渲染器用 href） |
 | `block` | boolean |  |  | core.js 分支的整行按钮开关（被注册渲染器覆盖，不生效） |
-| `id` | string |  |  | 实例 id，事件与局部更新用 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` | string |  |  | 额外 CSS 类 |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}} |
 | `attrs` | object |  |  | 额外 HTML 属性；on* 开头与非法属性名会被丢弃 |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -1444,26 +994,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `icon` | string | 是 |  | 图标字符 |
 | `text` | string |  |  | 按钮文字 |
 | `disabled` | boolean |  |  | true 时禁用 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -1487,26 +1019,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `value` | string |  |  | 当前值 |
 | `placeholder` | string |  |  | 占位提示 |
 | `disabled` | boolean |  |  | true 时禁用 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -1531,26 +1045,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `placeholder` | string |  |  | 占位提示 |
 | `value` | string |  |  | 当前值 |
 | `disabled` | boolean |  |  | true 时禁用 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -1576,26 +1072,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `options[].label` | string |  |  | text 为空时的兜底文字 |
 | `value` | string |  |  | 当前选中值 |
 | `disabled` | boolean |  |  | true 时禁用 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -1627,26 +1105,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `text` | string | 是 |  | 复选框文字 |
 | `checked` | boolean |  |  | true 时默认勾选 |
 | `disabled` | boolean |  |  | true 时禁用 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -1671,27 +1131,9 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `items[].label` | string |  |  | text 为空时的兜底文字 |
 | `items[].value` | string|number |  |  | 选项值，默认与 text 相同 |
 | `value` | string|number |  |  | 当前选中值 |
-| `id` | string |  |  | 组名来源（同 id 的组互斥），同时是实例 id |
 | `disabled` | boolean |  |  | true 时整组禁用 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -1724,26 +1166,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `checked` | boolean |  |  | true 时默认打开 |
 | `text` | string |  |  | 开关右侧文字 |
 | `disabled` | boolean |  |  | true 时禁用 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -1768,26 +1192,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `max` | number |  |  | 最大值 |
 | `step` | number |  | `1` | 步长 |
 | `disabled` | boolean |  |  | true 时禁用 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -1813,26 +1219,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `step` | number |  | `1` | 步长 1–1000 |
 | `value` | number |  | `0` | 当前值 |
 | `disabled` | boolean |  |  | true 时禁用 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -1856,26 +1244,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 |---|---|---|---|---|
 | `value` | string |  |  | 日期 YYYY-MM-DD |
 | `disabled` | boolean |  |  | true 时禁用 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -1896,26 +1266,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 |---|---|---|---|---|
 | `value` | string |  |  | 时间 HH:MM |
 | `disabled` | boolean |  |  | true 时禁用 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -1940,26 +1292,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `text` | string |  |  | 显示文字；为空时显示 URL |
 | `icon` | string |  | `↗` | 左侧图标 |
 | `action` | object |  |  | 点击动作，与 url 二选一 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -1984,26 +1318,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `items[].text` | string |  |  | 条目文字 |
 | `items[].action` | string |  |  | 条目跳转地址（也接受 url） |
 | `items[].url` | string |  |  | 条目跳转地址，action 优先 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -2029,26 +1345,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `items` | array | 是 |  | 字符串数组，或 {text, action} |
 | `items[].text` | string |  |  | 菜单文字 |
 | `items[].action` | string |  |  | 点击时写进 data-act 的动作名 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -2079,26 +1377,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `items` | array | 是 |  | 字符串数组，或 {text, url} |
 | `items[].text` | string |  |  | 条目文字 |
 | `items[].url` | string |  |  | 条目跳转地址 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -2131,26 +1411,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `page` | number |  | `1` | 当前页 ≥1 |
 | `size` | number |  | `20` | 每页条数 1–1000 |
 | `total` | number |  | `0` | 总条数，用来算总页数 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -2174,26 +1436,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `items` | array | 是 |  | 带 type 的组件对象，或字符串 / {text,title} |
 | `items[].text` | string |  |  | 纯文字按钮的文案 |
 | `items[].title` | string |  |  | text 为空时的兜底文字 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -2224,26 +1468,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `items[].icon` | string |  |  | 节点前的小图标 |
 | `items[].children` | array |  |  | 子节点数组，有子节点才可折叠 |
 | `items[].open` | boolean |  |  | true 时默认展开 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -2279,12 +1505,9 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `items[].title` | string |  |  | 页签标题 |
 | `items[].text` | string |  |  | 纯文本内容（会被转义） |
 | `items[].html` | string |  |  | HTML 内容，优先于 text |
-| `id` | string |  |  | 实例 id，事件与局部更新用 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` | string |  |  | 额外 CSS 类 |
-| `style` | string|object |  |  | 内联样式；对象会转成 CSS 文本 |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}} |
 | `attrs` | object |  |  | 额外 HTML 属性；on* 开头与非法属性名会被丢弃 |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -2317,26 +1540,8 @@ info / warn / err / ok 四态提示条。
 | `text` | string | 是 |  | 提示文字 |
 | `kind` | string |  | `info` | info / warn / err / ok |
 | `icon` | string |  |  | 左侧 emoji |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -2363,26 +1568,8 @@ info / warn / err / ok 四态提示条。
 | `color` | color |  |  | 进度颜色，默认 var(--accent) |
 | `showValue` | boolean |  |  | false 时隐藏右侧百分比 |
 | `height` | number |  | `6` | 条高 2–20px |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -2407,26 +1594,8 @@ info / warn / err / ok 四态提示条。
 | `value` | number |  | `0` | 当前分值 0–max |
 | `color` | color |  |  | 星星颜色，默认 #f5a524 |
 | `showValue` | boolean |  |  | false 时隐藏数字 |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -2451,26 +1620,8 @@ info / warn / err / ok 四态提示条。
 | `buttons` | array |  | `确定` | 字符串或 {text, action} 数组 |
 | `buttons[].text` | string |  |  | 按钮文字 |
 | `buttons[].action` | string |  |  | 按钮动作名（data-act） |
-| `id` | string |  |  | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` <br>别名：`cls` | string |  |  | 额外 CSS 类，也可写 cls |
-| `style` | string|object |  |  | 内联样式；对象按键转 kebab-case，数字自动补 px |
-| `tip` | string |  |  | 长按/悬停提示文字（title + data-tip） |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}, change, longpress…} |
-| `mt` | number |  | `0` | 上边距 0–80px |
-| `mb` | number |  | `10` | 下边距 0–80px |
-| `padding` | number |  | `0` | 内边距 0–40px |
-| `bg` | color |  |  | 背景色 #hex / rgb() / var(--x) |
-| `border` | number |  | `1` | 边框宽度 0–10px；不写就没有边框 |
-| `borderColor` | color |  |  | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `radius` | number |  | `12` | 圆角 0–60px |
-| `radiusTL` | number |  |  | 左上圆角；四角任一存在时按四角分别取值 |
-| `radiusTR` | number |  |  | 右上圆角 |
-| `radiusBL` | number |  |  | 左下圆角 |
-| `radiusBR` | number |  |  | 右下圆角 |
-| `shadow` | string |  |  | 阴影 sm / md / lg；none 表示不加 |
-| `width` | string |  |  | half=50%，third=33.3%（放 row 里并排时用） |
-| `align` | string |  |  | 文字对齐 center / right |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -2500,12 +1651,9 @@ info / warn / err / ok 四态提示条。
 | `title` | string |  |  | 标题，注册实现默认「引用」 |
 | `kind` | string |  | `info` | info / success / warn / danger |
 | `author` | string |  |  | core.js 分支的署名（被注册渲染器覆盖，不生效） |
-| `id` | string |  |  | 实例 id，事件与局部更新用 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` | string |  |  | 额外 CSS 类 |
-| `style` | string|object |  |  | 内联样式；对象会转成 CSS 文本 |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}} |
 | `attrs` | object |  |  | 额外 HTML 属性；on* 开头与非法属性名会被丢弃 |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -2529,12 +1677,9 @@ info / warn / err / ok 四态提示条。
 | `text` <br>别名：`desc` | string | 是 |  | 正文，也可写 desc |
 | `title` | string |  |  | 加粗标题 |
 | `kind` | string |  | `info` | info / success / warn / danger |
-| `id` | string |  |  | 实例 id，事件与局部更新用 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` | string |  |  | 额外 CSS 类 |
-| `style` | string|object |  |  | 内联样式；对象会转成 CSS 文本 |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}} |
 | `attrs` | object |  |  | 额外 HTML 属性；on* 开头与非法属性名会被丢弃 |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -2558,12 +1703,9 @@ info / warn / err / ok 四态提示条。
 | `code` <br>别名：`text` | string | 是 |  | 代码内容，也可写 text |
 | `lang` | string |  | `text` | 语言名，显示在标题栏 |
 | `lineNumbers` | boolean |  |  | true 时多行也逐行显示 |
-| `id` | string |  |  | 实例 id，事件与局部更新用 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` | string |  |  | 额外 CSS 类 |
-| `style` | string|object |  |  | 内联样式；对象会转成 CSS 文本 |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}} |
 | `attrs` | object |  |  | 额外 HTML 属性；on* 开头与非法属性名会被丢弃 |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -2586,12 +1728,9 @@ info / warn / err / ok 四态提示条。
 | `headers` | array | 是 |  | 表头字符串数组 |
 | `rows` | array | 是 |  | 二维数组，每行与 headers 对齐 |
 | `editable` | boolean |  |  | true 时单元格可编辑 |
-| `id` | string |  |  | 实例 id，事件与局部更新用 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` | string |  |  | 额外 CSS 类 |
-| `style` | string|object |  |  | 内联样式；对象会转成 CSS 文本 |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}} |
 | `attrs` | object |  |  | 额外 HTML 属性；on* 开头与非法属性名会被丢弃 |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -2627,12 +1766,9 @@ info / warn / err / ok 四态提示条。
 | `items[].title` | string |  |  | 条目标题 |
 | `items[].text` | string |  |  | 纯文本内容（会被转义） |
 | `items[].html` | string |  |  | HTML 内容，优先于 text |
-| `id` | string |  |  | 实例 id，事件与局部更新用 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` | string |  |  | 额外 CSS 类 |
-| `style` | string|object |  |  | 内联样式；对象会转成 CSS 文本 |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}} |
 | `attrs` | object |  |  | 额外 HTML 属性；on* 开头与非法属性名会被丢弃 |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -2659,12 +1795,9 @@ info / warn / err / ok 四态提示条。
 | `items` | array | 是 |  | 步骤数组 {title, desc} |
 | `items[].title` | string |  |  | 步骤标题 |
 | `items[].desc` | string |  |  | 步骤说明 |
-| `id` | string |  |  | 实例 id，事件与局部更新用 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` | string |  |  | 额外 CSS 类 |
-| `style` | string|object |  |  | 内联样式；对象会转成 CSS 文本 |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}} |
 | `attrs` | object |  |  | 额外 HTML 属性；on* 开头与非法属性名会被丢弃 |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {
@@ -2695,12 +1828,9 @@ info / warn / err / ok 四态提示条。
 | `items` | array | 是 |  | 节点数组 {title, desc} |
 | `items[].title` | string |  |  | 节点标题 |
 | `items[].desc` | string |  |  | 节点说明 |
-| `id` | string |  |  | 实例 id，事件与局部更新用 |
-| `cssId` <br>别名：`styleId` | string |  |  | UI.injectStyles 的样式 id，也可写 styleId |
-| `className` | string |  |  | 额外 CSS 类 |
-| `style` | string|object |  |  | 内联样式；对象会转成 CSS 文本 |
-| `on` | object |  |  | 事件表 {click:"fn" 或 {fn,args}} |
 | `attrs` | object |  |  | 额外 HTML 属性；on* 开头与非法属性名会被丢弃 |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
 ```js
 {

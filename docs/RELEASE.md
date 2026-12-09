@@ -1,5 +1,20 @@
 # 发布记录
 
+## SourceVerse 0.3.39 / 51
+
+组件参数去重：通用参数抽出来集中放（用户："很多通用参数，整理一下，文档太长了"）。
+
+```text
+- 20 个参数出现在 ≥70% 的组件里（id / cssId / className / style / on / tip /
+  mt / mb / padding / bg / border / borderColor / radius / radiusTL·TR·BL·BR /
+  shadow / width / align），统计后标记为「通用参数」。
+- 1250 个字段里，通用占 1010 个、专有只有 240 个：组件表只列专有参数，
+  通用参数在文档里集中成一张表、在组件库里折叠成一个「通用参数 20 个」小节（默认收起）。
+- 构建器（W.* / import widgets）行为不变，仍然接受全部参数。
+- 效果：docs/BLOCKS.md 2255 行 → 1406 行；组件库每个组件默认只显示 3–14 行参数表。
+  实测：图片 = 14 专有 + 20 通用（折叠），按钮 = 9 专有。
+```
+
 ## SourceVerse 0.3.38 / 50
 
 组件库升级为类组件 API（用户："像 PyQt 那样调用，参数参考 Qt6"）。

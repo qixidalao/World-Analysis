@@ -3,7 +3,7 @@
 > **状态：历史/内部。** 历史模块化收尾记录。当前请看 [代码模块](CODE_MODULES.md)。
 
 
-> 版本：源界 / SourceVerse **1.10.77 / 133**
+> 版本：源界 / SourceVerse **0.3.29 / 133**
 
 ## 结论
 
@@ -46,7 +46,7 @@ js/pages/settings-*.js
 ## 审计
 
 ```text
-AUDIT PASSED: 源界 / 1.10.77 / 133
+AUDIT PASSED: 源界 / 0.3.29 / 133
 MODULE AUDIT PASSED: 42 scripts loaded, 27 page routes
 JS SYNTAX AUDIT PASSED: 44 files
 CSS ORPHAN AUDIT: 43 warnings
@@ -74,9 +74,9 @@ d1-*
 
 ## 发布
 
-https://github.com/qixidalao/World-Analysis/releases/tag/v1.10.77
+https://github.com/qixidalao/World-Analysis/releases/tag/v0.3.29
 
-云端：`1.10.77 / 133`。
+云端：`0.3.29 / 133`。
 
 ## 自动循环
 

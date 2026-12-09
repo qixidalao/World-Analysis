@@ -3,7 +3,7 @@
 > **状态：历史/内部。** 历史 V2 分层。当前请看 [架构审查](ARCHITECTURE_AUDIT.md)。
 
 
-> 目标版本：从 1.10.77 开始，60 轮自动循环内完成第一版迁移。
+> 目标版本：从 0.3.29 开始，60 轮自动循环内完成第一版迁移。
 > 旧包名/标识保持不变：`com.rou.parser`、`engines.jiexi`、`/pub/jiexi/`、`rouparser.*`、`World-Analysis`。
 
 ## 1. 目标分层

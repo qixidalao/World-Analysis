@@ -1,6 +1,6 @@
 # 代码模块与 API
 
-> 版本：源界 / SourceVerse **1.10.131 / 187**  
+> 版本：源界 / SourceVerse **0.3.29 / 187**  
 > 机器可读清单：[modules.json](modules.json)  
 > 参数级索引：[API_INDEX.md](API_INDEX.md)  
 > 生成脚本：[scripts/module-inventory.py](../scripts/module-inventory.py)  

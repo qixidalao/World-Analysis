@@ -53,7 +53,9 @@ actions: {
 
 ## 4. 用返回值声明（JS / Python 通用）
 
-动作回调返回 `loading` 字段，App 会先执行它再做别的：
+动作回调返回 `loading` 字段时，App **先应用结果里的其它字段（如 `url`/`back`），再执行 loading**——
+也就是说 `loading` 描述的是「跳转/重绘过程中显示的进度」，不会挡在动作前面。
+确切顺序见 `app/src/main/assets/js/core.js` 的 `applyActionResult`。
 
 ```js
 return { loading: { mode: 'spinner', text: '跳转中…' }, url: next };

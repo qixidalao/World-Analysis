@@ -9,7 +9,7 @@
 
 | 维度 | 分数 | 依据 |
 |---|---:|---|
-| 构建/发布完整性 | 9.5 | RELEASE PASS；GitHub 1.10.134；三包哈希一致 |
+| 构建/发布完整性 | 9.5 | RELEASE PASS；GitHub 0.3.29；三包哈希一致 |
 | 文档一致性 | 8.0 | audit-info PASS；check-docs PASS；链接/UTF-8 通过 |
 | 源码质量 | 7.0 | 大单类仍在（JsBridge 1.7k 行、HlsDownloader 520 行） |
 | 安全边界 | 6.5 | 站点脚本可调 Native；扩展黑名单仍需持续收紧 |
@@ -26,7 +26,7 @@ P4 encoding 透传
 P9 semver 范围
 P11 Python 看门狗 / 性能预算
 P13 真机矩阵 + 肉视频 HLS/PiP/下载
-P14 1.10.134 发布
+P14 0.3.29 发布
 ```
 
 真机证据：
@@ -44,7 +44,7 @@ native：92 片 / 119,395,416 B
 | 优先级 | 风险 | 证据 | 下一步 |
 |---|---|---|---|
 | P0 | MediaSession 真后台在 WebView 下不可用 | 设置页说明 + 实测 state=null | 需 Native(ExoPlayer) |
-| P1 | cloud.lenv.top version.json 仍 1.10.85 | 外部无 SSH | 等凭据或关闭回退 |
+| P1 | cloud.lenv.top version.json 仍 0.3.29 | 外部无 SSH | 等凭据或关闭回退 |
 | P1 | HLS 输出 .ts，不是 MP4 | P13-004 | 可选 TS→MP4 重封装 |
 | P2 | JsBridge/HlsDownloader 大文件 | 1.7k/520 行 | 后续拆分 |
 

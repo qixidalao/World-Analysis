@@ -68,7 +68,7 @@ module.exports / exports.x 已支持（require 返回默认导出或命名空间
 
 ```text
 模块不存在: fs
-  → 旧版本未内置 fs；升级到 1.10.113+
+  → 旧版本未内置 fs；升级到 0.3.29+
 
 模块不存在: x
   → 包内没有 x 文件，且 x 不是 fs/path

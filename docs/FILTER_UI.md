@@ -64,7 +64,7 @@ menu:true   ：分类不占行，收进「☰ 分类」；弹层里按层级缩�
 
 ## 3. 约定
 
-- `filters[].value` 是初始选中值（数组表示多选）；
+- `filters[].value` 目前**不会**被读取（预留字段，写了也不生效；初始选中请用 `filters[].options[].on` 或脚本自己维护状态）；
 - `apply.url` 里的 `${id}` 会被替换成选中值，数组按 `join`（默认 `,`）拼接并 URL 编码；
 - 空值替换成空字符串；
 - `onFilter` / `onAction` 抛错只写日志，不影响页面；两者都没有结果时给一个 toast 提示。
@@ -113,4 +113,5 @@ parse(url, html) {
 
 ### 兼容
 
-没有 `tagFilter` 声明时，标签行仍按老行为：点标签 = 打开对应标签页（保留旧脚本兼容）。
+声明了 `kind:'tags'` 的分类节点**总是**打开多选面板（点击不会跳二级页）。确认后的具体行为取决于 `tagFilter.mode`，
+以 `app/src/main/assets/js/pages/browse.js` 的 `tagFilter` 实现为准；未声明 `tagFilter` 时按 `mode:'client'`（只过滤当前结果）处理。

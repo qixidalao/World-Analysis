@@ -53,11 +53,31 @@ data_files 只允许 files/home
 完全权限开关才开放 data_config/data_script/data_terminal
 ```
 
+「完全权限」的开关**存在原生侧**（SharedPreferences `sourceverse_sec` / `mcp_full`），
+JS 通过 `Native.mcpFullGet()` / `mcpFullSet()` 读写。0.3.28 之前它只是 JS 配置里的一个布尔值，
+同上下文脚本写一行 `DB.setCfg` 就能开门，等于这道门不存在。
+
+`data_terminal` 走 `Native.termExecAsync()`（后台线程 + `window.__svExecResult` 回调），
+不再用同步的 `termExecSync`——后者会占住唯一的 JavaBridge 线程最长约 62 秒，整页 `Native.*` 一起卡死。
+
 已知边界：
 
 ```text
 /health 无 token
 无速率限制
+开关仍是「用户自己按的」：一旦开启，同上下文脚本也能直接调 termExecSync
+```
+
+## 4.1 嵌入内容（sandbox iframe）
+
+Android 的 `addJavascriptInterface` 会注入到**同一个 WebView 的所有 frame**，
+`sandbox` 属性挡不住它（实测：sandbox iframe 内 122 个桥方法可见，`Native.appInfo()` 可调用）。
+所以对外部内容做三级策略（`js/sandbox-html.js`）：
+
+```text
+trusted   用户自己写的 webapp（app-run）     脚本 ✓   原生桥 ✓
+untrusted 抓来的远端页面（tryit）            脚本 ✓   原生桥 ✗（先 delete，再用 CSP 封嵌套 frame）
+site      站点返回的 embed（doc）            脚本 ✗（需显式 allowScripts）  原生桥 ✗
 ```
 
 ## 5. 公共 Downloads

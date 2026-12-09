@@ -1,4 +1,4 @@
-﻿/* data.js — 本地持久化（localStorage）。key 规范见 docs/06 §6.2、文件格式见 docs/11 §4。
+/* data.js — 本地持久化（localStorage）。key 规范见 docs/06 §6.2、文件格式见 docs/11 §4。
    所有页面只通过 DB.* 读写，不要直接碰 localStorage。
 
    —— 数据层稳定性约定（C 数据审计）——
@@ -568,6 +568,11 @@ const DB = {
     this._set('sites', this.sites().filter(x => x && x.id !== sid));
     this._purgeSiteCache(sid);
     this._purgeSiteState(sid);
+    /* 上次浏览地址也是站点专属状态：不删的话删掉站点后该键永久残留。 */
+    try {
+      const lastKey = 'browse.last.' + sid;
+      if (this._get(lastKey, null) != null) this._set(lastKey, null);
+    } catch (e) { }
   },
   _purgeSiteState(sid) {
     /* 站点删除后：进度/片头尾按 "site|..." 清理；默认/上次站点指向它时置空。

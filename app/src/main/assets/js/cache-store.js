@@ -18,7 +18,11 @@
   const DB_VER = 2;
   const ST_PAGES = 'pages';
   const ST_META = 'meta';
-  const LEGACY_PREFIX = 'cache.page.';   // 旧版本 localStorage 正文（启动清理删除）
+  /* 旧版本 localStorage 正文（启动/清站时删除）。
+     必须带 DB.NS 前缀：真实键是 rouparser.cache.page.<site>.<hash>（见 core.js 的
+     _lsCacheGet），以前写成 'cache.page.' 于是一个都匹配不到，
+     导致旧正文既清不掉、又能被 _lsCacheGet 当兜底读出来"复活"。 */
+  const LEGACY_PREFIX = 'rouparser.cache.page.';
   const VER_KEY = 'cacheVer';            // localStorage 标记
 
   const TOTAL_BUDGET = 80 * 1024 * 1024;

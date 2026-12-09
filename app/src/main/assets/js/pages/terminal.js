@@ -118,6 +118,11 @@ App.pages['terminal'] = function (root, params, st) {
   var psEl = $('.tm-ps', inWrap);
   var liveEl = $('.tm-live', inWrap);
   var ta = $('textarea', inWrap);
+  var composing = false;
+  try {
+    ta.addEventListener('compositionstart', function () { composing = true; });
+    ta.addEventListener('compositionend', function () { setTimeout(function () { composing = false }, 0); });
+  } catch (e) { }
   var goBtn = $('[data-go]', inWrap);
 
   /* 快捷命令胶囊（常显）+ 手机键盘按键条（输入时显示） */
@@ -292,8 +297,12 @@ App.pages['terminal'] = function (root, params, st) {
       }
     } else {
       var h = '';
-      if (omitted > 0) {
-        h += '<div class="tm-fold">… 已省略 ' + omitted + ' 行 <b data-fold>[' +
+      /* 展开后 S.dropped 仍是 0（只有超过 MEM_MAX 才计），所以 "omitted>0" 这个条件会让
+         2001–3999 行的会话在展开后彻底没有折叠条 → 用户收不回去。 */
+      var foldNeed = omitted > 0 || (S.expanded && S.lines.length > SHOW_MAX);
+      if (foldNeed) {
+        var foldTxt = S.expanded ? ('显示全部 ' + S.lines.length + ' 行') : ('… 已省略 ' + omitted + ' 行');
+        h += '<div class="tm-fold">' + foldTxt + ' <b data-fold>[' +
           (S.expanded ? '收起' : '展开') + ']</b></div>';
       }
       h += list.map(lineHTML).join('');
@@ -1408,6 +1417,9 @@ App.pages['terminal'] = function (root, params, st) {
       ta.value = '';
       return;
     }
+    /* 中文 IME 组合输入期间的回车是"选词确认"，不能当成执行命令。
+       isComposing 在部分旧 WebView 上不可靠，因此另外维护一个 composition 标记。 */
+    if (e.isComposing || composing || e.keyCode === 229) return;
     if (k === 'Tab') { e.preventDefault(); complete(); return }
     if ((e.ctrlKey || e.metaKey) && k === 'Enter') { e.preventDefault(); submit(); return }
     if (k === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); return }
@@ -2376,7 +2388,12 @@ App.pages['terminal'] = function (root, params, st) {
     try { if (window.__pipEv === pipEvent) window.__pipEv = null; } catch (e) { }
     pipJob = null;
     try { window.__termBack = null; } catch (e) { }
-    try { if (hasTerm && window.Native.termKillAll) window.Native.termKillAll(); } catch (e) { }
+    /* 只杀本页自己发起的任务：以前无条件 termKillAll()，
+       从终端返回文档页会把 doc 里正在跑的作业一起杀掉。 */
+    try {
+      if (hasTerm && S.job && window.Native.termKill) window.Native.termKill(S.job);
+      else if (hasTerm && pipJob && window.Native.termKill) window.Native.termKill(pipJob);
+    } catch (e) { }
     S.job = null;
     KEEP.job = null;
     S._done = null;

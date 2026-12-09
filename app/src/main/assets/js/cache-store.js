@@ -193,37 +193,45 @@
     });
   }
 
-  /* ---------------- 索引 ---------------- */
-  async function ensureIndex() {
-    if (loaded) return;
-    loaded = true;
-    try {
-      const db = await openDB();
-      if (!db) return;
-      const metas = await new Promise(function (resolve) {
-        try {
-          const tx = db.transaction([ST_META], 'readonly');
-          const r = tx.objectStore(ST_META).getAll();
-          r.onsuccess = function () { resolve(r.result || []); };
-          r.onerror = function () { resolve([]); };
-        } catch (e) { resolve([]); }
-      });
-      metas.forEach(function (m) {
-        index.set(m.k, { s: m.s, a: m.a || 0, z: m.z || 0, h: m.h || 0, seg: m.seg === 'q' ? 'q' : 'p' });
-      });
-      /* 孤儿对账：pages 里有、meta 里没有 → 删；meta 里有、pages 里没有 → 删 meta */
-      const pageKeys = await new Promise(function (resolve) {
-        try {
-          const tx = db.transaction([ST_PAGES], 'readonly');
-          const r = tx.objectStore(ST_PAGES).getAllKeys();
-          r.onsuccess = function () { resolve(r.result || []); };
-          r.onerror = function () { resolve([]); };
-        } catch (e) { resolve([]); }
-      });
-      const pageSet = new Set(pageKeys.map(String));
-      for (const k of Array.from(index.keys())) if (!pageSet.has(k)) index.delete(k);
-      for (const k of pageKeys) if (!index.has(String(k))) deletePair(String(k));
-    } catch (e) { }
+  /* ---------------- 索引 ----------------
+     用 in-flight promise 去重：原来先把 loaded=true 再异步填 meta，
+     第二次调用会立刻返回「已加载但索引还是空的」，于是 warm()/stats() 拿到 0，
+     表现就是首页缓存格偶尔恒为 0 B。现在成功填完才置 loaded，并复用同一个 Promise。 */
+  let loadPromise = null;
+  function ensureIndex() {
+    if (loaded) return loadPromise || Promise.resolve();
+    if (loadPromise) return loadPromise;
+    loadPromise = (async function () {
+      try {
+        const db = await openDB();
+        if (!db) return;
+        const metas = await new Promise(function (resolve) {
+          try {
+            const tx = db.transaction([ST_META], 'readonly');
+            const r = tx.objectStore(ST_META).getAll();
+            r.onsuccess = function () { resolve(r.result || []); };
+            r.onerror = function () { resolve([]); };
+          } catch (e) { resolve([]); }
+        });
+        metas.forEach(function (m) {
+          index.set(m.k, { s: m.s, a: m.a || 0, z: m.z || 0, h: m.h || 0, seg: m.seg === 'q' ? 'q' : 'p' });
+        });
+        /* 孤儿对账：pages 里有、meta 里没有 → 删；meta 里有、pages 里没有 → 删 meta */
+        const pageKeys = await new Promise(function (resolve) {
+          try {
+            const tx = db.transaction([ST_PAGES], 'readonly');
+            const r = tx.objectStore(ST_PAGES).getAllKeys();
+            r.onsuccess = function () { resolve(r.result || []); };
+            r.onerror = function () { resolve([]); };
+          } catch (e) { resolve([]); }
+        });
+        const pageSet = new Set(pageKeys.map(String));
+        for (const k of Array.from(index.keys())) if (!pageSet.has(k)) index.delete(k);
+        for (const k of pageKeys) if (!index.has(String(k))) deletePair(String(k));
+        loaded = true;
+      } catch (e) { }
+    })();
+    return loadPromise;
   }
 
   function totalSize() {
@@ -331,6 +339,24 @@
 
   /* ---------------- 对外 API ---------------- */
   const CacheStore = {
+    /* 同步内存命中（不 await）：用于首帧渲染，命不中再走 get() 读盘。
+       参考 Workbox 的 cache-first 与 hyper-fetch 的 lazyStorage 分层：
+       内存层负责「立刻出内容」，磁盘层负责「换页不丢」。 */
+    peek(site, url, sig) {
+      try {
+        const k = keyOf(site, url);
+        const mem = decoded.get(k);
+        if (mem && (!sig || mem.sig === sig)) {
+          markRecent(k);
+          return { d: mem.d, at: mem.at, sig: mem.sig, size: mem.size, tier: 'mem' };
+        }
+      } catch (e) { }
+      return null;
+    },
+    /* 启动预热索引：首读不用等 meta 全量回填 */
+    async warm() {
+      try { await ensureIndex(); return true; } catch (e) { return false; }
+    },
     async get(site, url, sig) {
       await ensureIndex();
       const k = keyOf(site, url);

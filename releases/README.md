@@ -1,4 +1,20 @@
-﻿# 发布包
+# 发布包
+
+## SourceVerse 0.3.26 / 38
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.26-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.26/SourceVerse-0.3.26-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `55F236D000E61C8FA5ED9B58BD75EA70BF471CED19CF4385DB31EA19C14A0680` |
+| [SourceVerse-0.3.26-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.26/SourceVerse-0.3.26-x86_64.apk) | x86_64 模拟器/设备，含 Python | `6AD574F1B466100D5F5E8B0AB1B4895F6C08C149EEF6A30C92DB4FCC036F9C58` |
+| [SourceVerse-0.3.26-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.26/SourceVerse-0.3.26-lean.apk) | 无 Python 运行时，体积小 | `41B5163C8123152D271487F8C17B3A96BF41D9D353D3E895F9224D995295962A` |
+
+```text
+- 缓存命中改走「同步内存快路径」：切分类不再 await IndexedDB，内存有时同步渲染（0 loading、0 重建感）；
+  启动空闲预热 meta 索引；写盘挪到 requestIdleCallback；后台刷新的内容签名改为廉价比较。
+- 首页「缓存」格统计修复：改为 DB.cacheStats()（含 IndexedDB 落盘），清理走 DB.clearCache() 一并清盘。
+- 修复两个 Python 版 example.com 没有封面图：先取 data-echo-background → 再取 img → 最后看内联背景，
+  并过滤 lightbox-blank 占位图、统一绝对化。
+```
 
 ## SourceVerse 0.3.25 / 37
 

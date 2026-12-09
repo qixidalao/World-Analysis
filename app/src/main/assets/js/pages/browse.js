@@ -222,6 +222,13 @@ App.tabs['browse'] = function (root) {
   function cachePut(url, d) {
     try { CacheStore.put(siteId, url, d, scriptSig()); } catch (e) { }
   }
+  /* 空闲时执行：写缓存这类「可以等」的活不要抢渲染帧 */
+  function whenIdle(fn) {
+    try {
+      if (window.requestIdleCallback) { requestIdleCallback(fn, { timeout: 1500 }); return; }
+    } catch (e) { }
+    setTimeout(fn, 60);
+  }
 
   function tagFilterCfg(d) {
     const c = (d && d.tagFilter) || {};
@@ -981,9 +988,18 @@ App.tabs['browse'] = function (root) {
     }
     function isFresh(e) { const t = cacheTtlMs(); return !!e && t > 0 && Date.now() - (e.at || 0) < t; }
     function quickSig(d) {
-      let s = '';
-      try { s = JSON.stringify(d) } catch (e) { return '' }
-      return s.length + '|' + s.slice(0, 200) + '|' + s.slice(-200);
+      /* 廉价内容签名：只比结构特征，不对整页 JSON.stringify
+         （原实现每次后台刷新都要把 MB 级数据序列化两次）。 */
+      try {
+        const c = (d && d.cards) || [];
+        const pick = function (arr) {
+          return arr.map(function (x) { return (x && x.url) || ''; }).join(',');
+        };
+        return [d && d.type, d && d.title, c.length,
+          pick(c.slice(0, 3)), pick(c.slice(-3)),
+          ((d && d.sections) || []).length,
+          ((d && d.tags) || []).length].join('|');
+      } catch (e) { return ''; }
     }
     /* stale-while-revalidate：先渲染旧缓存，后台静默刷新，内容变了再替换 */
     async function revalidate(url) {
@@ -1018,6 +1034,17 @@ App.tabs['browse'] = function (root) {
     let revalidating = '';
 
     if (!force && cacheTtlMs() > 0) {
+      /* ① 同步内存命中：立刻渲染，完全不进 await（避免分类切换时闪一下加载条）。
+         IndexedDB 只在内存没有时才读；这条快路径由 CacheStore.peek 提供。 */
+      let hot = null;
+      try { hot = (window.CacheStore && CacheStore.peek) ? CacheStore.peek(siteId, curUrl, scriptSig()) : null; } catch (e) { }
+      if (hot) {
+        setLoading(false);
+        renderData(hot.d, curUrl);
+        if (isFresh(hot)) return;
+        revalidate(curUrl);
+        return;
+      }
       const e = await cacheGet(curUrl);
       if (e) {
         /* 缓存命中：调用方（分类栏点击等）已经把 loading 打开了，这里必须收掉，
@@ -1042,8 +1069,8 @@ App.tabs['browse'] = function (root) {
 
     if (res && res.ok && res.data && res.data.type) {
       renderData(res.data, curUrl);
-      /* 缓存写入延后一帧：先渲染，避免大 JSON 同步写 localStorage 卡住点击手感 */
-      setTimeout(function () { cachePut(curUrl, res.data) }, 0);
+      /* 缓存写入放到空闲时：先渲染，再落盘，别和点击手感抢主线程 */
+      whenIdle(function () { cachePut(curUrl, res.data) });
       return;
     }
 

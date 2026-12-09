@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.39",
-  "versionCode": 51,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.39/SourceVerse-0.3.39-arm64.apk",
-  "notes": "0.3.39：组件参数拆出 20 个通用参数（id/CSS/间距/圆角…）集中说明，每组件只列专有参数；文档 2255→1406 行。",
+  "versionName": "0.3.40",
+  "versionCode": 52,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.40/SourceVerse-0.3.40-arm64.apk",
+  "notes": "0.3.40：文档改为远程加载（不在 APK 内），首次访问永久缓存，支持自动跟随/手动更新，可离线查看。",
   "at": "2026-12-10"
 }

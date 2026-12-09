@@ -68,11 +68,11 @@ THINKING_LESSONS.md / AGENT_COORDINATION.md / BALANCE.md / DSH_COMPASS.md
 
 ## 当前版本
 
-**0.3.39 / versionCode 51**
+**0.3.40 / versionCode 52**
 
-- [下载 arm64](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.39/SourceVerse-0.3.39-arm64.apk)
-- [下载 x86_64](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.39/SourceVerse-0.3.39-x86_64.apk)
-- [下载 lean](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.39/SourceVerse-0.3.39-lean.apk)
+- [下载 arm64](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.40/SourceVerse-0.3.40-arm64.apk)
+- [下载 x86_64](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.40/SourceVerse-0.3.40-x86_64.apk)
+- [下载 lean](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.40/SourceVerse-0.3.40-lean.apk)
 
 ## 安全提示
 

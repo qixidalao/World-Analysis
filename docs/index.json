@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "updated": "2026-12-09T19:49:06.264Z",
+  "version": "0.3.39",
+  "docs": [
+    {
+      "key": "blocks",
+      "title": "详情页组件（detail.blocks）",
+      "file": "BLOCKS.md",
+      "sha256": "4263b741b67793f92a8c7a9b75a15ed650c00604a0d37439fe3a66549b358200",
+      "size": 49100,
+      "lines": 1865
+    },
+    {
+      "key": "editor",
+      "title": "编辑器与代码智能",
+      "file": "EDITOR.md",
+      "sha256": "25a9d66136950f53c020b135daafa6ecb06e17ee3bc9dc33ff1a1b79df035763",
+      "size": 6267,
+      "lines": 121
+    },
+    {
+      "key": "security",
+      "title": "安全模型",
+      "file": "SECURITY.md",
+      "sha256": "556e79627d45da150c56b0cd400051cc8e40a627d9c09ea4b7e4c226d44e9239",
+      "size": 4186,
+      "lines": 135
+    },
+    {
+      "key": "cache",
+      "title": "缓存",
+      "file": "CACHE.md",
+      "sha256": "e34c36b61bd3df68e2e9d0443115ac3edd4fe2d4bb78653905a44aad84723cf2",
+      "size": 4896,
+      "lines": 83
+    },
+    {
+      "key": "browse",
+      "title": "浏览页协议",
+      "file": "BROWSE.md",
+      "sha256": "8e7f9f2d8164cf44ec6de5a45b3fd89c66e45dae8602f4aa51a812de7728d25a",
+      "size": 5045,
+      "lines": 94
+    },
+    {
+      "key": "filter_ui",
+      "title": "筛选条与标签页",
+      "file": "FILTER_UI.md",
+      "sha256": "0de1ff994738bfc6f5a3736b85d2bc4ebb5d2d37f83d93fc3a96f9de24c8047f",
+      "size": 4917,
+      "lines": 118
+    },
+    {
+      "key": "loading",
+      "title": "加载与骨架屏",
+      "file": "LOADING.md",
+      "sha256": "bd58dd1dae94bde5c0164c74a548bb3c237dd60182c9363af7fe914625939a35",
+      "size": 2729,
+      "lines": 78
+    },
+    {
+      "key": "terminal",
+      "title": "终端",
+      "file": "TERMINAL.md",
+      "sha256": "3fc5f32baa53dd36a93056e47da872466d3cbb5a5f1b4a73aaaa0308ff08128b",
+      "size": 981,
+      "lines": 85
+    },
+    {
+      "key": "release",
+      "title": "发布记录",
+      "file": "RELEASE.md",
+      "sha256": "f96f2ed38702c32643450564f3c0e8e77d4beba8b3fe8da9d967770b2276b951",
+      "size": 42461,
+      "lines": 747
+    },
+    {
+      "key": "build",
+      "title": "构建",
+      "file": "BUILD.md",
+      "sha256": "63ca5cb04c85ac86db18c348144c2582665968a1bad71106729a61e9a3be35bd",
+      "size": 1619,
+      "lines": 88
+    }
+  ]
+}

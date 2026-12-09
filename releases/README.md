@@ -1,5 +1,27 @@
 # 发布包
 
+## SourceVerse 0.3.33 / 45
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.33-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.33/SourceVerse-0.3.33-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `06F48E2F3942856F43A62429B4E510C31CC08309BE2B8130C1EB31C7EB942742` |
+| [SourceVerse-0.3.33-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.33/SourceVerse-0.3.33-x86_64.apk) | x86_64 模拟器/设备，含 Python | `C629A6E24F0DC70BD46107DC12776DF98240667377F70917A56363103F873DA5` |
+| [SourceVerse-0.3.33-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.33/SourceVerse-0.3.33-lean.apk) | 无 Python 运行时，体积小 | `D29570CDFBA22BE97557BF46629918CA1D8F3F7136811F7D68581CD2B52A5CC9` |
+
+数据同步性收尾（R3 遗留的 A 类）。
+
+```text
+收藏键统一
+- 以前在播放器里点收藏，记的是"当前播放/选集地址"；从详情页收藏，记的是"详情地址"；
+  同一部剧在收藏页会出现两条，两处的 isFav 还会互相矛盾。
+- 现在详情页把 detailUrl 一并传给播放器，播放器收藏/取消收藏都用详情地址。
+- 旧数据不做自动合并（无法可靠判断哪两条是同一部剧），已存在的老条目保持原样。
+
+清空历史与播放进度的关系
+- 以前「清空历史」只删历史表，进度还在库里：清完详情页仍然提示「上次看到 …」。
+- 现在清空历史时给两个选项：「只清历史」与「连播放进度一起清」（同时清片头尾标记）。
+```
+
 ## SourceVerse 0.3.32 / 44
 
 | 文件 | 用途 | SHA-256 |

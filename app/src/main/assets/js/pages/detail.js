@@ -71,7 +71,7 @@ App.pages['detail'] = function (root, params) {
     const play = d.play || (target && target.url) || '';
     if (!play && target) { /* 选集是详情页地址时，进详情再播 */ }
     App.go('player', {
-      site: siteId, url: target ? target.url : url, id: (d.id || idOfUrl(url) || url),
+      site: siteId, url: target ? target.url : url, detailUrl: url, id: (d.id || idOfUrl(url) || url),
       ep: ep, play: play, title: d.title || '', series: d.series || '',
       episodes: eps, lines: d.lines || [], related: d.related || [], startPos: params.startPos || 0
     });
@@ -142,7 +142,7 @@ App.pages['detail'] = function (root, params) {
     if (rs) rs.onclick = () => {
       const ep = prog.ep || 0;
       App.go('player', {
-        site: siteId, url: (eps[ep] && eps[ep].url) || url, id: (d.id || idOfUrl(url) || url),
+        site: siteId, url: (eps[ep] && eps[ep].url) || url, detailUrl: url, id: (d.id || idOfUrl(url) || url),
         ep: ep, play: d.play, title: d.title, series: d.series, episodes: eps, related: d.related || [], startPos: prog.pos
       });
     };
@@ -198,7 +198,7 @@ App.pages['detail'] = function (root, params) {
       /* 用 replace 而不是 go：go 会把播放器压在详情页上面，
          而详情页此时只画了骨架、渲染被这个 return 中断了，
          用户从播放器返回就会看到一个永远是骨架的详情页。 */
-      return App.replace('player', { site: siteId, url: url, play: data.play, title: data.title || '' });
+      return App.replace('player', { site: siteId, url: url, detailUrl: url, play: data.play, title: data.title || '' });
     }
     const d = data.detail || (data.type === 'detail' ? data.detail : data);
     if (!d) { body.innerHTML = ''; return UI.state(body, 'empty', { msg: '没有解析到内容' }); }

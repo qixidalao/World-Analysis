@@ -1052,32 +1052,32 @@ const RULE_FORM = [
       function fieldsHTML(def) {
         return def.fields.map(function (f) {
           return '<tr>' +
-            '<td style="padding:5px 4px 5px 0;border-top:1px solid var(--line);font-family:var(--mono-font);color:var(--txt);word-break:break-all">' + esc(f[0]) + '</td>' +
-            '<td style="padding:5px 4px;border-top:1px solid var(--line);color:var(--txt3)">' + esc(f[1]) + '</td>' +
-            '<td style="padding:5px 4px;border-top:1px solid var(--line)">' + (f[2] ? '<b style="color:var(--accent)">是</b>' : '否') + '</td>' +
-            '<td style="padding:5px 0;border-top:1px solid var(--line)">' + esc(f[3]) + '</td>' +
+            '<td style="padding:3px 4px 3px 0;border-top:1px solid var(--line);font-family:var(--mono-font);color:var(--txt);word-break:break-all">' + esc(f[0]) + '</td>' +
+            '<td style="padding:3px 4px;border-top:1px solid var(--line);color:var(--txt3)">' + esc(f[1]) + '</td>' +
+            '<td style="padding:3px 4px;border-top:1px solid var(--line)">' + (f[2] ? '<b style="color:var(--accent)">是</b>' : '否') + '</td>' +
+            '<td style="padding:3px 0;border-top:1px solid var(--line)">' + esc(f[3]) + '</td>' +
             '</tr>';
         }).join('');
       }
 
       function cardHTML(def, i) {
         const code = pretty(def.sample);
-        return '<section data-blk-card="' + i + '" style="border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden">' +
-          '<div data-blk-head="' + i + '" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;cursor:pointer">' +
-            '<div style="flex:0 0 26px;font-size:20px;line-height:1.25;text-align:center">' + def.icon + '</div>' +
+        return '<section data-blk-card="' + i + '" style="border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden">' +
+          '<div data-blk-head="' + i + '" style="display:flex;align-items:flex-start;gap:8px;padding:7px 10px;cursor:pointer">' +
+            '<div style="flex:0 0 20px;font-size:16px;line-height:1.2;text-align:center">' + def.icon + '</div>' +
             '<div style="flex:1;min-width:0">' +
               '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' +
-                '<b style="font:600 14px/1.3 var(--font);color:var(--txt)">' + esc(def.name) + '</b>' +
+                '<b style="font:600 13px/1.25 var(--font);color:var(--txt)">' + esc(def.name) + '</b>' +
                 '<code style="font:11px/1.4 var(--mono-font);color:var(--accent)">' + esc(def.type) + '</code>' +
                 (def.registered ? '<span style="font:10px/1.4 var(--font);color:var(--txt3);border:1px solid var(--line);border-radius:6px;padding:0 4px">已注册</span>' : '') +
                 '<span style="font:10px/1.4 var(--font);color:var(--txt3);margin-left:auto">' + esc(def.group) + '</span>' +
               '</div>' +
-              '<div style="font:var(--cap);color:var(--txt3);margin-top:2px;line-height:1.55">' + esc(def.desc) + '</div>' +
+              '<div style="font:10.5px/1.4 var(--font);color:var(--txt3);margin-top:1px">' + esc(def.desc) + '</div>' +
             '</div>' +
             '<div data-blk-pick="' + i + '" style="flex:0 0 auto;width:18px;text-align:center;color:var(--txt3);font-size:15px;line-height:24px">○</div>' +
           '</div>' +
-          '<div style="padding:0 12px 12px">' +
-            '<table style="width:100%;border-collapse:collapse;table-layout:fixed;font:11px/1.5 var(--font);color:var(--txt2)">' +
+          '<div style="padding:0 10px 8px">' +
+            '<table style="width:100%;border-collapse:collapse;table-layout:fixed;font:10.5px/1.35 var(--font);color:var(--txt2)">' +
               '<thead><tr>' +
                 '<th style="text-align:left;padding:2px 4px 4px 0;color:var(--txt3);font-weight:400;width:27%">字段</th>' +
                 '<th style="text-align:left;padding:2px 4px 4px;color:var(--txt3);font-weight:400;width:15%">类型</th>' +
@@ -1087,9 +1087,9 @@ const RULE_FORM = [
             '</table>' +
             (def.note ? '<div style="margin-top:6px;font:var(--cap);color:var(--warn);line-height:1.55">' + esc(def.note) + '</div>' : '') +
             '<div style="margin-top:8px;font:10px/1.4 var(--font);color:var(--txt3)">示例（' + (py ? 'Python dict' : 'JS 对象') + '，可直接插入）</div>' +
-            '<pre style="margin:4px 0 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--txt2);font:11px/1.55 var(--mono-font);white-space:pre-wrap;word-break:break-word;max-height:170px;overflow:auto">' + esc(code) + '</pre>' +
+            '<pre style="margin:3px 0 0;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--surface2);color:var(--txt2);font:10.5px/1.45 var(--mono-font);white-space:pre-wrap;word-break:break-word;max-height:88px;overflow:auto">' + esc(code) + '</pre>' +
             '<div style="display:flex;align-items:center;gap:8px;margin-top:8px">' +
-              '<button type="button" class="btn ghost" data-blk-pv="' + i + '" style="flex:0 0 auto;height:32px;min-height:32px;min-width:64px;padding:0 12px;font-size:12px">预览</button>' +
+              '<button type="button" class="btn ghost" data-blk-pv="' + i + '" style="flex:0 0 auto;height:26px;min-height:26px;min-width:56px;padding:0 10px;font-size:11.5px">预览</button>' +
               '<span style="font:10px/1.4 var(--font);color:var(--txt3)">点“预览”才用 UI.blocks 实际渲染</span>' +
             '</div>' +
             '<div data-blk-preview="' + i + '" style="display:none;margin-top:8px;padding:10px;border:1px dashed var(--line);border-radius:8px;background:var(--bg);overflow:hidden"></div>' +
@@ -1523,6 +1523,7 @@ const RULE_FORM = [
           }
         } catch (e) { }
       }
+      var syncedSig = '';
       function syncPyMeta() {
         if (type !== 'py' || !window.Py || !Py.available() || typeof Py.meta !== 'function') return;
         Py.meta(id).then(function (j) {
@@ -1535,16 +1536,22 @@ const RULE_FORM = [
           });
           if (!Object.keys(p).length) return;
           try {
-            /* 只有真的改动了才提示：以前每次保存都弹「已同步站点配置」，
-               连续保存几次就刷屏了。 */
+            /* 只有真的改动了才提示，而且同一组改动只提示一次：
+               自动保存每 1.5 秒跑一遍，以前 site 还是建页时的快照，
+               于是每次都判成"变了"，toast 一直刷屏。 */
+            var cur = DB.site(id) || site || {};
             var changed = {};
-            Object.keys(p).forEach(function (k) { if (String(site[k] || '') !== String(p[k] || '')) changed[k] = p[k]; });
+            Object.keys(p).forEach(function (k) { if (String(cur[k] || '') !== String(p[k] || '')) changed[k] = p[k]; });
             DB.saveSite(Object.assign({ id: id }, p));
             if (p.name) site.name = p.name;
             App.invalidateHome();
             var keys = Object.keys(changed);
             if (keys.length) {
-              UI.toast('已同步站点配置：' + keys.map(function (k) { return p[k]; }).join(' · '));
+              var sigNow = keys.sort().map(function (k) { return k + '=' + p[k]; }).join('|');
+              if (sigNow !== syncedSig) {
+                syncedSig = sigNow;
+                UI.toast('已同步站点配置：' + keys.map(function (k) { return p[k]; }).join(' · '));
+              }
             }
           } catch (e) {
             if (e && e.code === 'DUPLICATE_NAME') UI.toast(e.message);

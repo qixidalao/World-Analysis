@@ -1457,16 +1457,23 @@ function toggleComment() {
           return false;
         });
       }
-      if (!doc) doc = '（没有注释说明）';
+      if (!doc) doc = '这个符号上方没有注释；可在它上一行写注释，选中时就会显示在这里';
       intelState = { items: [], idx: 0, start: 0, end: 0, doc: { name: word, text: doc, file: file, line: sym ? sym.line : 0 } };
       intelbar.hidden = false;
-      intelbar.innerHTML = '<div class="ed-intel-doc"><b>' + esc(word) + '</b><span>' + esc(doc) + '</span>' +
-        '<em>' + esc(file || '') + (sym && sym.line ? ':' + sym.line : '') + '</em></div>' +
+      /* 这条栏是「选中/光标停在某个符号上时」的信息条，以前只有符号名 + 一句注释，
+         用户不知道它是干什么的、也不知道为什么没有注释。这里补一行标题说明。 */
+      var where = (file || fileName || '') + (sym && sym.line ? ':' + sym.line : '');
+      intelbar.innerHTML =
+        '<div class="ed-intel-title">符号信息' +
+          '<span>' + (sym ? '光标所在的符号' : (doc && !/没有注释/.test(doc) ? '内置 API' : '未在当前文件中找到定义')) + ' · 这些按钮作用于整行/整块</span>' +
+        '</div>' +
+        '<div class="ed-intel-doc"><b>' + esc(word) + '</b><span>' + esc(doc) + '</span>' +
+        '<em>' + esc(where) + '</em></div>' +
         '<div class="ed-intel-actions">' +
-        '<button type="button" data-intel-find>查找</button>' +
-        '<button type="button" data-intel-comment>注释</button>' +
-        '<button type="button" data-intel-indent>缩进</button>' +
-        '<button type="button" data-intel-def>转到定义</button>' +
+        '<button type="button" data-intel-find title="在文件中搜索该符号">查找</button>' +
+        '<button type="button" data-intel-comment title="对光标所在行（或选中多行）切换注释">注释</button>' +
+        '<button type="button" data-intel-indent title="增加一级缩进">缩进</button>' +
+        '<button type="button" data-intel-def title="跳到它的定义处">转到定义</button>' +
         '<button type="button" data-intel-close>关闭</button></div>';
       var all = $('[data-intel-all]', intelbar);
       if (all) all.onclick = function () { hideIntel(); try { ta.focus(); ta.setSelectionRange(0, ta.value.length); } catch (e) { } };

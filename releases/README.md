@@ -1,5 +1,36 @@
 # 发布包
 
+## SourceVerse 0.3.36 / 48
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.36-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.36/SourceVerse-0.3.36-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `B9AE47F9F88DC70B7B2C51D034D9374A234969424EDEDA37CB879403B0AC5640` |
+| [SourceVerse-0.3.36-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.36/SourceVerse-0.3.36-x86_64.apk) | x86_64 模拟器/设备，含 Python | `88A5E7C7B7374D2E0295A66E192448952F13336C577CA0D4D1E7F71BFA1FE7ED` |
+| [SourceVerse-0.3.36-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.36/SourceVerse-0.3.36-lean.apk) | 无 Python 运行时，体积小 | `3D35F9659DC4AA2E7CCFD4BF7DFAB97910C92B58792582E201BFCB148B0DC40B` |
+
+编辑器反馈四条收尾（组件库视觉、信息条、提示频率、滚动帧率）。
+
+```text
+组件库面板不那么占屏
+- 卡片内边距 10/12→7/10、图标 20→16px、标题 14→13px、描述 11→10.5px、圆角 12→10；
+- 字段表行距 5px→3px、字号 11→10.5px；示例代码块最大高度 170→88px；预览按钮 32→26px。
+
+符号信息条说清楚
+- 新增标题行「符号信息 · 光标所在的符号/内置 API/未找到定义 · 这些按钮作用于整行/整块」；
+- “（没有注释说明）”改成“这个符号上方没有注释；可在它上一行写注释，选中时就会显示在这里”；
+- 按钮加 title（查找/注释/缩进/转到定义）。
+
+同步提示不再刷屏
+- 与数据库里的实时记录对比（此前对比的是建页快照，永远判定为“变了”）；
+- 同一组改动只提示一次。
+
+滚动帧率（模拟器 Android 15 / x86_64，rAF 驱动滚动 90 帧）
+- 编辑期间给 html 挂 ce-editing：关掉背景模糊与重阴影（手机上这些会随滚动逐帧重合成）；
+- 全量渲染阈值 1500→800 行：1000 行文件的高亮层节点从 2398 降到 360，滚动仍 p90 17ms；
+- 结论：全文预渲染不是瓶颈（600 行 p50/p90 都是 17ms ≈ 59fps），
+  真正的长帧是“输入/打开后整篇分词”那一下（约 470ms），已通过先画纯文本再上色避开。
+```
+
 ## SourceVerse 0.3.35 / 47
 
 | 文件 | 用途 | SHA-256 |

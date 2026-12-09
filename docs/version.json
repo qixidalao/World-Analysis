@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.35",
-  "versionCode": 47,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.35/SourceVerse-0.3.35-arm64.apk",
-  "notes": "0.3.35：编辑器细节打磨——补全面板瘦身、匹配改为大小写不敏感+首字母缩写、滚动只做 transform（小文件全量渲染）、同步提示去重、组件库加示例文档（JS/PY 双版本）。",
+  "versionName": "0.3.36",
+  "versionCode": 48,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.36/SourceVerse-0.3.36-arm64.apk",
+  "notes": "0.3.36：组件库卡片紧凑化、符号信息条加说明、同步提示去重、滚动期关闭背景模糊并下调全量渲染阈值（实测 p90 17ms）。",
   "at": "2026-12-09"
 }

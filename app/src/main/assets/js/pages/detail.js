@@ -84,8 +84,13 @@ App.pages['detail'] = function (root, params) {
 
   function render(d) {
     const eps = d.episodes || [], tags = d.tags || [], related = d.related || [];
-    const prog = DB.lastProgress(siteId, idOfUrl(url) || url);
-    const resumable = prog && prog.pos > 30 && DB.cfg().play.resume;
+    /* 进度/历史的键必须和播放器写的一致：openPlayer 用的是 d.id || idOfUrl(url) || url，
+       这里以前只取 idOfUrl(url) || url，脚本给了 d.id 时就永远读不到自己的进度。 */
+    const pid = d.id || idOfUrl(url) || url;
+    const prog = DB.lastProgress(siteId, pid);
+    /* 看完的也要能「继续」就说不通了：接近片尾（<10s）不再提示续播。 */
+    const resumable = !!(prog && prog.pos > 30 && DB.cfg().play.resume &&
+      (!prog.dur || prog.pos < prog.dur - 10));
     const meta = (d.desc || '').split('\n')[0].slice(0, 90);
     const showDesc = (d.desc || '').length > 110;
 
@@ -96,7 +101,7 @@ App.pages['detail'] = function (root, params) {
         play: () => openPlayer(d, 0),
         open: (u) => App.go('detail', { url: u, site: siteId })
       });
-      DB.pushHist({ site: siteId, id: idOfUrl(url) || url, title: d.title, pic: d.pic, url: url });
+      DB.pushHist({ site: siteId, id: pid, title: d.title, pic: d.pic, url: url });
       return;
     }
 
@@ -137,7 +142,7 @@ App.pages['detail'] = function (root, params) {
     if (rs) rs.onclick = () => {
       const ep = prog.ep || 0;
       App.go('player', {
-        site: siteId, url: (eps[ep] && eps[ep].url) || url, id: idOfUrl(url) || url,
+        site: siteId, url: (eps[ep] && eps[ep].url) || url, id: (d.id || idOfUrl(url) || url),
         ep: ep, play: d.play, title: d.title, series: d.series, episodes: eps, related: d.related || [], startPos: prog.pos
       });
     };
@@ -162,7 +167,7 @@ App.pages['detail'] = function (root, params) {
     });
     UI.bindCards(body);
 
-    DB.pushHist({ site: siteId, id: idOfUrl(url) || url, title: d.title, pic: d.pic, url: url });
+    DB.pushHist({ site: siteId, id: pid, title: d.title, pic: d.pic, url: url });
   }
 
   async function load() {

@@ -1,5 +1,34 @@
 # 发布包
 
+## SourceVerse 0.3.30 / 42
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.30-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.30/SourceVerse-0.3.30-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `D580916F65D005D73DE0A639B168F42E84459296ACD39E212120904494BCB7E8` |
+| [SourceVerse-0.3.30-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.30/SourceVerse-0.3.30-x86_64.apk) | x86_64 模拟器/设备，含 Python | `9E304CF6F6325068A54774DD3568F6362DA3B50EC42B9000B4400BA3266FCAC1` |
+| [SourceVerse-0.3.30-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.30/SourceVerse-0.3.30-lean.apk) | 无 Python 运行时，体积小 | `F42C922AA4274EE97C33442367413153EE0A4C6B31AA58632687CB7E6EB3ABA6` |
+
+模块化审查第三轮（数据同步性）+ 第四轮（文档同步性）修复。
+
+```text
+数据同步性（R3）：
+- 播放进度键统一：openPlayer 用 d.id || idOfUrl(url) || url，而详情页读进度只取
+  idOfUrl(url) || url —— 脚本给出 d.id 时两边键不一致，详情页永远读不到自己的进度。
+  现在读进度、写历史、续播跳转都用同一个键。
+- 续播判定加片尾条件：看完的影片不再弹「继续播放」并直接落到片尾。
+- 旧缓存前缀修正：LEGACY_PREFIX 由 cache.page. 改为 rouparser.cache.page.。
+  少命名空间导致旧正文既清不掉、又能被兜底读取"复活"（无签名旧内容重新上屏）。
+- 删站点顺带清 rouparser.browse.last.<id>，重建同名站点不再跳到旧地址。
+- 清除主页背景补写 bgPath，背景不再"清不掉"。
+- 重置 MCP 令牌改用实时服务状态判断重启（原来用页面快照，旧令牌仍然可用）。
+
+文档同步性（R4）：
+- 29 篇 docs 的版本戳统一到 0.3.30 / 42（此前散落 1.10.131 / 187 / build 143 等）。
+- 修正 3 处与实现相反的描述：CACHE 的「有更新胶囊」与「回退 24h」并不存在；
+  FILTER_UI 的 filters[].value 从未被读取、tagFilter 缺省行为写反；LOADING 的执行顺序写反。
+- 复核确认常量全部对得上：80MB/12MB/600/200、2000 行、180ms、320ms、MAX_KEY_CHARS=2MB。
+```
+
 ## SourceVerse 0.3.29 / 41
 
 | 文件 | 用途 | SHA-256 |

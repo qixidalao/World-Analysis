@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.29",
-  "versionCode": 41,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.29/SourceVerse-0.3.29-arm64.apk",
-  "notes": "0.3.29：第一/二轮模块化审查（交互性 + 视觉性）修复。强调色跟随皮肤、重试按钮可用、骨架与真实卡片同比例、浮层层级与过渡、宫格布局、详情头图自适应等。",
+  "versionName": "0.3.30",
+  "versionCode": 42,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.30/SourceVerse-0.3.30-arm64.apk",
+  "notes": "0.3.30：第三/四轮（数据同步性 + 文档同步性）。进度键统一、续播判定、旧缓存前缀、删站孤儿键、背景清除、令牌重置；29 篇文档版本戳归一与 3 处反向描述修正。",
   "at": "2026-12-09"
 }

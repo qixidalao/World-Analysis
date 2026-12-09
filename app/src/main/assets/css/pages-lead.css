@@ -4,13 +4,21 @@
 .ptr-hint{text-align:center;font:var(--sub);color:var(--txt3);padding:10px 0}
 
 /* 详情页 */
-.dt-hero{position:relative;height:230px;background:#101820;overflow:hidden}
+/* 头图不再用固定 230px + cover：竖图会被裁掉大半，无图时又是一整块黑。
+   改成按宽度自适应比例（最矮 150px、最高 46vh），并给底色兜底。 */
+.dt-hero{position:relative;aspect-ratio:16/9;min-height:150px;max-height:46vh;
+  background:var(--surface2);overflow:hidden}
 .dt-hero img{width:100%;height:100%;object-fit:cover}
+.dt-hero.noimg{aspect-ratio:auto;height:0;min-height:0;max-height:0;background:none;border:0}
+.dt-hero.noimg .dt-mask{display:none}
+.dt-hero.noimg + .dt-main{margin-top:10px}   /* 没有头图时不要再上移 26px，否则标题贴着顶栏 */
 .dt-mask{position:absolute;inset:0;background:linear-gradient(0deg,var(--bg) 2%,rgba(11,17,22,.15) 55%,rgba(11,17,22,.55))}
-.dt-main{padding:0 var(--pad);margin-top:-26px;position:relative;z-index:2}
+.dt-main{padding:0 var(--pad);margin-top:-26px;position:relative;z-index:2;
+  max-width:760px;margin-left:auto;margin-right:auto;overflow-wrap:anywhere}
 .dt-title{font:800 20px/26px var(--font);margin-bottom:6px}
 .dt-meta{font:var(--sub);color:var(--txt3);margin-bottom:10px}
-.dt-desc{font:var(--sub);color:var(--txt2);line-height:1.7;margin-bottom:4px}
+.dt-desc{font:var(--sub);color:var(--txt2);line-height:1.7;margin-bottom:4px;
+  overflow-wrap:anywhere;word-break:break-word}
 .dt-more{font:var(--cap);color:var(--info);margin-bottom:var(--s3);display:inline-block}
 .dt-play{height:46px;font-size:15px;margin:var(--s3) 0 var(--s2)}
 .dt-resume{font:var(--sub);color:var(--info);padding:8px 0 2px;text-align:center}

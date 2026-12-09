@@ -1,6 +1,22 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
+<script>/* 安全源迁移：把旧 file:///android_asset origin 的 localStorage 搬到当前 https origin。
+         只补当前缺失的键（本地已有数据优先），成功后在 Java 侧删掉迁移包。 */
+(function () {
+  try {
+    if (!window.Native || typeof Native.migrateDump !== 'function') return;
+    var raw = Native.migrateDump();
+    if (!raw || raw.length < 3) return;
+    var obj = JSON.parse(raw), n = 0;
+    for (var k in obj) {
+      if (!Object.prototype.hasOwnProperty.call(obj, k)) continue;
+      try { localStorage.setItem(k, obj[k]); n++; } catch (e) { }
+    }
+    try { Native.migrateClear(); } catch (e) { }
+    if (n) { try { console.log('[origin] migrated ' + n + ' keys'); } catch (e) { } }
+  } catch (e) { }
+})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#0B1116">

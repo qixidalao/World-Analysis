@@ -1,5 +1,27 @@
 # 发布记录
 
+## SourceVerse 0.3.34 / 46
+
+安全源（asset loader 等价实现）+ 一次性数据搬运。
+
+```text
+做了什么
+- MainActivity 用 shouldInterceptRequest 提供 https://appassets.local/assets/*（读 assets，
+  按扩展名给 MIME），不引 androidx.webkit，不新增依赖。
+- 新增 mig.html：在不带 Native 桥的隐藏 WebView 里分块导出旧 file:// origin 的 localStorage。
+- 新 origin 首帧的内联脚本读取迁移包、写入 localStorage，然后由 Java 删掉迁移包。
+- 开发设置新增「安全源（实验）」开关；开启前弹确认说明，失败自动回滚到 file://。
+
+为什么默认不开
+- 换 origin 后浏览器会把远程抓取当跨域请求（CORS），个别站点的 Cloudflare 兜底抓取可能失效
+  （原生抓取不受影响）。等你在真机上确认站点行为无误再决定是否默认开启。
+
+实测（模拟器 Android 15 / x86_64）
+- file://（7 个站点）→ 开启 → https://appassets.local：站点数 7、名称一致、localStorage 12 键；
+  migration dump 88548 字节 / 12 键，新源用完后迁移包自动删除。
+- 关闭开关 → 回到 file://：7 个站点、12 个键全部还在（旧 origin 数据从未被删，只是看不见）。
+```
+
 ## SourceVerse 0.3.33 / 45
 
 数据同步性收尾（R3 遗留的 A 类）。

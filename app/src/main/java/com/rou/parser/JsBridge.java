@@ -1331,6 +1331,50 @@ public class JsBridge {
         }
     }
 
+    /* ---------------- 安全源（合成 https origin）与一次性数据迁移 ---------------- */
+
+    @JavascriptInterface
+    public String assetOriginGet() {
+        try {
+            boolean on = act.getSharedPreferences(SEC_PREFS, Context.MODE_PRIVATE)
+                    .getBoolean("asset_origin", false);
+            return "{\"ok\":true,\"assetOrigin\":" + on + "}";
+        } catch (Throwable t) {
+            return "{\"ok\":false,\"assetOrigin\":false}";
+        }
+    }
+
+    @JavascriptInterface
+    public String assetOriginSet(boolean on) {
+        return act.setAssetOrigin(on);
+    }
+
+    /** 新 origin 首次启动时读取迁移包（旧 file:// origin 的 localStorage 全量）。 */
+    @JavascriptInterface
+    public String migrateDump() {
+        try {
+            java.io.File f = act.migrateFile();
+            if (f == null || !f.exists() || f.length() <= 0) return "";
+            byte[] b = new byte[(int) Math.min(f.length(), 32L * 1024 * 1024)];
+            java.io.FileInputStream in = new java.io.FileInputStream(f);
+            int off = 0, n;
+            while (off < b.length && (n = in.read(b, off, b.length - off)) > 0) off += n;
+            in.close();
+            return new String(b, 0, off, "UTF-8");
+        } catch (Throwable t) {
+            Log.w(TAG, "migrateDump failed: " + t);
+            return "";
+        }
+    }
+
+    @JavascriptInterface
+    public void migrateClear() {
+        try {
+            java.io.File f = act.migrateFile();
+            if (f != null && f.exists()) f.delete();
+        } catch (Throwable ignored) { }
+    }
+
     @JavascriptInterface
     public String pyPutFiles(String site, String json) {
         return pyInvoke("putFilesJson",

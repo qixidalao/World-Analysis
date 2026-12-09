@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>迁移助手</title></head>
+<body>
+<script>
+/* mig.html —— 安全源迁移用的最小页面。
+ * 它只做一件事：把当前 origin（file:///android_asset）的 localStorage 暴露成可被
+ * evaluateJavascript 分块读取的函数，供 MainActivity 搬运到新的 https origin。
+ * 这个页面加载在**不带 Native 桥**的隐藏 WebView 里，避免给外部脚本任何原生能力。 */
+(function () {
+  'use strict';
+  function count() { try { return localStorage.length } catch (e) { return 0 } }
+  function keyAt(i) { try { return localStorage.key(i) || '' } catch (e) { return '' } }
+  function item(k) { try { return localStorage.getItem(k) || '' } catch (e) { return '' } }
+  window.SvMig = { count: count, keyAt: keyAt, item: item, ready: 1 };
+})();
+</script>
+</body>
+</html>

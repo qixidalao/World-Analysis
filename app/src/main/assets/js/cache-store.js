@@ -45,6 +45,8 @@
   const recent = [];            // 最近 3 个 key（保护不被队列丢弃/淘汰）
   const queue = [];             // [{k, meta, data}]
   let writing = false;
+/* 代际号：clear() 自增，让所有在途的 flush 结果作废（见 flush 里的 myGen 判断） */
+let gen = 0;
   let loaded = false;
 
   function LS() { return window.localStorage; }
@@ -315,9 +317,13 @@
   async function flush() {
     if (writing) return;
     writing = true;
+    /* 代际号：clear() 会 +1。flush 在 await 期间被 clear 打断时，
+       绝不能再把这个条目写回 index/IndexedDB，否则就是"清完又冒出来"的幽灵缓存。 */
+    const myGen = gen;
     try {
       while (queue.length) {
         const rec = queue.shift();
+        if (myGen !== gen) continue;
         try { await budgetCheck(rec.site, rec.size); } catch (e) { }
         let ok = await writePair(rec);
         if (!ok) {
@@ -326,6 +332,7 @@
           ok = await writePair(rec);
         }
         if (ok) {
+          if (myGen !== gen) continue;
           index.set(rec.k, rec.meta);
           markRecent(rec.k);
           /* 最近 2 页已解码对象（≤4MB） */
@@ -418,6 +425,7 @@
     },
 
     async clear() {
+      gen++;                     /* 先作废在途写入，再清内存与库 */
       index.clear(); decoded.clear(); queue.length = 0;
       try {
         const all = Object.keys(LS());

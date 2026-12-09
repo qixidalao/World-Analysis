@@ -43,9 +43,8 @@
     return { direct: '直连', doh: 'DoH', proxy: '代理', both: 'DoH+代理' }[m] || '直连';
   }
 
-  /* 缓存大小：IndexedDB 页面缓存（CacheStore.stats）+ localStorage 旧正文。
-     旧实现只扫 localStorage 的 rouparser.cache.*，而页面缓存 v4 已落盘到 IndexedDB，
-     于是缓存格长期显示 0。这里直接问 CacheStore，不再依赖 DB.cacheStats 的聚合。 */
+  /* 缓存大小：IndexedDB 页面缓存（CacheStore.stats）+ localStorage 旧正文 + 远程文档缓存。
+     远程文档（sv.docv1.*）也是占地方的缓存，之前没算进来，于是"清完还剩 100 KB"看起来像幽灵。 */
   function cacheBytes() {
     let n = 0;
     try {
@@ -54,10 +53,16 @@
     try {
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (!k || k.indexOf(DB.NS + 'cache.') !== 0) continue;
-        const v = localStorage.getItem(k) || '';
-        n += (k.length + v.length) * 2;
+        if (!k) continue;
+        if (k.indexOf(DB.NS + 'cache.') === 0) {
+          const v = localStorage.getItem(k) || '';
+          n += (k.length + v.length) * 2;
+        }
       }
+    } catch (e) { }
+    try {
+      /* 只算文档正文，不算镜像偏好/开关这几个小键 */
+      if (window.DocsRemote && DocsRemote.stats) n += (DocsRemote.stats().bytes || 0) * 2;
     } catch (e) { }
     return n;
   }
@@ -329,28 +334,44 @@
     });
   }
 
-  /* 缓存格：直接清理（docs/07 功能卡：点进对应页；缓存格直接清理并 Toast） */
+  /* 缓存格：直接清理（docs/07 功能卡：点进对应页；缓存格直接清理并 Toast）
+     注意顺序：CacheStore.clear() 与文档缓存都是异步/多步的，必须等全部完成再重算大小，
+     否则会出现"提示已清理 100.9 KB，格子里还是 100.9 KB"的幽灵缓存。 */
   function clearCache(tileNode) {
     const before = cacheBytes();
+    const cnt = $('.cnt', tileNode);
+    if (cnt) cnt.textContent = '清理中…';
+    let p;
     try {
-      /* 页面缓存 v4 在 IndexedDB，localStorage 只剩旧正文/图片，
-         所以交给 DB.clearCache 统一清（它会同时清 CacheStore）。 */
-      if (window.DB && DB.clearCache) DB.clearCache(['page']);
-      else {
-        const keys = [];
-        for (let i = 0; i < localStorage.length; i++) {
-          const k = localStorage.key(i);
-          if (k && k.indexOf(DB.NS + 'cache.') === 0) keys.push(k);
-        }
-        keys.forEach(k => localStorage.removeItem(k));
-      }
+      p = (window.DB && DB.clearCache) ? DB.clearCache(['page']) : Promise.resolve();
     } catch (e) {
       Log.err('清理缓存失败: ' + e.message);
+      if (cnt) cnt.textContent = fmtSize(cacheBytes());
       return UI.toast('清理缓存失败');
     }
-    const cnt = $('.cnt', tileNode);
-    if (cnt) cnt.textContent = fmtSize(cacheBytes());
-    UI.toast(before > 0 ? '已清理 ' + fmtSize(before) : '无可清理缓存');
+    Promise.resolve(p).then(function () {
+      /* 远程文档缓存也属于"占地方的东西"，一起清（下次打开文档会重新下载） */
+      try { if (window.DocsRemote && DocsRemote.clear) DocsRemote.clear(); } catch (e) { }
+      return new Promise(function (r) { setTimeout(r, 60); });
+    }).then(function () {
+      const after = cacheBytes();
+      if (cnt) cnt.textContent = fmtSize(after);
+      if (before <= 0) { UI.toast('无可清理缓存'); return; }
+      if (after > 0) {
+        /* 还有没落盘完的部分：如实说，并再刷新一次 */
+        UI.toast('已清理 ' + fmtSize(before - after) + '，剩余 ' + fmtSize(after) + '（稍后自动刷新）');
+        setTimeout(function () {
+          const c2 = $('.cnt', tileNode);
+          if (c2) c2.textContent = fmtSize(cacheBytes());
+        }, 800);
+      } else {
+        UI.toast('已清理 ' + fmtSize(before));
+      }
+    }).catch(function (e) {
+      Log.err('清理缓存失败: ' + ((e && e.message) || e));
+      if (cnt) cnt.textContent = fmtSize(cacheBytes());
+      UI.toast('清理缓存失败：' + ((e && e.message) || e));
+    });
   }
 
   /* ---------------- 我的站点 ---------------- */

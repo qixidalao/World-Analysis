@@ -168,11 +168,13 @@
             '（只删 rouparser.cache.* 键，不动站点/脚本/草稿/收藏/历史）；日志与已装模块记录保留。不可恢复。',
           okText: '清理', cancelText: '取消', danger: true,
           onOk: function () {
-            var r = clearCache(['img', 'video', 'page']);
-            flushPending();
-            Log.ok('清理全部缓存 ' + r.n + ' 项 · ' + K.fmtSize(r.freed));
-            UI.toast('已清缓存');
-            App.refresh();
+            Promise.resolve(clearCache(['img', 'video', 'page'])).then(function (r) {
+              r = r || { n: 0, freed: 0 };
+              flushPending();
+              Log.ok('清理全部缓存 ' + r.n + ' 项 · ' + K.fmtSize(r.freed));
+              UI.toast('已清缓存');
+              App.refresh();
+            });
           }
         });
       }
@@ -183,11 +185,13 @@
     subWrap.appendChild(Kit.button({
       label: '清图片', variant: 'ghost',
       onClick: function () {
-        var r = clearCache(['img']);
-        flushPending();
-        Log.ok('清理图片缓存 ' + r.n + ' 项 · ' + K.fmtSize(r.freed));
-        UI.toast('已清图片');
-        App.refresh();
+        Promise.resolve(clearCache(['img'])).then(function (r) {
+          r = r || { n: 0, freed: 0 };
+          flushPending();
+          Log.ok('清理图片缓存 ' + r.n + ' 项 · ' + K.fmtSize(r.freed));
+          UI.toast('已清图片');
+          App.refresh();
+        });
       }
     }));
     subWrap.appendChild(Kit.button({
@@ -198,12 +202,14 @@
           msg: '将清空 localStorage 视频缓存，并清除 HLS 分片（IndexedDB rou_hls_v1）。下次播放需重新下载分片；站点/脚本/收藏不受影响。不可恢复。',
           okText: '清理', cancelText: '取消', danger: true,
           onOk: function () {
-            var r = clearCache(['video']);
-            flushPending();
-            clearHlsSegments().then(function (ok) {
-              Log.ok('清理视频缓存 ' + r.n + ' 项 · ' + K.fmtSize(r.freed) + ' · HLS=' + (ok ? '已清' : '无/失败'));
-              UI.toast(ok ? '已清视频缓存与 HLS 分片' : '已清视频缓存（HLS 无或失败）');
-              App.refresh();
+            Promise.resolve(clearCache(['video'])).then(function (r) {
+              r = r || { n: 0, freed: 0 };
+              flushPending();
+              return clearHlsSegments().then(function (ok) {
+                Log.ok('清理视频缓存 ' + r.n + ' 项 · ' + K.fmtSize(r.freed) + ' · HLS=' + (ok ? '已清' : '无/失败'));
+                UI.toast(ok ? '已清视频缓存与 HLS 分片' : '已清视频缓存（HLS 无或失败）');
+                App.refresh();
+              });
             });
           }
         });

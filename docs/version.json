@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.40",
-  "versionCode": 52,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.40/SourceVerse-0.3.40-arm64.apk",
-  "notes": "0.3.40：文档改为远程加载（不在 APK 内），首次访问永久缓存，支持自动跟随/手动更新，可离线查看。",
+  "versionName": "0.3.41",
+  "versionCode": 53,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.41/SourceVerse-0.3.41-arm64.apk",
+  "notes": "0.3.41：修复清缓存后仍有 \"幽灵缓存\"（在途写入复活 + 远程文档缓存未计入也未清理）。",
   "at": "2026-12-10"
 }

@@ -976,10 +976,13 @@ const DB = {
         freed += this._byteLen(raw) + this._byteLen(keys[i]);
       } catch (e) { }
     }
-    /* 页面缓存 v2（IndexedDB）只在清「页面」类时一起清 */
+    /* 页面缓存 v2（IndexedDB）只在清「页面」类时一起清。
+       CacheStore.clear() 是异步的：必须把 Promise 返回给调用方，
+       否则界面会在事务提交前就重算大小，看起来像"清不掉"。 */
+    let done = Promise.resolve();
     try {
-      if (want.indexOf('page') >= 0 && window.CacheStore && CacheStore.clear) CacheStore.clear();
+      if (want.indexOf('page') >= 0 && window.CacheStore && CacheStore.clear) done = Promise.resolve(CacheStore.clear());
     } catch (e) { }
-    return { n: n, freed: freed };
+    return done.then(function () { return { n: n, freed: freed }; });
   }
 };

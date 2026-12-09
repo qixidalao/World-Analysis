@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "updated": "2026-12-09T19:49:06.264Z",
-  "version": "0.3.39",
+  "updated": "2026-12-09T21:26:05.178Z",
+  "version": "0.3.41",
   "docs": [
     {
       "key": "blocks",
@@ -71,9 +71,9 @@
       "key": "release",
       "title": "发布记录",
       "file": "RELEASE.md",
-      "sha256": "f96f2ed38702c32643450564f3c0e8e77d4beba8b3fe8da9d967770b2276b951",
-      "size": 42461,
-      "lines": 747
+      "sha256": "2ac10eb20b8a244599a36640aa5d692b9cbd69283a40377e2b3d7bc804fdfdf6",
+      "size": 45593,
+      "lines": 797
     },
     {
       "key": "build",

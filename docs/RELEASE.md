@@ -1,5 +1,24 @@
 # 发布记录
 
+## SourceVerse 0.3.41 / 53
+
+修「清缓存后数字不变 / 幽灵缓存」（用户截图：提示已清理 100.9 KB，格子还是 100.9 KB）。
+
+```text
+根因三个，叠在一起：
+1) CacheStore.flush() 在 await（budgetCheck / writePair）之后才 index.set()，
+   清空发生在 await 中途时，在途写入把条目又加回索引与 IndexedDB → 清完又出现。
+   修：引入代际号 gen，clear() 自增；flush 在每次 await 返回后比对 myGen !== gen 就丢弃。
+2) 远程文档缓存（sv.docv1.*）没算进"缓存"大小，也没被清 → 清了页面缓存仍有几十 KB。
+   修：cacheBytes() 计入文档正文，缓存格清理时调用 DocsRemote.clear()。
+3) 清空是异步的（IndexedDB 事务），旧代码清完立刻重算大小，读到的是事务提交前的值。
+   修：DB.clearCache() 返回 Promise；缓存格显示"清理中…"，等事务+文档清完再重算，
+   并把 settings-storage 的三个调用点（全部/图片/视频）改成 await。
+
+实测（模拟器）：造 30056 字节文档缓存 + 页面缓存，点缓存格 → 文档缓存 30056→0，
+cacheStore 54676→0，格子显示 0 B；若有残留会如实提示"剩余 X KB（稍后自动刷新）"。
+```
+
 ## SourceVerse 0.3.40 / 52
 
 文档入口改为远程（用户："文档入口采用远程链接，不要写在 app 内，一次访问永久缓存，自动跟随或手动更新"）。

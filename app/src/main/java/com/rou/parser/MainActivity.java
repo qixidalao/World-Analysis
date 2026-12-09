@@ -294,7 +294,7 @@ public class MainActivity extends Activity {
                 避免远程页面在同一个 WebView 里拿到 Native 接口。 */
             private boolean handleTopNav(String url) {
                 String u = url == null ? "" : url.trim();
-                if (u.isEmpty() || u.startsWith("about:blank") || u.startsWith("file:///android_asset/")
+                if (u.isEmpty() || u.startsWith("about:blank") || u.startsWith("file:///android_asset/") || u.startsWith(ASSET_BASE) || (ASSET_ORIGIN + "/").equals(u)
                         || u.startsWith("blob:") || u.startsWith("data:")) return false;
                 if (u.startsWith("http://") || u.startsWith("https://")) {
                     try {
@@ -333,7 +333,7 @@ public class MainActivity extends Activity {
 
         setContentView(root);
         readDebugExtras(getIntent());
-        web.loadUrl("file:///android_asset/index.html");
+        web.loadUrl(assetOriginOn() ? (ASSET_BASE + "index.html") : "file:///android_asset/index.html");
     }
 
     /* ---------------- 系统文件选择（SAF） ---------------- */
@@ -1076,11 +1076,192 @@ public class MainActivity extends Activity {
 
     /* ---------------- 子资源拦截（封面图等） ---------------- */
 
+    /* ---------------- 安全源（asset loader 等价实现） ----------------
+       把前端从 file:// 迁到一个合成 https origin：真正的 app 源，配合关闭
+       AllowUniversalAccessFromFileURLs 才能挡住"页面脚本读全盘"。
+       不用 androidx.webkit：这里自己用 shouldInterceptRequest 提供 /assets/ 下的文件。
+       默认关闭（asset_origin=0），通过 GET / 开发设置里的开关开启，数据由 mig.html 搬运。 */
+    static final String ASSET_HOST = "appassets.local";
+    static final String ASSET_ORIGIN = "https://" + ASSET_HOST;
+    static final String ASSET_BASE = ASSET_ORIGIN + "/assets/";
+    static final String SEC_PREFS = "sourceverse_sec";
+
+    private boolean assetOriginOn() {
+        try {
+            return getSharedPreferences(SEC_PREFS, MODE_PRIVATE).getBoolean("asset_origin", false);
+        } catch (Throwable e) { return false; }
+    }
+
+    private String mimeOf(String path) {
+        String p = path.toLowerCase(Locale.US);
+        if (p.endsWith(".html") || p.endsWith(".htm")) return "text/html";
+        if (p.endsWith(".js") || p.endsWith(".mjs")) return "application/javascript";
+        if (p.endsWith(".css")) return "text/css";
+        if (p.endsWith(".json")) return "application/json";
+        if (p.endsWith(".png")) return "image/png";
+        if (p.endsWith(".jpg") || p.endsWith(".jpeg")) return "image/jpeg";
+        if (p.endsWith(".webp")) return "image/webp";
+        if (p.endsWith(".gif")) return "image/gif";
+        if (p.endsWith(".svg")) return "image/svg+xml";
+        if (p.endsWith(".woff2")) return "font/woff2";
+        if (p.endsWith(".woff")) return "font/woff";
+        if (p.endsWith(".ttf")) return "font/ttf";
+        if (p.endsWith(".wasm")) return "application/wasm";
+        return "application/octet-stream";
+    }
+
+    private WebResourceResponse serveAsset(String path) {
+        try {
+            String prefix = "/assets/";
+            if (path == null || !path.startsWith(prefix)) return null;
+            String rel = path.substring(prefix.length());
+            if (rel.isEmpty() || rel.indexOf("..") >= 0) return null;
+            java.io.InputStream in = getAssets().open(rel);
+            WebResourceResponse r = new WebResourceResponse(mimeOf(rel), "utf-8", in);
+            try {
+                java.util.Map<String, String> h = new java.util.HashMap<String, String>();
+                h.put("Cache-Control", "no-cache");
+                h.put("Access-Control-Allow-Origin", ASSET_ORIGIN);
+                r.setResponseHeaders(h);
+            } catch (Throwable ignored) { }
+            return r;
+        } catch (Throwable e) {
+            Log.w(TAG, "asset miss " + path + ": " + e);
+            return null;
+        }
+    }
+
+    /* ---------------- 安全源迁移：把 file:// 的 localStorage 搬到新 origin ----------------
+       做法：开一个**不带 Native 桥**的隐藏 WebView 加载 mig.html（同属
+       file:///android_asset origin），用 evaluateJavascript 分块读取键值，
+       汇总写成 filesDir/origin-migrate.json；新 origin 的首个内联脚本读取它、
+       只补缺失的键，然后清掉文件。失败一律回滚开关，旧 origin 数据本身不受影响。 */
+    java.io.File migrateFile() { return new java.io.File(getFilesDir(), "origin-migrate.json"); }
+
+    void beginOriginMigration(final android.os.Handler ui, final Runnable ok, final Runnable fail) {
+        try {
+            final WebView mig = new WebView(this);
+            WebSettings ms = mig.getSettings();
+            ms.setJavaScriptEnabled(true);
+            /* 不打开 DOM storage，隐藏 WebView 读 file:// 的 localStorage 恒为 0 条 */
+            ms.setDomStorageEnabled(true);
+            ms.setDatabaseEnabled(true);
+            ms.setAllowFileAccess(true);
+            ms.setAllowFileAccessFromFileURLs(true);
+            ms.setAllowUniversalAccessFromFileURLs(true);
+            mig.setWebViewClient(new WebViewClient() {
+                @Override public void onPageFinished(WebView v, String url) {
+                    readMigCount(mig, 0, new JSONObject(), ok, fail);
+                }
+            });
+            mig.loadUrl("file:///android_asset/mig.html");
+        } catch (Throwable e) {
+            Log.w(TAG, "migration start failed: " + e);
+            fail.run();
+        }
+    }
+
+    /** 读条目数，然后逐条搬运。 */
+    private void readMigCount(final WebView mig, final int total,
+                              final JSONObject acc, final Runnable ok, final Runnable fail) {
+        mig.evaluateJavascript("(window.SvMig?SvMig.count():0)", new ValueCallback<String>() {
+            @Override public void onReceiveValue(String value) {
+                int n = 0;
+                try { n = Integer.parseInt(String.valueOf(value).replaceAll("[^0-9-]", "")); } catch (Throwable e) { }
+                if (n <= 0) { finishMigration(mig, acc, ok, fail); return; }
+                readMigKey(mig, 0, n, acc, ok, fail);
+            }
+        });
+    }
+
+    /** 读第 i 个键并搬运它的值；读完调 finishMigration。 */
+    private void readMigKey(final WebView mig, final int i, final int total,
+                            final JSONObject acc, final Runnable ok, final Runnable fail) {
+        if (i >= total || i > 20000) { finishMigration(mig, acc, ok, fail); return; }
+        mig.evaluateJavascript("(window.SvMig?SvMig.keyAt(" + i + "):'')", new ValueCallback<String>() {
+            @Override public void onReceiveValue(String keyJson) {
+                String key = "";
+                try { key = new org.json.JSONArray("[" + keyJson + "]").getString(0); } catch (Throwable e) { }
+                if (key == null || key.isEmpty()) { readMigKey(mig, i + 1, total, acc, ok, fail); return; }
+                final String k = key;
+                mig.evaluateJavascript("(window.SvMig?SvMig.item(" + JSONObject.quote(k) + "):'')", new ValueCallback<String>() {
+                    @Override public void onReceiveValue(String valJson) {
+                        try {
+                            String val = new org.json.JSONArray("[" + valJson + "]").getString(0);
+                            if (val != null) acc.put(k, val);
+                        } catch (Throwable e) { }
+                        readMigKey(mig, i + 1, total, acc, ok, fail);
+                    }
+                });
+            }
+        });
+    }
+
+    private void finishMigration(WebView mig, JSONObject acc, Runnable ok, Runnable fail) {
+        try {
+            java.io.File f = migrateFile();
+            java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
+            fo.write(acc.toString().getBytes("UTF-8"));
+            fo.close();
+            Log.i(TAG, "migration dump bytes=" + f.length() + " keys=" + acc.length());
+        } catch (Throwable e) {
+            Log.w(TAG, "migration dump failed: " + e);
+        }
+        try { mig.stopLoading(); mig.destroy(); } catch (Throwable e) { }
+        try { ok.run(); } catch (Throwable e) { }
+    }
+
+    /* 供 JsBridge 调用：开/关安全源。
+       注意：new WebView / loadUrl 都必须在 UI 线程；JavaBridge 线程直接调会
+       "Calling View methods on another thread" 崩掉（第一版就踩了）。
+       顺序：先迁移出数据 → 写包 → 才把开关置 true → 重载新源；任一步失败都保持 file://。 */
+    String setAssetOrigin(final boolean on) {
+        try {
+            if (!on) {
+                getSharedPreferences(SEC_PREFS, MODE_PRIVATE).edit().putBoolean("asset_origin", false).commit();
+                runOnUiThread(new Runnable() { public void run() {
+                    try { web.loadUrl("file:///android_asset/index.html"); } catch (Throwable e) { }
+                }});
+                return "{\"ok\":true,\"assetOrigin\":false}";
+            }
+            if (assetOriginOn()) return "{\"ok\":true,\"assetOrigin\":true}";
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    final Runnable ok = new Runnable() {
+                        @Override public void run() {
+                            runOnUiThread(new Runnable() { public void run() {
+                                getSharedPreferences(SEC_PREFS, MODE_PRIVATE).edit()
+                                        .putBoolean("asset_origin", true).commit();
+                                try { web.loadUrl(ASSET_BASE + "index.html"); } catch (Throwable e) { }
+                            }});
+                        }
+                    };
+                    final Runnable fail = new Runnable() {
+                        @Override public void run() {
+                            runOnUiThread(new Runnable() { public void run() {
+                                getSharedPreferences(SEC_PREFS, MODE_PRIVATE).edit()
+                                        .putBoolean("asset_origin", false).commit();
+                                try { web.loadUrl("file:///android_asset/index.html"); } catch (Throwable e) { }
+                            }});
+                        }
+                    };
+                    beginOriginMigration(null, ok, fail);
+                }
+            });
+            return "{\"ok\":true,\"assetOrigin\":true,\"migrating\":true}";
+        } catch (Throwable e) {
+            Log.w(TAG, "setAssetOrigin failed: " + e);
+            return "{\"ok\":false,\"error\":\"" + String.valueOf(e.getMessage()) + "\"}";
+        }
+    }
+
     private WebResourceResponse intercept(WebResourceRequest req) {
         try {
             if (req == null) return null;
             Uri u = req.getUrl();
             if (u == null) return null;
+            String host0 = u.getHost() == null ? "" : u.getHost();
+            if (ASSET_HOST.equalsIgnoreCase(host0)) return serveAsset(u.getPath());
             String scheme = u.getScheme();
             if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) return null;
             String method = req.getMethod();

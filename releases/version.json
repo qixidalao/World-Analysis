@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.33",
-  "versionCode": 45,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.33/SourceVerse-0.3.33-arm64.apk",
-  "notes": "0.3.33：收藏键统一（播放器与详情页不再产生两条）；清空历史可选择是否连播放进度一起清。",
+  "versionName": "0.3.34",
+  "versionCode": 46,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.34/SourceVerse-0.3.34-arm64.apk",
+  "notes": "0.3.34：新增「安全源（实验）」开关——前端可切到 https://appassets.local，并自动搬运 localStorage（可随时回滚）。默认仍走 file://。",
   "at": "2026-12-09"
 }

@@ -159,6 +159,26 @@
       right: '复制',
       onClick: function () { UI.copyText(mcpToken, '令牌已复制'); }
     }));
+    body.appendChild(Kit.switchRow({
+      title: '安全源（实验）',
+      desc: '把前端从 file:// 换成 https://appassets.local，页面脚本再也读不到本机文件；开启时会自动把现有站点/配置搬过去（只补缺失项），可随时关掉回滚',
+      on: (function () { try { return !!JSON.parse(Native.assetOriginGet() || '{}').assetOrigin; } catch (e) { return false; } })(),
+      onChange: function (on) {
+        if (!window.Native || typeof Native.assetOriginSet !== 'function') return false;
+        UI.dialog({
+          title: on ? '开启安全源？' : '关闭安全源？',
+          msg: on
+            ? '会把当前 file:// 里的站点/脚本/配置/收藏/历史复制到新的 https 源，然后重载页面。\n\n注意：换源后浏览器会把远程抓取当跨域请求，个别站点的 Cloudflare 兜底抓取可能失效（原生抓取不受影响）。随时可以关回来。'
+            : '会切回 file:// 源并重载页面。安全源里的改动不会自动同步回来（数据都在，只是看不见）。',
+          okText: on ? '开启并重载' : '关闭并重载',
+          onOk: function () {
+            try { Native.assetOriginSet(!!on); } catch (e) { UI.toast('切换失败：' + e.message); }
+            UI.toast(on ? '正在迁移并重载…' : '正在切回…');
+          }
+        });
+        return false;
+      }
+    }));
     body.appendChild(Kit.row({
       title: '重置令牌',
       desc: '旧客户端令牌会立即失效',

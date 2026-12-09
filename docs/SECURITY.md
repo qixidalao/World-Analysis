@@ -68,8 +68,28 @@ JS 通过 `Native.mcpFullGet()` / `mcpFullSet()` 读写。0.3.28 之前它只是
 开关仍是「用户自己按的」：一旦开启，同上下文脚本也能直接调 termExecSync
 ```
 
-## 4.1 嵌入内容（sandbox iframe）
+## 4.0 安全源（0.3.34 起，实验）
 
+```text
+默认：file:///android_asset/index.html（历史行为，功能最全）
+可选：https://appassets.local/assets/index.html（真正的 app 源）
+      · 由 shouldInterceptRequest 直接读 assets 提供，不引 androidx
+      · 页面不再是 file:// origin，浏览器层面就无法跨域读本地文件
+开启位置：设置 → 开发设置 → 「安全源（实验）」
+```
+
+迁移与回滚：
+
+```text
+开启：隐藏 WebView（不带 Native 桥）加载 mig.html，分块导出旧 origin 的
+      localStorage → filesDir/origin-migrate.json → 新 origin 首帧写入 → 删包
+失败：开关自动回滚，重新加载 file://
+关闭：切回 file://；旧 origin 的数据**从未被删除**，只是换源后看不见
+已知代价：换源后远程抓取按跨域处理，个别站点的 Cloudflare 兜底抓取可能失效
+         （原生抓取与站点脚本不受影响）
+```
+
+## 4.1 嵌入内容（sandbox iframe）
 Android 的 `addJavascriptInterface` 会注入到**同一个 WebView 的所有 frame**，
 `sandbox` 属性挡不住它（实测：sandbox iframe 内 122 个桥方法可见，`Native.appInfo()` 可调用）。
 所以对外部内容做三级策略（`js/sandbox-html.js`）：

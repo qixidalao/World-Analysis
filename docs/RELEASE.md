@@ -1,5 +1,35 @@
 # 发布记录
 
+## SourceVerse 0.3.28 / 40
+
+第三批（安全架构）中的 2/3/4 项；第 1 项（迁 WebViewAssetLoader）经评估暂不做——
+换 origin 会让 localStorage 里的站点脚本/配置/收藏全部读不到，等于升级清空数据。
+
+```text
+外部内容沙箱（新增 js/sandbox-html.js，三级策略）：
+- 实测：Android WebView 的 addJavascriptInterface 注入到同实例所有 frame，
+  sandbox 属性挡不住 Native（sandbox 里 122 个桥方法都在，Native.appInfo() 能调通）。
+- 新增 SandboxHtml.build(html, {trust})：
+  · trusted（用户自写 webapp）→ 保留脚本与 Native；
+  · untrusted（tryit 抓来的远端页面）→ 保留脚本但先 delete window.Native，
+    并注入 CSP（frame-src/child-src/object-src none、base-uri none、form-action none）封掉
+    “新建嵌套 frame / data: 自身导航重新拿到桥”这条绕过路径；
+  · site（doc 里站点返回的 embed）→ 默认连脚本都禁，只有显式 allowScripts/trusted 才放行，且同样删桥。
+- 实测结果：untrusted iframe 内 typeof Native === "undefined"，调用无返回；trusted 不受影响。
+
+MCP 完全权限（真源移到原生）：
+- 以前 fullAllowed() 读的是 DB.cfg().dev.mcp.full，任何同上下文脚本写一行就能开门；
+  现在开关存 SharedPreferences（sourceverse_sec / mcp_full），JS 只能通过
+  Native.mcpFullGet()/mcpFullSet() 读写；设置页开关同步走原生。
+- 实测：篡改 DB.cfg 后 __mcpFull.get() 仍为 false。遗留：老安装包无原生方法时回退 JS 配置并记日志。
+
+MCP 终端命令改异步：
+- 新增 Native.termExecAsync(cmd, cwd, timeoutMs, cbId)：后台线程执行，结果经
+  window.__svExecResult(cbId, json) 回填；mcp.js 的 data_terminal 改走它。
+- 以前 termExecSync 同步占住唯一 JavaBridge 线程最长约 62s，整页 Native.* 排队、JS 线程一起冻结。
+- 实测：sleep 2 命令 2031ms 返回 done-ok，执行期间 JS 定时器照常跑了 40 次（界面未冻结）。
+```
+
 ## SourceVerse 0.3.27 / 39
 
 全模块审查（18 个模组、17 份报告）后的第一批 + 第二批修复。

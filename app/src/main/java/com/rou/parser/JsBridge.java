@@ -1252,6 +1252,36 @@ public class JsBridge {
         return act.mcpScreenshot();
     }
 
+    /* ---------------- MCP 完全权限（真源在原生） ----------------
+       以前这个开关只是 JS 配置里的一个布尔值（DB.cfg().dev.mcp.full），
+       任何同上下文脚本（站点脚本、扩展包、嵌入页）都能自己把它改成 true，
+       于是「完全权限」这道门对恶意代码等于不存在。
+       现在开关存在 SharedPreferences，JS 只能读、只能请求改写。 */
+    private static final String SEC_PREFS = "sourceverse_sec";
+
+    @JavascriptInterface
+    public String mcpFullGet() {
+        try {
+            boolean on = act.getSharedPreferences(SEC_PREFS, Context.MODE_PRIVATE)
+                    .getBoolean("mcp_full", false);
+            return "{\"ok\":true,\"full\":" + on + "}";
+        } catch (Throwable t) {
+            return "{\"ok\":false,\"full\":false}";
+        }
+    }
+
+    @JavascriptInterface
+    public String mcpFullSet(boolean on) {
+        try {
+            act.getSharedPreferences(SEC_PREFS, Context.MODE_PRIVATE)
+                    .edit().putBoolean("mcp_full", on).apply();
+            Log.i(TAG, "MCP 完全权限 -> " + on);
+            return "{\"ok\":true,\"full\":" + on + "}";
+        } catch (Throwable t) {
+            return "{\"ok\":false,\"full\":false}";
+        }
+    }
+
     @JavascriptInterface
     public String pyPutFiles(String site, String json) {
         return pyInvoke("putFilesJson",
@@ -1378,6 +1408,48 @@ public class JsBridge {
             try { out.put("ok", false); out.put("error", String.valueOf(e.getMessage())); } catch (Throwable ignored) { }
             return out.toString();
         }
+    }
+
+    /** 异步版 shell 执行：立即返回，结果通过 window.__svExecResult(cbId, json) 回填。
+     *  termExecSync 是同步 @JavascriptInterface，最长会占住唯一的 JavaBridge 线程约 62 秒，
+     *  期间整页的 Native.* 全部排队、JS 线程也一起卡住。MCP 的 data_terminal 改走这里。 */
+    @JavascriptInterface
+    public void termExecAsync(final String cmd, final String cwd, final int timeoutMs, final String cbId) {
+        final String id = cbId == null ? "" : cbId;
+        Thread t = new Thread(new Runnable() {
+            @Override public void run() {
+                String json;
+                try {
+                    json = termExecSync(cmd, cwd, timeoutMs);
+                } catch (Throwable e) {
+                    try {
+                        JSONObject o = new JSONObject();
+                        o.put("ok", false);
+                        o.put("code", "");
+                        o.put("out", "");
+                        o.put("error", String.valueOf(e.getMessage()));
+                        json = o.toString();
+                    } catch (Throwable ignored) {
+                        json = "{\"ok\":false,\"error\":\"exec failed\"}";
+                    }
+                }
+                final String payload = json == null ? "{}" : json;
+                final WebView w = web;
+                if (w == null) return;
+                try {
+                    w.post(new Runnable() {
+                        @Override public void run() {
+                            try {
+                                w.evaluateJavascript("window.__svExecResult&&window.__svExecResult(" +
+                                        JSONObject.quote(id) + "," + JSONObject.quote(payload) + ");", null);
+                            } catch (Throwable ignored) { }
+                        }
+                    });
+                } catch (Throwable ignored) { }
+            }
+        }, "sv-exec-async");
+        t.setDaemon(true);
+        t.start();
     }
 
     /** 视频下载服务：直接媒体 URL 交给系统 DownloadManager，保存到公共 Downloads。 */

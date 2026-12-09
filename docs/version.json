@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.27",
-  "versionCode": 39,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.27/SourceVerse-0.3.27-arm64.apk",
-  "notes": "0.3.27：修删除目录自毁、主题清空自定义色、更新包签名自校验、编辑器语法检查不再执行脚本、收藏监听泄漏、浏览页请求令牌、renderPage 错误边界、终端增量渲染、播放器手势与起播竞态。",
+  "versionName": "0.3.28",
+  "versionCode": 40,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.28/SourceVerse-0.3.28-arm64.apk",
+  "notes": "0.3.28：外部内容沙箱拿不到原生桥（三级策略）；MCP 完全权限真源移到原生；MCP 终端命令改异步执行不再冻结界面。",
   "at": "2026-12-09"
 }

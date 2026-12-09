@@ -108,8 +108,8 @@
     }));
     body.appendChild(Kit.switchRow({
       title: '完全权限（危险）',
-      desc: '额外开放 App 私有目录读写、脚本保存、配置写入、终端命令；仅在自己完全信任的 MCP 客户端上开启',
-      on: mcpCfg.full === true,
+      desc: '额外开放 App 私有目录读写、脚本保存、配置写入、终端命令；仅在自己完全信任的 MCP 客户端上开启（开关存在原生侧，站点脚本改不了）',
+      on: window.__mcpFull ? !!window.__mcpFull.get() : (mcpCfg.full === true),
       onChange: function (on) {
         if (on) {
           UI.dialog({
@@ -117,12 +117,14 @@
             msg: 'MCP 客户端将能读写 App 文件、保存脚本和修改配置。只在你信任外部 AI 时开启。',
             onOk: function () {
               saveMcp({ full: true });
+              try { if (window.__mcpFull) window.__mcpFull.set(true); } catch (e) { }
               UI.toast('已开启完全权限');
             }
           });
           return;
         }
         saveMcp({ full: false });
+        try { if (window.__mcpFull) window.__mcpFull.set(false); } catch (e) { }
         UI.toast('已关闭完全权限');
       }
     }));

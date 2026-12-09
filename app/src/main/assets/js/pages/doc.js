@@ -298,10 +298,28 @@
       if (outline) outline.style.display = 'none';
       embedFrame = document.createElement('iframe');
       embedFrame.className = 'doc-embed-frame';
-      embedFrame.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals allow-popups');
+      /* 站点 embed 默认按不可信处理：禁脚本（sandbox 不带 allow-scripts）。
+         站点显式声明 allowScripts:true 或 trusted:true 才放行脚本，但仍然删桥。 */
+      const embedPolicy = window.SandboxHtml
+        ? SandboxHtml.build(String(embed.html || embed.srcdoc), {
+            trust: 'site',
+            allowScripts: embed.allowScripts === true || embed.trusted === true
+          })
+        : { html: String(embed.html || embed.srcdoc), sandbox: 'allow-forms allow-modals allow-popups', allow: '', scripts: false, bridge: false };
+      embedFrame.setAttribute('sandbox', embedPolicy.sandbox);
+      if (embedPolicy.allow) embedFrame.setAttribute('allow', embedPolicy.allow);
       embedFrame.setAttribute('referrerpolicy', 'no-referrer');
       embedFrame.style.height = String(embed.height || '80vh');
-      embedFrame.srcdoc = String(embed.html || embed.srcdoc);
+      embedFrame.srcdoc = embedPolicy.html;
+      if (!embedPolicy.scripts || !embedPolicy.bridge) {
+        const note = document.createElement('div');
+        note.className = 'doc-embed-note';
+        note.style.cssText = 'margin:8px 0 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font:12px var(--sans);color:var(--txt3);line-height:1.5;';
+        note.textContent = embedPolicy.scripts
+          ? '该嵌入内容已启用站点声明的脚本，但 App 原生桥（Native）未暴露。'
+          : '该嵌入内容已按安全策略禁用脚本。';
+        article.appendChild(note);
+      }
       article.appendChild(embedFrame);
     }
     const botnav = document.createElement('div');

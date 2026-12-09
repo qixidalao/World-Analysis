@@ -64,7 +64,7 @@
         filebar.innerHTML = '<span class="star">★</span><b>' + esc(filename) + '</b><small data-ed-file-state>就绪</small>';
       }
     }
-    let ed = null, ta = null, autoTimer = 0, dirty = false;
+    let ed = null, ta = null, autoTimer = 0, dirty = false, destroyed = false;
     let intelState = { items: [], idx: 0, start: 0, end: 0, doc: null };
     let autoOn = true;
     try { autoOn = localStorage.getItem('rouparser.editor.auto') !== '0'; } catch (e) { }
@@ -108,10 +108,20 @@
       if (!autoOn) { status('手动保存'); return; }
       status('编辑中…');
       autoTimer = setTimeout(function () {
+        if (destroyed) return;
         const v = getValue();
         try {
-          if (opt.onAutoSave) { opt.onAutoSave(v); status('已自动保存'); }
-          else { localStorage.setItem(draftKey, v); status('草稿已自动保存'); }
+          if (opt.onAutoSave) {
+            /* 宿主返回 false / 字符串时按“没存成”处理：
+               以前无视返回值一律显示「已自动保存」，新建脚本（还没落盘）也会这么说。 */
+            const r = opt.onAutoSave(v);
+            if (r === false) status('未保存（点右上角保存）');
+            else if (typeof r === 'string' && r) status(r);
+            else status('已自动保存');
+          } else {
+            localStorage.setItem(draftKey, v);
+            status('草稿已自动保存');
+          }
         } catch (e) { status('自动保存失败'); }
       }, 800);
     }
@@ -1737,7 +1747,12 @@ function toggleComment() {
          宿主（core.js 的 __codeOverlayBack）可：if (shell.isFinding && shell.isFinding()) { shell.closeFind(); return true } */
       isFinding: function () { return !findbar.hidden; },
       closeFind: function () { closeFind(true); return !findbar.hidden; },
-      destroy: function () { if (autoTimer) clearTimeout(autoTimer); try { if (ed && ed.destroy) ed.destroy(); } catch (e) { } root.remove(); },
+      destroy: function () {
+        destroyed = true;   /* 关掉页面后还在路上的 800ms 自动保存不能再写盘 */
+        if (autoTimer) clearTimeout(autoTimer);
+        try { if (ed && ed.destroy) ed.destroy(); } catch (e) { }
+        root.remove();
+      },
       shell: true
     };
   }

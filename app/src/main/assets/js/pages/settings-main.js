@@ -1,4 +1,4 @@
-(function () {
+﻿(function () {
   var K = window.SettingsKit || {};
 
 
@@ -129,7 +129,7 @@
           $$('[data-ttl]', pb).forEach(function (el) {
             el.onclick = function () {
               DB.setCfg({ browseCache: Number(el.dataset.ttl) });
-              UI.closeSheet(); UI.toast('已设置'); App.renderTab();
+              UI.closeSheet(); UI.toast('已设置'); App.refresh();
             };
           });
           $('[data-c]', pb).onclick = function () { UI.closeSheet(); };
@@ -137,7 +137,7 @@
             var v = Number($('[data-ttl-custom]', pb).value);
             if (!isFinite(v) || v < 0 || v > 1440) { UI.toast('请输入 0–1440'); return; }
             DB.setCfg({ browseCache: Math.floor(v) });
-            UI.closeSheet(); UI.toast('已设置'); App.renderTab();
+            UI.closeSheet(); UI.toast('已设置'); App.refresh();
           };
         }
       });

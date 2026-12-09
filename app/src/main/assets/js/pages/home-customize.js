@@ -76,7 +76,12 @@
               DB.setCfg(patch);
               const swEl = $('.switch', row);
               if (swEl) swEl.classList.toggle('on', on);
-              if (key === 'notice' && on) LS.del(NOTICE_KEY);   // 重新打开公告时清掉「已关闭」
+              /* 注意：NOTICE_KEY / LS 都是 home-render.js 那个 IIFE 的私有变量，
+                 这里直接引用会抛 ReferenceError（旧代码如此，打开「公告」开关必然报错，
+                 而且会一路冲到全局错误遮罩）。用等价的 localStorage 操作代替。 */
+              if (key === 'notice' && on) {
+                try { localStorage.removeItem('rouparser.noticeClosed'); } catch (e) { }
+              }
               refreshHome();
             };
           });

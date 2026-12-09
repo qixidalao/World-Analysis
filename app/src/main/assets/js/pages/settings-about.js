@@ -229,7 +229,11 @@
           return checkCloud();
         });
       }
-      checkPages();
+      /* 检查更新的失败必须就地收掉：这里以前裸调用 checkPages()，
+         网络失败会变成 unhandledrejection，被全局处理器渲染成整屏红色错误层。 */
+      Promise.resolve(checkPages()).catch(function (e) {
+        UI.toast('检查更新失败：' + ((e && e.message) || '网络不可用'));
+      });
 
     };
 

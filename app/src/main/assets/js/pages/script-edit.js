@@ -544,7 +544,11 @@ const RULE_FORM = [
           onAutoSave: function () {
             src = ceShell.getValue();
             files[activeFile] = src;
-            if (!draftSite) save(true);
+            /* 新建脚本还没落盘：不要假报“已自动保存”，让外壳显示真实状态。
+               （旧代码这里什么都不做，外壳却照样显示「已自动保存」。） */
+            if (draftSite) return '新脚本：点保存后才会写入';
+            const ok = save(true);
+            return ok === false ? '未保存（有错误，见上方提示）' : '已自动保存';
           },
           onSave: function () { save(); }
         });
@@ -1181,7 +1185,7 @@ const RULE_FORM = [
         return;
       }
       if (type === 'rule') {
-        try { JSON.parse(src) } catch (e) { showErr('规则 JSON 解析失败：' + e.message); return }
+        try { JSON.parse(src) } catch (e) { showErr('规则 JSON 解析失败：' + e.message); return false }
         showErr('');
         UI.toast('语法通过');
         return;
@@ -1212,13 +1216,13 @@ const RULE_FORM = [
       syncActive();
       let text = (type === 'rule') ? src : (files[entry] || '');
       if (type === 'rule' && mode === 'form') text = JSON.stringify(buildRuleJSON(), null, 2);
-      if (!String(text || '').trim()) { showErr('脚本为空，无法保存'); return }
+      if (!String(text || '').trim()) { showErr('脚本为空，无法保存'); return false }
       if (type === 'js') {
-        try { compileCurrent(); } catch (e) { showErr('保存失败：' + e.message); return }
+        try { compileCurrent(); } catch (e) { showErr('保存失败：' + e.message); return false }
       }
       if (type === 'py' && !/def\s+parse\s*\(/.test(text)) {
         showErr('保存失败：入口文件缺少 parse(url, html) 函数');
-        return;
+        return false;
       }
       /* py 语法校验：缩进错误（Tab/空格混用、def 后未缩进）是最常见的坑，保存前直接拦下 */
       if (type === 'py' && window.Native && window.Native.pyCheck) {
@@ -1226,7 +1230,7 @@ const RULE_FORM = [
           const ck = JSON.parse(window.Native.pyCheck(text) || '{}');
           if (ck && ck.ok === false) {
             showErr('保存失败：Python 语法错误\n' + String(ck.err || ck.error || '').split('\n').slice(0, 4).join('\n'));
-            return;
+            return false;
           }
         } catch (e) { }
       }
@@ -1291,14 +1295,14 @@ const RULE_FORM = [
           }
         }).catch(function () { });
       }
-      try { DB.saveSite(Object.assign({ id: id }, recBase, metaPatch)) } catch (e) { showErr((e && e.code === 'DUPLICATE_NAME' ? '站点名称冲突：' : '保存失败：') + e.message); return }
+      try { DB.saveSite(Object.assign({ id: id }, recBase, metaPatch)) } catch (e) { showErr((e && e.code === 'DUPLICATE_NAME' ? '站点名称冲突：' : '保存失败：') + e.message); return false }
       if (Object.keys(metaPatch).length) {
         if (metaPatch.name) site.name = metaPatch.name;
         App.invalidateHome();
       }
       if (draftSite) {
         const rec = Object.assign({}, draftSite, recBase, metaPatch, { enabled: true });
-        try { DB.saveSite(rec) } catch (e) { showErr((e && e.code === 'DUPLICATE_NAME' ? '站点名称冲突：' : '保存失败：') + e.message); return }
+        try { DB.saveSite(rec) } catch (e) { showErr((e && e.code === 'DUPLICATE_NAME' ? '站点名称冲突：' : '保存失败：') + e.message); return false }
         if (type === 'py' && window.Py && window.Py.available()) {
           if (window.Py.putFiles) window.Py.putFiles(id, files, entry).then(syncPyMeta).catch(function () { });
           else window.Py.put(id, text).then(syncPyMeta).catch(function () { });
@@ -1310,7 +1314,7 @@ const RULE_FORM = [
         UI.toast('已保存并启用');
         App.home();
         App.setTab('home');
-        return;
+        return true;
       }
       /* py 站点：把源码落盘到 filesDir/py，引擎执行时用最新版 */
       if (type === 'py' && window.Py && window.Py.available()) {
@@ -1330,6 +1334,7 @@ const RULE_FORM = [
       setDirty(false);
       showErr('');
       if (!silent) UI.toast('已保存，回浏览页刷新生效');
+      return true;
     }
 
     function safeHome() {
@@ -1379,7 +1384,7 @@ const RULE_FORM = [
         if (!pyHome) { showErr('缺少站点地址，无法测试'); return }
         setResult('<div class="d1-note">正在抓取 ' + esc(pyHome) + ' …</div>', true);
         let pyHtml = '';
-        try { pyHtml = await Net.get(pyHome, { site: id }) } catch (e) { showRunError('抓取失败：' + e.message); return }
+        try { pyHtml = await Net.get(pyHome, { site: id }) } catch (e) { showRunError('抓取失败：' + e.message); return false }
         if (killed) return;
         const t0py = Date.now();
         setResult('<div class="d1-note">Python 执行中…</div>', true);
@@ -1406,7 +1411,7 @@ const RULE_FORM = [
 
       /* js：当前脚本（未保存也行）→ 真实抓取 → parse */
       let mod;
-      try { mod = compileCurrent() } catch (e) { showErr('编译失败：' + e.message); return }
+      try { mod = compileCurrent() } catch (e) { showErr('编译失败：' + e.message); return false }
       if (!Net.native() || navigator.onLine === false) {
         setResult('<div class="d1-note">' +
           (navigator.onLine === false ? '网络不可用' : '当前没有 Java 网络桥（桌面预览）') +

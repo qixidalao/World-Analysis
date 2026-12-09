@@ -503,8 +503,13 @@ const App = {
       try { if (typeof top.cleanup === 'function') top.cleanup(); } catch (e) { }
       top.cleanup = null;
       top.__kernelCleanups = null;
+      /* 保留当前滚动位置：refresh 也用于「排序/改配置后重绘」，
+         以前无条件归零会让设置页排个序就跳回顶部。 */
+      try {
+        const box = $('#pageview');
+        top.scroll = box ? (box.scrollTop || 0) : 0;
+      } catch (e) { top.scroll = 0; }
       top.node = null;
-      top.scroll = 0;
       this.renderPage();
     } else {
       this._covered = null;

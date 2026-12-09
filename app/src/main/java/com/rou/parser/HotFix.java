@@ -106,6 +106,12 @@ public final class HotFix {
 
     private boolean applyJson(JSONObject o, boolean notify) {
         if (!verify(o)) { Log.w(TAG, "unsigned/invalid hotfix rejected"); return false; }
+        /* 灰度：以前 eligible() 是死代码，rollout 写了也不生效（等于全量下发）。
+           验签通过之后再判灰度，避免未签名内容影响判定。 */
+        if (!eligible(o)) {
+            Log.i(TAG, "hotfix skipped by rollout=" + o.optInt("rollout", 100));
+            return false;
+        }
         int v = o.optInt("version", 0);
         String c = o.optString("css", "");
         String j = o.optString("js", "");

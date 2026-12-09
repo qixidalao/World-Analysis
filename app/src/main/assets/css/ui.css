@@ -151,11 +151,15 @@ body.is-loading, .is-loading{opacity:.45;pointer-events:none;transition:opacity 
 #dialog p{font:var(--sub);color:var(--txt2);line-height:1.65;margin-bottom:var(--s5);word-break:break-word}
 #dialog .acts{display:flex;gap:var(--s2);justify-content:flex-end}
 
-/* ---------- Toast C-12 ---------- */
-#toast{position:fixed;left:50%;bottom:calc(var(--tabbar-h) + 24px);transform:translate(-50%,10px);
+/* ---------- Toast C-12 ---------- */#toast{position:fixed;left:50%;bottom:calc(var(--tabbar-h) + 24px);transform:translate(-50%,10px);
   background:#000d;color:#fff;font:500 13px/18px var(--font);padding:9px 16px;border-radius:var(--r-full);
   opacity:0;transition:var(--base);z-index:400;pointer-events:none;max-width:80%;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* 「继续上次页面」浮条是 position:fixed（不占布局），会压住列表最后一行。
+   显示期间给滚动容器补底部留白，收起时由 JS 移除该类还原。 */
+html.resume-bar-on #tabview,
+html.resume-bar-on #pageview{padding-bottom:calc(var(--tabbar-h,60px) + 96px)}
 
 /* ---------- CSS 选择器手册（设置 → 外观 → 自定义 CSS） ---------- */
 .css-ref-search { padding: 0 var(--s4) var(--s2); }

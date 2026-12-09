@@ -1,5 +1,42 @@
 # 发布包
 
+## SourceVerse 0.3.31 / 43
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.31-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.31/SourceVerse-0.3.31-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `66BDBB2A84F0504BF881E10E7C05AF37F0AC44E3DB00D119E9B38E0AC8F97ED2` |
+| [SourceVerse-0.3.31-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.31/SourceVerse-0.3.31-x86_64.apk) | x86_64 模拟器/设备，含 Python | `A98CF06CBB8A6CE1E8EADD77912751B988FDE65A9E55A868F751E3142040B494` |
+| [SourceVerse-0.3.31-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.31/SourceVerse-0.3.31-lean.apk) | 无 Python 运行时，体积小 | `024BAF97D106A5810A5BBA115AF8D4E932911C59F0441BF62FD4337F8480CC10` |
+
+编辑器「内置函数 ↔ 组件库」交互重做 + py* 异步化。
+
+```text
+内置 API 目录（新增 js/api-manifest.js，14 模块 / 198 方法）
+- 以前编辑器只知道 parse/home/search 钩子，UI./Net./DB. 后面能调什么全靠猜。
+- 现在每个方法都有：签名、说明、参数表（名称/类型/可选）、返回值、可直接跑的示例。
+- 补全：输入 UI. 列出 37 个成员（detail 即签名）；UI.to 只剩 topbar/toast；单个 D 也能命中 DB。
+- 新增「API」面板：可搜索、按模块分组，点一行插入调用模板并把首个参数选中。
+
+组件库面板重做（script-edit.js 的 openBlocks）
+- 以前「快速插入」插的是一段 blocks 字典，用户看不到字段与渲染结果。
+- 现在 24 个真实组件，每个都有：用途、字段表（字段/类型/必填/说明）、示例、懒加载预览；
+  顶部搜索、底部固定 插入/复制/完成；插入定位到 detail.blocks（兼容三种写法）。
+
+import 说明与自动引入
+- JS 站点脚本：UI/Net/DB/App/Engine/Log/Py/C 都是全局对象，不需要 import。
+- Python 脚本：保存时若用了 lxml./json./bs4. 之类却没 import，自动在文件顶部补上
+  （跳过编码声明与开头注释），例如 lxml. → import lxml.html。
+
+Python 调用异步化
+- 新增 Native.pyAsync(op, argsJson, cbId)，pyr.js 的 eval/repl/execFile/execCode/dispatch/run
+  全部切到后台线程 + window.__pyCb 回调。
+- 终端 Python 忙时按 ^C 立即还回提示符（晚到的结果丢弃），不再弹「无法中断」。
+- 实测：time.sleep(2) 期间 JS 定时器跑了 40 次（界面不再冻结）。
+
+其它
+- 启动时「继续上次页面」浮条会压住列表最后一行：显示期间给滚动容器补底部留白。
+```
+
 ## SourceVerse 0.3.30 / 42
 
 | 文件 | 用途 | SHA-256 |

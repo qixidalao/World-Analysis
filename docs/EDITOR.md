@@ -50,7 +50,49 @@
 
 语法检查调用次数（9.7s 内 12 次输入）：12 次 → 1 次。
 
-## 5. 未做 / 二期
+## 5. 内置 API 目录与组件库（0.3.31 起）
+
+**为什么要有**：编辑器以前只认识 `parse/home/search` 这几个钩子；用户在 `UI.` `Net.` `DB.`
+后面能调什么、参数是什么、返回什么，全靠猜。组件库那边更糟——「快速插入」插的是一段
+blocks 字典（`{type:'card',…}`），字段含义与渲染结果都不可见。
+
+**内置 API 目录**（`js/api-manifest.js`，14 个模块 / 198 个方法）
+
+```text
+UI / Net / DB / App / Engine / Kernel / Log / Py / CacheStore / Themes / C / SandboxHtml / Screenshot
+├─ 每个方法：签名、一句话说明、参数表（名称/类型/是否可选）、返回值、可直接运行的示例
+└─ 由 code-intel.js 消费：
+   · 输入 UI. → 列出该模块全部成员，详情的 detail 就是签名
+   · 输入 UI.to → 只剩 topbar / toast
+   · 输入单个字母 D → 模块名 DB 也在候选里
+```
+
+**编辑器里的 API 面板**：高级编辑工具条上的 `API` 按钮（也可由宿主调 `ceShell.openApi()`）。
+可搜索、按模块分组，**点一行就把调用模板插到光标处并把首个参数选中**，例如
+`UI.toast(msg)` 插入后 `msg` 处于选中状态，直接改成自己的变量。
+
+**组件库面板**：`⋮ → 组件库`（`script-edit.js` 的 `openBlocks`）。每个组件是一张卡：
+
+```text
+组件名 + 用途 | 字段表（字段 / 类型 / 必填 / 说明） | 示例代码 | 懒加载预览
+底部固定：插入 · 复制 · 完成；顶部搜索按组件名/字段名过滤
+```
+
+插入定位到脚本里的 `detail.blocks`（兼容 `blocks: [ ]`、`detail.blocks =`、
+`detail["blocks"] =` 三种写法）；没有 blocks 时提示「只在 detail 结果里生效」。
+
+**关于 import**
+
+```text
+JS 站点脚本：UI / Net / DB / App / Engine / Log / Py / C 全部是全局对象，
+             不需要也没有 import —— 直接写 UI.toast('x') 即可。
+Python 脚本：第三方/标准库要 import。保存时若检测到用了 lxml./json./bs4. 之类
+             但顶部没有对应 import，会自动在文件顶部（跳过编码声明与开头注释）补上，
+             例如 lxml. 补 import lxml.html，bs4. 补 from bs4 import BeautifulSoup。
+```
+
+## 6. 未做 / 二期
+
 
 - 真正的增量分词（行级状态机 + 收敛判定）：实测整篇分词 400 行仅 0.6ms（JS）/ 3ms（Python），
   收益低于引入块注释、模板字符串、Python 三引号跨行状态的风险，故不做。

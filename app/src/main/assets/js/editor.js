@@ -29,7 +29,7 @@
   var MAX_LINES = 2000;   // 超过该行数降级为纯文本
   var THROTTLE_MS = 180;  // 停顿多久后再做整篇高亮（输入时先画纯文本，保证不卡）
   var WINDOW_BUF = 20;    // 虚拟渲染：视口上下各多渲染的行数
-var FULL_MAX = 1500;    // 行数不超过它就一次性全量渲染，滚动只做 transform（不掉帧的关键）
+var FULL_MAX = 800;     // 行数不超过它就一次性全量渲染；超过走窗口化。1500 时合成层太大，反而在低端机上掉帧
   var TAB = '    ';       // Tab 一律插入 4 个空格
 
   /* 关键字表：用空格串生成查表对象，避免每次分词都做数组 indexOf */
@@ -1265,6 +1265,7 @@ var FULL_MAX = 1500;    // 行数不超过它就一次性全量渲染，滚动�
       destroy: function () {
         if (state.destroyed) return;
         state.destroyed = true;
+        try { document.documentElement.classList.remove('ce-editing'); } catch (e) { }
         if (state.timer) { clearTimeout(state.timer); state.timer = 0; }
         ta.removeEventListener('input', onInput);
         ta.removeEventListener('keydown', onKeyDown);
@@ -1297,6 +1298,8 @@ var FULL_MAX = 1500;    // 行数不超过它就一次性全量渲染，滚动�
     api.setValue(opts.value);
     api.setReadOnly(opts.readOnly);
     container.__codeEditor = api;
+    /* 编辑期间给 html 挂一个标记：滚动期关掉背景模糊/重阴影（见 extra-d1.css） */
+    try { document.documentElement.classList.add('ce-editing'); } catch (e) { }
     return api;
   }
 

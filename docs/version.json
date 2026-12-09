@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.25",
-  "versionCode": 37,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.25/SourceVerse-0.3.25-arm64.apk",
-  "notes": "0.3.25：标签面板改网格 chips + 吸底确定并预加载；分类栏悬浮置顶；标签筛选结果不再重复两行；修复缓存命中后加载提示不收起。",
+  "versionName": "0.3.26",
+  "versionCode": 38,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.26/SourceVerse-0.3.26-arm64.apk",
+  "notes": "0.3.26：缓存命中走同步内存快路径（切页不再闪加载条）；缓存格统计改含落盘数据；修复两个 Python 版 bad.news 没有封面图。",
   "at": "2026-12-09"
 }

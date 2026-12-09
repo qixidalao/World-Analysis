@@ -1,5 +1,22 @@
 # 发布记录
 
+## SourceVerse 0.3.26 / 38
+
+```text
+- 缓存命中改走「同步内存快路径」：以前每次切分类都要 await 一次 IndexedDB 读取，
+  期间加载条已经亮起，读回来再整体重建一次内容区，观感就是「页面又加载了一次」。
+  现在内存里有的页面直接同步渲染（0 await、0 loading），IndexedDB 只在内存未命中时才读；
+  启动空闲时预热 meta 索引；写盘挪到 requestIdleCallback。
+- 后台静默刷新（stale-while-revalidate）的内容签名改为廉价比较：
+  原实现每次刷新都把整页数据 JSON.stringify 两遍，现在只比类型/标题/条数/首尾 3 条 URL。
+- 首页「缓存」格统计修复：只扫 localStorage 的旧键，而页面缓存早已落盘到 IndexedDB，
+  所以长期显示 0。现在走 DB.cacheStats()（含落盘），清理也走 DB.clearCache() 一并清 IDB。
+- 修复两个 Python 版 bad.news 没有封面图：/dm 卡片把真图放在 <a data-echo-background>，
+  style 里同时写着 background-image:url(/images/lightbox-blank.gif) 占位；
+  旧逻辑先取到占位图就 return，后面的真图兜底永远不执行，且没做绝对化。
+  现在先取懒加载属性 → 再取 <img> → 最后才看内联背景，并统一过滤占位图 + 绝对化。
+```
+
 ## SourceVerse 0.3.25 / 37
 
 ```text

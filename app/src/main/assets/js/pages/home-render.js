@@ -43,10 +43,14 @@
     return { direct: '直连', doh: 'DoH', proxy: '代理', both: 'DoH+代理' }[m] || '直连';
   }
 
-  /* 缓存大小估算：页面缓存 key 为 rouparser.cache.<site>.<name>（browse.js 写入），
-     按 UTF-16 字符数 × 2 估算字节，只用于展示与「清理」提示。 */
+  /* 缓存大小：IndexedDB 页面缓存（CacheStore.stats）+ localStorage 旧正文。
+     旧实现只扫 localStorage 的 rouparser.cache.*，而页面缓存 v4 已落盘到 IndexedDB，
+     于是缓存格长期显示 0。这里直接问 CacheStore，不再依赖 DB.cacheStats 的聚合。 */
   function cacheBytes() {
     let n = 0;
+    try {
+      if (window.CacheStore && CacheStore.stats) n += (CacheStore.stats().diskBytes || 0);
+    } catch (e) { }
     try {
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
@@ -54,7 +58,7 @@
         const v = localStorage.getItem(k) || '';
         n += (k.length + v.length) * 2;
       }
-    } catch (e) { Log.err('统计缓存失败: ' + e.message) }
+    } catch (e) { }
     return n;
   }
 
@@ -292,10 +296,27 @@
     });
     body.appendChild(box);
 
+    /* 缓存格：IndexedDB 索引是异步回填的，首屏渲染那一刻 stats() 还可能是 0。
+       warm() 完成后再刷新这个数字；再兜一个短轮询，防止 boot 抢先 warm 导致提前返回。 */
+    try {
+      const refreshCacheTile = function () {
+        const t = box.querySelector('[data-tile="cache"] .cnt');
+        if (t) t.textContent = fmtSize(cacheBytes());
+      };
+      if (window.CacheStore && CacheStore.warm) {
+        CacheStore.warm().then(refreshCacheTile, function () { });
+      }
+      let tries = 0;
+      (function poll() {
+        if (tries++ >= 6) return;
+        refreshCacheTile();
+        setTimeout(poll, 400);
+      })();
+    } catch (e) { }
+
     $$('[data-tile]', box).forEach(node => {
       node.onclick = () => {
-        const k = node.dataset.tile;
-        if (k === 'apps') return App.go('apps');
+        const k = node.dataset.tile;        if (k === 'apps') return App.go('apps');
         if (k === 'player') return App.go('player');
         if (k === 'terminal') return App.go('terminal');
         if (k === 'module') return App.go('module');
@@ -312,12 +333,17 @@
   function clearCache(tileNode) {
     const before = cacheBytes();
     try {
-      const keys = [];
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (k && k.indexOf(DB.NS + 'cache.') === 0) keys.push(k);
+      /* 页面缓存 v4 在 IndexedDB，localStorage 只剩旧正文/图片，
+         所以交给 DB.clearCache 统一清（它会同时清 CacheStore）。 */
+      if (window.DB && DB.clearCache) DB.clearCache(['page']);
+      else {
+        const keys = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.indexOf(DB.NS + 'cache.') === 0) keys.push(k);
+        }
+        keys.forEach(k => localStorage.removeItem(k));
       }
-      keys.forEach(k => localStorage.removeItem(k));
     } catch (e) {
       Log.err('清理缓存失败: ' + e.message);
       return UI.toast('清理缓存失败');

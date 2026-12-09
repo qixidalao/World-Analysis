@@ -1,4 +1,4 @@
-# 页面缓存策略 v4（落盘优先，四轮评审定稿）
+﻿# 页面缓存策略 v4（落盘优先，四轮评审定稿）
 
 > 0.3.20 起生效。正文落盘，内存只保留索引和最近 2 页已解码对象，避免频繁同步写内存/localStorage。
 
@@ -49,12 +49,34 @@ load(url, force)
 - `cacheSig()` 统一由 `core.js` 提供（脚本或站点地址一变，旧缓存自动失效），浏览页共用同一个签名。
 - 详情页二次打开实测：0 网络请求；localStorage 里不再出现 `cache.page.*` 正文键。
 
-## 6. 验收指标（一期）
+## 6. 读取路径：内存优先（0.3.26）
+
+借鉴 Workbox 的 cache-first 与 hyper-fetch 的「内存层 + 懒存储」分层：
+
+```
+CacheStore.peek(site, url, sig)   ← 同步，命中直接渲染（0 await、不亮加载条）
+        │ miss
+CacheStore.get(...)               ← 异步读 IndexedDB，回填内存层
+        │ miss
+Engine.run(...)                   ← 网络，成功后空闲时写盘
+```
+
+- `peek()` 只查内存里最近 2 页的已解码对象，**同步返回**，所以切分类不再先闪一下加载条；
+- 启动空闲时 `CacheStore.warm()` 预热 meta 索引，首次读盘不用等全量回填；
+- 写盘从 `setTimeout(0)` 改为 `requestIdleCallback`（超时 1.5s 兜底），不和渲染抢主线程；
+- 后台刷新（stale-while-revalidate）的「内容变没变」用廉价签名（类型/标题/条数/首尾 3 条 URL），
+  不再把整页数据 `JSON.stringify` 两遍。
+
+另外修了一个索引竞态：`ensureIndex()` 原先先置 `loaded = true` 再异步填 meta，
+第二个调用会立刻返回「已加载但索引为空」，导致 `stats()` 读到 0（首页缓存格显示 0 B）。
+现在成功填完才置 `loaded`，并用同一个 in-flight Promise 去重。
+
+## 7. 验收指标（一期）
 
 - 有缓存返回：0 网络请求、0 白屏、P95 首屏 ≤150ms。
 - 主线程单任务 ≤50ms，>16ms 占比 <1%；无 ANR/OOM。
 - 进程被杀后，已提交事务不丢；冷启动索引可由 meta 重建。
 
-## 7. 二期（未做）
+## 8. 二期（未做）
 
 压缩（CompressionStream/Worker）、语义分块（detail info/play/episodes）、DOM diff + 滚动锚点、原生文件分片缓存（>2MB/显式离线）。

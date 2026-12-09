@@ -767,17 +767,32 @@ const RULE_FORM = [
       function libExample(d) {
         return libIsPy() ? String(d.pyExample || '') : libPretty(d.example);
       }
+      function libFieldRows(ps) {
+        return ps.map(function (p) {
+          const nm = esc(p.name) + (p.alias && p.alias.length ? '<i class="lib-al"> / ' + esc(p.alias.join(' / ')) + '</i>' : '');
+          const dv = (p.def !== undefined && p.def !== '' && p.def !== null) ? '<i class="lib-al"> 默认 ' + esc(String(p.def)) + '</i>' : '';
+          return '<tr><td class="lib-pn">' + nm + '</td><td class="lib-pt">' + esc(p.type || '') + '</td>' +
+            '<td class="lib-pr">' + (p.required ? '<b>是</b>' : '') + '</td>' +
+            '<td class="lib-pd">' + esc(p.doc || '') + dv + '</td></tr>';
+        }).join('');
+      }
       function libFields(d) {
-        const ps = d.params || [];
-        if (!ps.length) return '<div class="lib-doc">这个组件没有专有参数。</div>';
-        return '<table class="lib-tb"><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody>' +
-          ps.map(function (p) {
-            const nm = esc(p.name) + (p.alias && p.alias.length ? '<i class="lib-al"> / ' + esc(p.alias.join(' / ')) + '</i>' : '');
-            const dv = (p.def !== undefined && p.def !== '' && p.def !== null) ? '<i class="lib-al"> 默认 ' + esc(String(p.def)) + '</i>' : '';
-            return '<tr><td class="lib-pn">' + nm + '</td><td class="lib-pt">' + esc(p.type || '') + '</td>' +
-              '<td class="lib-pr">' + (p.required ? '<b>是</b>' : '') + '</td>' +
-              '<td class="lib-pd">' + esc(p.doc || '') + dv + '</td></tr>';
-          }).join('') + '</tbody></table>';
+        const M = blocksM();
+        const all = d.params || [];
+        const own = (M && M.ownParams) ? M.ownParams(d.type) : all;
+        const common = (M && M.common) ? M.common : [];
+        /* 通用参数（id/CSS/间距/圆角…）20 个几乎每个组件都有，收进一个折叠区，
+           组件自己的表只列专有参数——否则每个组件都重复 20 行。 */
+        const ownTable = own.length
+          ? '<table class="lib-tb"><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody>' +
+            libFieldRows(own) + '</tbody></table>'
+          : '<div class="lib-doc">没有专有参数，只有通用参数。</div>';
+        const cmn = (common.length && (all.length - own.length) > 0)
+          ? '<details class="lib-cmn"><summary>通用参数 ' + common.length + ' 个（id / CSS / 间距 / 圆角 / 阴影 …）</summary>' +
+            '<table class="lib-tb"><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody>' +
+            libFieldRows(common) + '</tbody></table></details>'
+          : '';
+        return ownTable + cmn;
       }
       function libItem(d) {
         const kw = [d.type, d.name, d.doc, d.group]
@@ -788,7 +803,7 @@ const RULE_FORM = [
             '<span class="lib-ic">' + (d.icon || '▪') + '</span>' +
             '<b class="lib-nm">' + esc(d.name) + '</b>' +
             '<code class="lib-ty">' + esc(d.type) + '</code>' +
-            '<span class="lib-ct">' + (d.params || []).length + ' 参数</span>' +
+            '<span class="lib-ct">' + (blocksM() && blocksM().ownCount ? blocksM().ownCount(d.type) : (d.params || []).length) + ' 专有</span>' +
           '</summary>' +
           '<div class="lib-body">' +
             '<div class="lib-doc">' + esc(d.doc || '') + '</div>' +

@@ -2054,3 +2054,38 @@
 
   window.BlocksManifest = BlocksManifest;
 })();
+
+
+/* ---- 通用参数抽取（0.3.39）----
+   20 个字段几乎每个组件都有（id/cssId/className/style/on/tip/mt/mb/padding/bg/border 系列/
+   radius 系列/shadow/width/align），逐个组件重复列出只会把文档撑爆。
+   这里按出现频率（≥70% 的类型）算成"通用参数"，文档与面板只在"通用参数"区展示一次，
+   每个组件只列自己专有的参数。构建器仍然接受全部参数（含通用）。 */
+(function () {
+  var M = window.BlocksManifest;
+  if (!M || !M.types) return;
+  var count = {};
+  M.types.forEach(function (t) {
+    (t.params || []).forEach(function (p) { count[p.name] = (count[p.name] || 0) + 1; });
+  });
+  var thresh = Math.ceil(M.types.length * 0.7);
+  var names = Object.keys(count).filter(function (n) { return count[n] >= thresh; }).sort();
+  var best = {};
+  M.types.forEach(function (t) {
+    (t.params || []).forEach(function (p) {
+      if (names.indexOf(p.name) < 0) return;
+      var cur = best[p.name];
+      if (!cur || String(p.doc || '').length > String(cur.doc || '').length) {
+        best[p.name] = { name: p.name, type: p.type || '', doc: p.doc || '', def: p.def };
+      }
+    });
+  });
+  M.commonNames = names;
+  M.common = names.map(function (n) { return best[n] || { name: n, type: '', doc: '' }; });
+  M.isCommon = function (n) { return names.indexOf(n) >= 0; };
+  M.ownParams = function (type) {
+    var d = M.byType ? M.byType(type) : null;
+    return d ? (d.params || []).filter(function (p) { return !M.isCommon(p.name); }) : [];
+  };
+  M.ownCount = function (type) { return M.ownParams(type).length; };
+})();

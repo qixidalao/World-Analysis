@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.34",
-  "versionCode": 46,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.34/SourceVerse-0.3.34-arm64.apk",
-  "notes": "0.3.34：新增「安全源（实验）」开关——前端可切到 https://appassets.local，并自动搬运 localStorage（可随时回滚）。默认仍走 file://。",
+  "versionName": "0.3.35",
+  "versionCode": 47,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.35/SourceVerse-0.3.35-arm64.apk",
+  "notes": "0.3.35：编辑器细节打磨——补全面板瘦身、匹配改为大小写不敏感+首字母缩写、滚动只做 transform（小文件全量渲染）、同步提示去重、组件库加示例文档（JS/PY 双版本）。",
   "at": "2026-12-09"
 }

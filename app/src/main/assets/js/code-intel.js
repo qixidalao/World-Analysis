@@ -250,6 +250,37 @@
     return MANIFEST_STATE;
   }
 
+  /* 统一的模糊匹配评分（越小越靠前）：0 完全相等 / 1 原样前缀 / 2 忽略大小写前缀 /
+     3 首字母缩写（lc → LIST_CATS）/ 4 忽略分隔符的前缀（listc → LIST_CATS）/
+     5 子序列（lst → LIST_CATS）/ 6 任意位置包含 / -1 不匹配。
+     以前只有前三种，且 UI. 的成员路径只做前缀，所以 lis / listc / lst 都匹配不到。 */
+  function matchScore(name, prefix) {
+    name = String(name == null ? '' : name);
+    prefix = String(prefix == null ? '' : prefix);
+    if (!name) return -1;
+    if (!prefix) return 1;
+    if (name === prefix) return 0;
+    if (name.indexOf(prefix) === 0) return 1;
+    var low = name.toLowerCase(), lowP = prefix.toLowerCase();
+    if (low.indexOf(lowP) === 0) return 2;
+    var parts = name.split(/[_\-\s]+|(?=[A-Z])/).filter(Boolean);
+    var initials = parts.map(function (w) { return w.charAt(0).toLowerCase(); }).join('');
+    if (initials && initials.indexOf(lowP) === 0) return 3;
+    var compact = low.replace(/[_\-\s]+/g, '');
+    var compactP = lowP.replace(/[_\-\s]+/g, '');
+    if (compactP && compact.indexOf(compactP) === 0) return 4;
+    /* 子序列只对 3 个字符以上的前缀启用：否则 "to" 会把 skeleton（s-k-e-l-e-t-o-n）也算命中 */
+    if (compactP.length >= 3 && compactP.length <= compact.length && compact.length - compactP.length <= 12) {
+      var j = 0;
+      for (var i = 0; i < compact.length && j < compactP.length; i++) {
+        if (compact.charAt(i) === compactP.charAt(j)) j++;
+      }
+      if (j === compactP.length) return 5;
+    }
+    if (lowP.length >= 3 && low.indexOf(lowP) > 0) return 6;
+    return -1;
+  }
+
   /* 模块成员补全：UI. / UI.to 只列该模块的方法，结果按「模块.前缀」缓存。 */
   function manifestMembers(moduleName, prefix) {
     var state = manifestState();
@@ -258,14 +289,17 @@
     if (MEMBER_ITEMS[key]) return MEMBER_ITEMS[key];
     var arr = state.byName[String(moduleName || '').toLowerCase()];
     if (!arr) return null;
-    var pre = String(prefix || '').toLowerCase();
+    var pre = String(prefix || '');
     var out = [];
     for (var i = 0; i < arr.length; i++) {
-      if (pre && arr[i].name.toLowerCase().indexOf(pre) !== 0) continue;
-      out.push(arr[i]);
+      var sc = matchScore(arr[i].name, pre);
+      if (sc < 0 && pre) continue;
+      out.push({ it: arr[i], s: sc < 0 ? 1 : sc, i: i });
     }
-    MEMBER_ITEMS[key] = out;
-    return out;
+    out.sort(function (a, b) { return a.s !== b.s ? a.s - b.s : a.i - b.i; });
+    var res = out.map(function (x) { return x.it; });
+    MEMBER_ITEMS[key] = res;
+    return res;
   }
 
   function complete(text, pos, lang, extra) {
@@ -288,10 +322,15 @@
     }
     if (!prefix) return { start: start, end: pos, prefix: '', items: [] };
     var seen = {}, items = [];
+    /* 匹配强度见 matchScore：0 相等 / 1 原样前缀 / 2 忽略大小写前缀 /
+       3 首字母缩写 / 4 忽略分隔符前缀 / 5 子序列 / 6 包含。 */
+    function scoreOf(name) { return matchScore(name, prefix); }
     function add(name, kind, doc, file, detail) {
-      if (!name || seen[name] || name.indexOf(prefix) !== 0) return;
+      if (!name || seen[name]) return;
+      var sc = scoreOf(name);
+      if (sc < 0) return;
       seen[name] = 1;
-      items.push({ label: name, name: name, kind: kind, doc: doc || '', detail: detail || '', file: file || '' });
+      items.push({ label: name, name: name, kind: kind, doc: doc || '', detail: detail || '', file: file || '', _s: sc });
     }
     extractSymbols(text, lang).forEach(function (s) { add(s.name, s.kind, s.doc, '', s.signature); });
     Object.keys(API[lang] || {}).forEach(function (n) { add(n, 'api', API[lang][n], '', API[lang][n]); });
@@ -306,11 +345,16 @@
       extractSymbols(extra[file], fileLang).forEach(function (s) { add(s.name, s.kind, s.doc, file, s.signature); });
     });
     items.sort(function (a, b) {
+      if (a._s !== b._s) return a._s - b._s;             /* 先按匹配强度 */
       var af = a.file ? 1 : 0, bf = b.file ? 1 : 0;
-      if (af !== bf) return af - bf;
-      return a.name.length - b.name.length;
+      if (af !== bf) return af - bf;                     /* 当前文件优先 */
+      return a.name.length - b.name.length;              /* 短的更可能想要 */
     });
-    return { start: start, end: pos, prefix: prefix, items: items.slice(0, 24) };
+    var out = items.slice(0, 24).map(function (x) {
+      delete x._s;
+      return x;
+    });
+    return { start: start, end: pos, prefix: prefix, items: out };
   }
 
   function definition(text, name, lang) {

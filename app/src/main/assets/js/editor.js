@@ -29,6 +29,7 @@
   var MAX_LINES = 2000;   // 超过该行数降级为纯文本
   var THROTTLE_MS = 180;  // 停顿多久后再做整篇高亮（输入时先画纯文本，保证不卡）
   var WINDOW_BUF = 20;    // 虚拟渲染：视口上下各多渲染的行数
+var FULL_MAX = 1500;    // 行数不超过它就一次性全量渲染，滚动只做 transform（不掉帧的关键）
   var TAB = '    ';       // Tab 一律插入 4 个空格
 
   /* 关键字表：用空格串生成查表对象，避免每次分词都做数组 indexOf */
@@ -694,15 +695,33 @@
       if (state.destroyed) return;
       var sl = ta.scrollLeft, st = ta.scrollTop;
       /* 滚动期间才让高亮层常驻合成层；停下就撤掉，避免整层常驻显存 */
-      el.classList.add('ce-scrolling');
-      clearTimeout(state.scrollTimer);
+      if (!state.scrolling) {
+        state.scrolling = true;
+        el.classList.add('ce-scrolling');
+      }
+      if (state.scrollTimer) clearTimeout(state.scrollTimer);
       state.scrollTimer = setTimeout(function () {
-        if (!state.destroyed) el.classList.remove('ce-scrolling');
-      }, 240);
+        state.scrollTimer = 0;
+        state.scrolling = false;
+        if (state.destroyed) return;
+        el.classList.remove('ce-scrolling');
+        /* 滚动停下才补窗口与光标行：这两件事每帧都做是掉帧的主因
+           （paintWindow 重拼 HTML、updateCurrent 写两个绝对定位元素）。 */
+        ensureWindow(true);
+        updateCurrent();
+      }, 140);
       code.style.transform = 'translate(' + (-sl) + 'px,' + (-st) + 'px)';
       gut.scrollTop = st;
-      ensureWindow();
-      updateCurrent();
+      if (state.fullPaint) return;          /* 全量渲染：滚动期完全不重拼 */
+      /* 快滑会冲出已渲染窗口：只在真的贴近边缘时补一次，且 120ms 内不重复 */
+      var first = Math.floor(st / (state.lh || 1));
+      if (state.viewStart < 0 || first + 2 < state.viewStart || first > state.viewEnd - 2) {
+        var now = Date.now();
+        if (!state.lastEdgePaint || now - state.lastEdgePaint > 120) {
+          state.lastEdgePaint = now;
+          paintWindow();
+        }
+      }
     }
 
     /* 合并绘制：输入/滚动都只设置脏标记，真正重拼窗口在一帧内做一次 */
@@ -729,8 +748,9 @@
     }
 
     /* 虚拟渲染：可视窗口变化到缓冲区边缘时重拼 */
-    function ensureWindow() {
+    function ensureWindow(force) {
       if (state.destroyed || state.lite) return;
+      if (state.fullPaint && !force) return;
       var first = Math.floor(ta.scrollTop / state.lh);
       var vis = visibleLines();
       if (state.viewStart < 0 || first < state.viewStart + 2 || first + vis > state.viewEnd - 2) {
@@ -745,8 +765,12 @@
       if (total < 1) total = 1;
       var first = Math.floor(ta.scrollTop / state.lh);
       var vis = visibleLines();
-      var start = Math.max(0, first - WINDOW_BUF);
-      var end = Math.min(total - 1, first + vis + WINDOW_BUF);
+      /* 小文件一次性全量渲染（用户说的"全文预加载"）：之后滚动只做 transform，
+         完全不重拼 HTML。上限以内的文件这是最省的方案；超过上限仍走窗口化。 */
+      var full = total <= FULL_MAX;
+      state.fullPaint = full;
+      var start = full ? 0 : Math.max(0, first - WINDOW_BUF);
+      var end = full ? total - 1 : Math.min(total - 1, first + vis + WINDOW_BUF);
       if (start > end) start = end;
       state.viewStart = start;
       state.viewEnd = end;

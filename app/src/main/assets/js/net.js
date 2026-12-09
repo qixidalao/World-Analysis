@@ -357,11 +357,12 @@ const Net = {
     const id = 'wf' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     this._wf = this._wf || {};
     return new Promise((resolve, reject) => {
+      /* 看门狗只兜底：原生侧每 25s 一定回调，串行队列最多 4 个，给足余量避免误杀排队中的请求 */
       const timer = setTimeout(() => {
         if (!this._wf[id]) return;
         delete this._wf[id];
         reject(this.err('timeout', 'WebView 抓取超时', { url: target }));
-      }, Number(opt.timeout) > 0 ? Number(opt.timeout) : 22000);
+      }, Number(opt.timeout) > 0 ? Number(opt.timeout) : 120000);
       this._wf[id] = { resolve: resolve, reject: reject, timer: timer, url: target, t0: Date.now() };
       if (!window.__svWebFetchResult) {
         window.__svWebFetchResult = function (wid, html, finalUrl, err) {

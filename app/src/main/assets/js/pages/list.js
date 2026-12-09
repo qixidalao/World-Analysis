@@ -282,7 +282,7 @@
       if (navigator.onLine === false) { loading = false; return renderOffline(); }
 
       let res;
-      const cached = App.cachePageGet(siteId, listUrl);
+      const cached = await App.cachePageGet(siteId, listUrl);
       if (cached) res = { ok: true, data: cached };
       else {
         try {

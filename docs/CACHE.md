@@ -40,12 +40,21 @@ load(url, force)
 - 刷新内容变化时：`scrollTop < 200` 原地替换并保持滚动；已滚深只更新缓存，顶部显示「有更新」胶囊，点击回到顶部并替换。
 - 请求失败：回退 24h 内缓存并显示「显示缓存内容」。
 
-## 5. 验收指标（一期）
+## 5. 详情页 / 列表页也走同一套缓存（0.3.24 起）
+
+`App.cachePageGet/Put`（详情页、列表页共用）已改为：**先 IndexedDB（CacheStore），写失败或没有 CacheStore 才退回 localStorage**。
+
+- 之前只有浏览页用 CacheStore，详情页仍写 localStorage —— 单键 2MB 上限、超限被 `try/catch` 静默吞掉，
+  等于内容最大的那一类页面根本没进落盘缓存。这正是「二级界面缓存为 0」的另一半原因。
+- `cacheSig()` 统一由 `core.js` 提供（脚本或站点地址一变，旧缓存自动失效），浏览页共用同一个签名。
+- 详情页二次打开实测：0 网络请求；localStorage 里不再出现 `cache.page.*` 正文键。
+
+## 6. 验收指标（一期）
 
 - 有缓存返回：0 网络请求、0 白屏、P95 首屏 ≤150ms。
 - 主线程单任务 ≤50ms，>16ms 占比 <1%；无 ANR/OOM。
 - 进程被杀后，已提交事务不丢；冷启动索引可由 meta 重建。
 
-## 6. 二期（未做）
+## 7. 二期（未做）
 
 压缩（CompressionStream/Worker）、语义分块（detail info/play/episodes）、DOM diff + 滚动锚点、原生文件分片缓存（>2MB/显式离线）。

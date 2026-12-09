@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
@@ -21,6 +22,9 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.security.MessageDigest;
+import java.util.HashSet;
+import java.util.Set;
 
 /** 应用更新包的前台下载服务：退到后台/锁屏继续，通知栏显示进度。 */
 public class UpdateService extends Service {
@@ -36,8 +40,8 @@ public class UpdateService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         String url = intent == null ? "" : intent.getStringExtra(EXTRA_URL);
         if (url == null) url = "";
-        if (!(url.startsWith("https://") || url.startsWith("http://"))) {
-            setState("failed", 0, 0, "下载地址必须是 http(s)", "");
+        if (!url.startsWith("https://")) {
+            setState("failed", 0, 0, "下载地址必须是 https（拒绝明文 http）", "");
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -58,6 +62,54 @@ public class UpdateService extends Service {
 
     private SharedPreferences prefs() {
         return getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    /** 取签名证书的 SHA-256（小写十六进制）。
+     *  pkg 非空 → 读已安装应用；apkPath 非空 → 读磁盘上的 APK 归档。 */
+    private Set<String> sigSha256(String pkg, String apkPath) {
+        Set<String> out = new HashSet<String>();
+        try {
+            PackageManager pm = getPackageManager();
+            Signature[] arr = null;
+            if (pkg != null) {
+                if (Build.VERSION.SDK_INT >= 28) {
+                    PackageInfo pi = pm.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES);
+                    if (pi != null && pi.signingInfo != null) {
+                        arr = pi.signingInfo.hasMultipleSigners()
+                                ? pi.signingInfo.getApkContentsSigners()
+                                : pi.signingInfo.getSigningCertificateHistory();
+                    }
+                } else {
+                    PackageInfo pi = pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES);
+                    if (pi != null) arr = pi.signatures;
+                }
+            } else if (apkPath != null) {
+                if (Build.VERSION.SDK_INT >= 28) {
+                    PackageInfo pi = pm.getPackageArchiveInfo(apkPath, PackageManager.GET_SIGNING_CERTIFICATES);
+                    if (pi != null && pi.signingInfo != null) {
+                        arr = pi.signingInfo.hasMultipleSigners()
+                                ? pi.signingInfo.getApkContentsSigners()
+                                : pi.signingInfo.getSigningCertificateHistory();
+                    }
+                } else {
+                    PackageInfo pi = pm.getPackageArchiveInfo(apkPath, PackageManager.GET_SIGNATURES);
+                    if (pi != null) arr = pi.signatures;
+                }
+            }
+            if (arr != null) {
+                for (Signature s : arr) {
+                    if (s == null) continue;
+                    MessageDigest md = MessageDigest.getInstance("SHA-256");
+                    byte[] d = md.digest(s.toByteArray());
+                    StringBuilder sb = new StringBuilder();
+                    for (byte b : d) sb.append(String.format("%02x", b));
+                    out.add(sb.toString());
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "读签名失败: " + t);
+        }
+        return out;
     }
 
     private void setState(String state, long bytes, long total, String err, String path) {
@@ -160,6 +212,14 @@ public class UpdateService extends Service {
             if (pi == null || !getPackageName().equals(pi.packageName)) throw new Exception("下载的不是源界安装包");
             long cur = pm.getPackageInfo(getPackageName(), 0).versionCode;
             if (pi.versionCode < cur) throw new Exception("拒绝降级安装");
+            /* 签名自校验：包名和版本号都是下载方可控的字段，只有签名能证明这是同一个发布者。
+               以前只比对包名 + versionCode，等于把「装什么」交给下载源决定。 */
+            Set<String> mine = sigSha256(getPackageName(), null);
+            Set<String> theirs = sigSha256(null, part.getAbsolutePath());
+            if (mine.isEmpty() || theirs.isEmpty()) throw new Exception("无法读取签名，已拒绝安装");
+            boolean same = false;
+            for (String s : theirs) if (mine.contains(s)) { same = true; break; }
+            if (!same) throw new Exception("安装包签名与当前应用不一致，已拒绝安装");
             if (out.exists() && !out.delete()) throw new Exception("无法替换旧安装包");
             if (!part.renameTo(out)) throw new Exception("保存安装包失败");
             setState("done", total > 0 ? total : got, total, "", out.getAbsolutePath());

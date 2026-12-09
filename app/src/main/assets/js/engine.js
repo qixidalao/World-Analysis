@@ -77,6 +77,26 @@ const Engine = {
     return this.builtin[id] || '';
   },
 
+  /* 只做语法检查，不执行脚本（编辑器专用）。
+     注意：上面的 compile() 结尾是 (new Function(...))()，会**真的跑**脚本；
+     编辑器如果拿它当语法检查，就等于每次检查都把用户脚本执行一遍
+     （顶层 Net/DB 调用、定时器、死循环全都会发生）。这里只构造不调用。 */
+  validate(src, id) {
+    let s = String(src || '').trim();
+    if (!s) throw this._tag(new Error('脚本为空'), 'script');
+    s = s.replace(/(^|;)\s*export\s+default\s+/m, '$1var __rouDefault = ');
+    s = s.replace(/(^|;)\s*export\s+(?=(?:async\s+)?function|const|let|var|class)/gm, '$1');
+    s += '\n;if(!__rouDefault)__rouDefault={};return __rouDefault;';
+    let reqHelp = 'const require = function (name) { throw new Error("单文件脚本不支持 require（模块 " + name + "）；请拆成多文件脚本"); };\n';
+    try {
+      /* 只编译，不执行（不加末尾的调用括号） */
+      new Function('"use strict";\n' + reqHelp + s + '\n');
+    } catch (e) {
+      throw this._tag(new Error('脚本语法错误: ' + e.message), 'script');
+    }
+    return true;
+  },
+
   /* 编译：去掉 export default，包进 IIFE，返回脚本对象 */
   compile(src, id) {
     let s = String(src || '').trim();

@@ -435,7 +435,6 @@ const App = {
   },
 
   renderPage() {
-    if (window.UI && UI.clearAllStyles) UI.clearAllStyles();
     const box = $('#pageview');
     const st = this.stacks[this.tab];
     box.style.display = st.length ? 'block' : 'none';
@@ -462,12 +461,28 @@ const App = {
       return;
     }
     const prevScroll = top.scroll || 0;
+    /* 站点注入的 CSS 只在真正重渲染新页面时才清；
+       恢复缓存 DOM 的路径（上面 return 掉的那支）不能清，否则返回列表页样式就没了。 */
+    if (window.UI && UI.clearAllStyles) UI.clearAllStyles();
     box.innerHTML = '<div class="page fade-in"></div>';
     const root = box.firstElementChild;
     top.node = root;
     const def = (window.Kernel && Kernel.page(top.name)) || this.pages[top.name];
     if (!def) { box.innerHTML = UI.stateHTML('error', { msg: '页面不存在: ' + top.name }); return }
-    const r = window.Kernel ? Kernel.mount(def, root, top.params, top) : def(root, top.params, top);
+    let r;
+    try {
+      r = window.Kernel ? Kernel.mount(def, root, top.params, top) : def(root, top.params, top);
+    } catch (e) {
+      /* 同步抛错：回滚成错误态，并把空壳从缓存里摘掉。
+         以前这里没有 try/catch，异常一路冲到 window.onerror：
+         Tab 栏已隐藏、top.node 指向空节点，用户只剩白屏（再按返回还是白屏）。 */
+      Log.err(top.name + ': ' + ((e && e.message) || e));
+      top.node = null;
+      box.innerHTML = UI.stateHTML('error', {
+        msg: (e && e.message) || '页面加载失败', retry: () => App.refresh()
+      });
+      return;
+    }
     const done = () => { if (box.firstElementChild === root) box.scrollTop = prevScroll; };
     if (r && r.catch) {
       r.catch(e => {
@@ -482,6 +497,12 @@ const App = {
     const st = this.stacks[this.tab];
     if (st.length) {
       const top = st[st.length - 1];
+      /* 先跑旧实例的清理再重挂：否则旧页面的定时器/滚动监听/播放器句柄会在新实例下面继续活着，
+         而且新一次 mount 会覆盖 st.__kernelCleanups，旧的清理列表就再也执行不到了。 */
+      try { if (window.Kernel && Kernel.runCleanup) Kernel.runCleanup(top); } catch (e) { }
+      try { if (typeof top.cleanup === 'function') top.cleanup(); } catch (e) { }
+      top.cleanup = null;
+      top.__kernelCleanups = null;
       top.node = null;
       top.scroll = 0;
       this.renderPage();
@@ -1784,7 +1805,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '0.3.26', versionCode: 38, packageName: 'com.rou.parser' };
+App.info = { version: '0.3.27', versionCode: 39, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

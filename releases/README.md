@@ -1,5 +1,41 @@
 # 发布包
 
+## SourceVerse 0.3.27 / 39
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.27-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.27/SourceVerse-0.3.27-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `FA4FB302629C5346545F24B628ECC666A93EB46EE5679513B141DA6D63DEDAF1` |
+| [SourceVerse-0.3.27-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.27/SourceVerse-0.3.27-x86_64.apk) | x86_64 模拟器/设备，含 Python | `59F233CC8DF0E176F6A021F589E64446BFCCDB13B2CA9B297DE0BB2518A6043C` |
+| [SourceVerse-0.3.27-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.27/SourceVerse-0.3.27-lean.apk) | 无 Python 运行时，体积小 | `D925DC26D6744C1BE3051AA25272DA24D7EF1D1E296029BD3F50FC17626A5672` |
+
+全模块审查（18 个模组、17 份报告）后的第一批 + 第二批修复。
+
+```text
+安全 / 数据丢失：
+- 文件管理器删除守卫从「精确相等」改为「相等或是受保护目录的祖先」：
+  以前从 HOME 连按两次「↑」到 files/.. 再删除，会递归删掉 files/ cache/ databases/ shared_prefs/，
+  等于一次性毁掉整个 App 数据。
+- 更新链路只接受 https（拒绝明文 http），并在打开安装器前用 SHA-256 比对下载包的签名证书
+  与当前已安装应用是否一致；读不到签名直接拒绝。
+- 切换主题不再写 accent:''：以前每次换肤都会把用户自定义的强调色永久清空（切回来也不恢复）。
+
+编辑器：
+- 语法检查改用新增的 Engine.validate()（只编译不执行）：以前用的是 Engine.compile()，
+  结尾是 (new Function(...))()，等于每次检查都把用户的脚本真跑一遍（网络请求、定时器、死循环）。
+
+竞态与泄漏：
+- 浏览页引入请求令牌 loadSeq：快速切分类时旧响应不再覆盖新页面，也不会把旧数据写进新 URL 的缓存键。
+- renderPage 加错误边界（同步抛错回滚错误态，不再白屏且缓存空节点）；
+  clearAllStyles 只在真正重渲染新页时调用，返回列表页不再丢站点样式；
+  refresh 先跑旧实例的 Kernel/页面清理再重挂。
+- 收藏/历史不再给每个条目注册一对 window mousemove/mouseup（500 条 = 1000 个监听且从不注销），
+  改为模块级单例监听 + 当前拖拽项分发。
+- 播放器 bootstrap 增加 generation 守卫：快速换源/退出后，旧续体不再 new Hls 覆盖当前实例；
+  手势在 touchstart 读一次配置（不再每 move 深拷贝整份 cfg），进度条矩形在 pointerdown 缓存
+  （不再每 move 强制同步布局）。
+- 终端输出改用 rAF 合并 + 只追加新增行的快路径，不再每次刷新整树重建最多 2000 行。
+```
+
 ## SourceVerse 0.3.26 / 38
 
 | 文件 | 用途 | SHA-256 |

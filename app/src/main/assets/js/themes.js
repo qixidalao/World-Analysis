@@ -56,9 +56,13 @@
     var t = get(id);
     if (!t) return false;
     try {
+      /* 不要在这里写 accent: ''。
+         DB.setCfg 是深合并，空字符串会真的覆盖掉用户自己调过的强调色，
+         而且 UI.applyTheme 随后因为 accent 为空而 removeProperty('--accent')，
+         结果是「换一次主题 = 自定义强调色永久丢失」，切回旧主题也回不来。
+         想让强调色跟随主题时，由设置页的「跟随主题」显式清空即可。 */
       DB.setCfg({
         skin: id,
-        accent: '',
         themePack: '',
         home: { stylePreset: id }
       });

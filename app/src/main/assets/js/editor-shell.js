@@ -697,7 +697,10 @@ function toggleComment() {
         return;
       }
       try {
-        if (window.Engine) Engine.compile(ta ? ta.value : '', 'editor-check');
+        /* 用 validate 而不是 compile：compile 会真的执行脚本体，
+           等于每次语法检查都把用户的网络请求/副作用跑一遍。 */
+        if (window.Engine) (Engine.validate ? Engine.validate(ta ? ta.value : '', 'editor-check')
+          : Engine.compile(ta ? ta.value : '', 'editor-check'));
         finish([]);
       } catch (e) {
         finish([{ message: (e && e.message) || '语法错误', line: 1 }]);

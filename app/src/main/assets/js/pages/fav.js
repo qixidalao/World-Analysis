@@ -132,7 +132,25 @@
     bindSwipe(wrap, body, type);
   }
 
+  /* 桌面鼠标拖拽只注册一次全局监听，通过 swipeCtl 分发到当前条目。
+     旧实现是每个条目各注册一对 window mousemove/mouseup 且从不注销：
+     500 条收藏 = 一次渲染 1000 个 window 监听，切分段/取消一次收藏还会再叠加一轮，
+     闭包一直持有已被移除的 DOM。 */
+  let swipeCtl = null;
+  let swipeBound = false;
+  function bindSwipeGlobals() {
+    if (swipeBound) return;
+    swipeBound = true;
+    window.addEventListener('mousemove', function (e) {
+      if (swipeCtl && swipeCtl.move) swipeCtl.move(e);
+    });
+    window.addEventListener('mouseup', function () {
+      if (swipeCtl && swipeCtl.up) swipeCtl.up();
+    });
+  }
+
   function bindSwipe(wrap, body, type) {
+    bindSwipeGlobals();
     let sx = 0, sy = 0, dx = 0, moved = false, active = false;
     const reset = function () {
       body.style.transform = ''; body.style.transition = '';
@@ -166,16 +184,21 @@
     body.addEventListener('mousedown', function (e) {
       if (e.button !== 0) return;
       sx = e.clientX; sy = e.clientY; dx = 0; moved = false; active = true; body.style.transition = '';
+      /* 只把当前条目挂到全局分发表上，不再各自注册 window 监听 */
+      swipeCtl = { move: onMove, up: onUp };
     });
-    window.addEventListener('mousemove', function (e) {
+    function onMove(e) {
       if (!active) return;
       const mx = e.clientX - sx, my = e.clientY - sy;
       if (Math.abs(mx) > 8 && Math.abs(mx) > Math.abs(my)) {
         moved = true; dx = Math.max(-96, Math.min(96, mx));
         body.style.transform = 'translateX(' + dx + 'px)';
       }
-    });
-    window.addEventListener('mouseup', end);
+    }
+    function onUp() {
+      if (swipeCtl && swipeCtl.up === onUp) swipeCtl = null;
+      end();
+    }
     body.addEventListener('click', function (e) {
       if (moved) { e.preventDefault(); e.stopPropagation(); }
     }, true);

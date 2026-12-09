@@ -262,37 +262,77 @@ App.tabs['browse'] = function (root) {
     tagSel = [];
     if (!quiet) try { UI.toast('已清除标签筛选'); } catch (e) { }
   }
-  /* 打开标签面板：没有内联 tags 时先拉一次标签索引页 */
+  /* ---------------- 标签面板（预加载 + 网格 + 吸底操作条） ----------------
+     旧版是竖排 210 行列表，「确定」在最后一行，选完得滑到底才能点。
+     现在：网格 chips、搜索框固定、已选计数在标题、清空/确定吸底常驻。
+     索引页在首屏之后空闲预取，点开面板不用等。 */
+  let tagIndexCache = { url: '', list: null };
+
+  function tagIndexUrl(d) {
+    if (d && d.tagsIndex) return String(d.tagsIndex);
+    const tree = navTreeOf(d);
+    let found = '';
+    (function walk(list, depth) {
+      if (depth > 4) return;
+      (list || []).forEach(function (n) {
+        if (!n) return;
+        if (!found && n.kind === 'tags' && n.url) found = String(n.url);
+        if (n.children && n.children.length) walk(n.children, depth + 1);
+      });
+    })(tree, 0);
+    return found;
+  }
+  /* 空闲时预取标签索引：点开面板立刻有内容，不再"点了才去抓" */
+  function prefetchTagIndex(d) {
+    const idx = tagIndexUrl(d);
+    if (!idx) return;
+    if (tagIndexCache.list && tagIndexCache.url === idx) return;
+    const run = function () {
+      Engine.run(siteId, idx, { intent: 'list' }).then(function (r) {
+        const list = (r && r.ok && r.data && Array.isArray(r.data.tags)) ? r.data.tags : [];
+        if (!list.length) return;
+        tagIndexCache = { url: idx, list: list };
+        try { cachePut(idx, r.data); } catch (e) { }
+      }, function () { });
+    };
+    if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 3000 });
+    else setTimeout(run, 1200);
+  }
+
   function openTagSheet(d, url, indexUrl) {
     const cfg = tagFilterCfg(d);
     const inline = (d && Array.isArray(d.tags)) ? d.tags : [];
     const show = function (opts) {
       if (!opts.length) { try { UI.toast('这个站点没有提供标签'); } catch (e) { } return; }
       const sel = new Set(tagSel);
-      const many = opts.length > 24;
-      const rowHTML = function (o, i) {
+      const chipHTML = function (o, i) {
         const v = tagValue(o, i);
-        return '<div class="row tap" data-tv="' + esc(v) + '"><div class="t"><div class="nm">' +
-          esc(tagLabel(o, i)) + '</div></div><div class="arw">' + (sel.has(v) ? '✓' : '') + '</div></div>';
+        const n = (o && o.n != null && o.n !== '') ? String(o.n) : '';
+        return '<b class="tag-chip' + (sel.has(v) ? ' on' : '') + '" data-tv="' + esc(v) + '">' +
+          '<span class="tag-name">' + esc(tagLabel(o, i)) + '</span>' +
+          (n ? '<span class="tag-n">' + esc(n) + '</span>' : '') + '</b>';
       };
       closeSheets();
       UI.sheet(
-        '<div class="sheet-hd">标签 · 可多选</div>' +
-        (many ? '<div class="d1-pad"><input class="input" id="tagQ" placeholder="搜索标签" spellcheck="false" autocomplete="off"></div>' : '') +
-        '<div class="rows" id="tagRows">' + opts.map(rowHTML).join('') + '</div>' +
-        '<div class="d1-pad"><div class="d1-hint" id="tagCnt">已选 ' + sel.size + ' 个</div></div>' +
-        '<div class="btn-row"><button class="btn ghost" data-tag-clear>清空</button>' +
+        '<div class="sheet-hd tag-hd">标签 · 可多选<i id="tagCnt">已选 ' + sel.size + ' 个</i></div>' +
+        (opts.length > 24 ? '<div class="tag-q"><input class="input" id="tagQ" placeholder="搜索 ' + opts.length + ' 个标签" spellcheck="false" autocapitalize="off" autocomplete="off"></div>' : '') +
+        '<div class="tag-grid" id="tagGrid">' + opts.map(chipHTML).join('') + '</div>' +
+        '<div class="tag-foot"><button class="btn ghost" data-tag-clear>清空</button>' +
         '<button class="btn pri" data-tag-ok>确定</button></div>',
         {
           onOpen: function (pb) {
             const cnt = $('#tagCnt', pb);
-            const upd = function () { if (cnt) cnt.textContent = '已选 ' + sel.size + ' 个'; };
-            $$('[data-tv]', pb).forEach(function (row) {
-              row.onclick = function () {
-                const v = row.dataset.tv;
+            const okBtn = $('[data-tag-ok]', pb);
+            const upd = function () {
+              if (cnt) cnt.textContent = '已选 ' + sel.size + ' 个';
+              if (okBtn) okBtn.textContent = sel.size ? ('确定（' + sel.size + '）') : '确定';
+            };
+            upd();
+            $$('[data-tv]', pb).forEach(function (c) {
+              c.onclick = function () {
+                const v = c.dataset.tv;
                 if (sel.has(v)) sel.delete(v); else sel.add(v);
-                const arw = row.querySelector('.arw');
-                if (arw) arw.textContent = sel.has(v) ? '✓' : '';
+                c.classList.toggle('on', sel.has(v));
                 upd();
               };
             });
@@ -300,13 +340,17 @@ App.tabs['browse'] = function (root) {
             if (q) {
               q.oninput = function () {
                 const kw = String(q.value || '').trim().toLowerCase();
-                $$('[data-tv]', pb).forEach(function (row) {
-                  const hit = !kw || (row.textContent || '').toLowerCase().indexOf(kw) >= 0;
-                  row.style.display = hit ? '' : 'none';
+                $$('[data-tv]', pb).forEach(function (c) {
+                  const hit = !kw || (c.textContent || '').toLowerCase().indexOf(kw) >= 0;
+                  c.style.display = hit ? '' : 'none';
                 });
               };
             }
-            $('[data-tag-clear]', pb).onclick = function () { sel.clear(); $$('[data-tv]', pb).forEach(function (row) { const a = row.querySelector('.arw'); if (a) a.textContent = ''; }); upd(); };
+            $('[data-tag-clear]', pb).onclick = function () {
+              sel.clear();
+              $$('[data-tv]', pb).forEach(function (c) { c.classList.remove('on'); });
+              upd();
+            };
             $('[data-tag-ok]', pb).onclick = function () {
               UI.closeSheet();
               applyTagFilter(d, url, Array.from(sel), cfg);
@@ -315,16 +359,23 @@ App.tabs['browse'] = function (root) {
         });
     };
     if (inline.length) return show(inline);
-    if (!indexUrl) { try { UI.toast('这个站点没有提供标签'); } catch (e) { } return; }
-    setLoading(true, '读取标签…');
-    Engine.run(siteId, indexUrl, { intent: 'list' }).then(function (r) {
-      setLoading(false);
-      const list = (r && r.ok && r.data && Array.isArray(r.data.tags)) ? r.data.tags : [];
-      if (list.length) show(list);
-      else try { UI.toast('没有读到标签'); } catch (e) { }
-    }, function () {
-      setLoading(false);
-      try { UI.toast('读取标签失败'); } catch (e) { }
+    const idx = indexUrl || tagIndexUrl(d);
+    if (!idx) { try { UI.toast('这个站点没有提供标签'); } catch (e) { } return; }
+    if (tagIndexCache.list && tagIndexCache.url === idx) return show(tagIndexCache.list);
+    /* 预取没赶上的情况：先看页面缓存，再走网络 */
+    Promise.resolve().then(function () { return cacheGet(idx); }).then(function (e) {
+      const list = (e && e.d && Array.isArray(e.d.tags)) ? e.d.tags : null;
+      if (list && list.length) { tagIndexCache = { url: idx, list: list }; return show(list); }
+      setLoading(true, '读取标签…');
+      Engine.run(siteId, idx, { intent: 'list' }).then(function (r) {
+        setLoading(false);
+        const l2 = (r && r.ok && r.data && Array.isArray(r.data.tags)) ? r.data.tags : [];
+        if (l2.length) { tagIndexCache = { url: idx, list: l2 }; show(l2); }
+        else try { UI.toast('没有读到标签'); } catch (err) { }
+      }, function () {
+        setLoading(false);
+        try { UI.toast('读取标签失败'); } catch (err) { }
+      });
     });
   }
   /* 应用标签筛选：url 模式跳地址（服务端过滤），client 模式本地过滤当前结果 */
@@ -357,7 +408,7 @@ App.tabs['browse'] = function (root) {
         });
         const merged = Object.assign({}, d, {
           cards: cards,
-          title: '标签：' + tagSel.join(' · '),
+          /* 不覆盖 title：标题行由 renderList 输出，标签状态单独一行，避免两行都写「标签：…」 */
           emptyText: '这几个标签下暂时没有内容'
         });
         renderList(merged, url);
@@ -969,6 +1020,9 @@ App.tabs['browse'] = function (root) {
     if (!force && cacheTtlMs() > 0) {
       const e = await cacheGet(curUrl);
       if (e) {
+        /* 缓存命中：调用方（分类栏点击等）已经把 loading 打开了，这里必须收掉，
+           否则页面早就渲染完了，底部还挂着「返回首页…」的加载提示。 */
+        setLoading(false);
         renderData(e.d, curUrl);
         if (isFresh(e)) return;
         revalidate(curUrl);
@@ -1034,15 +1088,20 @@ App.tabs['browse'] = function (root) {
     const hasTags = Array.isArray(d.tags) && d.tags.length;
     let h = filtersHTML(d) + actionsHTML(d) + tagsRowHTML(d.tags, url, d);
     if (tagSel.length) {
-      h += '<div class="p1-meta"><b>标签：' + esc(tagSel.join(' · ')) + '</b>' +
-        '<span>·</span><span>' + cards.length + ' 个匹配</span>' +
+      /* 一行搞定：标题 · 已选标签 · N 个匹配 · 清除。
+         以前这里输出「标签：…」行、下面又输出标题行，同一段文字重复两遍。 */
+      h += '<div class="p1-meta"><b>' + esc(d.title || '') + '</b><span>·</span>' +
+        '<span class="p1-tagsel">标签：' + esc(tagSel.join(' · ')) + '</span><span>·</span>' +
+        '<span id="listCount">' + cards.length + ' 个匹配</span>' +
         '<button class="btn ghost" data-tag-reset style="margin-left:auto;padding:4px 10px">清除</button></div>';
     }
     if (hasTags) {
       /* 标签索引页：只给标签行 + 一句提示，不显示“0 个结果” */
       h += '<div class="p1-meta"><b>' + esc(d.title || '标签') + '</b><span>·</span><span>点标签筛选内容</span></div>';
     } else {
-      h += '<div class="p1-meta"><b>' + esc(d.title || '') + '</b><span>·</span><span id="listCount">' + cards.length + ' 个结果</span></div>';
+      if (!tagSel.length) {
+        h += '<div class="p1-meta"><b>' + esc(d.title || '') + '</b><span>·</span><span id="listCount">' + cards.length + ' 个结果</span></div>';
+      }
       h += cards.length
         ? UI.grid(cards)
         : '<div class="st-note">' + esc(d.emptyText || '这个分类暂无内容') + '</div>';
@@ -1050,6 +1109,8 @@ App.tabs['browse'] = function (root) {
     body.innerHTML = '<div class="pad">' + h + '</div><div class="p1-foot" id="listFoot"></div>';
     bindFilterUI(d);
     bindTagChips(url, d);
+    /* 首屏之后空闲预取标签索引：下次点「标签」立刻出面板，不用点了才抓 */
+    setTimeout(function () { try { prefetchTagIndex(d); } catch (e) { } }, 800);
     /* 分页状态：脚本给 next 时底部出「下一页」，追加而不是换页 */
     listPage = {
       url: url, cards: cards.slice(),

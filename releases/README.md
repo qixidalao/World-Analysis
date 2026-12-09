@@ -1,4 +1,26 @@
-# 发布包
+﻿# 发布包
+
+## SourceVerse 0.3.25 / 37
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.25-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.25/SourceVerse-0.3.25-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `60BDFB97BF90A9FBB2E4D126FB5E211046996D3CC00CEDAB3CFB4E8CBA942BEF` |
+| [SourceVerse-0.3.25-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.25/SourceVerse-0.3.25-x86_64.apk) | x86_64 模拟器/设备，含 Python | `99ECF00E6E3B7B187FF2A9A91D134E765483BEC082066622668ECB02B57BE244` |
+| [SourceVerse-0.3.25-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.25/SourceVerse-0.3.25-lean.apk) | 无 Python 运行时，体积小 | `BACF1628497C099C39CA0325839FC0409B7AC5FC206805B8F775DE395C9312C3` |
+
+```text
+- 标签面板重做（原来 210 项竖排列表、确定按钮在最后一行，选完要滑到底）：
+  · 改为标签云 chips 网格，搜索框固定在上方，清空/确定吸底常驻，按钮直接显示「确定（2）」；
+  · 标签索引在首屏渲染后空闲预取，点开面板不再等网络（实测打开时 0 请求）。
+- 分类栏永久悬浮置顶：.browse-cats 改 sticky，多行（主分类/子分类/筛选）整体固定在顶栏下方，
+  不再随内容滚走。
+- 标签筛选结果不再出现两行重复：以前同时输出「标签：…」行和标题行，现在合并为一行
+  「H 动漫 · 标签：口交 · JK · 72 个匹配 · 清除」。
+- 修复返回首页仍挂着「返回首页…」加载提示：缓存命中分支没有收起 loading，
+  页面其实早渲染完了，提示一直留在底部。
+- example.com 三个脚本：标签索引改按 span 分别取名字与数量（Python 版此前把排名粘进名字，
+  显示成「口交2」），并把数量作为 n 字段传给面板显示。
+```
 
 ## SourceVerse 0.3.24 / 36
 

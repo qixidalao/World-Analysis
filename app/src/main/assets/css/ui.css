@@ -425,3 +425,34 @@ textarea.input{height:auto;padding:var(--s3);line-height:1.6;resize:vertical}
 .cb-tree-node[draggable="true"],.cb-tree-leaf[draggable="true"]{cursor:grab}
 td[contenteditable="true"]{outline:none;border-bottom:1px dashed var(--line)}
 td[contenteditable="true"]:focus{background:var(--line)}
+
+/* ---------------- 浏览页：分类栏悬浮置顶（0.3.25） ----------------
+   #tabview 是滚动容器，.topbar 已 sticky top:0；分类栏跟着贴在顶栏下方，
+   多行（主分类 / 子分类 / 筛选）整体固定，内容从下面滑过。 */
+.browse-cats{position:sticky;top:var(--topbar-h);z-index:6;background:var(--bg);
+  border-bottom:1px solid var(--line)}
+.browse-cats:empty{border-bottom-color:transparent}
+[data-skin] .browse-cats{background:var(--bg)}
+
+/* ---------------- 标签面板：网格 chips + 吸底操作条（0.3.25） ----------------
+   旧版是 210 行竖排列表、确定按钮在最后一行，选完要滑到底。 */
+.tag-q{padding:10px 12px 0}
+.tag-q .input{width:100%;box-sizing:border-box}
+.tag-grid{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px 12px;
+  max-height:46vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.tag-chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;
+  padding:8px 12px;border-radius:var(--r-full);background:var(--surface);
+  border:1px solid var(--line);font-size:13px;line-height:1.2;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;user-select:none}
+.tag-chip .tag-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:11em}
+.tag-chip .tag-n{font-size:11px;opacity:.55;font-variant-numeric:tabular-nums}
+.tag-chip.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.tag-chip.on .tag-n{opacity:.85}
+.tag-foot{position:sticky;bottom:0;display:flex;gap:10px;
+  padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+  background:var(--surface);border-top:1px solid var(--line)}
+.tag-foot .btn{flex:1}
+.p1-tagsel{color:var(--txt2)}
+
+.tag-hd{display:flex;align-items:baseline;gap:8px}
+.tag-hd i{margin-left:auto;font-style:normal;font:var(--sub);color:var(--txt2)}

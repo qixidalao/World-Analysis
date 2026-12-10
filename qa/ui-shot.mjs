@@ -221,6 +221,16 @@ async function main() {
         info.shot = f;
       }
       row.pages[p.name] = { nav: r, info };
+      /* 播放器首页：点「多选」，验证下载中/已下载两段的多选条 */
+      if (p.name === 'player') {
+        const clicked = await evalJs('(function(){var bs=[].slice.call(document.querySelectorAll("[data-bulk]"));if(!bs.length)return "no-btn";bs[0].click();return "clicked:"+bs.length})()');
+        await wait(500);
+        const bulkInfo = await evalJs('(function(){return {cbs:document.querySelectorAll(".pl-v3-sec .dl-cb").length, bars:document.querySelectorAll(".pl-bulkbar").length, note:(document.querySelector(".pl-bulk-info")||{}).textContent||""}})()');
+        const shot3 = await send('Page.captureScreenshot', { format: 'png' });
+        if (shot3.result && shot3.result.data) { const f3 = join(OUT, 'player-bulk-' + vp + '.png'); writeFileSync(f3, Buffer.from(shot3.result.data, 'base64')); bulkInfo.shot = f3; }
+        row.pages[p.name].bulk = { clicked: clicked, info: bulkInfo };
+      }
+
       /* 下载记录页：再点一次「多选」，验证批量模式的复选框与工具条 */
       if (p.name === 'downloads') {
         const clicked = await evalJs('(function(){var bs=[].slice.call(document.querySelectorAll(".btn"));var b=bs.filter(function(x){return (x.textContent||"").trim()==="多选"})[0];if(!b)return "no-btn";b.click();return "clicked"})()');

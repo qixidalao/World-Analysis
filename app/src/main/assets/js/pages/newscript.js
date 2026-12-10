@@ -82,7 +82,23 @@
     }
 
     /* ---------- 第 1 步：类型 ---------- */
-    function renderStep1() {
+    /* 交互审核：向导填到一半按返回会直接丢弃，没有任何提示。这里拦一次。 */
+  window.__pageBack = function () {
+    let filled = false;
+    try {
+      if (W.step >= 2) filled = true;
+      const nm = document.querySelector('#nsName, [data-f="name"], input[name="name"]');
+      if (nm && String(nm.value || '').trim()) filled = true;
+    } catch (e) { }
+    if (!filled) return false;
+    UI.dialog({
+      title: '放弃这次新建？', msg: '已经填写的内容还没有保存。', okText: '放弃', cancelText: '继续填写', danger: true,
+      onOk: function () { window.__pageBack = null; App.back(); }
+    });
+    return true;
+  };
+
+  function renderStep1() {
       const types = [
         ['rule', '📋', '硬解规则', '填选择器即可，不用写代码（默认）'],
         ['js', '📜', 'JavaScript', '写解析函数，需要会 JS'],

@@ -371,9 +371,11 @@ const RULE_FORM = [
         onOpen: function (pb) {
           $('[data-u="cancel"]', pb).onclick = function () { UI.closeSheet() };
           $('[data-u="drop"]', pb).onclick = function () {
+            /* allowBack 是一次性的：用掉立刻复位，否则会泄漏到之后的返回（静默丢修改） */
             allowBack = true;
             UI.closeSheet();
             App.back();
+            setTimeout(function () { allowBack = false; }, 0);
           };
           $('[data-u="save"]', pb).onclick = function () {
             UI.closeSheet();
@@ -391,6 +393,7 @@ const RULE_FORM = [
       });
     }
 
+    window.__editGuardPage = 'scriptEdit';
     window.__editGuard = function () {
       if (!dirty || allowBack) return false;
       confirmUnsaved();
@@ -1963,6 +1966,7 @@ const RULE_FORM = [
     if (st) st.cleanup = function () {
       killed = true; clearTimeout(saveTimer);
       window.__editGuard = null;
+    window.__editGuardPage = null;
       if (ceEd) { try { ceEd.destroy() } catch (e) { } ceEd = null; }
     };
 

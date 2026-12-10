@@ -1,5 +1,29 @@
 # 发布记录
 
+## SourceVerse 0.3.61 / 73
+
+UI 审核（视觉 + 布局）第一批修复：对比度门禁真正生效。
+
+```text
+问题：scripts/test-theme-contract.js 只校验 txt/bg，于是浅色主题里 txt3 仅 2.94–3.37、
+  语义色 27/80 组低于 4.5，门禁却一直 PASS。
+
+本轮：
+  · 门禁扩展：txt2/txt3 与 *-ink 对 bg ≥4.5，on-accent 对 accent ≥4.5（每主题 16 项检查）。
+  · 新增 ink 体系：--on-accent/--accent-ink/--ok-ink/--warn-ink/--err-ink/--info-ink/--danger-ink
+    （暗色用字面值：accent 6.13 / ok 6.83 / warn 10.58 / err 5.95 / info 5.27；
+    浅色用加深版：#C2410C 5.18 / #1F7A3C 5.37 / #7A5200 6.92 / #B3261E 6.54 / #1B5E7E 7.12）。
+  · 修 4 套浅色皮肤的 txt3（#5A6672 → 5.87）与 3 处 on-accent（qingci #000000 4.86、
+    starry #FFFFFF 4.60、cyber #000000 5.26）。
+  · 顺手修门禁自身 bug：block() 只用 indexOf(selector) 会先命中 .home-preset-* 后代规则，
+    读到错误的块——所以以前「改在正确的地方也不生效」。现在精确匹配 `selector {`。
+  · 布局审核 F01：下载记录行长路径没有省略（墨迹到 310.7px，压到右侧按钮下被裁切）→ 加省略号。
+
+结果：node scripts/test-theme-contract.js → THEME CONTRACT PASS: 5 themes（每主题 dark/light 全项）。
+新增文档：docs/UI-GUIDE.md（212 行，颜色/字号/间距/组件原语/z-index 层级表）、
+        docs/UPGRADE-PLAN.md（133 行，含 5 条待拍板的决策记录与批次排期）。
+```
+
 ## SourceVerse 0.3.60 / 72
 
 下载策略 P0-2：mp4 直链改为内置下载优先。

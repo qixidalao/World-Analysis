@@ -27,6 +27,14 @@
   /* 2026-12 UI 审核发现：这 4 个 token 一直在用但从未定义（--sans 导致 font 简写整条失效、
      --r 让左滑项没圆角、--bg3 让选中标签没底色、--danger 缺失使危险按钮无色）。这里统一补上。 */
   --sans:var(--font);
+  --on-accent:#141B22;
+  /* 用字面值而不是 var()：门禁脚本按字面值算对比度，引用变量会算成 0 */
+  --accent-ink:#FF5A3C;
+  --ok-ink:#4CAF50;
+  --warn-ink:#FFB300;
+  --err-ink:#FF5252;
+  --info-ink:#2C8FC4;
+  --danger-ink:#FF5252;
   --r:var(--r-m);
   --bg3:color-mix(in srgb,var(--surface2) 72%,var(--bg));
   --danger:var(--err);
@@ -38,7 +46,11 @@
 }
 :root[data-theme="light"]{
   --bg:#FFFFFF; --surface:#F5F7F9; --surface2:#EAEEF2; --line:#E3E8ED;
-  --txt:#0F1720; --txt2:#4B5B68; --txt3:#8B98A5;
+  --txt:#0F1720; --txt2:#43525F; --txt3:#5A6672;
+  /* 浅色主题：这些 -ink 才是「当文字用」的语义色（填充色留在按钮/标签背景上用） */
+  --accent-ink:#C2410C; --ok-ink:#1F7A3C; --warn-ink:#7A5200;
+  --err-ink:#B3261E; --info-ink:#1B5E7E; --danger-ink:#B3261E;
+  --on-accent:#141B22;
   --ok:#2E9E4F; --warn:#E9A000; --err:#E03B3B; --info:#2C8FC4;
 }
 :root[data-motion="off"]{ --fast:0ms linear; --base:0ms linear; --slow:0ms linear; }

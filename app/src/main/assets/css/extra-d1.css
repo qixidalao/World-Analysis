@@ -491,3 +491,7 @@ html.ce-editing .ce-hl,html.ce-editing .ce-hl code{text-shadow:none !important;b
 .pl-v3-mount .pl-main{position:absolute;inset:0;overflow:hidden}
 .pl-v3-mount .pl-stage{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto}
 .pl-v3-mount .pl-stage video{width:100%;height:100%;object-fit:contain;background:#000}
+
+/* 布局审核 F01：下载记录行的路径必须省略，否则长路径会压到右侧按钮下面 */
+.dl-row .t .ds{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.dl-row .t{min-width:0}

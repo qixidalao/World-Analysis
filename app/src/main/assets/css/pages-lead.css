@@ -29,7 +29,7 @@
 .eps{display:flex;flex-wrap:wrap;gap:var(--s2)}
 .eps b{font:var(--sub);font-weight:500;padding:8px 13px;border-radius:var(--r-s);background:var(--surface);
   border:1px solid var(--line);color:var(--txt2);max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.eps b.on{background:var(--accent);border-color:var(--accent-ink);color:#fff;font-weight:700}
+.eps b.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
 
 /* P-05 代码编辑器（js/editor.js）容器：填满 holder，交由 .ce 内部滚动 */
 .d1-cewrap{flex:1 1 auto;min-height:0;display:flex;overflow:hidden}

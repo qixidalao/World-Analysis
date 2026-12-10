@@ -1020,8 +1020,13 @@ function toggleComment() {
        __codeOverlayBack 会先把底层编辑器销毁，未保存内容静默丢失。 */
     window.__advEditBack = function () {
       if (!document.body.contains(layer)) { window.__advEditBack = null; return false; }
-      layer.remove();
-      window.__advEditBack = null;
+      /* 这一层里没有落盘的改动会在关闭时丢掉——返回键必须和「关闭」一样被拦一次。 */
+      UI.dialog({
+        title: '关闭高级编辑？',
+        msg: '这一层里未保存的改动会丢失。',
+        okText: '关闭', cancelText: '继续编辑', danger: true,
+        onOk: function () { layer.remove(); window.__advEditBack = null; }
+      });
       return true;
     };
         var host = layer.querySelector('[data-cm-host]');

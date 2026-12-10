@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.69",
-  "versionCode": 81,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.69/SourceVerse-0.3.69-arm64.apk",
-  "notes": "0.3.69：布局复审 D-01 收尾——失败徽标不再被裁到盒外（名字 block+padding、徽标 float）；竖屏全屏铺满；横屏「收起」不再随页面滚走；顶栏 z-index 改 token。",
+  "versionName": "0.3.70",
+  "versionCode": 82,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.70/SourceVerse-0.3.70-arm64.apk",
+  "notes": "0.3.70：三轮审核交叉验证后的收口 —— 176 处 -ink 替换的副作用（65 处误用于 border/accent-color、3 处固定深底、111 处暗色主题 accent 锁色）全部修复；高级编辑返回前确认、向导钩子不再自清、竖屏收起按钮层级。",
   "at": "2026-12-10"
 }

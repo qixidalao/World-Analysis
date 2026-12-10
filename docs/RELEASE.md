@@ -1,5 +1,26 @@
 # 发布记录
 
+## SourceVerse 0.3.70 / 82
+
+第三轮审核（视觉 + 交互）抓出的、上一版 176 处批量替换造成的副作用，全部修掉。
+
+```text
+视觉回退 3 类：
+· 65 处 -ink 误用于非文字属性（正则把 background-color/border-color/accent-color 的尾部也匹配了）
+  → 逐文件改回填充色（ui.css 13 / skins 1 / pages-lead 1 等）。
+· 3 处固定深底组件用了 -ink，浅色主题下变暗：.term .ok 5.72→2.99、.pl-next b 4.93→2.51、
+  .pl-err b 3.41→2.25 → 改回固定亮色并注明原因。
+· 111 处 accent 文字在暗色主题被锁成 tokens 字面值（玄夜橙）→ skins.css 增加
+  :root[data-skin]:not([data-theme="light"]) 让深色主题 ink 跟随皮肤主色；浅色仍用加深版。
+
+交互修复：
+· 高级编辑层按返回只是 layer.remove()，未保存改动静默丢失 → 关闭前弹确认（关闭/继续编辑）。
+· 向导钩子「不属于自己不清理」：改为只放行、不清空，避免从脚本编辑器回来后守卫消失。
+· 竖屏全屏「收起」被挂载层(1200)盖住（实测 hit 命中 #pmount）→ 固定在其之上。
+
+门禁：THEME CONTRACT PASS: 5 themes；变异测试证明 token 级回退能被拦（组件级仍盲，已记入 UPGRADE-PLAN）。
+```
+
 ## SourceVerse 0.3.69 / 81
 
 布局复审第二轮（headless Edge 实测 375/320）的收尾修复。

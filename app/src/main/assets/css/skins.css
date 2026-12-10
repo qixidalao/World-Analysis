@@ -537,7 +537,7 @@
   transition: border-color var(--fast), transform var(--fast);
 }
 .th-card:active { transform: scale(.98); }
-.th-card.on { border-color:var(--accent-ink); box-shadow: 0 0 0 2px var(--accent-soft); }
+.th-card.on { border-color:var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 .th-prev {
   position: relative; height: 94px; overflow: hidden;
   border-bottom: 1px solid var(--line);
@@ -598,3 +598,9 @@
    --------------------------------------------------------------- */
 :root[data-skin="qingci"][data-theme="dark"],
 :root[data-skin="starry"][data-theme="dark"]{ --on-accent:#0B1116; }
+
+/* 深色主题的 ink 跟随皮肤主色：不加这条，所有 accent 文字会被 tokens 里的字面值锁成玄夜的橙色 */
+:root[data-skin]:not([data-theme="light"]){
+  --accent-ink:var(--accent); --ok-ink:var(--ok); --warn-ink:var(--warn);
+  --err-ink:var(--err); --info-ink:var(--info); --danger-ink:var(--err);
+}

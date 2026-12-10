@@ -88,7 +88,8 @@
     try {
       const st = (App.stacks && App.stacks[App.tab] || []);
       const top = st[st.length - 1];
-      if (!top || top.name !== 'newscript') { window.__pageBack = null; return false; }
+      /* 不是栈顶就放行，但**不要清掉自己**——清掉后再回到向导就没有返回拦截了。 */
+      if (!top || top.name !== 'newscript') return false;
     } catch (e) { }
     let filled = false;
     try {

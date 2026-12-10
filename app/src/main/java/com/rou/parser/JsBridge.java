@@ -1333,6 +1333,33 @@ public class JsBridge {
 
     /* ---------------- 安全源（合成 https origin）与一次性数据迁移 ---------------- */
 
+    /** 本地已下载媒体 → 可给 <video> 用的 https 地址（由 MainActivity 的 __local 路由读文件流）。 */
+    @JavascriptInterface
+    public String localMediaUrl(String path) {
+        try {
+            String p = path == null ? "" : path.trim();
+            if (p.isEmpty()) return "";
+            java.io.File f = new java.io.File(p);
+            if (!f.isFile()) {
+                /* 相对路径（Downloads/x.mp4）按公共下载目录补全 */
+                java.io.File dl = new java.io.File(android.os.Environment
+                        .getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), p);
+                if (dl.isFile()) f = dl;
+                else {
+                    java.io.File dl2 = new java.io.File(android.os.Environment
+                            .getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS),
+                            "SourceVerse/" + p.replaceFirst("^Downloads/", ""));
+                    if (dl2.isFile()) f = dl2;
+                }
+            }
+            if (!f.isFile()) return "";
+            String enc = java.net.URLEncoder.encode(f.getCanonicalPath(), "UTF-8");
+            return "https://appassets.local/__local?p=" + enc;
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
     @JavascriptInterface
     public String assetOriginGet() {
         try {

@@ -360,25 +360,31 @@
        · 已下载资源没有 http 地址时不再假装能播：给「打开/复制路径」并说明
        · 本地路径/失败项/空态都有明确归属
      布局：顶部播放窗口 → 下载（正在下载 / 已完成 / 失败）→ 已播放横排 → 最近输入。 */
+  /* 播放器首页 v3 —— 严格按用户给的布局：
+     ┌ 播放器窗口（宽屏占满顶部，16:9 无侧边距）
+     ├ URL 输入框 + 播放按钮（同一行）
+     ├ 已播放资源：水平滚动，右上「全部清除」；一格一个视频，显示进度；点击续播；长按[移除记录, 下载]
+     ├ 下载中：预览图 + 名字 + 水平进度条（同一竖列，99.9%）；失败标记 + 重试；长按[播放, 取消下载, 删除记录并移除本地]
+     └ 已下载：垂直列表；长按[播放, 分享 url, 导出到其他目录, 删除记录并移除本地]
+     数据：历史用 DB.hist() 与 progress 表按 site|id 合并（站点里播过的也能同步过来）。 */
   function renderPlayerHome(root, params, st) {
     const KEY = 'rouparser.player.recent';
-    const MAX_ROWS = 40;                        /* 列表上限：再多只给「查看更多」 */
     function readRecent() {
-      try { const a = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a.slice(0, 6) : [] } catch (e) { return [] }
+      try { const a = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a.slice(0, 5) : [] } catch (e) { return [] }
     }
     function saveRecent(u) {
       const a = readRecent().filter(function (x) { return x && x.u !== u });
       a.unshift({ u: u, at: Date.now() });
-      try { localStorage.setItem(KEY, JSON.stringify(a.slice(0, 6))) } catch (e) { }
+      try { localStorage.setItem(KEY, JSON.stringify(a.slice(0, 5))) } catch (e) { }
     }
-    function direct(u) { return /\.(m3u8|mp4|webm|ogg|mp3|m4a|flv)([?#]|$)/i.test(u) || /\/api\/hls\//i.test(u) }
+    function isDirect(u) { return /\.(m3u8|mp4|webm|ogg|mp3|m4a|flv)([?#]|$)/i.test(u) || /\/api\/hls\//i.test(u) }
     function play(u, startPos, title) {
       u = String(u || '').trim();
       if (!u) { UI.toast('先粘贴播放链接'); return; }
-      if (!/^https?:\/\//i.test(u)) { UI.toast('本地文件请在「下载记录」里用系统播放器打开'); return; }
+      if (!/^(https?|content|file):/i.test(u)) { UI.toast('只支持 http(s) 或本地媒体地址'); return; }
       const siteId = params.site || App.siteId || (DB.sites()[0] && DB.sites()[0].id) || '';
-      saveRecent(u);
-      App.go('player', { url: u, play: direct(u) ? u : '', title: title || '指定链接播放', site: siteId, startPos: startPos || 0 });
+      if (/^https?:/i.test(u)) saveRecent(u);
+      App.go('player', { url: u, play: isDirect(u) ? u : '', title: title || '指定链接播放', site: siteId, startPos: startPos || 0 });
     }
     function fmtB(n) {
       n = +n || 0;
@@ -387,19 +393,21 @@
       if (n >= 1024) return Math.round(n / 1024) + ' KB';
       return n + ' B';
     }
-    function fmtLeft(sec) {
-      if (!isFinite(sec) || sec <= 0) return '';
-      if (sec < 60) return Math.round(sec) + ' 秒';
-      if (sec < 3600) return Math.round(sec / 60) + ' 分钟';
-      return (sec / 3600).toFixed(1) + ' 小时';
+    function fmtLeft(s) {
+      if (!isFinite(s) || s <= 0) return '';
+      if (s < 60) return Math.round(s) + ' 秒';
+      if (s < 3600) return Math.round(s / 60) + ' 分钟';
+      return (s / 3600).toFixed(1) + ' 小时';
     }
-    /* 进度：优先字节（原生只给 bytes/total），其次分片 done/total，最后才靠状态猜 */
-    function progressOf(r) {
+    /* 进度：字节优先（原生只给 bytes/total），其次分片；显示保留 1 位（99.9%） */
+    function pct1(r) {
       if (!r) return null;
-      if (+r.bytes > 0 && +r.size > 0) return Math.min(100, Math.round(+r.bytes * 100 / +r.size));
-      if (+r.bytes > 0 && +r.total > 0 && +r.total > 1024) return Math.min(100, Math.round(+r.bytes * 100 / +r.total));
-      if (+r.done > 0 && +r.total > 0) return Math.min(100, Math.round(+r.done * 100 / +r.total));
-      return r.status === 'complete' ? 100 : null;
+      let v = null;
+      if (+r.bytes > 0 && +r.size > 0) v = +r.bytes * 100 / +r.size;
+      else if (+r.bytes > 0 && +r.total > 1024) v = +r.bytes * 100 / +r.total;
+      else if (+r.done > 0 && +r.total > 0 && +r.total <= 1024) v = +r.done * 100 / +r.total;
+      if (v == null) return (r.status === 'complete' || r.status === 'done' || r.status === 'completed') ? 100 : null;
+      return Math.max(0, Math.min(100, Math.round(v * 10) / 10));
     }
     const RUN = { downloading: 1, started: 1, paused: 1, queued: 1, running: 1 };
     const DONE = { complete: 1, completed: 1, done: 1 };
@@ -413,213 +421,274 @@
       return r.path ? 'done' : 'run';
     }
 
-    /* 用原生状态刷新记录；返回是否有变化 */
     function refreshStatus() {
-      let changed = false;
       try {
         if (!window.Native || !Native.downloadStatus) return false;
+        let changed = false;
         (DB.downloads() || []).forEach(function (r) {
           if (!r || !r.dmId) return;
-          const stt = JSON.parse(Native.downloadStatus(r.dmId) || '{}');
-          if (!stt.ok) return;
+          const s = JSON.parse(Native.downloadStatus(r.dmId) || '{}');
+          if (!s.ok) return;
           const next = {};
-          if (stt.status && stt.status !== r.status) next.status = stt.status;
-          if (+stt.bytes > 0 && +stt.bytes !== (+r.bytes || 0)) next.bytes = +stt.bytes;
-          if (+stt.total > 0) next.total = +stt.total;
+          if (s.status && s.status !== r.status) next.status = s.status;
+          if (+s.bytes > 0 && +s.bytes !== (+r.bytes || 0)) next.bytes = +s.bytes;
+          if (+s.total > 0) next.total = +s.total;
           if (Object.keys(next).length) { DB.updateDownload(r.id, next); changed = true; }
         });
-      } catch (e) { }
-      return changed;
+        return changed;
+      } catch (e) { return false; }
     }
 
-    /* 速度平滑：每秒采一次，最近 3 次平均，避免数字跳 */
-    const speed = {};
-    let lastTick = 0;
-    function sampleSpeed(list) {
-      const now = Date.now();
-      const dt = lastTick ? (now - lastTick) / 1000 : 0;
-      lastTick = now;
-      if (dt <= 0) return;
-      list.forEach(function (r) {
-        if (!r || !r.id) return;
-        const cur = +r.bytes || 0;
-        const prev = speed[r.id] && speed[r.id].last != null ? speed[r.id].last : null;
-        speed[r.id] = speed[r.id] || { avg: 0, last: cur };
-        if (prev != null) {
-          const inst = Math.max(0, (cur - prev) / dt);
-          speed[r.id].avg = speed[r.id].avg ? (speed[r.id].avg * 0.6 + inst * 0.4) : inst;
-        }
-        speed[r.id].last = cur;
-      });
-    }
-
-    function rowHTML(r) {
-      const g = groupOf(r);
-      const pct = progressOf(r);
-      const id = esc(r.id || '');
-      let right = '';
-      if (g === 'run') right = '<button class="btn ghost" data-dl-open="' + id + '">查看</button>';
-      else if (g === 'fail') right = '<button class="btn ghost" data-dl-open="' + id + '">处理</button>';
-      else right = r.url
-        ? '<button class="btn pri" data-dl-play="' + id + '">播放</button>'
-        : '<button class="btn ghost" data-dl-open="' + id + '">打开</button>';
-      const sub = g === 'run'
-        ? ('下载中' + (pct != null ? ' · ' + pct + '%' : '') + ' · ' + fmtB(r.bytes) + (r.total ? (' / ' + fmtB(r.total)) : ''))
-        : (g === 'fail' ? ('下载失败' + (r.err ? ' · ' + esc(r.err) : '')) : ('已完成 · ' + fmtB(r.bytes) + (r.dur ? ' · ' + Math.round(r.dur / 60) + ' 分钟' : '')));
-      return '<div class="row pl-dl" data-dlrow="' + id + '">' +
-        '<div class="t"><div class="nm">' + esc(r.name || r.title || '未命名') + '</div>' +
-        '<div class="ds">' + sub + '</div>' +
-        (g === 'run' && pct != null ? '<div class="pl-dl-bar"><i style="width:' + pct + '%"></i></div>' : '') +
-        (g === 'run' ? '<div class="ds pl-speed" data-speed="' + id + '"></div>' : '') +
-        '</div>' + right + '</div>';
-    }
-
-    function playedCard(x) {
-      const p = (x.dur > 0 && x.pos > 0) ? Math.min(100, Math.round(x.pos * 100 / x.dur)) : null;
-      return '<button class="pl-played-i" data-played="' + esc(x.url) + '" data-pos="' + (x.pos || 0) + '">' +
-        '<span class="pl-played-t">' + esc(x.title || x.url) + '</span>' +
-        '<span class="pl-played-s">' + (p != null ? (p + '% · ' + fmtLeft(x.dur - x.pos) + ' 剩余') : '未开始') + '</span>' +
-        (p != null ? '<span class="pl-played-bar"><i style="width:' + p + '%"></i></span>' : '') + '</button>';
-    }
-
-    /* 已播放：progress 表里有 pos/dur，和浏览历史按 url 合并标题 */
+    /* 已播放 = 历史 + 进度（站点里播过的也会进来） */
     function playedList() {
       const out = [];
       try {
-        const pm = (DB._get && DB._get('progress', {})) || {};
         const hist = (DB.hist && DB.hist()) || [];
-        const titleOf = {};
-        hist.forEach(function (h) { if (h && h.url) titleOf[h.url] = h.title || ''; });
-        Object.keys(pm).forEach(function (k) {
-          const p = pm[k];
-          if (!p || !(p.url || p.u)) return;
-          const url = p.url || p.u;
-          out.push({ url: url, pos: +p.pos || 0, dur: +p.dur || 0, at: +p.at || 0, title: titleOf[url] || p.title || url });
+        hist.forEach(function (h, i) {
+          if (!h || !h.url) return;
+          let pr = null;
+          try { pr = DB.lastProgress(h.site || '', h.id || '') || null; } catch (e) { pr = null; }
+          out.push({
+            url: h.url, title: h.title || h.url, site: h.site || '', id: h.id || '',
+            pos: pr ? (+pr.pos || 0) : 0, dur: pr ? (+pr.dur || 0) : 0,
+            at: Math.max(+h.at || 0, pr ? (+pr.at || 0) : 0), idx: i
+          });
         });
         out.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
       } catch (e) { }
-      return out.slice(0, 20);
+      return out.slice(0, 30);
+    }
+
+    /* 长按：550ms 内不移动则触发 */
+    function bindLongPress(node, fn) {
+      if (!node) return;
+      let timer = 0, sx = 0, sy = 0, fired = false;
+      const clear = function () { if (timer) { clearTimeout(timer); timer = 0; } };
+      node.addEventListener('touchstart', function (e) {
+        const t = e.touches && e.touches[0]; if (!t) return;
+        sx = t.clientX; sy = t.clientY; fired = false;
+        clear();
+        timer = setTimeout(function () { timer = 0; fired = true; try { fn(); } catch (x) { } }, 550);
+      }, { passive: true });
+      node.addEventListener('touchmove', function (e) {
+        const t = e.touches && e.touches[0]; if (!t) return;
+        if (Math.abs(t.clientX - sx) > 8 || Math.abs(t.clientY - sy) > 8) clear();
+      }, { passive: true });
+      node.addEventListener('touchend', clear);
+      node.addEventListener('touchcancel', clear);
+      node.addEventListener('contextmenu', function (e) { e.preventDefault(); fn(); });
+      node.addEventListener('click', function (e) { if (fired) { fired = false; e.preventDefault(); e.stopPropagation(); } }, true);
+    }
+
+    function localUrlOf(r) {
+      if (!r) return '';
+      if (r.url) return r.url;
+      const p = r.path || '';
+      if (!p) return '';
+      if (/^(content|file|https?):/i.test(p)) return p;
+      try {
+        if (window.Native && Native.localMediaUrl) return Native.localMediaUrl(p) || '';
+      } catch (e) { }
+      return '';
+    }
+    function removeLocal(name, path) {
+      if (!path) return;
+      try {
+        if (window.Native && Native.termExec) {
+          Native.termExec('rm -f "' + String(path).replace(/"/g, '"\\""') + '"', '/', 8000);
+        }
+      } catch (e) { }
     }
 
     function build() {
       const dls = DB.downloads() || [];
       const run = [], done = [], fail = [];
-      dls.forEach(function (r) { const g = groupOf(r); if (g === 'run') run.push(r); else if (g === 'fail') fail.push(r); else done.push(r); });
+      dls.forEach(function (r) { const g = groupOf(r); if (g === 'fail') fail.push(r); else if (g === 'run') run.push(r); else done.push(r); });
       const played = playedList();
-      const list = readRecent();
+      const recent = readRecent();
       root.innerHTML = '';
       const box = document.createElement('div');
-      box.className = 'pl-home';
-      const sec = function (title, em, rows, empty) {
-        return '<div class="pl-sec"><div class="pl-sec-h">' + title + '<em>' + em + '</em></div>' +
-          (rows.length ? rows.slice(0, MAX_ROWS).map(rowHTML).join('') + (rows.length > MAX_ROWS ? '<div class="ms-empty">仅显示前 ' + MAX_ROWS + ' 条</div>' : '') : (empty || '')) + '</div>';
+      box.className = 'pl-home pl-v3';
+
+      const dlRow = function (r) {
+        const g = groupOf(r);
+        const p = pct1(r);
+        const thumb = r.thumb || r.cover || r.poster || '';
+        const badge = g === 'fail' ? '<b class="pl-badge fail">失败</b>' : '';
+        const bar = (g === 'run' && p != null)
+          ? '<div class="pl-bar"><i style="width:' + p + '%"></i></div><span class="pl-pct">' + p.toFixed(1) + '%</span>'
+          : (g === 'fail'
+            ? '<div class="pl-bar fail"></div><button class="btn ghost pl-retry" data-retry="' + esc(r.id) + '">重试</button>'
+            : '<span class="pl-pct done">已完成</span>');
+        return '<div class="pl-dlrow" data-dlrow="' + esc(r.id) + '">' +
+          '<div class="pl-thumb">' + (thumb ? '<img src="' + esc(thumb) + '" alt="" loading="lazy">' : '<span>🎬</span>') + '</div>' +
+          '<div class="pl-col"><div class="pl-name">' + esc(r.name || r.title || '未命名') + badge + '</div>' +
+          bar + '<div class="pl-sub">' + (g === 'run' ? fmtB(r.bytes) + (r.total ? ' / ' + fmtB(r.total) : '') : fmtB(r.bytes)) + '</div></div>' +
+          '</div>';
       };
+
       box.innerHTML =
-        '<div class="pl-home-top"><button class="pl-home-back" data-back aria-label="返回">‹</button><b>播放器</b>' +
-          '<span>' + done.length + ' 已下载 · ' + run.length + ' 下载中' + (fail.length ? ' · ' + fail.length + ' 失败' : '') + '</span></div>' +
-        '<div class="pl-home-stage">' +
-          '<div class="pl-home-mark">▶</div>' +
-          '<div class="pl-home-st-t">播放器窗口</div>' +
-          '<div class="pl-home-st-s">' + (done.length ? ('点下面已下载资源播放（' + done.length + ' 个）') : '还没有已下载资源；可粘贴链接直接播放') + '</div>' +
-          '<button class="btn pri" data-paste-open>粘贴链接播放</button>' +
+        /* 顶部：宽屏播放窗口 */
+        '<div class="pl-v3-stage">' +
+          '<div class="pl-v3-mark">▶</div>' +
+          '<div class="pl-v3-t">' + (done.length ? ('已下载 ' + done.length + ' 个，点下面播放') : '播放器') + '</div>' +
+          '<div class="pl-v3-s">' + (run.length ? ('下载中 ' + run.length + ' 个') : (done.length ? '从「已下载」里选一个开始' : '粘贴链接或从已播放里继续')) + '</div>' +
         '</div>' +
-        '<div class="pl-home-box" hidden data-paste-box><label for="plurl">播放链接</label>' +
-          '<input class="input pl-home-input" id="plurl" type="url" inputmode="url" autocomplete="off" placeholder="https://…/index.m3u8 或详情页链接">' +
-          '<div class="pl-home-actions"><button class="btn pri" id="plgo">播放</button>' +
-          '<button class="btn ghost" id="plpaste">从剪贴板读取</button></div>' +
-          '<div class="pl-home-hint">直链直接播；详情页链接用当前站点脚本解析。本地文件请到「下载记录」用系统播放器打开。</div></div>' +
-        (run.length ? sec('正在下载', run.length + ' 个', run) : '') +
-        (fail.length ? sec('下载失败', fail.length + ' 个', fail) : '') +
-        (done.length ? sec('已下载完成', done.length + ' 个', done) : '') +
-        (!dls.length ? '<div class="pl-sec"><div class="ms-empty">还没有下载记录：在详情页点「下载」，完成的资源会出现在这里。</div></div>' : '') +
-        (played.length ? '<div class="pl-sec pl-played-sec"><div class="pl-sec-h">已播放<em>点一下继续</em></div>' +
-          '<div class="pl-played">' + played.map(playedCard).join('') + '</div></div>' : '') +
-        (list.length ? '<div class="pl-home-recent"><div class="pl-home-h">最近输入</div>' + list.map(function (x, i) {
-          return '<button class="pl-home-item" data-recent="' + i + '"><span>' + esc(x.u) + '</span><em>›</em></button>';
+        /* URL 行 */
+        '<div class="pl-v3-url"><input class="input pl-v3-input" id="plurl" type="url" inputmode="url" autocomplete="off" placeholder="粘贴 m3u8 / mp4 或详情页链接">' +
+          '<button class="btn pri pl-v3-go" id="plgo">播放</button></div>' +
+        /* 已播放 */
+        (played.length ? '<div class="pl-v3-sec"><div class="pl-v3-h">已播放<button class="pl-v3-clear" data-plclear>全部清除</button></div>' +
+          '<div class="pl-v3-strip">' + played.map(function (x, i) {
+            const p = (x.dur > 0 && x.pos > 0) ? Math.min(100, Math.round(x.pos * 100 / x.dur)) : 0;
+            return '<button class="pl-card" data-hidx="' + i + '">' +
+              '<span class="pl-card-t">' + esc(x.title) + '</span>' +
+              '<span class="pl-card-b"><i style="width:' + p + '%"></i></span>' +
+              '<span class="pl-card-s">' + (p > 0 ? (p + '% · 剩 ' + fmtLeft(x.dur - x.pos)) : '未开始') + '</span></button>';
+          }).join('') + '</div></div>' : '') +
+        /* 下载中 / 失败 */
+        (run.length || fail.length ? '<div class="pl-v3-sec"><div class="pl-v3-h">下载中<em>' + (run.length + fail.length) + '</em></div>' +
+          run.map(dlRow).join('') + fail.map(dlRow).join('') + '</div>' : '') +
+        /* 已下载 */
+        (done.length ? '<div class="pl-v3-sec"><div class="pl-v3-h">已下载<em>' + done.length + '</em></div>' + done.map(dlRow).join('') + '</div>' : '') +
+        (!dls.length ? '<div class="pl-v3-sec"><div class="ms-empty">还没有下载记录：在详情页点「下载」。</div></div>' : '') +
+        (recent.length ? '<div class="pl-v3-sec"><div class="pl-v3-h">最近输入</div>' + recent.map(function (x, i) {
+          return '<button class="pl-v3-recent" data-ridx="' + i + '">' + esc(x.u) + '</button>';
         }).join('') + '</div>' : '');
       root.appendChild(box);
 
       const input = $('[id="plurl"]', box);
-      const pasteBox = $('[data-paste-box]', box);
-      $('[data-back]', box).onclick = function () { App.back(); };
-      const openPaste = $('[data-paste-open]', box);
-      if (openPaste) openPaste.onclick = function () { pasteBox.hidden = false; try { input.focus() } catch (e) { } };
       $('[id="plgo"]', box).onclick = function () { play(input.value); };
       input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); play(input.value); } });
-      const paste = $('[id="plpaste"]', box);
-      paste.onclick = async function () {
-        try {
-          let t = '';
-          if (window.Native && Native.clipRead) {
-            const r = JSON.parse(await Native.clipRead() || '{}');
-            t = r && r.ok ? (r.text || '') : '';
-          }
-          if (!t && navigator.clipboard && navigator.clipboard.readText) t = await navigator.clipboard.readText();
-          if (!t) { UI.toast('剪贴板没有可读取的链接'); return; }
-          input.value = String(t).trim(); input.focus();
-        } catch (e) { UI.toast('读取剪贴板失败'); }
-      };
-      $$('[data-recent]', box).forEach(function (b) {
-        b.onclick = function () { const r = readRecent()[+b.dataset.recent]; play(r && r.u); };
-      });
-      const byId = function (id) { return (DB.downloads() || []).filter(function (x) { return x && String(x.id) === String(id); })[0]; };
-      $$('[data-dl-play]', box).forEach(function (b) {
-        b.onclick = function () {
-          const r = byId(b.dataset.dlPlay);
-          if (!r) return;
-          play(r.url, r.pos || 0, r.name || '');
-        };
-      });
-      $$('[data-dl-open]', box).forEach(function (b) {
-        b.onclick = function () {
-          const r = byId(b.dataset.dlOpen);
-          if (!r) return;
-          const p = r.path || '';
-          if (p && /^(content|file):/i.test(p)) { try { Native.openUrl(p); } catch (e) { UI.copyText(p, '已复制路径'); } return; }
-          UI.dialog({
-            title: r.name || '下载记录',
-            msg: '状态：' + (r.status || '未知') + '\n' + (p ? ('路径：' + p) : '没有可用的文件路径') +
-              '\n\n本地文件请在「下载记录」页用系统播放器打开，或复制路径到文件管理器。',
-            okText: '复制路径', cancelText: '关闭',
-            onOk: function () { if (p) UI.copyText(p, '已复制路径'); }
-          });
-        };
-      });
-      $$('[data-played]', box).forEach(function (b) {
-        b.onclick = function () { play(b.dataset.played, +b.dataset.pos || 0); };
+      $$('[data-ridx]', box).forEach(function (b) {
+        b.onclick = function () { const r = readRecent()[+b.dataset.ridx]; play(r && r.u); };
       });
 
-      /* 轮询：只就地更新进度条/速度文案，绝不重建页面 */
-      let timer = 0;
-      function tick() {
-        const dls2 = DB.downloads() || [];
-        sampleSpeed(dls2.filter(function (r) { return groupOf(r) === 'run'; }));
-        dls2.forEach(function (r) {
-          if (groupOf(r) !== 'run') return;
-          const row = box.querySelector('[data-dlrow="' + String(r.id).replace(/"/g, '') + '"]');
-          if (!row) return;
-          const pct = progressOf(r);
-          const bar = row.querySelector('.pl-dl-bar > i');
-          if (bar && pct != null) bar.style.width = pct + '%';
-          const ds = row.querySelector('.ds');
-          if (ds) ds.textContent = '下载中' + (pct != null ? ' · ' + pct + '%' : '') + ' · ' + fmtB(r.bytes) + (r.total ? (' / ' + fmtB(r.total)) : '');
-          const sp = row.querySelector('[data-speed]');
-          const s = speed[r.id];
-          if (sp && s && s.avg > 0) {
-            const left = (r.total > 0 && r.bytes > 0) ? ((r.total - r.bytes) / s.avg) : 0;
-            sp.textContent = fmtB(s.avg) + '/s' + (left ? (' · 剩余 ' + fmtLeft(left)) : '');
-          }
+      /* 已播放：点击续播（站点资源走详情页续播，直链走播放器 startPos），长按菜单 */
+      $$('[data-hidx]', box).forEach(function (b) {
+        const x = played[+b.dataset.hidx];
+        if (!x) return;
+        b.onclick = function () {
+          if (x.id && x.site) App.go('detail', { url: x.url, site: x.site });
+          else play(x.url, x.pos, x.title);
+        };
+        bindLongPress(b, function () {
+          UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">' + esc(x.title) + '</div>' +
+            '<div class="rows"><div class="row tap" data-a="rm"><div class="t"><div class="nm">移除记录</div><div class="ds">只从历史里删掉这一条</div></div></div>' +
+            '<div class="row tap" data-a="dl"><div class="t"><div class="nm">下载</div><div class="ds">打开详情页后点「下载」</div></div></div></div></div>', {
+            onOpen: function (pb) {
+              const rm = pb.querySelector('[data-a="rm"]');
+              if (rm) rm.onclick = function () {
+                try { DB.removeHist(x.url); } catch (e) { }
+                UI.closeSheet(); UI.toast('已移除'); build();
+              };
+              const dl = pb.querySelector('[data-a="dl"]');
+              if (dl) dl.onclick = function () {
+                UI.closeSheet();
+                if (x.site) App.go('detail', { url: x.url, site: x.site }); else play(x.url, 0, x.title);
+              };
+            }
+          });
         });
-        /* 有任务完成/失败 → 需要重排一次（这是结构变化，不是进度变化） */
-        const kinds = dls2.map(function (r) { return groupOf(r); }).join(',');
-        if (kinds !== box.dataset.kinds) { stopTimer(); build(); }
+      });
+      const clear = $('[data-plclear]', box);
+      if (clear) clear.onclick = function () {
+        UI.dialog({
+          title: '清除全部播放记录？', msg: '会清空播放历史与进度，下载记录不受影响。',
+          okText: '清除', danger: true,
+          onOk: function () { try { DB.clearHist(); DB.clearProgress && DB.clearProgress(); } catch (e) { } UI.toast('已清除'); build(); }
+        });
+      };
+
+      /* 下载行：点击=播放（已完成）/查看（进行中），长按菜单 */
+      $$('[data-dlrow]', box).forEach(function (rowEl) {
+        const r = (DB.downloads() || []).filter(function (x) { return x && String(x.id) === String(rowEl.dataset.dlrow); })[0];
+        if (!r) return;
+        const g = groupOf(r);
+        rowEl.onclick = function (e) {
+          if (e.target.closest && e.target.closest('[data-retry]')) return;
+          if (g === 'run' || g === 'fail') { UI.toast(g === 'fail' ? '这条下载失败了，长按可以重试' : ('下载中 ' + (pct1(r) || 0).toFixed(1) + '%')); return; }
+          const u = localUrlOf(r);
+          if (!u) { UI.toast('没有可播放地址，可长按「分享 url / 导出」'); return; }
+          play(u, r.pos || 0, r.name || '');
+        };
+        bindLongPress(rowEl, function () {
+          const items = g === 'done'
+            ? [['播放', 'play'], ['分享 url', 'share'], ['导出到其他目录', 'export'], ['删除（记录并移除本地）', 'del']]
+            : [['播放', 'play'], ['取消下载', 'cancel'], ['删除（记录并移除本地）', 'del']];
+          UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">' + esc(r.name || '下载') + '</div><div class="rows">' +
+            items.map(function (it) { return '<div class="row tap" data-a="' + it[1] + '"><div class="t"><div class="nm">' + it[0] + '</div></div></div>'; }).join('') +
+            '</div></div>', {
+            onOpen: function (pb) {
+              const pick = function (a) { const n = pb.querySelector('[data-a="' + a + '"]'); return n ? n.onclick = function () { UI.closeSheet(); act(r, a); } : null; };
+              items.forEach(function (it) { pick(it[1]); });
+            }
+          });
+        });
+      });
+      $$('[data-retry]', box).forEach(function (b) {
+        b.onclick = function (e) { e.stopPropagation(); UI.toast('重试：请在详情页重新点下载（当前下载通道不支持热重试）'); };
+      });
+
+      function act(row, a) {
+        if (a === 'play') {
+          const u = localUrlOf(row);
+          if (!u) { UI.toast('没有可播放地址'); return; }
+          play(u, row.pos || 0, row.name || '');
+        } else if (a === 'share') {
+          const u = row.url || localUrlOf(row) || row.path || '';
+          if (!u) { UI.toast('没有可分享的地址'); return; }
+          UI.copyText(u, '已复制 url');
+        } else if (a === 'export') {
+          try {
+            if (row.path && window.Native && Native.shareFile) Native.shareFile(row.path);
+            else UI.copyText(row.path || '', '已复制路径');
+          } catch (e) { UI.toast('导出失败'); }
+        } else if (a === 'cancel') {
+          try {
+            if (row.dmId && window.Native && Native.downloadCancel) {
+              const r2 = JSON.parse(Native.downloadCancel(row.dmId) || '{}');
+              UI.toast(r2 && r2.ok ? '已取消下载' : '取消失败');
+            } else UI.toast('当前下载通道不支持取消');
+          } catch (e) { UI.toast('取消失败'); }
+          DB.updateDownload(row.id, { status: 'cancelled' }); build();
+        } else if (a === 'del') {
+          UI.dialog({
+            title: '删除这一条？', msg: '会删除下载记录，并尝试删除本地文件。',
+            okText: '删除', danger: true,
+            onOk: function () {
+              removeLocal(row.name, row.path);
+              try { DB.removeDownload(row.id); } catch (e) { }
+              UI.toast('已删除'); build();
+            }
+          });
+        }
       }
-      function stopTimer() { if (timer) { clearInterval(timer); timer = 0; } }
-      box.dataset.kinds = (DB.downloads() || []).map(function (r) { return groupOf(r); }).join(',');
+      /* 记录当前长按的行，供 act() 使用 */
+      /* 进度轮询：只改条和百分比，不重建 */
+      let timer = 0;
+      const kindsNow = function () { return (DB.downloads() || []).map(function (r) { return groupOf(r); }).join(','); };
+      box.dataset.kinds = kindsNow();
+      function tick() {
+        (DB.downloads() || []).forEach(function (r) {
+          if (groupOf(r) !== 'run') return;
+          const rowEl = box.querySelector('[data-dlrow="' + String(r.id).replace(/"/g, '') + '"]');
+          if (!rowEl) return;
+          const p = pct1(r);
+          const bar = rowEl.querySelector('.pl-bar > i');
+          if (bar && p != null) bar.style.width = p + '%';
+          const pc = rowEl.querySelector('.pl-pct');
+          if (pc && p != null) pc.textContent = p.toFixed(1) + '%';
+          const sub = rowEl.querySelector('.pl-sub');
+          if (sub) sub.textContent = fmtB(r.bytes) + (r.total ? ' / ' + fmtB(r.total) : '');
+        });
+        if (kindsNow() !== box.dataset.kinds) { stop(); build(); }
+      }
+      function stop() { if (timer) { clearInterval(timer); timer = 0; } }
       if (run.length) timer = setInterval(tick, 1500);
       st = st || {};
-      const oldCleanup = st.cleanup;
-      st.cleanup = function () { stopTimer(); try { oldCleanup && oldCleanup(); } catch (e) { } };
+      const old = st.cleanup;
+      st.cleanup = function () { stop(); try { old && old(); } catch (e) { } };
     }
 
     refreshStatus();

@@ -1110,6 +1110,35 @@ public class MainActivity extends Activity {
         return "application/octet-stream";
     }
 
+    /* 本地媒体文件 → WebResourceResponse。只放行 App 私有目录与公共下载目录。 */
+    private WebResourceResponse serveLocalMedia(String abs) {
+        try {
+            if (abs == null || abs.trim().isEmpty()) return null;
+            java.io.File f = new java.io.File(abs.trim());
+            if (!f.isFile() || f.length() <= 0) return null;
+            String real = f.getCanonicalPath();
+            boolean ok = false;
+            String[] roots = new String[]{
+                    getFilesDir().getCanonicalPath(),
+                    getCacheDir().getCanonicalPath(),
+                    android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS).getCanonicalPath(),
+                    android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS).getCanonicalPath() + "/SourceVerse",
+                    getExternalFilesDir(null) == null ? "" : getExternalFilesDir(null).getCanonicalPath()
+            };
+            for (String r : roots) {
+                if (r != null && !r.isEmpty() && real.startsWith(r + java.io.File.separator)) { ok = true; break; }
+            }
+            if (!ok) { Log.w(TAG, "local-media denied: " + real); return null; }
+            java.io.FileInputStream in = new java.io.FileInputStream(f);
+            java.util.HashMap<String, String> h = new java.util.HashMap<>();
+            h.put("Access-Control-Allow-Origin", "*");
+            h.put("Accept-Ranges", "none");
+            return new WebResourceResponse(mimeOf(real), null, 200, "OK", h, in);
+        } catch (Throwable e) {
+            Log.w(TAG, "local-media failed: " + e);
+            return null;
+        }
+    }
     private WebResourceResponse serveAsset(String path) {
         try {
             String prefix = "/assets/";
@@ -1261,7 +1290,13 @@ public class MainActivity extends Activity {
             Uri u = req.getUrl();
             if (u == null) return null;
             String host0 = u.getHost() == null ? "" : u.getHost();
-            if (ASSET_HOST.equalsIgnoreCase(host0)) return serveAsset(u.getPath());
+            if (ASSET_HOST.equalsIgnoreCase(host0)) {
+                /* 本地已下载媒体：https://appassets.local/__local?p=<urlencoded 绝对路径>
+                   由 shouldInterceptRequest 直接读文件流给 <video>，不必外放文件。
+                   只允许 App 私有目录与公共 下载/Download 目录，防止被拿来越权读文件。 */
+                if ("/__local".equals(u.getPath())) return serveLocalMedia(u.getQueryParameter("p"));
+                return serveAsset(u.getPath());
+            }
             String scheme = u.getScheme();
             if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) return null;
             String method = req.getMethod();

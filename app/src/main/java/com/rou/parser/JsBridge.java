@@ -1413,6 +1413,19 @@ public class JsBridge {
         return null;
     }
 
+    /** 下载保活开关：有活跃下载任务时开，任务清空时关。 */
+    @JavascriptInterface
+    public String dlKeepAlive(String on) {
+        boolean want = "1".equals(on) || "true".equalsIgnoreCase(on);
+        try {
+            if (want) DlService.start(act.getApplicationContext());
+            else DlService.stop(act.getApplicationContext());
+            return "{\"ok\":true,\"running\":" + (want ? "true" : "false") + "}";
+        } catch (Throwable e) {
+            return "{\"ok\":false,\"error\":\"keepalive:" + e.getMessage() + "\"}";
+        }
+    }
+
     @JavascriptInterface
     public String localMediaUrl(String path) {
         try {

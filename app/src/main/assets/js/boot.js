@@ -19,6 +19,7 @@
         const next = { status: "downloading", bytes: +r.bytes || 0 };
         if (+r.total > 0) next.total = +r.total;
         DB.updateDownload(rec.id, next);
+        if (window.__dlKeepSync) window.__dlKeepSync();
       } catch (e) { }
     };
   }
@@ -36,13 +37,32 @@
         if (ex) DB.updateDownload(ex.id, { status: "complete", bytes: r.bytes || 0 });
         else DB.addDownload({ name: r.name || "视频", path: r.path || "", bytes: r.bytes || 0, kind: "internal", status: "complete", at: Date.now() });
         if (window.UI) UI.toast("下载完成：" + (r.name || "视频"));
+        if (window.__dlKeepSync) window.__dlKeepSync();
       } catch (e) { }
     };
   }
 
   Engine.init();
 
-  /* HLS 原生回调统一入口：HlsDownloader 固定调用 window.__hlsDl(cb,json)。
+  /* 下载保活：把「当前还有几个下载在跑」同步给原生前台服务。
+   没有活跃任务时一定要关，否则通知栏会一直挂着「正在下载」。 */
+window.__dlKeepSync = function () {
+  try {
+    if (!(window.Native && typeof Native.dlKeepAlive === "function")) return;
+    var rows = (window.DB && typeof DB.downloads === "function") ? DB.downloads() : [];
+    var active = 0;
+    for (var i = 0; i < rows.length; i++) {
+      var st = rows[i] && rows[i].status;
+      if (st === "downloading" || st === "queued" || st === "merging") active++;
+    }
+    if (active !== window.__dlKeepWant) {
+      window.__dlKeepWant = active;
+      Native.dlKeepAlive(active > 0 ? "1" : "0");
+    }
+  } catch (e) { }
+};
+
+/* HLS 原生回调统一入口：HlsDownloader 固定调用 window.__hlsDl(cb,json)。
      player.js 会用自己的实现覆盖；这里兜底直接 Native.downloadHls 的调用，
      并把成功结果写入下载记录，避免“文件进了公共 Downloads，记录页却没有”。 */
   if (!window.__hlsDl) {

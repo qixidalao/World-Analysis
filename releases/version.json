@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.73",
-  "versionCode": 85,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.73/SourceVerse-0.3.73-arm64.apk",
-  "notes": "0.3.73：内置下载支持断点续传——先写 .part，失败保留残片，重试时用 Range 从断点继续，成功后改名；服务器不支持 Range 会自动从头下。",
+  "versionName": "0.3.74",
+  "versionCode": 86,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.74/SourceVerse-0.3.74-arm64.apk",
+  "notes": "0.3.74：下载前台服务保活——有活跃下载时挂常驻通知，退出界面/切后台不再被 onDestroy 砍掉 HLS 分片下载；任务清空自动停服务。",
   "at": "2026-12-10"
 }

@@ -1,5 +1,40 @@
 # 发布包
 
+## SourceVerse 0.3.50 / 62
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.50-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.50/SourceVerse-0.3.50-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `951CE9975B3B45FCDF01FC8068B93B01DCE09F8325FBF674092156CED30C4A82` |
+| [SourceVerse-0.3.50-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.50/SourceVerse-0.3.50-x86_64.apk) | x86_64 模拟器/设备，含 Python | `A789FB4F56D803DBC0D99F7B3D1D13C6E87416B614D889B4FBDA5657F241BBD4` |
+| [SourceVerse-0.3.50-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.50/SourceVerse-0.3.50-lean.apk) | 无 Python 运行时，体积小 | `0E2CB94CA8D8BA9BDAB4A0E5281DFC27269E737C8C7BAE0C42EE8B4711FAD3E7` |
+
+播放器首页按用户给的结构重做 + 修"站点已播放没同步"。
+
+```text
+布局
+- 顶部播放窗口：宽屏占满（100vw 突破页面内边距，实测从 338px → 375px 满宽），16:9。
+- 其下一行：URL 输入框 + 播放按钮（不再藏在折叠里）。
+- 已播放：水平滚动平铺，右上「全部清除」；一格一个视频，显示百分比与剩余时长，点击续播。
+  长按菜单：移除记录 / 下载。
+- 下载中：预览图 + 名字 + 水平进度条（同一竖列），百分比一位小数（99.9%）；
+  失败项带「失败」标记与「重试」；长按菜单：播放 / 取消下载 / 删除（记录并移除本地）。
+- 已下载：垂直列表，长按菜单：播放 / 分享 url / 导出到其他目录 / 删除（记录并移除本地）。
+
+修"站点里播过的没同步"
+- 原因：progress 表按 site|id|ep 存 {pos,dur,at}，没有 url；旧实现只读 progress 并要求有 url，
+  所以整段被跳过。现在以播放历史 DB.hist() 为骨架，按 site+id 关联 lastProgress()，
+  站点里播过的资源就会带着进度出现在「已播放」。
+
+新增：本地媒体地址桥（为"点已下载直接播"铺路）
+- JsBridge.localMediaUrl(path)：把 files/downloads 或公共 下载/Download 目录里的文件
+  转成 https://appassets.local/__local?p=…（支持 Downloads/x.mp4 相对路径补全）。
+- MainActivity 的 shouldInterceptRequest 新增 /__local 路由，直接读文件流给 <video>，
+  并做目录白名单校验（只放行 App 私有目录与公共下载目录）。
+
+真机实测（24090RA29C）：顶部窗口 375 满宽；下载中显示 99.9%；失败项有标记+重试；
+已播放区与「全部清除」正常（历史已同步）。
+```
+
 ## SourceVerse 0.3.49 / 61
 
 | 文件 | 用途 | SHA-256 |

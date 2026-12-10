@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.53",
-  "versionCode": 65,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.53/SourceVerse-0.3.53-arm64.apk",
-  "notes": "0.3.53：播放历史点击留在播放器内解析并播放（不再跳详情页），解析结果会缓存；封面图来源修正。",
+  "versionName": "0.3.54",
+  "versionCode": 66,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.54/SourceVerse-0.3.54-arm64.apk",
+  "notes": "0.3.54：播放器改为\"就在顶部窗口里播\"——点历史/已下载后隐藏 url 输入框与播放按钮，视频在原窗口播放，可点『收起』恢复。",
   "at": "2026-12-10"
 }

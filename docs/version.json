@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.58",
-  "versionCode": 70,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.58/SourceVerse-0.3.58-arm64.apk",
-  "notes": "0.3.58：交互审核 P0 修复——模块卸载补二次确认、应用导入文件回调号修正（1003→1002）、高级编辑层 z-index 提到 1400 不再被编辑器盖住。",
+  "versionName": "0.3.59",
+  "versionCode": 71,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.59/SourceVerse-0.3.59-arm64.apk",
+  "notes": "0.3.59：修「编辑器未保存内容被静默丢弃」——返回守卫只在编辑器为栈顶时生效，allowBack 改为一次性；新建脚本向导补返回确认。",
   "at": "2026-12-10"
 }

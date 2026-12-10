@@ -132,8 +132,16 @@ const App = {
   },
   /* 返回上一层 */
   back() {
-    /* 编辑器未保存守卫：返回 true 表示它已经处理（弹确认框） */
-    if (typeof window.__editGuard === 'function' && window.__editGuard()) return true;
+    /* 编辑器未保存守卫：返回 true 表示它已经处理（弹确认框）。
+       只在编辑器确实是栈顶时生效——否则从编辑器跳到终端再按返回，弹的会是编辑器的保存框，
+       选「放弃」只 pop 掉终端并把 allowBack 泄漏，下一次返回就静默丢修改。 */
+    if (typeof window.__editGuard === 'function') {
+      const gst = this.stacks[this.tab] || [];
+      const gtop = gst[gst.length - 1];
+      if (gtop && gtop.name === window.__editGuardPage) {
+        if (window.__editGuard()) return true;
+      }
+    }
     const dlg = $('#dialog');
     if (dlg && dlg.classList.contains('on')) { this.closeDialog(); return true; }
     const sheet = $('#sheet');
@@ -1836,7 +1844,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '0.3.58', versionCode: 70, packageName: 'com.rou.parser' };
+App.info = { version: '0.3.59', versionCode: 71, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

@@ -1,5 +1,19 @@
 # 发布记录
 
+## SourceVerse 0.3.73 / 85
+
+内置下载断点续传（UPGRADE-PLAN 里挂着的 P0 余项之一）。
+
+```text
+· NetClient.downloadToFile 增加带 resumeFrom 的重载：resumeFrom>0 时发 Range: bytes=N-，
+  收到 206 就追加写、进度从 N 起算；服务器回 200（不支持 Range）则自动从头下。
+· 失败时不再删残片（resumeFrom>0 的分支），下次同名下载可以接着下。
+· JsBridge.mediaFallback 改为先写 <name>.part，成功后 rename 成正式文件；
+  有残片时复用同名目标（否则会生成 "name (1).mp4" 拿到新文件、永远续不上）。
+  取消时删 .part。
+· 进度回调的 total 已含已下载部分，播放器首页的百分比不会从 0 重新跳。
+```
+
 ## SourceVerse 0.3.72 / 84
 
 新增「下载自检」：把需要真机才能验证的 HLS 链路做成自测。

@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.72",
-  "versionCode": 84,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.72/SourceVerse-0.3.72-arm64.apk",
-  "notes": "0.3.72：新增「下载自检（HLS）」——设置→开发设置里一键下载纯 TS 与 fMP4 两个公开测试流，验证合并产物能否播放，并给出可复制的诊断报告。",
+  "versionName": "0.3.73",
+  "versionCode": 85,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.73/SourceVerse-0.3.73-arm64.apk",
+  "notes": "0.3.73：内置下载支持断点续传——先写 .part，失败保留残片，重试时用 Range 从断点继续，成功后改名；服务器不支持 Range 会自动从头下。",
   "at": "2026-12-10"
 }

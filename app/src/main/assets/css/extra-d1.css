@@ -343,8 +343,11 @@ html.ce-editing .ce-hl,html.ce-editing .ce-hl code{text-shadow:none !important;b
 .row.ms-mod .ds.mono{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 
 /* 模块商店标签栏：5 段时必须不换行（截图里「官方商/店」被折成两行） */
-.ms-seg{display:flex;flex-wrap:nowrap;width:100%;box-sizing:border-box;overflow:hidden}
-.ms-seg b{flex:1 1 0;min-width:0;text-align:center;white-space:nowrap;padding:5px 4px;font-size:12.5px;overflow:hidden;text-overflow:ellipsis}
+/* width 必须是 auto：这条规则和上面的 .ms-seg{margin:0 var(--pad)} 叠加，
+   写 width:100% 就会把标签栏推出屏幕右边（实测 R384 > 375）。 */
+.ms-seg{display:flex;flex-wrap:nowrap;width:auto;max-width:100%;box-sizing:border-box;overflow:hidden}
+.ms-search{margin:calc(var(--s2) + 2px) var(--pad) var(--s2);padding:0;box-sizing:border-box}
+.ms-seg b{flex:1 1 0;min-width:0;text-align:center;white-space:nowrap;padding:5px 4px;font-size:12px;overflow:hidden;text-overflow:ellipsis}
 .row.ms-mod .nm .tag{font-size:10px;padding:0 5px;line-height:1.6}
 .row.ms-mod .nm .tag-src{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
 

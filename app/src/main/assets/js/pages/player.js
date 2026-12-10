@@ -197,6 +197,9 @@
   }
 
   /* Net.playSource + 2 次指数退避 */
+  /* 已下载文件通过 __local 路由暴露：不能走站点解析，也不能再套 mediaProxy */
+  function isLocalMedia(u) { return /appassets\.local\/__local\?/i.test(String(u || '')) || /^file:\/\//i.test(String(u || '')); }
+
   function playSource(url, site) {
     return new Promise(function (resolve, reject) {
       let n = 0;
@@ -1640,6 +1643,7 @@
     async function resolveMeta() {
       if (!state.play) {
         if (!state.url) throw new Error('缺少播放地址');
+        if (isLocalMedia(state.url)) { state.play = state.url; return; }
         setLoading('解析播放页…');
         const r = await Engine.run(site, state.url, { intent: 'detail', timeout: 45000 });
         if (!r.ok) throw new Error('解析失败：' + firstLine(r.error));
@@ -1732,7 +1736,7 @@
     async function startDirect(url) {
       /* 媒体域名被墙时，交给 loopback 媒体代理流式拉取；
          WebView 的 media 进程不保证走系统代理。 */
-      const local = Net.mediaProxy ? Net.mediaProxy(url, site) : url;
+      const local = isLocalMedia(url) ? url : (Net.mediaProxy ? Net.mediaProxy(url, site) : url);
       destroyHls();
       video.src = local || url;
       video.load();
@@ -1755,7 +1759,7 @@
         applyMeta();
         const play = state.play;
         /* 直链 mp4 直接交给 video 流式播放；不要先下载 50MB 再生成 blob。 */
-        if (/\.mp4(?:[?#]|$)/i.test(play)) { await startDirect(play); return; }
+        if (isLocalMedia(play) || /\.(mp4|webm|mkv|m4v|ts)(?:[?#]|$)/i.test(play)) { await startDirect(play); return; }
         let src = await playSource(play, site);
         if (gen !== bootGen) return;
         let guard = 0;

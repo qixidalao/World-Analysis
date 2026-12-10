@@ -1383,19 +1383,31 @@ public class JsBridge {
     @JavascriptInterface
     public String localMediaUrl(String path) {
         try {
-            String p = path == null ? "" : path.trim();
-            if (p.isEmpty()) return "";
-            java.io.File f = new java.io.File(p);
+            String p0 = path == null ? "" : path.trim();
+            if (p0.isEmpty()) return "";
+            /* 路径形态归一：绝对路径 / Downloads/x.mp4 / Download/x.mp4 / Download/SourceVerse/x.mp4 /
+               files/downloads/x.mp4 / 只有文件名 —— 逐个试探，命中即用。 */
+            String bare = p0.replaceFirst("^/+", "");
+            String[] rels = new String[]{ bare, bare.replaceFirst("^(Downloads|Download)/", ""),
+                    "SourceVerse/" + bare.replaceFirst("^(Downloads|Download)/", ""),
+                    bare.replaceFirst("^(Downloads|Download)/", "SourceVerse/") };
+            java.io.File f = new java.io.File(p0);
             if (!f.isFile()) {
-                /* 相对路径（Downloads/x.mp4）按公共下载目录补全 */
-                java.io.File dl = new java.io.File(android.os.Environment
-                        .getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), p);
-                if (dl.isFile()) f = dl;
-                else {
-                    java.io.File dl2 = new java.io.File(android.os.Environment
-                            .getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS),
-                            "SourceVerse/" + p.replaceFirst("^Downloads/", ""));
-                    if (dl2.isFile()) f = dl2;
+                String pubDl = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS).getAbsolutePath();
+                String pubDlDm = new java.io.File(new java.io.File(pubDl).getParent(), "Download").getAbsolutePath();
+                java.util.ArrayList<String> bases = new java.util.ArrayList<>();
+                bases.add(pubDl);
+                bases.add(pubDlDm);
+                bases.add(pubDl + "/SourceVerse");
+                bases.add(pubDlDm + "/SourceVerse");
+                bases.add(act.getFilesDir().getAbsolutePath() + "/downloads");
+                if (act.getExternalFilesDir(null) != null) bases.add(act.getExternalFilesDir(null).getAbsolutePath() + "/downloads");
+                outer:
+                for (String base : bases) {
+                    for (String rel : rels) {
+                        java.io.File c = new java.io.File(base, rel);
+                        if (c.isFile()) { f = c; break outer; }
+                    }
                 }
             }
             if (!f.isFile()) return "";
@@ -1405,7 +1417,6 @@ public class JsBridge {
             return "";
         }
     }
-
     @JavascriptInterface
     public String assetOriginGet() {
         try {

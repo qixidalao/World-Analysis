@@ -453,7 +453,11 @@
           try { pr = DB.lastProgress(h.site || '', h.id || '') || null; } catch (e) { pr = null; }
           out.push({
             url: h.url, title: h.title || h.url, site: h.site || '', id: h.id || '', pic: h.pic || h.cover || h.poster || '',
-            pos: pr ? (+pr.pos || 0) : 0, dur: pr ? (+pr.dur || 0) : 0, play: h.play || '',
+            /* 进度优先取 progress 表；表里没有就用记录自身的 pos/dur（pushHist 会把进度一起存下来，
+           以前这里直接写 0，导致历史卡片永远显示「未开始」） */
+        pos: pr ? (+pr.pos || 0) : (+h.pos || 0),
+        dur: pr ? (+pr.dur || 0) : (+h.dur || 0),
+        play: h.play || '',
             at: Math.max(+h.at || 0, pr ? (+pr.at || 0) : 0), idx: i
           });
         });
@@ -462,7 +466,7 @@
       return out.slice(0, 30);
     }
 
-    /* 长按：550ms 内不移动则触发 */
+    /* 长按：500ms 内不移动则触发（与 core.js 的 longpress 一致） */
     function bindLongPress(node, fn) {
       if (!node) return;
       let timer = 0, sx = 0, sy = 0, fired = false;

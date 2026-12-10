@@ -117,6 +117,30 @@ async function main() {
     return r.result && r.result.result ? r.result.result.value : undefined;
   };
 
+  /* 种子数据：空库时看不到下载行/历史卡片，等于没验证到最该看的地方 */
+  /* 种子数据：直接改写 DB 的读方法，避免 file:// 下 localStorage 不可用导致写不进去 */
+  const SEED = `(function(){
+    try {
+      if (typeof DB === "undefined") return "no-db";
+      var HIST = [
+        { url:"https://v.example.com/a.m3u8", title:"演示：一个很长的视频标题用来测试省略号是否正常显示", site:"demo", play:"https://v.example.com/a.m3u8", pos:128, dur:600, at:Date.now() },
+        { url:"https://v.example.com/b.mp4", title:"第二个历史", site:"demo", play:"https://v.example.com/b.mp4", pos:12, dur:90, at:Date.now()-3600e3 }
+      ];
+      var DLS = [
+        { id:"d1", name:"演示_下载中.mp4", path:"/tmp/files/downloads/d1.mp4", kind:"internal", status:"downloading", bytes:1258291, total:2097152, at:Date.now() },
+        { id:"d2", name:"演示_失败的长名字资源_需要被截断.mp4", path:"", kind:"internal", status:"failed", err:"下载失败（HTTP 403）", bytes:0, total:0, at:Date.now()-60000 },
+        { id:"d3", name:"演示_已下载.mp4", path:"/tmp/files/downloads/d3.mp4", kind:"internal", status:"complete", bytes:3145728, total:3145728, at:Date.now()-120000 }
+      ];
+      DB.hist = function(){ return HIST.slice(); };
+      DB.downloads = function(){ return DLS.slice(); };
+      DB.clearHist = function(){};
+      DB.addDownload = function(){};
+      DB.updateDownload = function(){};
+      DB.removeHist = function(){};
+    } catch (e) { return "seed-err:" + e.message }
+    return "seeded";
+})()`;
+
   const pages = [
     { name: 'home', go: "'home'" },
     { name: 'player', go: "'player'" },
@@ -130,6 +154,7 @@ async function main() {
     await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile: true });
     await wait(300);
     const row = { vp, pages: {} };
+    const seedRes = await evalJs(SEED);
     for (const p of pages) {
       const r = await evalJs('(function(){ try { App.go(' + p.go + '); return "ok" } catch(e) { return "ERR:" + (e && e.message) } })()');
       await wait(700);
@@ -144,6 +169,23 @@ async function main() {
         out.hScroll = document.documentElement.scrollWidth > window.innerWidth + 1;
         out.scrollW = document.documentElement.scrollWidth;
         out.docH = document.documentElement.scrollHeight;
+        var dls = Array.prototype.slice.call(document.querySelectorAll('.pl-dlrow'));
+        out.dlRows = dls.map(function(r){
+          var b = r.querySelector('.pl-name');
+          var badge = r.querySelector('.pl-badge');
+          var bar = r.querySelector('.pl-bar');
+          var pct = r.querySelector('.pl-pct');
+          var rb = r.getBoundingClientRect();
+          return {
+            h: Math.round(rb.height), w: Math.round(rb.width),
+            overflowRight: Math.round(rb.right - window.innerWidth),
+            nameTrunc: b ? b.scrollWidth > b.clientWidth : null,
+            badgeInBox: badge ? Math.round(badge.getBoundingClientRect().right) <= Math.round(rb.right) : null,
+            barW: bar ? Math.round(bar.getBoundingClientRect().width) : null,
+            pctW: pct ? Math.round(pct.getBoundingClientRect().width) : null
+          };
+        });
+        out.histCards = document.querySelectorAll('.pl-hcard, .pl-histcard, .pl-card').length;
         return out;
       })()`);
       const shot = await send('Page.captureScreenshot', { format: 'png' });
@@ -153,6 +195,7 @@ async function main() {
         info.shot = f;
       }
       row.pages[p.name] = { nav: r, info };
+    if (p.name === 'home') row.seed = seedRes;
     }
     report.viewports.push(row);
   }

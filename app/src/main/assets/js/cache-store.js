@@ -424,22 +424,31 @@ let gen = 0;
       } catch (e) { }
     },
 
-    async clear() {
-      gen++;                     /* 先作废在途写入，再清内存与库 */
-      index.clear(); decoded.clear(); queue.length = 0;
-      try {
-        const all = Object.keys(LS());
-        all.forEach(function (k) { if (k.indexOf(LEGACY_PREFIX) === 0) LS().removeItem(k); });
-      } catch (e) { }
-      try {
-        const db = await openDB();
-        if (db) {
-          const tx = db.transaction([ST_PAGES, ST_META], 'readwrite');
-          tx.objectStore(ST_PAGES).clear();
-          tx.objectStore(ST_META).clear();
-        }
-      } catch (e) { }
-    },
+  async clear() {
+    gen++;                     /* 先作废在途写入，再清内存与库 */
+    index.clear(); decoded.clear(); queue.length = 0;
+    try {
+      const all = Object.keys(LS());
+      all.forEach(function (k) { if (k.indexOf(LEGACY_PREFIX) === 0) LS().removeItem(k); });
+    } catch (e) { }
+    try {
+      const db = await openDB();
+      if (db) {
+        /* 等事务真正提交再返回：否则调用方立刻统计会读到旧值（"清完还剩 xx KB"） */
+        await new Promise(function (resolve) {
+          let tx;
+          try {
+            tx = db.transaction([ST_PAGES, ST_META], "readwrite");
+            tx.objectStore(ST_PAGES).clear();
+            tx.objectStore(ST_META).clear();
+          } catch (e) { resolve(); return; }
+          tx.oncomplete = function () { resolve(); };
+          tx.onerror = function () { resolve(); };
+          tx.onabort = function () { resolve(); };
+        });
+      }
+    } catch (e) { }
+  },
 
     /** 启动清理：删旧 localStorage 正文；重建索引与孤儿对账 */
     async sweep() {

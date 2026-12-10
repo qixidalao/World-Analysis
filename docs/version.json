@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.95",
-  "versionCode": 107,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.95/SourceVerse-0.3.95-arm64.apk",
-  "notes": "0.3.95：修复页面穿透——推入二级页时 Tab 容器未隐藏（#tabview 仍是 display:block），透明区域会透出一级页；同时修下载记录重复（占位记录 path 为空→每次进度新建一条）并清理历史重复。",
+  "versionName": "0.3.96",
+  "versionCode": 108,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.96/SourceVerse-0.3.96-arm64.apk",
+  "notes": "0.3.96：缓存清理重做——clearCache 永不抛异常、IndexedDB 事务等提交完成再统计、首页失败时兜底直接扫 localStorage 并说出真实原因。",
   "at": "2026-12-11"
 }

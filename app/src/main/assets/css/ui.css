@@ -153,7 +153,7 @@ body.is-loading, .is-loading{opacity:.45;pointer-events:none;transition:opacity 
 
 /* ---------- Toast C-12 ---------- */#toast{z-index:var(--z-toast);position:fixed;left:50%;bottom:calc(var(--tabbar-h) + 24px);transform:translate(-50%,10px);
   background:#000d;color:#fff;font:500 13px/18px var(--font);padding:9px 16px;border-radius:var(--r-full);
-  opacity:0;transition:var(--base);z-index:400;pointer-events:none;max-width:80%;text-align:center}
+  opacity:0;transition:var(--base);z-index:var(--z-toast);pointer-events:none;max-width:80%;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 
 /* 「继续上次页面」浮条是 position:fixed（不占布局），会压住列表最后一行。
@@ -257,7 +257,10 @@ textarea.input{height:auto;padding:var(--s3);line-height:1.6;resize:vertical}
 .spin{width:18px;height:18px;border-radius:99px;border:2px solid var(--line);border-top-color:var(--accent);
   animation:sp .8s linear infinite;display:inline-block}
 @keyframes sp{to{transform:rotate(360deg)}}
-.fade-in{animation:fi var(--base) both}
+.fade-in{animation:fi var(--base) both;transform:none}
+  /* 布局复审：动画结束后残留 transform 会让 .page 成为 fixed 子元素的包含块，
+     内嵌全屏播放器因此算成整页高度并随页面滚走。这里显式清掉。 */
+  .fade-in{animation-fill-mode:none}
 @keyframes fi{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 [data-motion="off"] .fade-in{animation:none}
 

@@ -1,5 +1,29 @@
 # 发布记录
 
+## SourceVerse 0.3.67 / 79
+
+第二轮布局复审（headless Edge 实测 375/320）发现的问题——其中 3 条是我改错的。
+
+```text
+1) 播放器下载行的 4 项布局改动「零生效」：CSS 写的是 .row.pl-dl，但宿主元素实际是
+   .pl-dlrow（player.js:572），匹配 0 个元素。行高仍 92/124/82，失败徽标仍被裁到盒外 43.9px。
+   → 选择器全部改成 .pl-dlrow，并重写网格列（名字整行 / 进度条 + 百分比 / 字节）。
+
+2) P0 回归（我 0.3.65 引入）：--z-mount 从 2 提到 1200 后，内嵌播放器一滚动就盖住顶栏，
+   elementFromPoint(36,28) 从 ico 变成 pl-v3-mount，返回键点不到。
+   → mount 基础态回到 2，只有 body.pl-land（横屏全屏）才 1200；收起按钮回到 3。
+
+3) #sheet 在编辑器上下文里还是 z-index:1400，被 .cm-adv(1400) 盖住（hitPane=cm-adv）。
+   → body.code-editor-open #sheet 改用 var(--z-sheet)。
+
+4) toast 的 z-index 被同一条规则里的第二声明 z-index:400 覆盖（token 白设），
+   于是 sheet/dialog/横屏播放期间吐司都不可见 → 改为 var(--z-toast)。
+
+5) .fade-in 动画（animation-fill-mode:both）结束后残留 transform:matrix(1,0,0,1,0,0)，
+   让 .page 成为 fixed 子元素的包含块：内嵌全屏实测 370×858.9（整页高）且滚动后 top=-112。
+   → 给 .fade-in 显式 transform:none 且 animation-fill-mode:none。
+```
+
 ## SourceVerse 0.3.66 / 78
 
 第二轮交互审核抓到的 5 个回归（都由我前几版的修复引入）。

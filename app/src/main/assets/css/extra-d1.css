@@ -508,10 +508,12 @@ html.ce-editing .ce-hl,html.ce-editing .ce-hl code{text-shadow:none !important;b
 /* 内嵌播放器点全屏后：让挂载点接管全屏，否则 wrap 仍是 375×210 */
 body.pl-land .pl-v3-mount{position:fixed !important;inset:0 !important;z-index:1200 !important}
 body.pl-land .pl-v3-mount .pl-wrap{position:absolute !important;inset:0 !important}
+body.pl-land .pl-v3-stop{position:fixed;top:8px;right:8px;z-index:calc(var(--z-mount) + 10)}
 
 /* 布局复审：下载行宿主是 .pl-dlrow（player.js:572），行高与徽标裁切按这个类名修 */
 .pl-dlrow .pl-col{display:grid;grid-template-columns:1fr auto;column-gap:6px;align-items:center;min-width:0}
-.pl-dlrow .pl-name{grid-column:1 / -1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-dlrow .pl-name{grid-column:1 / -1;display:block;min-width:0;padding-right:52px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-dlrow .pl-name .pl-badge{float:right;margin:2px -52px 0 6px}
 .pl-dlrow .pl-name .pl-badge{flex:0 0 auto;margin-left:4px}
 .pl-dlrow .pl-bar{grid-column:1;min-width:40px}
 .pl-dlrow .pl-pct{grid-column:2;justify-self:end;white-space:nowrap}

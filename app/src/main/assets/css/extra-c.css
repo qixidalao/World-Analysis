@@ -317,6 +317,7 @@ body.pl-land .pl-top .pl-ico:active { background: #ffffff22; }
 
 /* ---------- 竖屏全屏（不旋转，视频铺满竖屏） ---------- */
 body.pl-portrait-full .pl-wrap{background:#000;color:#fff}
+body.pl-portrait-full .pl-v3-mount{position:fixed !important;inset:0 !important;z-index:var(--z-mount) !important}
 body.pl-portrait-full .pl-main{position:absolute;inset:0;overflow:hidden;background:#000}
 body.pl-portrait-full .pl-stage{position:absolute;inset:0;width:auto;height:auto;aspect-ratio:auto}
 body.pl-portrait-full .pl-info,body.pl-portrait-full .pl-acts,body.pl-portrait-full .pl-sec,body.pl-portrait-full .pl-safe{display:none}

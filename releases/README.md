@@ -1,5 +1,23 @@
 # 发布包
 
+## SourceVerse 0.3.69 / 81
+
+布局复审第二轮（headless Edge 实测 375/320）的收尾修复。
+
+```text
+· D-01 失败徽标被裁：.pl-name 里的匿名 flex 项不收缩，徽标左缘 582 > 名字右缘 350，
+  被 overflow:hidden 裁掉。改成 .pl-name{display:block;padding-right:52px} + 徽标 float:right，
+  实测徽标回到 323–350、行高仍 82、无徽标行不损失宽度。
+· 竖屏全屏（body.pl-portrait-full）之前只有 pl-land 有铺满规则 → 补 .pl-v3-mount 固定铺满。
+· pl-land 下「收起」按钮随页面滚走 → 改 position:fixed + z-index 在挂载层之上。
+· .topbar 的 z-index:30 改成 var(--z-topbar)，层级表又多一项落地。
+
+同轮复审的另外三条已确认通过：
+· L-01 日志页工具条吸顶 top=56、无空白、返回键可点；
+· Z-01 base 与 code-editor-open 两种上下文里 sheet 1450 / dialog 1500 / toast 1600 一致；
+· M-01 内嵌播放器滚动 120px 后 elementFromPoint(36,28) 仍命中顶栏图标。
+```
+
 ## SourceVerse 0.3.68 / 80
 
 把「填充色当文字色」这个根问题一次性改掉。

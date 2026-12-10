@@ -1,5 +1,35 @@
 # 发布记录
 
+## SourceVerse 0.3.47 / 59
+
+依赖与模块真正分家（用户："怎么把依赖和模块傻傻分不清了"）。
+
+```text
+记账（installed.json 新字段）
+- root: true  = 用户主动安装的模块；root: false = 被依赖带进来的。
+- requiredBy: ["模块名"...] = 哪些模块需要这个依赖（去重）。
+- 旧记录没有这两个字段时不回传 root（前端用依赖名启发式兜底），避免老数据被误判成依赖。
+
+1) 安装时先查依赖是否已存在
+- 已存在：不重复下载，只往它的 requiredBy 里补一条"谁需要它"。
+
+2) 卸载时级联清理孤儿依赖
+- 从其它包的 requiredBy 里移除被卸的包；某依赖 requiredBy 变空且不是 root，
+  就一并删除（返回 cascaded 列表，UI 提示"一并移除无人使用的依赖：…"）。
+- 直接卸载一个被依赖的包时，弹确认框列出"这些模块需要它"。
+
+3) 分类与计数
+- 「模块 · 你主动装的」/「依赖 · 随模块自动装的」两个收纳盒。
+- 首页「模块」格只数模块（不再把 8 个包全算成"已装模块"）。
+
+真机实测（24090RA29C）
+- 装 six → root=true；装 beautifulsoup4 → root=true，soupsieve → root=false,
+  requiredBy=["beautifulsoup4"]（typing_extensions 同理）。
+- 卸载 beautifulsoup4 → 返回 cascaded:["soupsieve","typing_extensions"]，
+  剩余 requests/lxml/six + 各自依赖；收纳盒变成 模块 3 / 依赖 6。
+- 修掉级联实现里的 ConcurrentModificationException（边遍历 db.keys() 边 remove）。
+```
+
 ## SourceVerse 0.3.46 / 58
 
 模块商店三处布局/逻辑缺陷（用户截图 + 三个子代理交叉审查）。

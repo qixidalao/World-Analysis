@@ -614,8 +614,13 @@
           }
           return 'pip 安装';
         }
-        var direct = RT.installed.filter(function (p) { return !dep[normId(p.pkg)]; });
-        var deps = RT.installed.filter(function (p) { return !!dep[normId(p.pkg)]; });
+        /* 分类：新数据看 root 标记（安装时写入），旧数据没有 root 就用 depSet 兜底 */
+        function isDepRecord(p) {
+          if (p && typeof p.root === 'boolean') return !p.root;
+          return !!dep[normId(p.pkg)];
+        }
+        var direct = RT.installed.filter(function (p) { return !isDepRecord(p); });
+        var deps = RT.installed.filter(function (p) { return isDepRecord(p); });
         /* 用户要求：模块与依赖分成两个收纳盒，可收起展开（状态记住） */
         function fold(key, title, list) {
           var open = true;
@@ -631,8 +636,8 @@
         if (!RT.installed.length) {
           h += '<div class="ms-empty">还没有安装任何第三方模块<br>用上面的搜索安装，或到「官方 / 作者 / 第三方」页挑一个。</div>';
         } else {
-          h += fold('direct', '模块', direct);
-          h += fold('deps', '依赖', deps);
+          h += fold('direct', '模块 · 你主动装的', direct);
+          h += fold('deps', '依赖 · 随模块自动装的', deps);
         }
         function instRow(p) {
           var loaded = window.__loaded && window.__loaded[normId(p.pkg)];
@@ -871,11 +876,29 @@
           if (RT.busy) { toast('安装任务进行中，稍后再卸载'); return; }
           var pkg = b.dataset.un;
           var k = normId(pkg);
-          /* 先移出会话，再删目录，避免 sys.path 指向已删除的包 */
-          if (window.__loaded && window.__loaded[k]) unloadPkg(pkg);
-          var r = call('pipRemove', [pkg]);
-          if (r && r.ok) { toast('已卸载'); loadInstalled(); }
-          else toast('卸载失败：' + ((r && r.err) || ''));
+          var rec = instOf(pkg) || {};
+          var needers = (rec.requiredBy || []).filter(Boolean);
+          var done = function () {
+            /* 先移出会话，再删目录，避免 sys.path 指向已删除的包 */
+            if (window.__loaded && window.__loaded[k]) unloadPkg(pkg);
+            var r = call('pipRemove', [pkg]);
+            if (r && r.ok) {
+              var extra = (r.cascaded && r.cascaded.length) ? '；一并移除无人使用的依赖：' + r.cascaded.join('、') : '';
+              toast('已卸载 ' + pkg + extra);
+              loadInstalled();
+            } else toast('卸载失败：' + ((r && r.err) || ''));
+          };
+          /* 它是别人依赖的包 → 先讲清后果 */
+          if (needers.length) {
+            UI.dialog({
+              title: '卸载依赖 ' + pkg + '？',
+              msg: '这些模块需要它：' + needers.join('、') + '。\n卸载后它们可能无法运行。',
+              okText: '仍然卸载', cancelText: '取消', danger: true,
+              onOk: done
+            });
+            return;
+          }
+          done();
         };
       });
       $$('[data-load]', body).forEach(function (b) {

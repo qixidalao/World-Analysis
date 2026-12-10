@@ -92,6 +92,11 @@ public class PipBridge {
                 o.put("registered", true);
                 String src = rec.optString("src", "");
                 o.put("source", src.isEmpty() ? "pip" : src);
+                /* 只有真的记过 root 才回传：旧记录没有这个字段时不能默认 false，
+                   否则老数据会被前端当成"依赖"（用户反馈的分类混乱就是这么来的）。 */
+                if (rec.has("root")) o.put("root", rec.optBoolean("root", false));
+                JSONArray rb0 = rec.optJSONArray("requiredBy");
+                if (rb0 != null) o.put("requiredBy", rb0);
                 if (p != null && !p.isEmpty()) seenPaths.add(new File(p).getAbsolutePath());
                 arr.put(o);
             }
@@ -182,9 +187,47 @@ public class PipBridge {
                 pyRemoveSite(path);
             }
             db.remove(key);
+            /* 级联：把本包从其它包的 requiredBy 里去掉；没有别的模块需要它、且它不是用户
+               主动装的（root=false），就一起卸载，避免留下没人用的依赖。 */
+            JSONArray cascaded = new JSONArray();
+            boolean changed = true;
+            while (changed) {
+                changed = false;
+                /* 先把 key 抄出来再遍历：循环里会 db.remove()，直接迭代会抛
+                   ConcurrentModificationException（第一次实测就踩到了）。 */
+                java.util.ArrayList<String> keys2 = new java.util.ArrayList<>();
+                Iterator<String> it2 = db.keys();
+                while (it2.hasNext()) keys2.add(it2.next());
+                for (String k2 : keys2) {
+                    JSONObject r2 = db.optJSONObject(k2);
+                    if (r2 == null) continue;
+                    JSONArray rb = r2.optJSONArray("requiredBy");
+                    if (rb == null || rb.length() == 0) continue;
+                    boolean hadKey = false;
+                    JSONArray keep = new JSONArray();
+                    for (int i = 0; i < rb.length(); i++) {
+                        String v = rb.optString(i, "");
+                        if (v.equalsIgnoreCase(pkg) || v.equalsIgnoreCase(key)) { hadKey = true; continue; }
+                        keep.put(v);
+                    }
+                    if (!hadKey) continue;
+                    r2.put("requiredBy", keep);
+                    db.put(k2, r2);
+                    changed = true;
+                    if (keep.length() == 0 && !r2.optBoolean("root", false)) {
+                        String p2 = r2.optString("path", "");
+                        if (!p2.isEmpty() && p2.startsWith(siteRoot().getAbsolutePath())) deleteRec(new File(p2));
+                        pyRemoveSite(p2);
+                        db.remove(k2);
+                        cascaded.put(k2);
+                        changed = true;
+                    }
+                }
+            }
             writeInstalled(db);
             out.put("ok", true);
             out.put("pkg", pkg);
+            if (cascaded.length() > 0) out.put("cascaded", cascaded);
         } catch (Throwable t) {
             return errJson("remove", t);
         }
@@ -295,6 +338,7 @@ public class PipBridge {
 
             busy = true;
             visiting.clear();
+            rootPkg = normName(directUrl ? raw : spec);
             Thread t = new Thread(new Runnable() {
                 @Override
                 public void run() {
@@ -374,6 +418,19 @@ public class PipBridge {
             super(msg);
             this.guide = guide;
         }
+    }
+
+    /** 当前这次顶层安装的包名：被它带进来的依赖都记进 requiredBy。 */
+    private String rootPkg = "";
+
+    /** 给依赖记录补一条 requiredBy（去重、忽略空值），供级联卸载使用。 */
+    private void addRequire(JSONObject rec, String by) throws Exception {
+        if (rec == null || by == null || by.isEmpty()) return;
+        JSONArray rb = rec.optJSONArray("requiredBy");
+        if (rb == null) rb = new JSONArray();
+        for (int i = 0; i < rb.length(); i++) if (by.equals(rb.optString(i))) return;
+        rb.put(by);
+        rec.put("requiredBy", rb);
     }
 
     private JSONObject installOne(String id, String name, String ver, String index,
@@ -479,6 +536,13 @@ public class PipBridge {
             rec.put("ts", System.currentTimeMillis() / 1000L);
             /* 来源标签由前端按商店分类推断，这里不落库（保持 installed.json 兼容旧版本） */
             rec.put("src", "pip");
+            /* 依赖记账：depth==0 是用户主动装的（root），否则是被依赖带进来的 */
+            rec.put("root", depth == 0);
+            if (depth > 0) {
+                JSONArray rb = new JSONArray();
+                if (rootPkg != null && !rootPkg.isEmpty()) rb.put(rootPkg);
+                rec.put("requiredBy", rb);
+            }
             db.put(key, rec);
             writeInstalled(db);
             pyAddSite(dest.getAbsolutePath());
@@ -497,6 +561,8 @@ public class PipBridge {
                         JSONObject cur = readInstalled().optJSONObject(dk);
                         if (cur != null) {
                             log(id, "依赖已在: " + dep + " " + cur.optString("version"));
+                            /* 已有依赖：不再下载，只补一条"谁需要它"的标记 */
+                            try { addRequire(cur, rootPkg); db.put(dk, cur); writeInstalled(db); } catch (Throwable ignore) { }
                             continue;
                         }
                         log(id, "安装依赖: " + dep + "（来自 " + name + "）");

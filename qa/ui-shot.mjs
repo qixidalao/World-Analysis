@@ -131,7 +131,12 @@ async function main() {
         { id:"d2", name:"演示_失败的长名字资源_需要被截断.mp4", path:"", kind:"internal", status:"failed", err:"下载失败（HTTP 403）", bytes:0, total:0, at:Date.now()-60000 },
         { id:"d3", name:"演示_已下载.mp4", path:"/tmp/files/downloads/d3.mp4", kind:"internal", status:"complete", bytes:3145728, total:3145728, at:Date.now()-120000 }
       ];
-      DB.hist = function(){ return HIST.slice(); };
+      var SITES = [{ id:'demo', name:'示例站点', url:'https://demo.example.com', enabled:true, icon:'' }];
+      var SCRIPTS = [
+        { id:'s1', name:'示例脚本', site:'demo', enabled:true, rule:{ host:'demo.example.com' }, at:Date.now() },
+        { id:'s2', name:'另一个脚本', site:'demo2', enabled:false, rule:{ host:'demo2.example.com' }, at:Date.now()-86400e3 }
+      ];
+      DB.sites = function(){ return SITES.slice(); };
       DB.downloads = function(){ return DLS.slice(); };
       DB.clearHist = function(){};
       DB.addDownload = function(){};
@@ -144,8 +149,14 @@ async function main() {
   const pages = [
     { name: 'home', go: "'home'" },
     { name: 'player', go: "'player'" },
-    { name: 'settings-dev', go: "'settingsDev'" },
-    { name: 'dlTest', go: "'dlTest'" }
+    { name: 'detail', go: "'detail', { site: 'demo', url: 'https://demo.example.com/item/1', title: '演示详情页' }" },
+    { name: 'downloads', go: "'downloads'" },
+    { name: 'files', go: "'files'" },
+    { name: 'scripts', go: "'scripts'" },
+    { name: 'settings', go: "'settings'" },
+    { name: 'settings-dev', go: "'settings.dev'" },
+    { name: 'dlTest', go: "'dlTest'" },
+    { name: 'logs', go: "'logs'" }
   ];
 
   const report = { at: new Date().toISOString(), viewports: [], errors: logs };

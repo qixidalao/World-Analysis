@@ -54,11 +54,22 @@ App.pages['detail'] = function (root, params) {
   back.style.position = 'absolute'; back.style.left = '0'; back.style.right = '0';
   back.style.zIndex = '20';
   root.appendChild(back);
+  /* 正常态顶栏是透明的、标题留空（大图上不需要标题）；
+     但出错/缺地址时没有大图，顶栏不能空着，否则只剩一个返回箭头。 */
+  function errTitle() {
+    try {
+      const tt = back.querySelector('.tt');
+      if (tt && !tt.textContent.trim()) {
+        const s0 = (DB.site && siteId) ? DB.site(siteId) : null;
+        tt.textContent = (s0 && s0.name) || '详情';
+      }
+    } catch (e) { }
+  }
   const body = document.createElement('div');
   body.innerHTML = UI.skeleton('rows');
   root.appendChild(body);
 
-  if (!url) { body.innerHTML = ''; UI.state(body, 'error', { msg: '缺少详情地址' }); return }
+  if (!url) { body.innerHTML = ''; errTitle(); UI.state(body, 'error', { msg: '缺少详情地址' }); return }
 
   let killed = false;
   const st = App.stacks[App.tab][App.stacks[App.tab].length - 1];
@@ -191,7 +202,8 @@ App.pages['detail'] = function (root, params) {
       dtLogErr('详情失败 ' + url, res);
       if (navigator.onLine === false) { body.innerHTML = ''; return UI.state(body, 'offline'); }
       /* 只给简短原因 + 重试；trace 不再上屏 */
-      return UI.state(body, 'error', { msg: dtErrReason(res), retry: load });
+      errTitle();
+    return UI.state(body, 'error', { msg: dtErrReason(res), retry: load });
     }
     const data = res.data || {};
     if (data.type === 'player') {
@@ -217,7 +229,8 @@ App.pages['detail'] = function (root, params) {
       /* 数据形状异常时给错误态，不要停在骨架屏 */
       dtLogErr('详情渲染失败 ' + url, { error: (e && e.message) || String(e || ''), trace: (e && e.stack) || '' });
       body.innerHTML = '';
-      UI.state(body, 'error', { msg: '详情渲染失败：' + dtClipMsg((e && e.message) || '未知错误', 80), retry: load });
+      errTitle();
+    UI.state(body, 'error', { msg: '详情渲染失败：' + dtClipMsg((e && e.message) || '未知错误', 80), retry: load });
     }
   }
 

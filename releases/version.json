@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.83",
-  "versionCode": 95,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.83/SourceVerse-0.3.83-arm64.apk",
-  "notes": "0.3.83：修真实 bug——播放历史卡片只读 progress 表，记录自身的 pos/dur 被丢弃，导致卡片永远显示「未开始」；快照工具支持种子数据，已出图验证 21%/13% 与进度条正常。",
+  "versionName": "0.3.84",
+  "versionCode": 96,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.84/SourceVerse-0.3.84-arm64.apk",
+  "notes": "0.3.84：快照工具扩到 10 个页面并种入站点/脚本/下载/历史数据；据此修掉详情页出错态顶栏没有标题（只剩返回箭头）的问题。",
   "at": "2026-12-10"
 }

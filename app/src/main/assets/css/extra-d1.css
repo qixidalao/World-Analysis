@@ -495,3 +495,16 @@ html.ce-editing .ce-hl,html.ce-editing .ce-hl code{text-shadow:none !important;b
 /* 布局审核 F01：下载记录行的路径必须省略，否则长路径会压到右侧按钮下面 */
 .dl-row .t .ds{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .dl-row .t{min-width:0}
+
+/* 布局审核 B：播放器下载行三行（名字/进度条/百分比/字节）行高 92px，且失败徽标被省略号裁到盒外 */
+.pl-v3-mount .pl-dlrow .pl-name,
+.row.pl-dl .pl-name{display:flex;align-items:center;gap:4px;min-width:0}
+.row.pl-dl .pl-name .pl-badge{flex:0 0 auto}
+.row.pl-dl .pl-bar{flex:1 1 auto;min-width:40px}
+.row.pl-dl .pl-pct{flex:0 0 auto;font-variant-numeric:tabular-nums}
+.row.pl-dl .pl-col{display:grid;grid-template-columns:1fr auto;grid-auto-rows:min-content;column-gap:6px;align-items:center}
+.row.pl-dl .pl-name{grid-column:1 / -1}
+.row.pl-dl .pl-col > .pl-sub{grid-column:2;justify-self:end;font-size:10px}
+/* 内嵌播放器点全屏后：让挂载点接管全屏，否则 wrap 仍是 375×210 */
+body.pl-land .pl-v3-mount{position:fixed !important;inset:0 !important;z-index:1200 !important}
+body.pl-land .pl-v3-mount .pl-wrap{position:absolute !important;inset:0 !important}

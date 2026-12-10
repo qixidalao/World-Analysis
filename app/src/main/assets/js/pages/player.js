@@ -380,7 +380,7 @@
       a.unshift({ u: u, at: Date.now() });
       try { localStorage.setItem(KEY, JSON.stringify(a.slice(0, 5))) } catch (e) { }
     }
-    function isDirect(u) { return /\.(m3u8|mp4|webm|ogg|mp3|m4a|flv)([?#]|$)/i.test(u) || /\/api\/hls\//i.test(u) }
+    function isDirect(u) { return /\.(m3u8|mp4|webm|ogg|mp3|m4a|flv)([?#]|$)/i.test(u) || /\/api\/hls\//i.test(u) || /\/__local\?/i.test(u) }
     function play(u, startPos, title, siteId0, pic0) {
       u = String(u || '').trim();
       if (!u) { UI.toast('先粘贴播放链接'); return; }
@@ -1736,7 +1736,31 @@
     async function startDirect(url) {
       /* 媒体域名被墙时，交给 loopback 媒体代理流式拉取；
          WebView 的 media 进程不保证走系统代理。 */
-      const local = isLocalMedia(url) ? url : (Net.mediaProxy ? Net.mediaProxy(url, site) : url);
+      /* 本地文件不要直接喂 URL 给 <video>：WebView 的媒体栈要求 Range(206)，
+         而 shouldInterceptRequest 下的 206 不可靠（实测 body 为空 → 永远卡在「缓冲中」）。
+         这里先 fetch 成 blob 再播，fetch 走 200 全量是通的（实测 2.8MB / video/mp4）。 */
+      if (isLocalMedia(url)) {
+        try {
+          setLoading('读取本地文件…');
+          const resp = await fetch(url);
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const blob = await resp.blob();
+          try { if (state.blobUrl) URL.revokeObjectURL(state.blobUrl); } catch (e) { }
+          state.blobUrl = URL.createObjectURL(blob);
+          destroyHls();
+          video.src = state.blobUrl;
+          video.load();
+          hideLoading();
+          const pp = video.play();
+          if (pp && pp.then) pp.then(function () { hideLoading(); hideBigPlay(); }).catch(function () { showBigPlay(); });
+          video.addEventListener('loadeddata', function () { hideLoading(); hideBigPlay(); }, { once: true });
+          return;
+        } catch (e) {
+          showError('无法读取本地文件：' + firstLine(e && e.message));
+          return;
+        }
+      }
+      const local = (Net.mediaProxy ? Net.mediaProxy(url, site) : url);
       destroyHls();
       video.src = local || url;
       video.load();

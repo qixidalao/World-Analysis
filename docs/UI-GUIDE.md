@@ -324,3 +324,13 @@ grep -rnE "z-index\s*:\s*[0-9]" app/src/main/assets/css
 3. 层级 grep 只剩 `tokens.css` 的 `--z-*`；编辑器里打开「高级编辑」可见（B4）。
 4. 组件 grep：`\.(ui-btn|cb-btn|pl-btn|p3-go|ed-save)\b` 为 0；按钮高度只剩 32/40/46 三档；同一列表行高只剩 48/56/64。
 5. 字号 grep 只剩 10/11/12.5/14/17/20 与 clamp；`<12px` 仅出现在 `pre/code/table` 上下文。
+
+---
+
+## 附：文字色必须用 `-ink`（2026-12 落地）
+
+填充色（`--accent/--ok/--warn/--err/--info/--danger`）是给**背景**用的；当**文字**用时一律用对应的
+`--accent-ink / --ok-ink / --warn-ink / --err-ink / --info-ink / --danger-ink`。
+深色主题里两者同值（不影响观感），浅色主题里 ink 是加深版（实测 5.18–7.12，填充色只有 1.79–3.60）。
+
+已把 CSS 里 96 处 `color:var(--accent)` 一类写法批量改为 `-ink`；新写样式请直接引用 ink。

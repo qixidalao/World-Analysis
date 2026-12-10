@@ -19,9 +19,9 @@
 .dt-meta{font:var(--sub);color:var(--txt3);margin-bottom:10px}
 .dt-desc{font:var(--sub);color:var(--txt2);line-height:1.7;margin-bottom:4px;
   overflow-wrap:anywhere;word-break:break-word}
-.dt-more{font:var(--cap);color:var(--info);margin-bottom:var(--s3);display:inline-block}
+.dt-more{font:var(--cap);color:var(--info-ink);margin-bottom:var(--s3);display:inline-block}
 .dt-play{height:46px;font-size:15px;margin:var(--s3) 0 var(--s2)}
-.dt-resume{font:var(--sub);color:var(--info);padding:8px 0 2px;text-align:center}
+.dt-resume{font:var(--sub);color:var(--info-ink);padding:8px 0 2px;text-align:center}
 .dt-acts{display:flex;gap:var(--s2);margin-top:var(--s2)}
 .dt-acts .btn{flex:1}
 
@@ -29,7 +29,7 @@
 .eps{display:flex;flex-wrap:wrap;gap:var(--s2)}
 .eps b{font:var(--sub);font-weight:500;padding:8px 13px;border-radius:var(--r-s);background:var(--surface);
   border:1px solid var(--line);color:var(--txt2);max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.eps b.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.eps b.on{background:var(--accent);border-color:var(--accent-ink);color:#fff;font-weight:700}
 
 /* P-05 代码编辑器（js/editor.js）容器：填满 holder，交由 .ce 内部滚动 */
 .d1-cewrap{flex:1 1 auto;min-height:0;display:flex;overflow:hidden}
@@ -43,5 +43,5 @@
 .av-row { display:flex; align-items:center; gap:var(--s3) }
 .av-row .nm { font:var(--body-b); margin-bottom:2px }
 .av-hint { font:var(--cap); color:var(--txt3); line-height:1.55; max-width:70vw }
-.av-hint.ok { color:var(--ok) }
-.av-hint.err { color:var(--err) }
+.av-hint.ok { color:var(--ok-ink) }
+.av-hint.err { color:var(--err-ink) }

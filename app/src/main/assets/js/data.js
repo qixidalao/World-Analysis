@@ -795,6 +795,14 @@ const DB = {
   setInstalled(l) { this._set('installed', Array.isArray(l) ? l : []) },
 
   /* ---------------- 通用统计 ---------------- */
+  /* 已知的"依赖型"包名：用于给没有 root 标记的旧记录分类（新记录直接看 installed.json 的 root/requiredBy）。 */
+  KNOWN_DEPS: ['urllib3', 'idna', 'certifi', 'charset_normalizer', 'soupsieve', 'typing_extensions',
+    'chaquopy_libxml2', 'chaquopy_libxslt', 'appdirs', 'packaging', 'wheel'],
+  isDepName(pkg) {
+    const k = String(pkg == null ? '' : pkg).toLowerCase().replace(/-/g, '_');
+    return this.KNOWN_DEPS.indexOf(k) >= 0;
+  },
+
   stats() {
     const h = this.hist();
     const pm = this._get('progress', {});
@@ -804,12 +812,20 @@ const DB = {
       if (p && isFinite(+p.pos)) sec += +p.pos;
     }
     const sites = this.sites();
+    /* 应用与脚本分开统计：带 app 元数据的站点是「应用」，不再算进「脚本」，
+       否则首页两个格子会重复计数（用户反馈：9/1 变成了全部 10 个脚本）。 */
+    const isApp = function (s) {
+      return !!(s && s.app && /^(webapp|blocks|parser|service)$/.test(String(s.app.type || '')));
+    };
+    const apps = sites.filter(isApp);
+    const scripts = sites.filter(function (s) { return s && s.type !== 'rule' && !isApp(s); });
     return {
       videos: new Set(h.map(x => x && x.url)).size,
       hours: (sec / 3600),
       hist: h.length,
       sites: sites.length,
-      scripts: sites.filter(x => x && x.type !== 'rule').length
+      apps: apps.length,
+      scripts: scripts.length
     };
   },
 

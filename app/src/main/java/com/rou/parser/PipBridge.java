@@ -76,6 +76,7 @@ public class PipBridge {
         try {
             JSONObject db = readInstalled();
             JSONArray arr = new JSONArray();
+            java.util.HashSet<String> seenPaths = new java.util.HashSet<>();
             Iterator<String> it = db.keys();
             while (it.hasNext()) {
                 String k = it.next();
@@ -88,17 +89,52 @@ public class PipBridge {
                 String p = rec.optString("path", "");
                 o.put("path", p);
                 o.put("exists", p != null && !p.isEmpty() && new File(p).isDirectory());
+                o.put("registered", true);
+                o.put("source", "store");
+                if (p != null && !p.isEmpty()) seenPaths.add(new File(p).getAbsolutePath());
                 arr.put(o);
+            }
+            /* 目录扫描兜底：运行时用 pipinst 装的、旧版本留下的包可能不在 installed.json 里，
+               但对 Python 来说照样能 import —— 必须让「已安装」如实显示，否则用户会以为没装。 */
+            File site = siteRoot();
+            File[] kids = site.listFiles();
+            if (kids != null) {
+                for (File d : kids) {
+                    if (d == null || !d.isDirectory()) continue;
+                    String name = d.getName();
+                    if (name.startsWith(".")) continue;
+                    String abs = d.getAbsolutePath();
+                    if (seenPaths.contains(abs)) continue;
+                    JSONObject o = new JSONObject();
+                    String[] pv = splitNameVersion(name);
+                    o.put("pkg", pv[0]);
+                    o.put("version", pv[1]);
+                    o.put("level", "dir");
+                    o.put("path", abs);
+                    o.put("exists", true);
+                    o.put("registered", false);
+                    o.put("source", "dir");
+                    o.put("dirname", name);
+                    arr.put(o);
+                }
             }
             out.put("ok", true);
             out.put("packages", arr);
-            out.put("site", siteRoot().getAbsolutePath());
+            out.put("site", site.getAbsolutePath());
             out.put("index", getIndex());
             out.put("busy", busy);
         } catch (Throwable t) {
             return errJson("list", t);
         }
         return out.toString();
+    }
+
+    /** "requests-2.32.3" → {"requests","2.32.3"}；没有版本号就原样当包名。 */
+    private String[] splitNameVersion(String dir) {
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("^(.+?)-(\\d[^-]*)$").matcher(dir);
+        if (m.matches()) return new String[]{m.group(1), m.group(2)};
+        return new String[]{dir, ""};
     }
 
     public String removeJson(String pkg) {
@@ -113,8 +149,27 @@ public class PipBridge {
             JSONObject db = readInstalled();
             JSONObject rec = db.optJSONObject(key);
             if (rec == null) {
-                out.put("ok", false);
-                out.put("err", "未安装: " + pkg);
+                /* 没登记但目录在（pipinst/旧版本装的）：也允许卸载 */
+                File hit = null;
+                File[] kids = siteRoot().listFiles();
+                if (kids != null) {
+                    for (File d : kids) {
+                        if (d == null || !d.isDirectory()) continue;
+                        String dn = d.getName();
+                        if (dn.equalsIgnoreCase(key) || dn.toLowerCase().startsWith(key.toLowerCase() + "-")) { hit = d; break; }
+                    }
+                }
+                if (hit == null) {
+                    out.put("ok", false);
+                    out.put("err", "未安装: " + pkg);
+                    return out.toString();
+                }
+                pyRemoveSite(hit.getAbsolutePath());
+                deleteRec(hit);
+                out.put("ok", true);
+                out.put("pkg", pkg);
+                out.put("removed", "dir");
+                out.put("path", hit.getAbsolutePath());
                 return out.toString();
             }
             String path = rec.optString("path", "");

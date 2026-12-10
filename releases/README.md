@@ -1,5 +1,35 @@
 # 发布包
 
+## SourceVerse 0.3.42 / 54
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.42-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.42/SourceVerse-0.3.42-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `BB28D220C1C5D6284A58D42F18DEA97CA597B9A298D23D7F423A0258AD14C9CE` |
+| [SourceVerse-0.3.42-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.42/SourceVerse-0.3.42-x86_64.apk) | x86_64 模拟器/设备，含 Python | `5ADF8DBA28FB6D5A3856E9C52C1BA423348DE19900FB59005ADBBB0ACD30BC22` |
+| [SourceVerse-0.3.42-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.42/SourceVerse-0.3.42-lean.apk) | 无 Python 运行时，体积小 | `29C19AFBB8921EE8EF8DF5B4F820D16E541560EF388FA716157670C3BD3B70E7` |
+
+修「模块库没装任何模块，脚本的第三方模块怎么还能跑」（用户反馈）。
+
+```text
+真实原因（不是"内置进 app"）：
+- APK 只内置 CPython 标准库；第三方包必须运行时装。
+- 但有两套互不相通的安装器：Java PipBridge（商店用，装到 files/py/site，写 installed.json）
+  与 Python pipinst（REPL 用，目录算成了 /tmp/rvpkg，设备上不可用且不进清单）。
+- 商店「已安装」只读 installed.json，所以显示 0；而脚本侧能 import 的包又不在清单里。
+
+统一之后：
+- pipinst.pkg_dir() 固定到 files/py/site（与商店同一个目录），engine 启动时注入 ROU_PKG_DIR
+  并把该目录挂进 sys.path；load_site_dirs() 额外扫描 site 下每个包目录，历史安装也能 import。
+- PipBridge.listJson() 除清单外扫描目录合并（标记 registered/source），removeJson 对
+"没登记但目录在"的包也能卸载（删目录 + 从 Python 会话移除）。
+- 商店「已安装」= 所有第三方模块（商店安装 + pip 目录），每条显示版本/路径/来源，支持加载与卸载；
+  解释器自带标准库不列。新增「安装 pip 包…」入口（输入包名，走同一条安装队列）。
+
+实测（模拟器）：pipinst.pkg_dir → files/py/site；手工放 svfoo-1.0/svfoo/__init__.py 后
+import svfoo 返回 42；商店列表出现「svfoo 目录 1.0」并可卸载，卸载后目录删除、计数回 0。
+（真机装包需要网络；模拟器代理指向 host 127.0.0.1，PyPI 不可达，报"安装失败：查询失败"。）
+```
+
 ## SourceVerse 0.3.41 / 53
 
 | 文件 | 用途 | SHA-256 |

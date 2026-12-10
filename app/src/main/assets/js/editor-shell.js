@@ -1016,6 +1016,14 @@ function toggleComment() {
           '<button type="button" class="mini" data-cm-undo>撤销</button><button type="button" class="mini" data-cm-redo>重做</button><button type="button" class="mini" data-cm-find>查找</button><button type="button" class="mini" data-cm-history>历史</button><button type="button" class="mini" data-cm-api>API</button></div>' +
           '<div data-cm-host style="flex:1;min-height:0;overflow:auto"></div>';
         document.body.appendChild(layer);
+    /* 交互审核 R-03：这一层盖在编辑器上，返回应先关它；否则 boot.js 的
+       __codeOverlayBack 会先把底层编辑器销毁，未保存内容静默丢失。 */
+    window.__advEditBack = function () {
+      if (!document.body.contains(layer)) { window.__advEditBack = null; return false; }
+      layer.remove();
+      window.__advEditBack = null;
+      return true;
+    };
         var host = layer.querySelector('[data-cm-host]');
         var langExt = [];
         try {

@@ -84,6 +84,12 @@
     /* ---------- 第 1 步：类型 ---------- */
     /* 交互审核：向导填到一半按返回会直接丢弃，没有任何提示。这里拦一次。 */
   window.__pageBack = function () {
+    /* 只在向导是本页栈顶时生效（R-04：之前不判断，保存后随便哪个页面返回都弹这个框） */
+    try {
+      const st = (App.stacks && App.stacks[App.tab] || []);
+      const top = st[st.length - 1];
+      if (!top || top.name !== 'newscript') { window.__pageBack = null; return false; }
+    } catch (e) { }
     let filled = false;
     try {
       if (W.step >= 2) filled = true;

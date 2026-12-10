@@ -11,7 +11,7 @@
 .pad{padding:0 var(--pad)}
 
 /* ---------- 顶栏（56dp） ---------- */
-.topbar{position:sticky;top:0;z-index:30;height:var(--topbar-h);display:flex;align-items:center;gap:var(--s2);
+.topbar{position:sticky;top:0;z-index:var(--z-topbar);height:var(--topbar-h);display:flex;align-items:center;gap:var(--s2);
   padding:0 var(--pad);background:linear-gradient(180deg,var(--bg) 78%,transparent);backdrop-filter:blur(10px)}
 .topbar.solid{background:var(--bg);border-bottom:1px solid var(--line)}
 .topbar .tt{flex:1;min-width:0;font:var(--h2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

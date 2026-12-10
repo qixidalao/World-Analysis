@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.68",
-  "versionCode": 80,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.68/SourceVerse-0.3.68-arm64.apk",
-  "notes": "0.3.68：语义色不再当文字用——CSS 里 176 处 color:var(--accent/ok/warn/err/info/danger) 统一改为 -ink 变体，浅色主题文字对比度从 1.79–3.60 提到 5.18–7.12。",
+  "versionName": "0.3.69",
+  "versionCode": 81,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.69/SourceVerse-0.3.69-arm64.apk",
+  "notes": "0.3.69：布局复审 D-01 收尾——失败徽标不再被裁到盒外（名字 block+padding、徽标 float）；竖屏全屏铺满；横屏「收起」不再随页面滚走；顶栏 z-index 改 token。",
   "at": "2026-12-10"
 }

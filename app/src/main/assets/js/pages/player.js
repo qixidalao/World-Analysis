@@ -471,7 +471,7 @@
         const t = e.touches && e.touches[0]; if (!t) return;
         sx = t.clientX; sy = t.clientY; fired = false;
         clear();
-        timer = setTimeout(function () { timer = 0; fired = true; try { fn(); } catch (x) { } }, 550);
+        timer = setTimeout(function () { timer = 0; fired = true; try { fn(); } catch (x) { } }, 500); /* 与 core.js 的 longpress(500) 对齐 */
       }, { passive: true });
       node.addEventListener('touchmove', function (e) {
         const t = e.touches && e.touches[0]; if (!t) return;

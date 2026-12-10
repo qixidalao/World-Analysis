@@ -1,5 +1,17 @@
 # 发布包
 
+## SourceVerse 0.3.81 / 93
+
+一致性收尾：长按阈值与过期注释。
+
+```text
+· 长按阈值：core.js 的 longpress 事件一直是 500ms，但播放器长按菜单（player.js）与设置里的长按
+  是 550ms —— 同一套手势在不同页面要按不一样久。统一到 500ms。
+· 过期注释：.pl-home 的注释还写着 z-index:60、.code-overlay 还写着 1300，实际都换成 token 了；
+  tokens.css 的层级表补上后来新增的 tabbar / overlay / loadbar / editor-overlay / menu / max。
+· 门禁照旧：按钮 0 / 字号 0 / z-index 0 / 组件硬编码色 159；主题契约 PASS 5 themes。
+```
+
 ## SourceVerse 0.3.80 / 92
 
 下载自检：多源自动降级（让"跑一次就能拿到结论"更可靠）。

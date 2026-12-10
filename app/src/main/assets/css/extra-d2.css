@@ -392,7 +392,7 @@
 
 /* sheets opened from the full-screen editor must sit above the editor overlay */
 body.code-editor-open #sheet{z-index:var(--z-sheet)}
-/* 全屏编辑器（.code-overlay z-index:1300）里的确认框和保存失败提示：
+/* 全屏编辑器（.code-overlay = --z-editor-overlay）里的确认框和保存失败提示：
    默认 #dialog 90 / #toast 95 会被编辑器盖住 → 未保存确认框看不见也点不到。
    dialog 1400 与 sheet 同级，toast 1500 保证盖在对话框上也可见。 */
 body.code-editor-open #dialog{z-index:var(--z-dialog)}

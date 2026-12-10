@@ -259,7 +259,7 @@
       if (!el) return;
       sx = e.clientX; sy = e.clientY;
       clearTimeout(timer);
-      timer = setTimeout(function () { timer = null; fn(el) }, 550);
+      timer = setTimeout(function () { timer = null; fn(el) }, 500); /* 与 core.js 的 longpress(500) 对齐 */
     });
     scope.addEventListener('pointerup', cancel);
     scope.addEventListener('pointercancel', cancel);

@@ -551,3 +551,7 @@ body.pl-land .pl-v3-stop{position:fixed;top:8px;right:8px;z-index:calc(var(--z-m
 /* 多选模式下不需要每行的复制/分享/删除（会被复选与整行点击取代），隐藏后文字列也变宽 */
 .dl-row-sel > .btn{display:none}
 .dl-row-sel{align-items:center}
+
+/* 下载记录页底栏现在是 4 个按钮（导入/导出/清空/多选），一行放不下会被压成两行文字 */
+.dl-page > .btn-row{flex-wrap:wrap}
+.dl-page > .btn-row .btn{flex:1 1 calc(50% - var(--s2));white-space:nowrap}

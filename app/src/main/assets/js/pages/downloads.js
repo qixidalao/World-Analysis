@@ -85,6 +85,7 @@
         '</div>' +
         '<button class="btn ghost" data-dl-copy>复制路径</button>' +
         '<button class="btn ghost" data-dl-share>分享</button>' +
+        (r.status === 'failed' && r.url ? '<button class="btn ghost" data-dl-retry>重试</button>' : '') +
         '<button class="btn ghost danger" data-dl-del>删除</button>';
       row.querySelector('[data-dl-copy]').onclick = function () {
         UI.copyText(r.path || r.name || '', '已复制路径');
@@ -96,6 +97,28 @@
           else UI.toast('公共下载文件请到系统文件管理器打开');
         } catch (e) { UI.toast('分享失败'); }
       };
+      const rtBtn = row.querySelector('[data-dl-retry]');
+      if (rtBtn) rtBtn.onclick = function () {
+        try {
+          if (!r.url) { UI.toast('没有记录原始地址，无法重试'); return; }
+          const hdrs = r.hdrs || '{}';
+          const isHls = /\.m3u8(?:[?#]|$)/i.test(r.url) || /\/api\/hls\//i.test(r.url);
+          if (!(window.Native && (isHls ? Native.downloadHls : Native.downloadMedia))) { UI.toast('当前安装包不支持该下载方式'); return; }
+          try { if (Native.dlKeepAlive) { window.__dlKeepWant = 1; Native.dlKeepAlive('1'); } } catch (e) { }
+          const raw = isHls
+            ? Native.downloadHls(r.url, r.name || 'video', hdrs, 'hlsDl')
+            : Native.downloadMedia(r.url, r.name || 'video', hdrs);
+          const res = JSON.parse(raw || '{}');
+          if (res.ok) {
+            DB.updateDownload(r.id, { status: 'downloading', err: '' });
+            UI.toast('已重新开始下载' + (isHls ? '（HLS 分片）' : ''));
+            render(root);
+          } else {
+            UI.toast('重试失败：' + (res.error || '未知错误'));
+          }
+        } catch (e) { UI.toast('重试失败：' + (e.message || e)); }
+      };
+
       row.querySelector('[data-dl-del]').onclick = function () {
         UI.dialog({
           title: '删除记录', msg: '只删除记录，不会删除已下载文件。', danger: true,

@@ -1,0 +1,4295 @@
+{
+  "at": "2026-12-10T13:44:53.859Z",
+  "summary": {
+    "btnHeight": 0,
+    "fontSize": 148,
+    "zIndex": 66,
+    "hex": 495,
+    "btnHeightValues": [],
+    "fontSizeValues": [
+      9,
+      10,
+      10.5,
+      11.5,
+      12,
+      13,
+      13.5,
+      15,
+      16,
+      18,
+      19,
+      22,
+      23,
+      24,
+      26,
+      28,
+      34,
+      40,
+      44,
+      64
+    ]
+  },
+  "issues": {
+    "btnHeight": [],
+    "fontSize": [
+      {
+        "file": "docs.css",
+        "line": 14,
+        "sel": ".doc-foot .btn",
+        "value": 12
+      },
+      {
+        "file": "docs.css",
+        "line": 20,
+        "sel": ".md h1",
+        "value": 19
+      },
+      {
+        "file": "docs.css",
+        "line": 21,
+        "sel": ".md h2",
+        "value": 16
+      },
+      {
+        "file": "docs.css",
+        "line": 23,
+        "sel": ".md h4",
+        "value": 13
+      },
+      {
+        "file": "docs.css",
+        "line": 24,
+        "sel": ".md h5,.md h6",
+        "value": 12
+      },
+      {
+        "file": "docs.css",
+        "line": 30,
+        "sel": ".md code",
+        "value": 11.5
+      },
+      {
+        "file": "extra-c.css",
+        "line": 22,
+        "sel": ".pl-ico",
+        "value": 22
+      },
+      {
+        "file": "extra-c.css",
+        "line": 31,
+        "sel": "/* 竖屏右下角常驻「⛶」（控制条出现时让位，避免挡住按钮） */ .pl-full-fl",
+        "value": 18
+      },
+      {
+        "file": "extra-c.css",
+        "line": 79,
+        "sel": ".pl-bigplay",
+        "value": 26
+      },
+      {
+        "file": "extra-c.css",
+        "line": 187,
+        "sel": ".im-ico",
+        "value": 22
+      },
+      {
+        "file": "extra-c.css",
+        "line": 211,
+        "sel": ".au-noimg",
+        "value": 64
+      },
+      {
+        "file": "extra-c.css",
+        "line": 222,
+        "sel": ".au-btn",
+        "value": 24
+      },
+      {
+        "file": "extra-c.css",
+        "line": 225,
+        "sel": ".au-btn.big",
+        "value": 28
+      },
+      {
+        "file": "extra-c.css",
+        "line": 250,
+        "sel": ".rd-ico",
+        "value": 22
+      },
+      {
+        "file": "extra-c.css",
+        "line": 266,
+        "sel": ".rd-text",
+        "value": 18
+      },
+      {
+        "file": "extra-c.css",
+        "line": 297,
+        "sel": ".pl-home-back",
+        "value": 24
+      },
+      {
+        "file": "extra-c.css",
+        "line": 299,
+        "sel": ".pl-home-top span",
+        "value": 12
+      },
+      {
+        "file": "extra-c.css",
+        "line": 301,
+        "sel": ".pl-home-mark",
+        "value": 24
+      },
+      {
+        "file": "extra-c.css",
+        "line": 302,
+        "sel": ".pl-home-hero h2",
+        "value": 22
+      },
+      {
+        "file": "extra-c.css",
+        "line": 303,
+        "sel": ".pl-home-hero p",
+        "value": 13
+      },
+      {
+        "file": "extra-c.css",
+        "line": 305,
+        "sel": ".pl-home-box>label",
+        "value": 12
+      },
+      {
+        "file": "extra-c.css",
+        "line": 306,
+        "sel": ".pl-home-input",
+        "value": 13
+      },
+      {
+        "file": "extra-c.css",
+        "line": 311,
+        "sel": ".pl-home-h",
+        "value": 12
+      },
+      {
+        "file": "extra-c.css",
+        "line": 312,
+        "sel": ".pl-home-item",
+        "value": 12
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 22,
+        "sel": ".d1-copybox",
+        "value": 12
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 52,
+        "sel": ".d1-si-arw",
+        "value": 18
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 64,
+        "sel": ".d1-gutter",
+        "value": 13
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 67,
+        "sel": ".d1-ed",
+        "value": 13
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 77,
+        "sel": ".d1-field input.mono",
+        "value": 12
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 85,
+        "sel": ".d1-tools .btn",
+        "value": 12
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 106,
+        "sel": ".d1-hero-ico",
+        "value": 26
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 120,
+        "sel": ".d1-in.k",
+        "value": 12
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 121,
+        "sel": ".d1-in.v",
+        "value": 12
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 122,
+        "sel": ".d1-x",
+        "value": 12
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 141,
+        "sel": ".d1-type-i",
+        "value": 22
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 146,
+        "sel": ".d1-emoji b",
+        "value": 19
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 152,
+        "sel": ".d1-codebox",
+        "value": 13
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 156,
+        "sel": "pre.d1-codebox-pre",
+        "value": 12
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 177,
+        "sel": ".d1-pkg-n",
+        "value": 15
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 184,
+        "sel": ".d1-pkg-acts .btn",
+        "value": 12
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 311,
+        "sel": ".ms-status",
+        "value": 12
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 334,
+        "sel": ".file-tab",
+        "value": 12
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 336,
+        "sel": ".file-tab .star",
+        "value": 10
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 338,
+        "sel": ".file-add",
+        "value": 16
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 350,
+        "sel": ".ms-seg b",
+        "value": 12
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 350,
+        "sel": ".row.ms-mod .nm .tag",
+        "value": 10
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 375,
+        "sel": ".pl-home-mark",
+        "value": 34
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 378,
+        "sel": ".pl-home-stage .btn",
+        "value": 12
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 400,
+        "sel": ".pl-v3-mark",
+        "value": 40
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 420,
+        "sel": ".pl-thumb",
+        "value": 18
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 454,
+        "sel": ".pl-card-th",
+        "value": 18
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 461,
+        "sel": ".pl-thumb",
+        "value": 18
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 475,
+        "sel": ".pl-card-emo",
+        "value": 22
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 510,
+        "sel": ".pl-dlrow .pl-sub",
+        "value": 10
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 74,
+        "sel": "/* 输入框右侧状态点 + 运行按钮 */ .tm-input>.tm-live",
+        "value": 10
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 194,
+        "sel": ".st-site-h .ic",
+        "value": 18
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 227,
+        "sel": ".st-toolbar .seg b",
+        "value": 12
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 228,
+        "sel": ".st-toolbar .btn",
+        "value": 12
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 258,
+        "sel": ".st-about-ico",
+        "value": 28
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 297,
+        "sel": ".tm-fnkeys b",
+        "value": 12
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 301,
+        "sel": ".code-overlay .topbar [data-act=save]",
+        "value": 13
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 303,
+        "sel": ".home-save-return",
+        "value": 13
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 306,
+        "sel": ".syn-name b",
+        "value": 13
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 311,
+        "sel": ".code-actionbar .ed-file",
+        "value": 10
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 316,
+        "sel": ".code-actionbar .ed-save",
+        "value": 12
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 317,
+        "sel": ".code-actionbar .ed-auto",
+        "value": 10
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 336,
+        "sel": ".ed-intel-head b",
+        "value": 10.5
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 358,
+        "sel": ".ed-status",
+        "value": 10
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 381,
+        "sel": ".ed-cat",
+        "value": 12
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 383,
+        "sel": ".ed-cat small",
+        "value": 9
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 412,
+        "sel": ".ed-filebar small",
+        "value": 10
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 417,
+        "sel": ".ed-find-row .input",
+        "value": 12
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 418,
+        "sel": ".ed-find-row .ed-k",
+        "value": 12
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 419,
+        "sel": ".ed-find-count",
+        "value": 10
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 421,
+        "sel": ".ed-menu-h",
+        "value": 10
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 433,
+        "sel": ".ed-filebar",
+        "value": 10
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 452,
+        "sel": ".ed-filebar small",
+        "value": 9
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 461,
+        "sel": ".code-actionbar .ed-k",
+        "value": 12
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 462,
+        "sel": ".code-actionbar .ed-auto",
+        "value": 10
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 463,
+        "sel": ".code-actionbar .ed-lang",
+        "value": 10
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 491,
+        "sel": ".ed-findbar .input",
+        "value": 12
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 521,
+        "sel": ".sel-check",
+        "value": 13
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 525,
+        "sel": ".swipe-batch>span",
+        "value": 12
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 526,
+        "sel": ".swipe-batch .btn",
+        "value": 12
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 534,
+        "sel": ".home-wel-custom p",
+        "value": 13
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 558,
+        "sel": ".fs-ico.dir",
+        "value": 26
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 560,
+        "sel": ".fs-badge",
+        "value": 10
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 564,
+        "sel": ".fs-arrow",
+        "value": 18
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 568,
+        "sel": ".fs-view-bar b",
+        "value": 13
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 576,
+        "sel": ".fs-perm b",
+        "value": 12
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 587,
+        "sel": ".cb-banner-c b",
+        "value": 19
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 595,
+        "sel": ".doc-article h1",
+        "value": 23
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 596,
+        "sel": ".doc-article h2",
+        "value": 19
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 596,
+        "sel": ".doc-article h3",
+        "value": 16
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 601,
+        "sel": ".doc-article table",
+        "value": 12
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 612,
+        "sel": ".doc-loading",
+        "value": 12
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 616,
+        "sel": ".doc-error p",
+        "value": 12
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 618,
+        "sel": ".doc-error-acts .btn",
+        "value": 12
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 642,
+        "sel": ".doc-outline-h",
+        "value": 10
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 650,
+        "sel": ".doc-navbtn small",
+        "value": 9
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 651,
+        "sel": ".doc-navbtn b",
+        "value": 12
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 695,
+        "sel": ".ui-title.xl",
+        "value": 24
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 696,
+        "sel": ".ui-title.md",
+        "value": 16
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 696,
+        "sel": ".ui-text",
+        "value": 13
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 701,
+        "sel": ".ui-callout",
+        "value": 12
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 702,
+        "sel": ".ui-callout b",
+        "value": 12
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 704,
+        "sel": ".ui-card-t",
+        "value": 13
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 705,
+        "sel": ".ui-card-d",
+        "value": 12
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 708,
+        "sel": ".ui-list-row b",
+        "value": 12
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 710,
+        "sel": ".ui-steps b",
+        "value": 12
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 711,
+        "sel": ".ui-tl-item b",
+        "value": 12
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 713,
+        "sel": ".ui-acc summary",
+        "value": 12
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 713,
+        "sel": ".ui-acc>div",
+        "value": 12
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 714,
+        "sel": ".ui-tabpane",
+        "value": 12
+      },
+      {
+        "file": "home-preset.css",
+        "line": 38,
+        "sel": ".home-preset-aurora .home-wel p",
+        "value": 13.5
+      },
+      {
+        "file": "home-preset.css",
+        "line": 44,
+        "sel": ".home-preset-aurora .hw-kicker",
+        "value": 10
+      },
+      {
+        "file": "home-preset.css",
+        "line": 133,
+        "sel": ".home-preset-minimal .home-wel h1",
+        "value": 24
+      },
+      {
+        "file": "home-preset.css",
+        "line": 161,
+        "sel": ".an-preset b",
+        "value": 12
+      },
+      {
+        "file": "home-preset.css",
+        "line": 162,
+        "sel": ".an-preset span",
+        "value": 10
+      },
+      {
+        "file": "home-preset.css",
+        "line": 164,
+        "sel": ".fb-mail-row",
+        "value": 12
+      },
+      {
+        "file": "library.css",
+        "line": 30,
+        "sel": ".lib-al",
+        "value": 9
+      },
+      {
+        "file": "library.css",
+        "line": 35,
+        "sel": ".lib-acts .btn",
+        "value": 11.5
+      },
+      {
+        "file": "pages-lead.css",
+        "line": 23,
+        "sel": ".dt-play",
+        "value": 15
+      },
+      {
+        "file": "pages-lead.css",
+        "line": 42,
+        "sel": ".me-av.big",
+        "value": 26
+      },
+      {
+        "file": "skins.css",
+        "line": 514,
+        "sel": "/* ============================ 主页世界卡共用排版 ============================",
+        "value": 10
+      },
+      {
+        "file": "skins.css",
+        "line": 580,
+        "sel": ".th-meta b",
+        "value": 12
+      },
+      {
+        "file": "skins.css",
+        "line": 581,
+        "sel": ".th-meta span",
+        "value": 10
+      },
+      {
+        "file": "ui.css",
+        "line": 19,
+        "sel": ".ico",
+        "value": 18
+      },
+      {
+        "file": "ui.css",
+        "line": 30,
+        "sel": "#tabbar .tb .i",
+        "value": 19
+      },
+      {
+        "file": "ui.css",
+        "line": 115,
+        "sel": ".empty .e-ico",
+        "value": 44
+      },
+      {
+        "file": "ui.css",
+        "line": 203,
+        "sel": ".row .arw",
+        "value": 16
+      },
+      {
+        "file": "ui.css",
+        "line": 273,
+        "sel": ".cb-title.xl",
+        "value": 24
+      },
+      {
+        "file": "ui.css",
+        "line": 273,
+        "sel": ".cb-title.lg",
+        "value": 19
+      },
+      {
+        "file": "ui.css",
+        "line": 273,
+        "sel": ".cb-title.md",
+        "value": 16
+      },
+      {
+        "file": "ui.css",
+        "line": 304,
+        "sel": ".cb-title.xs",
+        "value": 13
+      },
+      {
+        "file": "ui.css",
+        "line": 304,
+        "sel": ".cb-title.xxl",
+        "value": 28
+      },
+      {
+        "file": "ui.css",
+        "line": 305,
+        "sel": ".cb-text.sm",
+        "value": 12
+      },
+      {
+        "file": "ui.css",
+        "line": 305,
+        "sel": ".cb-text.lg",
+        "value": 15
+      },
+      {
+        "file": "ui.css",
+        "line": 309,
+        "sel": ".cb-btn.sm",
+        "value": 13
+      },
+      {
+        "file": "ui.css",
+        "line": 309,
+        "sel": ".cb-btn.lg",
+        "value": 15
+      },
+      {
+        "file": "ui.css",
+        "line": 314,
+        "sel": ".cb-meta-i .v",
+        "value": 13
+      },
+      {
+        "file": "ui.css",
+        "line": 322,
+        "sel": ".cb-rating",
+        "value": 18
+      },
+      {
+        "file": "ui.css",
+        "line": 323,
+        "sel": ".cb-rating b",
+        "value": 12
+      },
+      {
+        "file": "ui.css",
+        "line": 340,
+        "sel": ".cb-quote s",
+        "value": 12
+      },
+      {
+        "file": "ui.css",
+        "line": 341,
+        "sel": ".cb-sec-h",
+        "value": 16
+      },
+      {
+        "file": "ui.css",
+        "line": 342,
+        "sel": ".cb-sec-h s",
+        "value": 12
+      },
+      {
+        "file": "ui.css",
+        "line": 394,
+        "sel": ".cb-icon",
+        "value": 18
+      },
+      {
+        "file": "ui.css",
+        "line": 457,
+        "sel": ".tag-chip",
+        "value": 13
+      }
+    ],
+    "zIndex": [
+      {
+        "file": "extra-b.css",
+        "line": 19,
+        "sel": "/* ================= P-03 搜索 ================= */ .p3-top",
+        "value": 30
+      },
+      {
+        "file": "extra-c.css",
+        "line": 1,
+        "sel": "/* extra-c.css — agent-c：P-24 播放器 / P-21 图片查看器 / P-22 音频播放器 / P-23 阅读器",
+        "value": 60
+      },
+      {
+        "file": "extra-c.css",
+        "line": 15,
+        "sel": ".pl-gest",
+        "value": 5
+      },
+      {
+        "file": "extra-c.css",
+        "line": 16,
+        "sel": "/* 顶栏：竖屏是页面头，横屏变成视频上的渐变浮层 */ .pl-top",
+        "value": 10
+      },
+      {
+        "file": "extra-c.css",
+        "line": 31,
+        "sel": "/* 竖屏右下角常驻「⛶」（控制条出现时让位，避免挡住按钮） */ .pl-full-fl",
+        "value": 11
+      },
+      {
+        "file": "extra-c.css",
+        "line": 38,
+        "sel": "/* 底栏：进度条 + 按钮行，浮在视频内 */ .pl-bottom",
+        "value": 10
+      },
+      {
+        "file": "extra-c.css",
+        "line": 64,
+        "sel": ".pl-loading",
+        "value": 8
+      },
+      {
+        "file": "extra-c.css",
+        "line": 70,
+        "sel": ".pl-err",
+        "value": 12
+      },
+      {
+        "file": "extra-c.css",
+        "line": 79,
+        "sel": ".pl-bigplay",
+        "value": 7
+      },
+      {
+        "file": "extra-c.css",
+        "line": 83,
+        "sel": ".pl-osd",
+        "value": 9
+      },
+      {
+        "file": "extra-c.css",
+        "line": 87,
+        "sel": ".pl-resume, .pl-next",
+        "value": 12
+      },
+      {
+        "file": "extra-c.css",
+        "line": 126,
+        "sel": "body.pl-land .pl-top",
+        "value": 10
+      },
+      {
+        "file": "extra-c.css",
+        "line": 161,
+        "sel": "/* ============================================================ P-21 图",
+        "value": 60
+      },
+      {
+        "file": "extra-c.css",
+        "line": 175,
+        "sel": ".im-slide .im-full",
+        "value": 2
+      },
+      {
+        "file": "extra-c.css",
+        "line": 182,
+        "sel": ".im-top",
+        "value": 10
+      },
+      {
+        "file": "extra-c.css",
+        "line": 190,
+        "sel": ".im-foot",
+        "value": 10
+      },
+      {
+        "file": "extra-c.css",
+        "line": 196,
+        "sel": "/* ============================================================ P-22 音",
+        "value": 60
+      },
+      {
+        "file": "extra-c.css",
+        "line": 229,
+        "sel": ".au-err",
+        "value": 12
+      },
+      {
+        "file": "extra-c.css",
+        "line": 236,
+        "sel": "/* ============================================================ P-23 阅",
+        "value": 60
+      },
+      {
+        "file": "extra-c.css",
+        "line": 292,
+        "sel": "/* ---------- 播放器独立入口页（player 模块内） ---------- */ .pl-home",
+        "value": 60
+      },
+      {
+        "file": "extra-c.css",
+        "line": 345,
+        "sel": ".pl-dlprog",
+        "value": 58
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 239,
+        "sel": ".ce-gutter",
+        "value": 2
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 246,
+        "sel": ".ce-gln",
+        "value": 1
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 249,
+        "sel": ".ce-wrap",
+        "value": 1
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 251,
+        "sel": ".ce-hl",
+        "value": 1
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 269,
+        "sel": ".ce-cur",
+        "value": 0
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 271,
+        "sel": ".ce-ta",
+        "value": 2
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 280,
+        "sel": ".ce-note",
+        "value": 3
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 479,
+        "sel": ".pl-v3-video",
+        "value": 2
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 481,
+        "sel": ".pl-v3-stop",
+        "value": 3
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 483,
+        "sel": "/* 页内播放：把现有播放器（.pl-wrap 原本是 fixed 全屏）挂进顶部 16:9 窗口。 只留视频舞台，隐藏它自己的顶栏/信息区",
+        "value": 2
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 511,
+        "sel": "/* 内嵌播放器点全屏后：让挂载点接管全屏，否则 wrap 仍是 375×210 */ body.pl-land .pl-v3-mount",
+        "value": 1200
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 105,
+        "sel": ".tm-files.on",
+        "value": 30
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 280,
+        "sel": ".tm-pybusy",
+        "value": 2
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 300,
+        "sel": ".code-overlay",
+        "value": 1300
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 303,
+        "sel": ".home-code-wrap .home-code-edit",
+        "value": 2
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 303,
+        "sel": ".home-code-wrap .home-css-edit",
+        "value": 2
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 420,
+        "sel": ".ed-menu",
+        "value": 8
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 442,
+        "sel": ".kit-picker-menu",
+        "value": 2200
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 514,
+        "sel": ".swipe-del",
+        "value": 0
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 516,
+        "sel": ".swipe-body",
+        "value": 1
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 521,
+        "sel": ".sel-check",
+        "value": 4
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 524,
+        "sel": ".swipe-batch",
+        "value": 25
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 536,
+        "sel": ".swipe-mark",
+        "value": 0
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 538,
+        "sel": ".mark-badge",
+        "value": 5
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 566,
+        "sel": ".fs-view",
+        "value": 9999
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 585,
+        "sel": ".cb-banner-c",
+        "value": 1
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 623,
+        "sel": "/* 轻量按压反馈：小、短、柔和 */ .ui-tap-ripple",
+        "value": 99999
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 672,
+        "sel": ".doc-code.is-long:not(.open) .doc-expand",
+        "value": 2
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 673,
+        "sel": "/* 文档页通用终端入口 */ .doc-term-entry",
+        "value": 90
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 676,
+        "sel": ".doc-dev-dock",
+        "value": 110
+      },
+      {
+        "file": "library.css",
+        "line": 6,
+        "sel": ".lib-tools",
+        "value": 3
+      },
+      {
+        "file": "library.css",
+        "line": 39,
+        "sel": ".lib-foot",
+        "value": 3
+      },
+      {
+        "file": "pages-lead.css",
+        "line": 16,
+        "sel": ".dt-main",
+        "value": 2
+      },
+      {
+        "file": "ui.css",
+        "line": 24,
+        "sel": "/* ---------- 底部 Tab（4 项） ---------- */ #tabbar",
+        "value": 50
+      },
+      {
+        "file": "ui.css",
+        "line": 41,
+        "sel": "/* 浏览页加载提示：明确显示「正在做什么」 */ .load-pill",
+        "value": 80
+      },
+      {
+        "file": "ui.css",
+        "line": 50,
+        "sel": "/* 顶部细进度条（默认加载方式，脚本可控制进度） */ #loadbar",
+        "value": 200
+      },
+      {
+        "file": "ui.css",
+        "line": 59,
+        "sel": "#loadcustom",
+        "value": 190
+      },
+      {
+        "file": "ui.css",
+        "line": 66,
+        "sel": ".hero .s.on",
+        "value": 2
+      },
+      {
+        "file": "ui.css",
+        "line": 69,
+        "sel": ".hero .cap",
+        "value": 2
+      },
+      {
+        "file": "ui.css",
+        "line": 73,
+        "sel": ".hero .dots",
+        "value": 3
+      },
+      {
+        "file": "ui.css",
+        "line": 91,
+        "sel": ".card .ph img",
+        "value": 1
+      },
+      {
+        "file": "ui.css",
+        "line": 301,
+        "sel": ".cb-hero-c",
+        "value": 2
+      },
+      {
+        "file": "ui.css",
+        "line": 418,
+        "sel": ".cb-menu-items",
+        "value": 5
+      },
+      {
+        "file": "ui.css",
+        "line": 434,
+        "sel": ".cb[data-tip]:hover::after",
+        "value": 30
+      },
+      {
+        "file": "ui.css",
+        "line": 442,
+        "sel": "/* ---------------- 浏览页：分类栏悬浮置顶（0.3.25） ---------------- #tabview 是滚动容",
+        "value": 6
+      }
+    ],
+    "hex": [
+      {
+        "file": "extra-a.css",
+        "line": 121,
+        "sel": ".hrow .pic .prog",
+        "value": "#0007"
+      },
+      {
+        "file": "extra-a.css",
+        "line": 128,
+        "sel": ".hrow .pl:active",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-b.css",
+        "line": 26,
+        "sel": ".p3-go",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 13,
+        "sel": "video::cue",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 13,
+        "sel": "video::cue",
+        "value": "#000"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 14,
+        "sel": ".pl-video",
+        "value": "#000"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 29,
+        "sel": ".pl-stage",
+        "value": "#000"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 31,
+        "sel": "/* 竖屏右下角常驻「⛶」（控制条出现时让位，避免挡住按钮） */ .pl-full-fl",
+        "value": "#00000080"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 31,
+        "sel": "/* 竖屏右下角常驻「⛶」（控制条出现时让位，避免挡住按钮） */ .pl-full-fl",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 38,
+        "sel": "/* 底栏：进度条 + 按钮行，浮在视频内 */ .pl-bottom",
+        "value": "#000e"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 45,
+        "sel": ".pl-timebar",
+        "value": "#dfe7ec"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 49,
+        "sel": ".pl-track::before",
+        "value": "#ffffff33"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 50,
+        "sel": ".pl-buf",
+        "value": "#ffffff5c"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 52,
+        "sel": ".pl-knob",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 52,
+        "sel": ".pl-knob",
+        "value": "#0006"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 60,
+        "sel": ".pl-btn",
+        "value": "#ffffff2e"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 60,
+        "sel": ".pl-btn",
+        "value": "#ffffff14"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 60,
+        "sel": ".pl-btn",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 62,
+        "sel": ".pl-btn:active",
+        "value": "#ffffff2e"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 64,
+        "sel": ".pl-loading",
+        "value": "#cfd9df"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 69,
+        "sel": ".pl-loading .spin",
+        "value": "#ffffff33"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 70,
+        "sel": ".pl-err",
+        "value": "#ffffff26"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 70,
+        "sel": ".pl-err",
+        "value": "#0b1116e6"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 70,
+        "sel": ".pl-err",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 79,
+        "sel": ".pl-bigplay",
+        "value": "#000000a8"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 79,
+        "sel": ".pl-bigplay",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 83,
+        "sel": ".pl-osd",
+        "value": "#000000b8"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 83,
+        "sel": ".pl-osd",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 87,
+        "sel": ".pl-resume, .pl-next",
+        "value": "#ffffff26"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 87,
+        "sel": ".pl-resume, .pl-next",
+        "value": "#141b22f2"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 87,
+        "sel": ".pl-resume, .pl-next",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 116,
+        "sel": ".pl-epsx b.on",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 119,
+        "sel": "/* ---------- 横屏全屏：body.pl-land（只由「全屏」按钮进入/退出） ---------- */ body.pl-l",
+        "value": "#000"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 119,
+        "sel": "/* ---------- 横屏全屏：body.pl-land（只由「全屏」按钮进入/退出） ---------- */ body.pl-l",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 122,
+        "sel": "body.pl-land .pl-main",
+        "value": "#000"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 126,
+        "sel": "body.pl-land .pl-top",
+        "value": "#000c"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 130,
+        "sel": "body.pl-land .pl-title",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 131,
+        "sel": "body.pl-land .pl-top .pl-ico",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 132,
+        "sel": "body.pl-land .pl-top .pl-ico:active",
+        "value": "#ffffff22"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 156,
+        "sel": ".pl-eps b.on",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 160,
+        "sel": ".pl-seg b.on",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 161,
+        "sel": "/* ============================================================ P-21 图",
+        "value": "#000"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 161,
+        "sel": "/* ============================================================ P-21 图",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 182,
+        "sel": ".im-top",
+        "value": "#000c"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 185,
+        "sel": ".im-title",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 187,
+        "sel": ".im-ico",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 189,
+        "sel": ".im-ico:active",
+        "value": "#ffffff22"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 190,
+        "sel": ".im-foot",
+        "value": "#000c"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 193,
+        "sel": ".im-page",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 208,
+        "sel": ".au-cover img",
+        "value": "#0008"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 244,
+        "sel": ".rd-wrap.rd-bg-white",
+        "value": "#FFFFFF"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 244,
+        "sel": ".rd-wrap.rd-bg-white",
+        "value": "#0F1720"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 244,
+        "sel": ".rd-wrap.rd-bg-white",
+        "value": "#4B5B68"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 244,
+        "sel": ".rd-wrap.rd-bg-white",
+        "value": "#E3E8ED"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 245,
+        "sel": ".rd-wrap.rd-bg-beige",
+        "value": "#F7F0E1"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 245,
+        "sel": ".rd-wrap.rd-bg-beige",
+        "value": "#2B2118"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 245,
+        "sel": ".rd-wrap.rd-bg-beige",
+        "value": "#7A6A57"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 245,
+        "sel": ".rd-wrap.rd-bg-beige",
+        "value": "#E6DCC8"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 246,
+        "sel": ".rd-wrap.rd-bg-green",
+        "value": "#CCE8CF"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 246,
+        "sel": ".rd-wrap.rd-bg-green",
+        "value": "#1B2B1E"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 246,
+        "sel": ".rd-wrap.rd-bg-green",
+        "value": "#4B6B50"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 246,
+        "sel": ".rd-wrap.rd-bg-green",
+        "value": "#B4D8B8"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 285,
+        "sel": ".rd-bgs b.rd-bg-night",
+        "value": "#0B1116"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 285,
+        "sel": ".rd-bgs b.rd-bg-night",
+        "value": "#E6EDF3"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 286,
+        "sel": ".rd-bgs b.rd-bg-white",
+        "value": "#FFFFFF"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 286,
+        "sel": ".rd-bgs b.rd-bg-white",
+        "value": "#0F1720"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 286,
+        "sel": ".rd-bgs b.rd-bg-white",
+        "value": "#E3E8ED"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 287,
+        "sel": ".rd-bgs b.rd-bg-beige",
+        "value": "#F7F0E1"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 287,
+        "sel": ".rd-bgs b.rd-bg-beige",
+        "value": "#2B2118"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 288,
+        "sel": ".rd-bgs b.rd-bg-green",
+        "value": "#CCE8CF"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 288,
+        "sel": ".rd-bgs b.rd-bg-green",
+        "value": "#1B2B1E"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 317,
+        "sel": "/* ---------- 竖屏全屏（不旋转，视频铺满竖屏） ---------- */ body.pl-portrait-full .pl",
+        "value": "#000"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 317,
+        "sel": "/* ---------- 竖屏全屏（不旋转，视频铺满竖屏） ---------- */ body.pl-portrait-full .pl",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 322,
+        "sel": "body.pl-portrait-full .pl-main",
+        "value": "#000"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 326,
+        "sel": "body.pl-portrait-full .pl-video",
+        "value": "#000"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 340,
+        "sel": ".pl-pipbar .pli",
+        "value": "#ffffff1c"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 340,
+        "sel": ".pl-pipbar .pli",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 345,
+        "sel": ".pl-dlprog",
+        "value": "#ffffff2a"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 345,
+        "sel": ".pl-dlprog",
+        "value": "#000c"
+      },
+      {
+        "file": "extra-c.css",
+        "line": 345,
+        "sel": ".pl-dlprog",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 1,
+        "sel": "/* extra-d1.css — agent-d1 页面样式：P-04 脚本列表 / P-05 脚本编辑 / P-06 脚本详情 / P-",
+        "value": "#070c10"
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 1,
+        "sel": "/* extra-d1.css — agent-d1 页面样式：P-04 脚本列表 / P-05 脚本编辑 / P-06 脚本详情 / P-",
+        "value": "#0B1116"
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 1,
+        "sel": "/* extra-d1.css — agent-d1 页面样式：P-04 脚本列表 / P-05 脚本编辑 / P-06 脚本详情 / P-",
+        "value": "#E6EDF3"
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 1,
+        "sel": "/* extra-d1.css — agent-d1 页面样式：P-04 脚本列表 / P-05 脚本编辑 / P-06 脚本详情 / P-",
+        "value": "#8A8F98"
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 1,
+        "sel": "/* extra-d1.css — agent-d1 页面样式：P-04 脚本列表 / P-05 脚本编辑 / P-06 脚本详情 / P-",
+        "value": "#7DD3FC"
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 92,
+        "sel": ".d1-pre",
+        "value": "#C8D4DD"
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 95,
+        "sel": ".d1-pre-err",
+        "value": "#FF8A65"
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 210,
+        "sel": ".d1-code",
+        "value": "#C8D4DD"
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 214,
+        "sel": "/* ================= CodeEditor 代码高亮（js/editor.js；组件前缀 .ce-） =========",
+        "value": "#FF7B72"
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 214,
+        "sel": "/* ================= CodeEditor 代码高亮（js/editor.js；组件前缀 .ce-） =========",
+        "value": "#A5D6A7"
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 214,
+        "sel": "/* ================= CodeEditor 代码高亮（js/editor.js；组件前缀 .ce-） =========",
+        "value": "#F0B37E"
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 214,
+        "sel": "/* ================= CodeEditor 代码高亮（js/editor.js；组件前缀 .ce-） =========",
+        "value": "#6E7B87"
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 214,
+        "sel": "/* ================= CodeEditor 代码高亮（js/editor.js；组件前缀 .ce-） =========",
+        "value": "#82AAFF"
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 214,
+        "sel": "/* ================= CodeEditor 代码高亮（js/editor.js；组件前缀 .ce-） =========",
+        "value": "#93A1AD"
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 214,
+        "sel": "/* ================= CodeEditor 代码高亮（js/editor.js；组件前缀 .ce-） =========",
+        "value": "#7DD3FC"
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 317,
+        "sel": ".ms-upd",
+        "value": "#f5a52455"
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 317,
+        "sel": ".ms-upd",
+        "value": "#f5a52414"
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 398,
+        "sel": ".pl-v3-stage",
+        "value": "#0b0f14"
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 425,
+        "sel": ".pl-badge.fail",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 425,
+        "sel": ".pl-badge.fail",
+        "value": "#d33"
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 428,
+        "sel": ".pl-bar.fail",
+        "value": "#d3333a"
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 479,
+        "sel": ".pl-v3-video",
+        "value": "#000"
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 481,
+        "sel": ".pl-v3-stop",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 483,
+        "sel": "/* 页内播放：把现有播放器（.pl-wrap 原本是 fixed 全屏）挂进顶部 16:9 窗口。 只留视频舞台，隐藏它自己的顶栏/信息区",
+        "value": "#000"
+      },
+      {
+        "file": "extra-d1.css",
+        "line": 493,
+        "sel": ".pl-v3-mount .pl-stage video",
+        "value": "#000"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 24,
+        "sel": ".tm-out .term",
+        "value": "#070c10"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 27,
+        "sel": ".tm-line.err",
+        "value": "#ff8a65"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 36,
+        "sel": ".tm-input textarea.tm-ta",
+        "value": "#070c10"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 36,
+        "sel": ".tm-input textarea.tm-ta",
+        "value": "#c8d4dd"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 47,
+        "sel": ".tm-bar b.on",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 48,
+        "sel": "/* ============================================================ P-09 终",
+        "value": "#070c10"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 59,
+        "sel": ".tm-shell>.tm-input",
+        "value": "#0b1219"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 63,
+        "sel": ".tm-input>textarea.tm-ta",
+        "value": "#c8d4dd"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 81,
+        "sel": ".tm-input>.tm-go:active",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 99,
+        "sel": ".tm-keys b:active",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 100,
+        "sel": ".tm-keys b.on",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 137,
+        "sel": ".tm-prev",
+        "value": "#070c10"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 137,
+        "sel": ".tm-prev",
+        "value": "#c8d4dd"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 139,
+        "sel": ".tm-edit",
+        "value": "#070c10"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 139,
+        "sel": ".tm-edit",
+        "value": "#c8d4dd"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 203,
+        "sel": ".st-ops b.on",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 248,
+        "sel": ".tryit-frame",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 288,
+        "sel": "/* Python 返回值：淡色 py> 前缀 + 输出色（错误仍走 .tm-line.err 红色） */ .tm-line.tm-pyo",
+        "value": "#c8d4dd"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 298,
+        "sel": ".tm-fnkeys b:active",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 299,
+        "sel": ".ce-type",
+        "value": "#7DD3FC"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 300,
+        "sel": ".ce-const",
+        "value": "#C4B5FD"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 300,
+        "sel": ".ce-bi",
+        "value": "#FBBF24"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 304,
+        "sel": ":root",
+        "value": "#7DD3FC"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 304,
+        "sel": ":root",
+        "value": "#C4B5FD"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 304,
+        "sel": ":root",
+        "value": "#FBBF24"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 316,
+        "sel": ".code-actionbar .ed-save",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 514,
+        "sel": ".swipe-del",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 519,
+        "sel": ".swipe-item.open .swipe-body",
+        "value": "#0004"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 521,
+        "sel": ".sel-check",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 536,
+        "sel": ".swipe-mark",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 557,
+        "sel": ".fs-ico",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 560,
+        "sel": ".fs-badge",
+        "value": "#000b"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 560,
+        "sel": ".fs-badge",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 566,
+        "sel": ".fs-view",
+        "value": "#000e"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 567,
+        "sel": ".fs-view-bar",
+        "value": "#000c"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 567,
+        "sel": ".fs-view-bar",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 569,
+        "sel": ".fs-view-bar button",
+        "value": "#fff4"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 569,
+        "sel": ".fs-view-bar button",
+        "value": "#0008"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 569,
+        "sel": ".fs-view-bar button",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 571,
+        "sel": ".fs-view-media",
+        "value": "#000"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 573,
+        "sel": ".fs-perm",
+        "value": "#ffb74d"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 573,
+        "sel": ".fs-perm",
+        "value": "#ffb74d"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 581,
+        "sel": "/* 通用 banner block */ .cb-banner",
+        "value": "#243d35"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 581,
+        "sel": "/* 通用 banner block */ .cb-banner",
+        "value": "#111"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 584,
+        "sel": ".cb-banner-shade",
+        "value": "#0008"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 584,
+        "sel": ".cb-banner-shade",
+        "value": "#0002"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 585,
+        "sel": ".cb-banner-c",
+        "value": "#fff"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 597,
+        "sel": ".doc-article p code,.doc-article li code",
+        "value": "#ffb38a"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 604,
+        "sel": ".doc-code",
+        "value": "#0b0f13"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 609,
+        "sel": ".doc-code pre",
+        "value": "#dbe7ef"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 610,
+        "sel": ".doc-run-out",
+        "value": "#05080a"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 610,
+        "sel": ".doc-run-out",
+        "value": "#9fe6b0"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 629,
+        "sel": ".doc-code pre .kw",
+        "value": "#ff9e64"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 631,
+        "sel": ".doc-code pre .str",
+        "value": "#9ece6a"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 632,
+        "sel": ".doc-code pre .num",
+        "value": "#7dcfff"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 633,
+        "sel": ".doc-code pre .cm",
+        "value": "#5f6b78"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 655,
+        "sel": "/* 代码卡片：行号、语言点、复制反馈、折叠 */ .doc-code",
+        "value": "#101820"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 655,
+        "sel": "/* 代码卡片：行号、语言点、复制反馈、折叠 */ .doc-code",
+        "value": "#0b1116"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 659,
+        "sel": ".doc-lang",
+        "value": "#aebdca"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 660,
+        "sel": ".doc-lang i",
+        "value": "#ff7456"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 661,
+        "sel": ".doc-lines",
+        "value": "#5f6e7b"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 664,
+        "sel": ".doc-code-bar .doc-cp.ok",
+        "value": "#8fe3b0"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 665,
+        "sel": ".doc-code-bar .doc-expand",
+        "value": "#ffb08e"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 666,
+        "sel": ".doc-code pre",
+        "value": "#0a0f14"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 668,
+        "sel": ".doc-line:before",
+        "value": "#43515e"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 669,
+        "sel": ".doc-line:first-child:before",
+        "value": "#7d8b98"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 671,
+        "sel": ".doc-code.is-long:not(.open):after",
+        "value": "#0a0f14"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 687,
+        "sel": ".doc-term-label",
+        "value": "#8a9aa8"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 688,
+        "sel": ".doc-term-btn",
+        "value": "#c8d5df"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 689,
+        "sel": ".doc-term-btn.py",
+        "value": "#8fe3b0"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 690,
+        "sel": ".doc-term-btn.js",
+        "value": "#ffd28a"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 697,
+        "sel": ".ui-badge",
+        "value": "#ffb09a"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 701,
+        "sel": ".ui-callout",
+        "value": "#6aa8ff"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 703,
+        "sel": ".ui-callout.success",
+        "value": "#5ac88c"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 703,
+        "sel": ".ui-callout.warn",
+        "value": "#ffbe5a"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 703,
+        "sel": ".ui-callout.danger",
+        "value": "#ff6b6b"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 710,
+        "sel": ".ui-steps i",
+        "value": "#ffb09a"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 716,
+        "sel": ".ui-code",
+        "value": "#0b1116"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 718,
+        "sel": ".ui-code-lang",
+        "value": "#aebdca"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 719,
+        "sel": ".ui-code-lang i",
+        "value": "#ff7456"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 720,
+        "sel": ".ui-code-count",
+        "value": "#5f6e7b"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 720,
+        "sel": ".ui-code-copy",
+        "value": "#c5d2db"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 721,
+        "sel": ".ui-code-copy.ok",
+        "value": "#8fe3b0"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 721,
+        "sel": ".ui-code pre",
+        "value": "#dbe7ef"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 725,
+        "sel": ".ui-code-line:before",
+        "value": "#43515e"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 726,
+        "sel": ".ui-code-line:first-child:before",
+        "value": "#7d8b98"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 727,
+        "sel": "/* 解析器沙箱嵌入：本地 HTML 游戏/工具，不进 App DOM */ .doc-embed-frame",
+        "value": "#000"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 736,
+        "sel": "/* app runtime */ .app-run",
+        "value": "#0b1118"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 739,
+        "sel": ".app-frame",
+        "value": "#0b1118"
+      },
+      {
+        "file": "extra-d2.css",
+        "line": 763,
+        "sel": ".ed-status .ed-problem.bad",
+        "value": "#ff6b6b"
+      },
+      {
+        "file": "home-preset.css",
+        "line": 69,
+        "sel": ".home-preset-aurora .sec-h h3::before",
+        "value": "#3BA7FF"
+      },
+      {
+        "file": "pages-lead.css",
+        "line": 32,
+        "sel": ".eps b.on",
+        "value": "#fff"
+      },
+      {
+        "file": "skins.css",
+        "line": 16,
+        "sel": "/* ============================ 玄夜（默认） ============================ */",
+        "value": "#070c10"
+      },
+      {
+        "file": "skins.css",
+        "line": 25,
+        "sel": ":root[data-skin=\"xuanye\"][data-theme=\"light\"]",
+        "value": "#eef2f5"
+      },
+      {
+        "file": "skins.css",
+        "line": 60,
+        "sel": "/* ============================ 青瓷山海 ============================ */ :",
+        "value": "#0d1715"
+      },
+      {
+        "file": "skins.css",
+        "line": 60,
+        "sel": "/* ============================ 青瓷山海 ============================ */ :",
+        "value": "#070f0d"
+      },
+      {
+        "file": "skins.css",
+        "line": 60,
+        "sel": "/* ============================ 青瓷山海 ============================ */ :",
+        "value": "#14211e"
+      },
+      {
+        "file": "skins.css",
+        "line": 60,
+        "sel": "/* ============================ 青瓷山海 ============================ */ :",
+        "value": "#1b2c27"
+      },
+      {
+        "file": "skins.css",
+        "line": 60,
+        "sel": "/* ============================ 青瓷山海 ============================ */ :",
+        "value": "#263b34"
+      },
+      {
+        "file": "skins.css",
+        "line": 60,
+        "sel": "/* ============================ 青瓷山海 ============================ */ :",
+        "value": "#eef5ef"
+      },
+      {
+        "file": "skins.css",
+        "line": 60,
+        "sel": "/* ============================ 青瓷山海 ============================ */ :",
+        "value": "#b7c9be"
+      },
+      {
+        "file": "skins.css",
+        "line": 60,
+        "sel": "/* ============================ 青瓷山海 ============================ */ :",
+        "value": "#879c90"
+      },
+      {
+        "file": "skins.css",
+        "line": 60,
+        "sel": "/* ============================ 青瓷山海 ============================ */ :",
+        "value": "#c8554d"
+      },
+      {
+        "file": "skins.css",
+        "line": 60,
+        "sel": "/* ============================ 青瓷山海 ============================ */ :",
+        "value": "#0B1116"
+      },
+      {
+        "file": "skins.css",
+        "line": 60,
+        "sel": "/* ============================ 青瓷山海 ============================ */ :",
+        "value": "#7fb7a8"
+      },
+      {
+        "file": "skins.css",
+        "line": 60,
+        "sel": "/* ============================ 青瓷山海 ============================ */ :",
+        "value": "#d6b36a"
+      },
+      {
+        "file": "skins.css",
+        "line": 60,
+        "sel": "/* ============================ 青瓷山海 ============================ */ :",
+        "value": "#d96a5e"
+      },
+      {
+        "file": "skins.css",
+        "line": 60,
+        "sel": "/* ============================ 青瓷山海 ============================ */ :",
+        "value": "#9bc7bb"
+      },
+      {
+        "file": "skins.css",
+        "line": 60,
+        "sel": "/* ============================ 青瓷山海 ============================ */ :",
+        "value": "#3a5549"
+      },
+      {
+        "file": "skins.css",
+        "line": 60,
+        "sel": "/* ============================ 青瓷山海 ============================ */ :",
+        "value": "#0B1116"
+      },
+      {
+        "file": "skins.css",
+        "line": 60,
+        "sel": "/* ============================ 青瓷山海 ============================ */ :",
+        "value": "#000000"
+      },
+      {
+        "file": "skins.css",
+        "line": 90,
+        "sel": ":root[data-skin=\"qingci\"][data-theme=\"light\"]",
+        "value": "#5A6672"
+      },
+      {
+        "file": "skins.css",
+        "line": 90,
+        "sel": ":root[data-skin=\"qingci\"][data-theme=\"light\"]",
+        "value": "#f3efe4"
+      },
+      {
+        "file": "skins.css",
+        "line": 90,
+        "sel": ":root[data-skin=\"qingci\"][data-theme=\"light\"]",
+        "value": "#e9e2d2"
+      },
+      {
+        "file": "skins.css",
+        "line": 90,
+        "sel": ":root[data-skin=\"qingci\"][data-theme=\"light\"]",
+        "value": "#fbf8ef"
+      },
+      {
+        "file": "skins.css",
+        "line": 90,
+        "sel": ":root[data-skin=\"qingci\"][data-theme=\"light\"]",
+        "value": "#eee7d8"
+      },
+      {
+        "file": "skins.css",
+        "line": 90,
+        "sel": ":root[data-skin=\"qingci\"][data-theme=\"light\"]",
+        "value": "#d8cdb9"
+      },
+      {
+        "file": "skins.css",
+        "line": 90,
+        "sel": ":root[data-skin=\"qingci\"][data-theme=\"light\"]",
+        "value": "#24312b"
+      },
+      {
+        "file": "skins.css",
+        "line": 90,
+        "sel": ":root[data-skin=\"qingci\"][data-theme=\"light\"]",
+        "value": "#52655a"
+      },
+      {
+        "file": "skins.css",
+        "line": 90,
+        "sel": ":root[data-skin=\"qingci\"][data-theme=\"light\"]",
+        "value": "#7d8d80"
+      },
+      {
+        "file": "skins.css",
+        "line": 90,
+        "sel": ":root[data-skin=\"qingci\"][data-theme=\"light\"]",
+        "value": "#b5473f"
+      },
+      {
+        "file": "skins.css",
+        "line": 90,
+        "sel": ":root[data-skin=\"qingci\"][data-theme=\"light\"]",
+        "value": "#fffaf0"
+      },
+      {
+        "file": "skins.css",
+        "line": 90,
+        "sel": ":root[data-skin=\"qingci\"][data-theme=\"light\"]",
+        "value": "#4f8a7b"
+      },
+      {
+        "file": "skins.css",
+        "line": 90,
+        "sel": ":root[data-skin=\"qingci\"][data-theme=\"light\"]",
+        "value": "#9b762e"
+      },
+      {
+        "file": "skins.css",
+        "line": 90,
+        "sel": ":root[data-skin=\"qingci\"][data-theme=\"light\"]",
+        "value": "#b5473f"
+      },
+      {
+        "file": "skins.css",
+        "line": 90,
+        "sel": ":root[data-skin=\"qingci\"][data-theme=\"light\"]",
+        "value": "#4f7f78"
+      },
+      {
+        "file": "skins.css",
+        "line": 90,
+        "sel": ":root[data-skin=\"qingci\"][data-theme=\"light\"]",
+        "value": "#b9ab92"
+      },
+      {
+        "file": "skins.css",
+        "line": 90,
+        "sel": ":root[data-skin=\"qingci\"][data-theme=\"light\"]",
+        "value": "#43525F"
+      },
+      {
+        "file": "skins.css",
+        "line": 90,
+        "sel": ":root[data-skin=\"qingci\"][data-theme=\"light\"]",
+        "value": "#5A6672"
+      },
+      {
+        "file": "skins.css",
+        "line": 127,
+        "sel": ":root[data-skin=\"qingci\"] .home-preset-qingci .home-wel",
+        "value": "#d6b36a"
+      },
+      {
+        "file": "skins.css",
+        "line": 153,
+        "sel": ":root[data-skin=\"qingci\"] .home-preset-qingci .home-wel::after",
+        "value": "#f4e4c5"
+      },
+      {
+        "file": "skins.css",
+        "line": 153,
+        "sel": ":root[data-skin=\"qingci\"] .home-preset-qingci .home-wel::after",
+        "value": "#b5473f"
+      },
+      {
+        "file": "skins.css",
+        "line": 171,
+        "sel": ":root[data-skin=\"qingci\"] .home-preset-qingci .hw-chips span",
+        "value": "#d7c7aa"
+      },
+      {
+        "file": "skins.css",
+        "line": 178,
+        "sel": ":root[data-skin=\"qingci\"][data-theme=\"light\"] .home-preset-qingci .hw-",
+        "value": "#6b5b45"
+      },
+      {
+        "file": "skins.css",
+        "line": 183,
+        "sel": ":root[data-skin=\"qingci\"] .home-preset-qingci .hw-kicker, :root[data-s",
+        "value": "#d6b36a"
+      },
+      {
+        "file": "skins.css",
+        "line": 183,
+        "sel": ":root[data-skin=\"qingci\"] .home-preset-qingci .hw-kicker, :root[data-s",
+        "value": "#f4e4c5"
+      },
+      {
+        "file": "skins.css",
+        "line": 188,
+        "sel": ":root[data-skin=\"qingci\"] .home-preset-qingci .hw-kicker i",
+        "value": "#c8554d"
+      },
+      {
+        "file": "skins.css",
+        "line": 192,
+        "sel": ":root[data-skin=\"qingci\"] .home-preset-qingci .tiles .tile, :root[data",
+        "value": "#d6b36a"
+      },
+      {
+        "file": "skins.css",
+        "line": 198,
+        "sel": ":root[data-skin=\"qingci\"] .home-preset-qingci .sec-h h3::before",
+        "value": "#d6b36a"
+      },
+      {
+        "file": "skins.css",
+        "line": 198,
+        "sel": ":root[data-skin=\"qingci\"] .home-preset-qingci .sec-h h3::before",
+        "value": "#c8554d"
+      },
+      {
+        "file": "skins.css",
+        "line": 202,
+        "sel": "/* ============================ 樱雾 ============================ */ :ro",
+        "value": "#1a1218"
+      },
+      {
+        "file": "skins.css",
+        "line": 202,
+        "sel": "/* ============================ 樱雾 ============================ */ :ro",
+        "value": "#120b10"
+      },
+      {
+        "file": "skins.css",
+        "line": 202,
+        "sel": "/* ============================ 樱雾 ============================ */ :ro",
+        "value": "#241820"
+      },
+      {
+        "file": "skins.css",
+        "line": 202,
+        "sel": "/* ============================ 樱雾 ============================ */ :ro",
+        "value": "#30212b"
+      },
+      {
+        "file": "skins.css",
+        "line": 202,
+        "sel": "/* ============================ 樱雾 ============================ */ :ro",
+        "value": "#3b2a35"
+      },
+      {
+        "file": "skins.css",
+        "line": 202,
+        "sel": "/* ============================ 樱雾 ============================ */ :ro",
+        "value": "#fff3f7"
+      },
+      {
+        "file": "skins.css",
+        "line": 202,
+        "sel": "/* ============================ 樱雾 ============================ */ :ro",
+        "value": "#dcc3ce"
+      },
+      {
+        "file": "skins.css",
+        "line": 202,
+        "sel": "/* ============================ 樱雾 ============================ */ :ro",
+        "value": "#a98e9a"
+      },
+      {
+        "file": "skins.css",
+        "line": 202,
+        "sel": "/* ============================ 樱雾 ============================ */ :ro",
+        "value": "#e27aa6"
+      },
+      {
+        "file": "skins.css",
+        "line": 202,
+        "sel": "/* ============================ 樱雾 ============================ */ :ro",
+        "value": "#9fd6b4"
+      },
+      {
+        "file": "skins.css",
+        "line": 202,
+        "sel": "/* ============================ 樱雾 ============================ */ :ro",
+        "value": "#e8c98a"
+      },
+      {
+        "file": "skins.css",
+        "line": 202,
+        "sel": "/* ============================ 樱雾 ============================ */ :ro",
+        "value": "#f07f8f"
+      },
+      {
+        "file": "skins.css",
+        "line": 202,
+        "sel": "/* ============================ 樱雾 ============================ */ :ro",
+        "value": "#b9a7e6"
+      },
+      {
+        "file": "skins.css",
+        "line": 202,
+        "sel": "/* ============================ 樱雾 ============================ */ :ro",
+        "value": "#57404d"
+      },
+      {
+        "file": "skins.css",
+        "line": 224,
+        "sel": ":root[data-skin=\"sakura\"][data-theme=\"light\"]",
+        "value": "#5A6672"
+      },
+      {
+        "file": "skins.css",
+        "line": 224,
+        "sel": ":root[data-skin=\"sakura\"][data-theme=\"light\"]",
+        "value": "#fff8f5"
+      },
+      {
+        "file": "skins.css",
+        "line": 224,
+        "sel": ":root[data-skin=\"sakura\"][data-theme=\"light\"]",
+        "value": "#f9ece9"
+      },
+      {
+        "file": "skins.css",
+        "line": 224,
+        "sel": ":root[data-skin=\"sakura\"][data-theme=\"light\"]",
+        "value": "#ffffff"
+      },
+      {
+        "file": "skins.css",
+        "line": 224,
+        "sel": ":root[data-skin=\"sakura\"][data-theme=\"light\"]",
+        "value": "#f7e9ee"
+      },
+      {
+        "file": "skins.css",
+        "line": 224,
+        "sel": ":root[data-skin=\"sakura\"][data-theme=\"light\"]",
+        "value": "#ecd6de"
+      },
+      {
+        "file": "skins.css",
+        "line": 224,
+        "sel": ":root[data-skin=\"sakura\"][data-theme=\"light\"]",
+        "value": "#35232b"
+      },
+      {
+        "file": "skins.css",
+        "line": 224,
+        "sel": ":root[data-skin=\"sakura\"][data-theme=\"light\"]",
+        "value": "#6f5662"
+      },
+      {
+        "file": "skins.css",
+        "line": 224,
+        "sel": ":root[data-skin=\"sakura\"][data-theme=\"light\"]",
+        "value": "#9c818d"
+      },
+      {
+        "file": "skins.css",
+        "line": 224,
+        "sel": ":root[data-skin=\"sakura\"][data-theme=\"light\"]",
+        "value": "#cd5f8d"
+      },
+      {
+        "file": "skins.css",
+        "line": 224,
+        "sel": ":root[data-skin=\"sakura\"][data-theme=\"light\"]",
+        "value": "#4c9b71"
+      },
+      {
+        "file": "skins.css",
+        "line": 224,
+        "sel": ":root[data-skin=\"sakura\"][data-theme=\"light\"]",
+        "value": "#a77b2f"
+      },
+      {
+        "file": "skins.css",
+        "line": 224,
+        "sel": ":root[data-skin=\"sakura\"][data-theme=\"light\"]",
+        "value": "#c74d60"
+      },
+      {
+        "file": "skins.css",
+        "line": 224,
+        "sel": ":root[data-skin=\"sakura\"][data-theme=\"light\"]",
+        "value": "#7d68b3"
+      },
+      {
+        "file": "skins.css",
+        "line": 224,
+        "sel": ":root[data-skin=\"sakura\"][data-theme=\"light\"]",
+        "value": "#d9b7c4"
+      },
+      {
+        "file": "skins.css",
+        "line": 224,
+        "sel": ":root[data-skin=\"sakura\"][data-theme=\"light\"]",
+        "value": "#43525F"
+      },
+      {
+        "file": "skins.css",
+        "line": 224,
+        "sel": ":root[data-skin=\"sakura\"][data-theme=\"light\"]",
+        "value": "#5A6672"
+      },
+      {
+        "file": "skins.css",
+        "line": 264,
+        "sel": ":root[data-skin=\"sakura\"][data-theme=\"light\"] .home-preset-sakura .hom",
+        "value": "#fff"
+      },
+      {
+        "file": "skins.css",
+        "line": 279,
+        "sel": ":root[data-skin=\"sakura\"] .home-preset-sakura .tiles .tile, :root[data",
+        "value": "#e27aa6"
+      },
+      {
+        "file": "skins.css",
+        "line": 288,
+        "sel": "/* ============================ 星夜 ============================ */ :ro",
+        "value": "#0b1026"
+      },
+      {
+        "file": "skins.css",
+        "line": 288,
+        "sel": "/* ============================ 星夜 ============================ */ :ro",
+        "value": "#070a1b"
+      },
+      {
+        "file": "skins.css",
+        "line": 288,
+        "sel": "/* ============================ 星夜 ============================ */ :ro",
+        "value": "#111a38"
+      },
+      {
+        "file": "skins.css",
+        "line": 288,
+        "sel": "/* ============================ 星夜 ============================ */ :ro",
+        "value": "#19254a"
+      },
+      {
+        "file": "skins.css",
+        "line": 288,
+        "sel": "/* ============================ 星夜 ============================ */ :ro",
+        "value": "#24325c"
+      },
+      {
+        "file": "skins.css",
+        "line": 288,
+        "sel": "/* ============================ 星夜 ============================ */ :ro",
+        "value": "#eef2ff"
+      },
+      {
+        "file": "skins.css",
+        "line": 288,
+        "sel": "/* ============================ 星夜 ============================ */ :ro",
+        "value": "#b9c4e8"
+      },
+      {
+        "file": "skins.css",
+        "line": 288,
+        "sel": "/* ============================ 星夜 ============================ */ :ro",
+        "value": "#8794bd"
+      },
+      {
+        "file": "skins.css",
+        "line": 288,
+        "sel": "/* ============================ 星夜 ============================ */ :ro",
+        "value": "#8fa8ff"
+      },
+      {
+        "file": "skins.css",
+        "line": 288,
+        "sel": "/* ============================ 星夜 ============================ */ :ro",
+        "value": "#86d9b3"
+      },
+      {
+        "file": "skins.css",
+        "line": 288,
+        "sel": "/* ============================ 星夜 ============================ */ :ro",
+        "value": "#e8c98a"
+      },
+      {
+        "file": "skins.css",
+        "line": 288,
+        "sel": "/* ============================ 星夜 ============================ */ :ro",
+        "value": "#f28b9b"
+      },
+      {
+        "file": "skins.css",
+        "line": 288,
+        "sel": "/* ============================ 星夜 ============================ */ :ro",
+        "value": "#c4b5fd"
+      },
+      {
+        "file": "skins.css",
+        "line": 288,
+        "sel": "/* ============================ 星夜 ============================ */ :ro",
+        "value": "#3b4c80"
+      },
+      {
+        "file": "skins.css",
+        "line": 288,
+        "sel": "/* ============================ 星夜 ============================ */ :ro",
+        "value": "#0B1116"
+      },
+      {
+        "file": "skins.css",
+        "line": 288,
+        "sel": "/* ============================ 星夜 ============================ */ :ro",
+        "value": "#0B1116"
+      },
+      {
+        "file": "skins.css",
+        "line": 314,
+        "sel": ":root[data-skin=\"starry\"][data-theme=\"light\"]",
+        "value": "#5A6672"
+      },
+      {
+        "file": "skins.css",
+        "line": 314,
+        "sel": ":root[data-skin=\"starry\"][data-theme=\"light\"]",
+        "value": "#f1f3ff"
+      },
+      {
+        "file": "skins.css",
+        "line": 314,
+        "sel": ":root[data-skin=\"starry\"][data-theme=\"light\"]",
+        "value": "#e8ebfb"
+      },
+      {
+        "file": "skins.css",
+        "line": 314,
+        "sel": ":root[data-skin=\"starry\"][data-theme=\"light\"]",
+        "value": "#ffffff"
+      },
+      {
+        "file": "skins.css",
+        "line": 314,
+        "sel": ":root[data-skin=\"starry\"][data-theme=\"light\"]",
+        "value": "#e9edff"
+      },
+      {
+        "file": "skins.css",
+        "line": 314,
+        "sel": ":root[data-skin=\"starry\"][data-theme=\"light\"]",
+        "value": "#d5dcf3"
+      },
+      {
+        "file": "skins.css",
+        "line": 314,
+        "sel": ":root[data-skin=\"starry\"][data-theme=\"light\"]",
+        "value": "#1d2647"
+      },
+      {
+        "file": "skins.css",
+        "line": 314,
+        "sel": ":root[data-skin=\"starry\"][data-theme=\"light\"]",
+        "value": "#53618c"
+      },
+      {
+        "file": "skins.css",
+        "line": 314,
+        "sel": ":root[data-skin=\"starry\"][data-theme=\"light\"]",
+        "value": "#7e8bad"
+      },
+      {
+        "file": "skins.css",
+        "line": 314,
+        "sel": ":root[data-skin=\"starry\"][data-theme=\"light\"]",
+        "value": "#5b6fc9"
+      },
+      {
+        "file": "skins.css",
+        "line": 314,
+        "sel": ":root[data-skin=\"starry\"][data-theme=\"light\"]",
+        "value": "#3b8f6c"
+      },
+      {
+        "file": "skins.css",
+        "line": 314,
+        "sel": ":root[data-skin=\"starry\"][data-theme=\"light\"]",
+        "value": "#a47b2f"
+      },
+      {
+        "file": "skins.css",
+        "line": 314,
+        "sel": ":root[data-skin=\"starry\"][data-theme=\"light\"]",
+        "value": "#c74d60"
+      },
+      {
+        "file": "skins.css",
+        "line": 314,
+        "sel": ":root[data-skin=\"starry\"][data-theme=\"light\"]",
+        "value": "#7d68b3"
+      },
+      {
+        "file": "skins.css",
+        "line": 314,
+        "sel": ":root[data-skin=\"starry\"][data-theme=\"light\"]",
+        "value": "#b7c2e2"
+      },
+      {
+        "file": "skins.css",
+        "line": 314,
+        "sel": ":root[data-skin=\"starry\"][data-theme=\"light\"]",
+        "value": "#43525F"
+      },
+      {
+        "file": "skins.css",
+        "line": 314,
+        "sel": ":root[data-skin=\"starry\"][data-theme=\"light\"]",
+        "value": "#5A6672"
+      },
+      {
+        "file": "skins.css",
+        "line": 314,
+        "sel": ":root[data-skin=\"starry\"][data-theme=\"light\"]",
+        "value": "#141B22"
+      },
+      {
+        "file": "skins.css",
+        "line": 314,
+        "sel": ":root[data-skin=\"starry\"][data-theme=\"light\"]",
+        "value": "#FFFFFF"
+      },
+      {
+        "file": "skins.css",
+        "line": 356,
+        "sel": ":root[data-skin=\"starry\"] .home-preset-starry .home-wel",
+        "value": "#8fa8ff"
+      },
+      {
+        "file": "skins.css",
+        "line": 368,
+        "sel": ":root[data-skin=\"starry\"][data-theme=\"light\"] .home-preset-starry .hom",
+        "value": "#ffffff"
+      },
+      {
+        "file": "skins.css",
+        "line": 368,
+        "sel": ":root[data-skin=\"starry\"][data-theme=\"light\"] .home-preset-starry .hom",
+        "value": "#eef1ff"
+      },
+      {
+        "file": "skins.css",
+        "line": 368,
+        "sel": ":root[data-skin=\"starry\"][data-theme=\"light\"] .home-preset-starry .hom",
+        "value": "#fff"
+      },
+      {
+        "file": "skins.css",
+        "line": 373,
+        "sel": ":root[data-skin=\"starry\"] .home-preset-starry .home-wel::before",
+        "value": "#f4e5bd"
+      },
+      {
+        "file": "skins.css",
+        "line": 373,
+        "sel": ":root[data-skin=\"starry\"] .home-preset-starry .home-wel::before",
+        "value": "#e8c98a"
+      },
+      {
+        "file": "skins.css",
+        "line": 385,
+        "sel": ":root[data-skin=\"starry\"] .home-preset-starry .tiles .tile, :root[data",
+        "value": "#8fa8ff"
+      },
+      {
+        "file": "skins.css",
+        "line": 391,
+        "sel": "/* ============================ 赛博 ============================ */ :ro",
+        "value": "#070912"
+      },
+      {
+        "file": "skins.css",
+        "line": 391,
+        "sel": "/* ============================ 赛博 ============================ */ :ro",
+        "value": "#04050c"
+      },
+      {
+        "file": "skins.css",
+        "line": 391,
+        "sel": "/* ============================ 赛博 ============================ */ :ro",
+        "value": "#0d1220"
+      },
+      {
+        "file": "skins.css",
+        "line": 391,
+        "sel": "/* ============================ 赛博 ============================ */ :ro",
+        "value": "#121a2c"
+      },
+      {
+        "file": "skins.css",
+        "line": 391,
+        "sel": "/* ============================ 赛博 ============================ */ :ro",
+        "value": "#1b2a3b"
+      },
+      {
+        "file": "skins.css",
+        "line": 391,
+        "sel": "/* ============================ 赛博 ============================ */ :ro",
+        "value": "#eafcf9"
+      },
+      {
+        "file": "skins.css",
+        "line": 391,
+        "sel": "/* ============================ 赛博 ============================ */ :ro",
+        "value": "#a6c4c7"
+      },
+      {
+        "file": "skins.css",
+        "line": 391,
+        "sel": "/* ============================ 赛博 ============================ */ :ro",
+        "value": "#78969c"
+      },
+      {
+        "file": "skins.css",
+        "line": 391,
+        "sel": "/* ============================ 赛博 ============================ */ :ro",
+        "value": "#2ed9be"
+      },
+      {
+        "file": "skins.css",
+        "line": 391,
+        "sel": "/* ============================ 赛博 ============================ */ :ro",
+        "value": "#55f7d2"
+      },
+      {
+        "file": "skins.css",
+        "line": 391,
+        "sel": "/* ============================ 赛博 ============================ */ :ro",
+        "value": "#ffc857"
+      },
+      {
+        "file": "skins.css",
+        "line": 391,
+        "sel": "/* ============================ 赛博 ============================ */ :ro",
+        "value": "#ff5a7a"
+      },
+      {
+        "file": "skins.css",
+        "line": 391,
+        "sel": "/* ============================ 赛博 ============================ */ :ro",
+        "value": "#ff5ad1"
+      },
+      {
+        "file": "skins.css",
+        "line": 391,
+        "sel": "/* ============================ 赛博 ============================ */ :ro",
+        "value": "#2b4b54"
+      },
+      {
+        "file": "skins.css",
+        "line": 415,
+        "sel": ":root[data-skin=\"cyber\"][data-theme=\"light\"]",
+        "value": "#5A6672"
+      },
+      {
+        "file": "skins.css",
+        "line": 415,
+        "sel": ":root[data-skin=\"cyber\"][data-theme=\"light\"]",
+        "value": "#eaf7f4"
+      },
+      {
+        "file": "skins.css",
+        "line": 415,
+        "sel": ":root[data-skin=\"cyber\"][data-theme=\"light\"]",
+        "value": "#dff1ed"
+      },
+      {
+        "file": "skins.css",
+        "line": 415,
+        "sel": ":root[data-skin=\"cyber\"][data-theme=\"light\"]",
+        "value": "#ffffff"
+      },
+      {
+        "file": "skins.css",
+        "line": 415,
+        "sel": ":root[data-skin=\"cyber\"][data-theme=\"light\"]",
+        "value": "#dff0ec"
+      },
+      {
+        "file": "skins.css",
+        "line": 415,
+        "sel": ":root[data-skin=\"cyber\"][data-theme=\"light\"]",
+        "value": "#c5e2dc"
+      },
+      {
+        "file": "skins.css",
+        "line": 415,
+        "sel": ":root[data-skin=\"cyber\"][data-theme=\"light\"]",
+        "value": "#0a2a28"
+      },
+      {
+        "file": "skins.css",
+        "line": 415,
+        "sel": ":root[data-skin=\"cyber\"][data-theme=\"light\"]",
+        "value": "#3d6662"
+      },
+      {
+        "file": "skins.css",
+        "line": 415,
+        "sel": ":root[data-skin=\"cyber\"][data-theme=\"light\"]",
+        "value": "#6d8f8a"
+      },
+      {
+        "file": "skins.css",
+        "line": 415,
+        "sel": ":root[data-skin=\"cyber\"][data-theme=\"light\"]",
+        "value": "#0f8f80"
+      },
+      {
+        "file": "skins.css",
+        "line": 415,
+        "sel": ":root[data-skin=\"cyber\"][data-theme=\"light\"]",
+        "value": "#138a70"
+      },
+      {
+        "file": "skins.css",
+        "line": 415,
+        "sel": ":root[data-skin=\"cyber\"][data-theme=\"light\"]",
+        "value": "#9a6f16"
+      },
+      {
+        "file": "skins.css",
+        "line": 415,
+        "sel": ":root[data-skin=\"cyber\"][data-theme=\"light\"]",
+        "value": "#b82f54"
+      },
+      {
+        "file": "skins.css",
+        "line": 415,
+        "sel": ":root[data-skin=\"cyber\"][data-theme=\"light\"]",
+        "value": "#9b2c83"
+      },
+      {
+        "file": "skins.css",
+        "line": 415,
+        "sel": ":root[data-skin=\"cyber\"][data-theme=\"light\"]",
+        "value": "#9acbc2"
+      },
+      {
+        "file": "skins.css",
+        "line": 415,
+        "sel": ":root[data-skin=\"cyber\"][data-theme=\"light\"]",
+        "value": "#43525F"
+      },
+      {
+        "file": "skins.css",
+        "line": 415,
+        "sel": ":root[data-skin=\"cyber\"][data-theme=\"light\"]",
+        "value": "#5A6672"
+      },
+      {
+        "file": "skins.css",
+        "line": 415,
+        "sel": ":root[data-skin=\"cyber\"][data-theme=\"light\"]",
+        "value": "#141B22"
+      },
+      {
+        "file": "skins.css",
+        "line": 415,
+        "sel": ":root[data-skin=\"cyber\"][data-theme=\"light\"]",
+        "value": "#000000"
+      },
+      {
+        "file": "skins.css",
+        "line": 457,
+        "sel": ":root[data-skin=\"cyber\"][data-theme=\"light\"] .home-preset-cyber .home-",
+        "value": "#ffffff"
+      },
+      {
+        "file": "skins.css",
+        "line": 457,
+        "sel": ":root[data-skin=\"cyber\"][data-theme=\"light\"] .home-preset-cyber .home-",
+        "value": "#e7f7f2"
+      },
+      {
+        "file": "skins.css",
+        "line": 461,
+        "sel": ":root[data-skin=\"cyber\"] .home-preset-cyber .home-wel::before",
+        "value": "#2ed9be"
+      },
+      {
+        "file": "skins.css",
+        "line": 476,
+        "sel": ":root[data-skin=\"cyber\"] .home-preset-cyber .sec-h h3::before",
+        "value": "#2ed9be"
+      },
+      {
+        "file": "skins.css",
+        "line": 476,
+        "sel": ":root[data-skin=\"cyber\"] .home-preset-cyber .sec-h h3::before",
+        "value": "#ff5ad1"
+      },
+      {
+        "file": "skins.css",
+        "line": 499,
+        "sel": "[data-skin=\"sakura\"] .btn.pri",
+        "value": "#2c1721"
+      },
+      {
+        "file": "skins.css",
+        "line": 504,
+        "sel": "[data-skin=\"starry\"] .btn.pri",
+        "value": "#17203f"
+      },
+      {
+        "file": "skins.css",
+        "line": 511,
+        "sel": "[data-skin=\"cyber\"] .btn.pri",
+        "value": "#04201d"
+      },
+      {
+        "file": "skins.css",
+        "line": 561,
+        "sel": ".th-prev-qingci",
+        "value": "#14211e"
+      },
+      {
+        "file": "skins.css",
+        "line": 561,
+        "sel": ".th-prev-qingci",
+        "value": "#0d1715"
+      },
+      {
+        "file": "skins.css",
+        "line": 562,
+        "sel": ".th-prev-qingci .th-title",
+        "value": "#e9f2e8"
+      },
+      {
+        "file": "skins.css",
+        "line": 563,
+        "sel": ".th-prev-qingci .th-orb",
+        "value": "#7fb7a8"
+      },
+      {
+        "file": "skins.css",
+        "line": 564,
+        "sel": ".th-prev-qingci .th-mini i",
+        "value": "#c8554d"
+      },
+      {
+        "file": "skins.css",
+        "line": 565,
+        "sel": ".th-prev-sakura",
+        "value": "#2a1b24"
+      },
+      {
+        "file": "skins.css",
+        "line": 565,
+        "sel": ".th-prev-sakura",
+        "value": "#1a1218"
+      },
+      {
+        "file": "skins.css",
+        "line": 566,
+        "sel": ".th-prev-sakura .th-title",
+        "value": "#ffe9f1"
+      },
+      {
+        "file": "skins.css",
+        "line": 567,
+        "sel": ".th-prev-sakura .th-orb",
+        "value": "#e27aa6"
+      },
+      {
+        "file": "skins.css",
+        "line": 568,
+        "sel": ".th-prev-sakura .th-mini i",
+        "value": "#e27aa6"
+      },
+      {
+        "file": "skins.css",
+        "line": 569,
+        "sel": ".th-prev-starry",
+        "value": "#19254a"
+      },
+      {
+        "file": "skins.css",
+        "line": 569,
+        "sel": ".th-prev-starry",
+        "value": "#0b1026"
+      },
+      {
+        "file": "skins.css",
+        "line": 570,
+        "sel": ".th-prev-starry .th-title",
+        "value": "#eef2ff"
+      },
+      {
+        "file": "skins.css",
+        "line": 571,
+        "sel": ".th-prev-starry .th-orb",
+        "value": "#8fa8ff"
+      },
+      {
+        "file": "skins.css",
+        "line": 572,
+        "sel": ".th-prev-starry .th-mini i",
+        "value": "#8fa8ff"
+      },
+      {
+        "file": "skins.css",
+        "line": 573,
+        "sel": ".th-prev-cyber",
+        "value": "#0d1220"
+      },
+      {
+        "file": "skins.css",
+        "line": 573,
+        "sel": ".th-prev-cyber",
+        "value": "#070912"
+      },
+      {
+        "file": "skins.css",
+        "line": 574,
+        "sel": ".th-prev-cyber .th-title",
+        "value": "#b8fff3"
+      },
+      {
+        "file": "skins.css",
+        "line": 575,
+        "sel": ".th-prev-cyber .th-orb",
+        "value": "#2ed9be"
+      },
+      {
+        "file": "skins.css",
+        "line": 576,
+        "sel": ".th-prev-cyber .th-mini i",
+        "value": "#2ed9be"
+      },
+      {
+        "file": "skins.css",
+        "line": 577,
+        "sel": ".th-prev-xuanye .th-orb",
+        "value": "#ff5a3c"
+      },
+      {
+        "file": "skins.css",
+        "line": 578,
+        "sel": ".th-prev-light .th-title",
+        "value": "#24312b"
+      },
+      {
+        "file": "skins.css",
+        "line": 592,
+        "sel": "/* --------------------------------------------------------------- 对比度",
+        "value": "#0B1116"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#0B1116"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#141B22"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#1D2831"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#1E2831"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#E6EDF3"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#A9B6BF"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#8A8F98"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#FF5A3C"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#4CAF50"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#FFB300"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#FF5252"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#7DD3FC"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#fff"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#141B22"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#FF5A3C"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#4CAF50"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#FFB300"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#FF5252"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#2C8FC4"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#FF5252"
+      },
+      {
+        "file": "tokens.css",
+        "line": 50,
+        "sel": ":root[data-theme=\"light\"]",
+        "value": "#FFFFFF"
+      },
+      {
+        "file": "tokens.css",
+        "line": 50,
+        "sel": ":root[data-theme=\"light\"]",
+        "value": "#F5F7F9"
+      },
+      {
+        "file": "tokens.css",
+        "line": 50,
+        "sel": ":root[data-theme=\"light\"]",
+        "value": "#EAEEF2"
+      },
+      {
+        "file": "tokens.css",
+        "line": 50,
+        "sel": ":root[data-theme=\"light\"]",
+        "value": "#E3E8ED"
+      },
+      {
+        "file": "tokens.css",
+        "line": 50,
+        "sel": ":root[data-theme=\"light\"]",
+        "value": "#0F1720"
+      },
+      {
+        "file": "tokens.css",
+        "line": 50,
+        "sel": ":root[data-theme=\"light\"]",
+        "value": "#43525F"
+      },
+      {
+        "file": "tokens.css",
+        "line": 50,
+        "sel": ":root[data-theme=\"light\"]",
+        "value": "#5A6672"
+      },
+      {
+        "file": "tokens.css",
+        "line": 50,
+        "sel": ":root[data-theme=\"light\"]",
+        "value": "#EEE7D8"
+      },
+      {
+        "file": "tokens.css",
+        "line": 50,
+        "sel": ":root[data-theme=\"light\"]",
+        "value": "#B03A08"
+      },
+      {
+        "file": "tokens.css",
+        "line": 50,
+        "sel": ":root[data-theme=\"light\"]",
+        "value": "#1A6B34"
+      },
+      {
+        "file": "tokens.css",
+        "line": 50,
+        "sel": ":root[data-theme=\"light\"]",
+        "value": "#6B4600"
+      },
+      {
+        "file": "tokens.css",
+        "line": 50,
+        "sel": ":root[data-theme=\"light\"]",
+        "value": "#B3261E"
+      },
+      {
+        "file": "tokens.css",
+        "line": 50,
+        "sel": ":root[data-theme=\"light\"]",
+        "value": "#1B5E7E"
+      },
+      {
+        "file": "tokens.css",
+        "line": 50,
+        "sel": ":root[data-theme=\"light\"]",
+        "value": "#B3261E"
+      },
+      {
+        "file": "tokens.css",
+        "line": 50,
+        "sel": ":root[data-theme=\"light\"]",
+        "value": "#141B22"
+      },
+      {
+        "file": "tokens.css",
+        "line": 50,
+        "sel": ":root[data-theme=\"light\"]",
+        "value": "#2E9E4F"
+      },
+      {
+        "file": "tokens.css",
+        "line": 50,
+        "sel": ":root[data-theme=\"light\"]",
+        "value": "#E9A000"
+      },
+      {
+        "file": "tokens.css",
+        "line": 50,
+        "sel": ":root[data-theme=\"light\"]",
+        "value": "#E03B3B"
+      },
+      {
+        "file": "tokens.css",
+        "line": 50,
+        "sel": ":root[data-theme=\"light\"]",
+        "value": "#2C8FC4"
+      },
+      {
+        "file": "tokens.css",
+        "line": 84,
+        "sel": "::-webkit-scrollbar-thumb",
+        "value": "#8a8f98"
+      },
+      {
+        "file": "tokens.css",
+        "line": 85,
+        "sel": "::-webkit-scrollbar-thumb:active",
+        "value": "#FF5A3C"
+      },
+      {
+        "file": "ui.css",
+        "line": 36,
+        "sel": ".channels b",
+        "value": "#CBD5DB"
+      },
+      {
+        "file": "ui.css",
+        "line": 38,
+        "sel": ".channels b.on",
+        "value": "#fff"
+      },
+      {
+        "file": "ui.css",
+        "line": 41,
+        "sel": "/* 浏览页加载提示：明确显示「正在做什么」 */ .load-pill",
+        "value": "#000c"
+      },
+      {
+        "file": "ui.css",
+        "line": 41,
+        "sel": "/* 浏览页加载提示：明确显示「正在做什么」 */ .load-pill",
+        "value": "#fff"
+      },
+      {
+        "file": "ui.css",
+        "line": 41,
+        "sel": "/* 浏览页加载提示：明确显示「正在做什么」 */ .load-pill",
+        "value": "#0007"
+      },
+      {
+        "file": "ui.css",
+        "line": 47,
+        "sel": ".load-pill .spin",
+        "value": "#fff6"
+      },
+      {
+        "file": "ui.css",
+        "line": 47,
+        "sel": ".load-pill .spin",
+        "value": "#fff"
+      },
+      {
+        "file": "ui.css",
+        "line": 56,
+        "sel": "#loadbar.fail i",
+        "value": "#e5484d"
+      },
+      {
+        "file": "ui.css",
+        "line": 58,
+        "sel": ".load-pill.fail",
+        "value": "#7a1f26"
+      },
+      {
+        "file": "ui.css",
+        "line": 59,
+        "sel": "#loadcustom",
+        "value": "#000a"
+      },
+      {
+        "file": "ui.css",
+        "line": 59,
+        "sel": "#loadcustom",
+        "value": "#fff"
+      },
+      {
+        "file": "ui.css",
+        "line": 61,
+        "sel": "/* ---------- 轮播 C-03 ---------- */ .hero",
+        "value": "#101820"
+      },
+      {
+        "file": "ui.css",
+        "line": 68,
+        "sel": ".hero .ov",
+        "value": "#071319e8"
+      },
+      {
+        "file": "ui.css",
+        "line": 68,
+        "sel": ".hero .ov",
+        "value": "#07131915"
+      },
+      {
+        "file": "ui.css",
+        "line": 68,
+        "sel": ".hero .ov",
+        "value": "#071319e0"
+      },
+      {
+        "file": "ui.css",
+        "line": 70,
+        "sel": ".hero .cap h2",
+        "value": "#000a"
+      },
+      {
+        "file": "ui.css",
+        "line": 72,
+        "sel": ".hero .cap p",
+        "value": "#CFD9DF"
+      },
+      {
+        "file": "ui.css",
+        "line": 74,
+        "sel": ".hero .dots i",
+        "value": "#fff6"
+      },
+      {
+        "file": "ui.css",
+        "line": 75,
+        "sel": ".hero .dots i.on",
+        "value": "#fff"
+      },
+      {
+        "file": "ui.css",
+        "line": 92,
+        "sel": ".card .ph .phfb",
+        "value": "#1b242d"
+      },
+      {
+        "file": "ui.css",
+        "line": 92,
+        "sel": ".card .ph .phfb",
+        "value": "#131b22"
+      },
+      {
+        "file": "ui.css",
+        "line": 92,
+        "sel": ".card .ph .phfb",
+        "value": "#5c6b76"
+      },
+      {
+        "file": "ui.css",
+        "line": 94,
+        "sel": ".card .ph .phg",
+        "value": "#5c6b76"
+      },
+      {
+        "file": "ui.css",
+        "line": 94,
+        "sel": ".card .ph .phg",
+        "value": "#1b242d"
+      },
+      {
+        "file": "ui.css",
+        "line": 94,
+        "sel": ".card .ph .phg",
+        "value": "#131b22"
+      },
+      {
+        "file": "ui.css",
+        "line": 96,
+        "sel": ".card .ph em",
+        "value": "#000a"
+      },
+      {
+        "file": "ui.css",
+        "line": 96,
+        "sel": ".card .ph em",
+        "value": "#dfe7ec"
+      },
+      {
+        "file": "ui.css",
+        "line": 119,
+        "sel": "/* ---------- 区块错误条 C-09 ---------- */ .errbar",
+        "value": "#E7B3A8"
+      },
+      {
+        "file": "ui.css",
+        "line": 134,
+        "sel": "#sheet .mask",
+        "value": "#000a"
+      },
+      {
+        "file": "ui.css",
+        "line": 147,
+        "sel": "#dialog .mask",
+        "value": "#000b"
+      },
+      {
+        "file": "ui.css",
+        "line": 153,
+        "sel": "/* ---------- Toast C-12 ---------- */#toast",
+        "value": "#000d"
+      },
+      {
+        "file": "ui.css",
+        "line": 153,
+        "sel": "/* ---------- Toast C-12 ---------- */#toast",
+        "value": "#fff"
+      },
+      {
+        "file": "ui.css",
+        "line": 187,
+        "sel": ".btn.pri",
+        "value": "#fff"
+      },
+      {
+        "file": "ui.css",
+        "line": 208,
+        "sel": ".switch i",
+        "value": "#8fa0ac"
+      },
+      {
+        "file": "ui.css",
+        "line": 211,
+        "sel": ".switch.on i",
+        "value": "#fff"
+      },
+      {
+        "file": "ui.css",
+        "line": 233,
+        "sel": "/* ---------- 终端 C-19 ---------- */ .term",
+        "value": "#070c10"
+      },
+      {
+        "file": "ui.css",
+        "line": 237,
+        "sel": ".term .o",
+        "value": "#c8d4dd"
+      },
+      {
+        "file": "ui.css",
+        "line": 239,
+        "sel": ".term .e",
+        "value": "#ff8a65"
+      },
+      {
+        "file": "ui.css",
+        "line": 240,
+        "sel": "/* 固定深底：不要用 -ink（浅色主题会变暗） */ .term .dim",
+        "value": "#6b7883"
+      },
+      {
+        "file": "ui.css",
+        "line": 246,
+        "sel": "/* ---------- 通用小件 ---------- */ .phg",
+        "value": "#1b242d"
+      },
+      {
+        "file": "ui.css",
+        "line": 246,
+        "sel": "/* ---------- 通用小件 ---------- */ .phg",
+        "value": "#131b22"
+      },
+      {
+        "file": "ui.css",
+        "line": 271,
+        "sel": ".cb-img figcaption",
+        "value": "#fff"
+      },
+      {
+        "file": "ui.css",
+        "line": 271,
+        "sel": ".cb-img figcaption",
+        "value": "#000c"
+      },
+      {
+        "file": "ui.css",
+        "line": 279,
+        "sel": ".cb-chips span.on",
+        "value": "#fff"
+      },
+      {
+        "file": "ui.css",
+        "line": 291,
+        "sel": ".cb-img .cb-ov,.cb-hero .cb-ov",
+        "value": "#000c"
+      },
+      {
+        "file": "ui.css",
+        "line": 292,
+        "sel": ".cb-cap",
+        "value": "#fff"
+      },
+      {
+        "file": "ui.css",
+        "line": 302,
+        "sel": ".cb-hero-t",
+        "value": "#fff"
+      },
+      {
+        "file": "ui.css",
+        "line": 302,
+        "sel": ".cb-hero-t",
+        "value": "#000a"
+      },
+      {
+        "file": "ui.css",
+        "line": 303,
+        "sel": ".cb-hero-d",
+        "value": "#dbe4e8"
+      },
+      {
+        "file": "ui.css",
+        "line": 311,
+        "sel": ".cb-btn.danger",
+        "value": "#e5484d22"
+      },
+      {
+        "file": "ui.css",
+        "line": 311,
+        "sel": ".cb-btn.danger",
+        "value": "#ff7b72"
+      },
+      {
+        "file": "ui.css",
+        "line": 311,
+        "sel": ".cb-btn.danger",
+        "value": "#e5484d55"
+      },
+      {
+        "file": "ui.css",
+        "line": 325,
+        "sel": ".cb-notice.info",
+        "value": "#4a90d91f"
+      },
+      {
+        "file": "ui.css",
+        "line": 325,
+        "sel": ".cb-notice.info",
+        "value": "#9cc8ff"
+      },
+      {
+        "file": "ui.css",
+        "line": 325,
+        "sel": ".cb-notice.info",
+        "value": "#4a90d944"
+      },
+      {
+        "file": "ui.css",
+        "line": 326,
+        "sel": ".cb-notice.warn",
+        "value": "#f5a52418"
+      },
+      {
+        "file": "ui.css",
+        "line": 326,
+        "sel": ".cb-notice.warn",
+        "value": "#ffd08a"
+      },
+      {
+        "file": "ui.css",
+        "line": 326,
+        "sel": ".cb-notice.warn",
+        "value": "#f5a52444"
+      },
+      {
+        "file": "ui.css",
+        "line": 327,
+        "sel": ".cb-notice.err",
+        "value": "#e5484d18"
+      },
+      {
+        "file": "ui.css",
+        "line": 327,
+        "sel": ".cb-notice.err",
+        "value": "#ff9b9b"
+      },
+      {
+        "file": "ui.css",
+        "line": 327,
+        "sel": ".cb-notice.err",
+        "value": "#e5484d44"
+      },
+      {
+        "file": "ui.css",
+        "line": 328,
+        "sel": ".cb-notice.ok",
+        "value": "#22c55e18"
+      },
+      {
+        "file": "ui.css",
+        "line": 328,
+        "sel": ".cb-notice.ok",
+        "value": "#8ee8b0"
+      },
+      {
+        "file": "ui.css",
+        "line": 328,
+        "sel": ".cb-notice.ok",
+        "value": "#22c55e44"
+      },
+      {
+        "file": "ui.css",
+        "line": 353,
+        "sel": ".cb-switch i::after",
+        "value": "#fff"
+      },
+      {
+        "file": "ui.css",
+        "line": 413,
+        "sel": ".cb-page-btn.on",
+        "value": "#fff"
+      },
+      {
+        "file": "ui.css",
+        "line": 418,
+        "sel": ".cb-menu-items",
+        "value": "#0006"
+      },
+      {
+        "file": "ui.css",
+        "line": 434,
+        "sel": ".cb[data-tip]:hover::after",
+        "value": "#000d"
+      },
+      {
+        "file": "ui.css",
+        "line": 434,
+        "sel": ".cb[data-tip]:hover::after",
+        "value": "#fff"
+      },
+      {
+        "file": "ui.css",
+        "line": 463,
+        "sel": ".tag-chip.on",
+        "value": "#fff"
+      }
+    ]
+  }
+}

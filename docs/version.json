@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.92",
-  "versionCode": 104,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.92/SourceVerse-0.3.92-arm64.apk",
-  "notes": "0.3.92：视频舞台/查看器黑白配色收进 token（--media-bg/--knob，组件硬编码 159→144）；新增 scripts/release.ps1 一键预检+三包+归集+SHA256。",
+  "versionName": "0.3.93",
+  "versionCode": 105,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.93/SourceVerse-0.3.93-arm64.apk",
+  "notes": "0.3.93：图片查看器的「保存」真正接入相册（MediaStore / 老系统扫描），空图集时保存/分享置灰；快照覆盖扩到 24 个页面。",
   "at": "2026-12-11"
 }

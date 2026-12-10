@@ -1413,6 +1413,54 @@ public class JsBridge {
         return null;
     }
 
+    /** 把网络图片存进相册（P-21 图片查看器的「保存」）。
+     *  Android 10+ 走 MediaStore.Images + RELATIVE_PATH；老系统落到 Pictures/SourceVerse 再通知扫描。
+     *  返回 {"ok":true,"uri":"..."} 或 {"ok":false,"error":"..."}。 */
+    @JavascriptInterface
+    public String saveImage(String url, String name) {
+        if (url == null || !url.matches("(?i)^https?://.*")) return "{\"ok\":false,\"error\":\"只支持 http(s) 图片\"}";
+        File tmp = new File(act.getCacheDir(), "saveimg-" + System.currentTimeMillis() + ".bin");
+        try {
+            boolean got = NetClient.get().downloadToFile(url, "{}", 30000, 32L * 1024 * 1024, tmp, null);
+            if (!got || !tmp.exists() || tmp.length() <= 0) return "{\"ok\":false,\"error\":\"下载图片失败\"}";
+            String safe = (name == null || name.trim().isEmpty()) ? ("image-" + System.currentTimeMillis()) : name.replaceAll("[\\/:*?\"<>|]", "_");
+            String lower = url.toLowerCase();
+            String mime = lower.contains(".png") ? "image/png" : (lower.contains(".webp") ? "image/webp" : (lower.contains(".gif") ? "image/gif" : "image/jpeg"));
+            if (!safe.matches("(?i).*\\.(jpg|jpeg|png|webp|gif)$")) safe += mime.endsWith("png") ? ".png" : (mime.endsWith("webp") ? ".webp" : (mime.endsWith("gif") ? ".gif" : ".jpg"));
+            String out = null;
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                android.content.ContentValues cv = new android.content.ContentValues();
+                cv.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, safe);
+                cv.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime);
+                cv.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/SourceVerse");
+                android.net.Uri uri = act.getContentResolver().insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+                if (uri == null) return "{\"ok\":false,\"error\":\"无法创建相册条目\"}";
+                java.io.InputStream in = new java.io.FileInputStream(tmp);
+                java.io.OutputStream os = act.getContentResolver().openOutputStream(uri);
+                byte[] buf = new byte[64 * 1024]; int n;
+                while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+                os.flush(); os.close(); in.close();
+                out = uri.toString();
+            } else {
+                File dir = new File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_PICTURES), "SourceVerse");
+                if (!dir.exists() && !dir.mkdirs()) return "{\"ok\":false,\"error\":\"无法创建相册目录\"}";
+                File dest = new File(dir, safe);
+                java.io.InputStream in = new java.io.FileInputStream(tmp);
+                java.io.FileOutputStream os = new java.io.FileOutputStream(dest);
+                byte[] buf = new byte[64 * 1024]; int n;
+                while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+                os.flush(); os.close(); in.close();
+                android.media.MediaScannerConnection.scanFile(act, new String[]{dest.getAbsolutePath()}, new String[]{mime}, null);
+                out = dest.getAbsolutePath();
+            }
+            return "{\"ok\":true,\"uri\":" + JSONObject.quote(out) + "}";
+        } catch (Throwable e) {
+            return "{\"ok\":false,\"error\":" + JSONObject.quote(String.valueOf(e.getMessage())) + "}";
+        } finally {
+            try { if (tmp.exists()) tmp.delete(); } catch (Throwable ignore) { }
+        }
+    }
+
     /** 下载保活开关：有活跃下载任务时开，任务清空时关。 */
     @JavascriptInterface
     public String dlKeepAlive(String on) {

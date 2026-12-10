@@ -1,5 +1,20 @@
 # 发布记录
 
+## SourceVerse 0.3.93 / 105
+
+图片查看器的「保存」从占位变成真功能。
+
+```text
+· 以前点「保存」只弹「保存未接入」——现在接入 Native.saveImage：
+  用 NetClient 下到缓存（上限 32MB），按扩展名判 MIME，Android 10+ 走 MediaStore.Images
+  并写入 Pictures/SourceVerse；老系统落到同目录再 MediaScannerConnection 通知相册。
+  返回 {ok, uri}，失败会把原因带回 Toast。
+· 空图集（0/0）时「保存」「分享」置灰禁用——之前按钮可点，点了什么也不会发生。
+· 快照覆盖扩到 24 个页面（新增搜索/收藏/图片/音频/文档/外观/网络/播放/存储 设置页），
+  全部 nav=ok、无横向滚动。外观页的明暗分段控件与 5 套皮肤卡片渲染正常。
+· 说明：saveImage 需要真机验证实际写入相册（mock 环境不跑原生），标为代码完成。
+```
+
 ## SourceVerse 0.3.92 / 104
 
 发版流程自动化 + 媒体配色收口。

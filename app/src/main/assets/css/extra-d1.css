@@ -478,12 +478,12 @@ html.ce-editing .ce-hl,html.ce-editing .ce-hl code{text-shadow:none !important;b
 .pl-v3-stage{position:relative}
 .pl-v3-video{position:absolute;inset:0;width:100%;height:100%;background:#000;object-fit:contain;z-index:2}
 .pl-v3-video[hidden]{display:none}
-.pl-v3-stop{position:absolute;right:8px;top:8px;z-index:calc(var(--z-mount) + 10);border:0;border-radius:14px;padding:3px 10px;
+.pl-v3-stop{position:absolute;right:8px;top:8px;z-index:3;border:0;border-radius:14px;padding:3px 10px;
   background:rgba(0,0,0,.55);color:#fff;font:11px var(--font)}
 .pl-v3-panel[hidden],.pl-v3-hint[hidden]{display:none}
 /* 页内播放：把现有播放器（.pl-wrap 原本是 fixed 全屏）挂进顶部 16:9 窗口。
    只留视频舞台，隐藏它自己的顶栏/信息区/操作区/相关推荐，避免出现"页面里的页面"。 */
-.pl-v3-mount{position:absolute;inset:0;z-index:var(--z-mount);background:#000;overflow:hidden}
+.pl-v3-mount{position:absolute;inset:0;z-index:2;background:#000;overflow:hidden}
 .pl-v3-mount[hidden]{display:none}
 .pl-v3-mount .pl-wrap{position:absolute !important;inset:0 !important;z-index:auto !important;width:100%;height:100%}
 .pl-v3-mount .pl-top,.pl-v3-mount .pl-info,.pl-v3-mount .pl-acts,.pl-v3-mount .pl-sec,
@@ -498,13 +498,21 @@ html.ce-editing .ce-hl,html.ce-editing .ce-hl code{text-shadow:none !important;b
 
 /* 布局审核 B：播放器下载行三行（名字/进度条/百分比/字节）行高 92px，且失败徽标被省略号裁到盒外 */
 .pl-v3-mount .pl-dlrow .pl-name,
-.row.pl-dl .pl-name{display:flex;align-items:center;gap:4px;min-width:0}
-.row.pl-dl .pl-name .pl-badge{flex:0 0 auto}
-.row.pl-dl .pl-bar{flex:1 1 auto;min-width:40px}
-.row.pl-dl .pl-pct{flex:0 0 auto;font-variant-numeric:tabular-nums}
-.row.pl-dl .pl-col{display:grid;grid-template-columns:1fr auto;grid-auto-rows:min-content;column-gap:6px;align-items:center}
-.row.pl-dl .pl-name{grid-column:1 / -1}
-.row.pl-dl .pl-col > .pl-sub{grid-column:2;justify-self:end;font-size:10px}
+.pl-dlrow .pl-name{display:flex;align-items:center;gap:4px;min-width:0}
+.pl-dlrow .pl-name .pl-badge{flex:0 0 auto}
+.pl-dlrow .pl-bar{flex:1 1 auto;min-width:40px}
+.pl-dlrow .pl-pct{flex:0 0 auto;font-variant-numeric:tabular-nums}
+.pl-dlrow .pl-col{display:grid;grid-template-columns:1fr auto;grid-auto-rows:min-content;column-gap:6px;align-items:center}
+.pl-dlrow .pl-name{grid-column:1 / -1}
+.pl-dlrow .pl-col > .pl-sub{grid-column:2;justify-self:end;font-size:10px}
 /* 内嵌播放器点全屏后：让挂载点接管全屏，否则 wrap 仍是 375×210 */
 body.pl-land .pl-v3-mount{position:fixed !important;inset:0 !important;z-index:1200 !important}
 body.pl-land .pl-v3-mount .pl-wrap{position:absolute !important;inset:0 !important}
+
+/* 布局复审：下载行宿主是 .pl-dlrow（player.js:572），行高与徽标裁切按这个类名修 */
+.pl-dlrow .pl-col{display:grid;grid-template-columns:1fr auto;column-gap:6px;align-items:center;min-width:0}
+.pl-dlrow .pl-name{grid-column:1 / -1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-dlrow .pl-name .pl-badge{flex:0 0 auto;margin-left:4px}
+.pl-dlrow .pl-bar{grid-column:1;min-width:40px}
+.pl-dlrow .pl-pct{grid-column:2;justify-self:end;white-space:nowrap}
+.pl-dlrow .pl-sub{grid-column:1 / -1;font-size:10px;color:var(--txt3)}

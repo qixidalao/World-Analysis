@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.66",
-  "versionCode": 78,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.66/SourceVerse-0.3.66-arm64.apk",
-  "notes": "0.3.66：第二轮交互审核的 5 个回归修复（向导返回钩子串页/高级编辑层返回顺序/编辑器内 dialog 与 toast 层级/收起按钮被挂载层盖住）。",
+  "versionName": "0.3.67",
+  "versionCode": 79,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.67/SourceVerse-0.3.67-arm64.apk",
+  "notes": "0.3.67：修第二轮布局复审的实测问题——播放器下载行选择器全错（4 项改动零生效）、内嵌播放器滚动后盖住顶栏、toast 被同名规则压回 400、#sheet 在编辑器里仍被盖、.fade-in 残留 transform 导致全屏尺寸算错。",
   "at": "2026-12-10"
 }

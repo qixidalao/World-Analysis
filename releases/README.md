@@ -1,5 +1,19 @@
 # 发布包
 
+## SourceVerse 0.3.88 / 100
+
+下载策略第 4 个 P0：下载元数据补全。
+
+```text
+· 以前下载记录只存 name/path/bytes/status/kind —— 链接、站点、封面、时长全丢，
+  想重试或换网重下时无从下手。现在两条下载路径（HLS 与直链）都会一起落库：
+  url、site、pic、title、dur、hdrs（导出记录时也能带走）。
+· 下载记录页显示来源：`[站点] 主机/…/末两段路径`（去掉 query 里的 token/exp，太长从中间省略），
+  时长以「X分Y秒」显示在状态行。
+· 来源行在窄列里允许折两行（line-clamp:2），否则只能看到域名开头。
+· 门禁：DESIGN LINT PASS（hexComp 159）/ THEME CONTRACT PASS 5 themes / AUDIT PASSED。
+```
+
 ## SourceVerse 0.3.87 / 99
 
 下载记录可读性 + 一条命令的质量门禁。

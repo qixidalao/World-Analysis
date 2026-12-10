@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.87",
-  "versionCode": 99,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.87/SourceVerse-0.3.87-arm64.apk",
-  "notes": "0.3.87：下载记录的状态移到行首并上色（以前在行尾被省略号吃掉）；新增 scripts/qa-all.ps1 一条命令跑完审计+主题契约+设计门禁（可加 -Shots 带截图）。",
+  "versionName": "0.3.88",
+  "versionCode": 100,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.88/SourceVerse-0.3.88-arm64.apk",
+  "notes": "0.3.88：下载元数据补全（P0-4）——记录里存原始 url / 站点 / 封面 / 时长 / headers，下载记录页显示来源站点与链接（主机+末段路径），并按状态上色。",
   "at": "2026-12-10"
 }

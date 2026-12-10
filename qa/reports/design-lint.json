@@ -1,12 +1,12 @@
 {
-  "at": "2026-12-10T16:16:16.063Z",
+  "at": "2026-12-10T16:30:22.333Z",
   "summary": {
     "btnHeight": 0,
     "fontSize": 0,
     "zIndex": 0,
-    "hex": 404,
-    "hexComp": 159,
-    "hexTheme": 245,
+    "hex": 391,
+    "hexComp": 144,
+    "hexTheme": 247,
     "btnHeightValues": [],
     "fontSizeValues": []
   },
@@ -19,18 +19,6 @@
         "file": "extra-c.css",
         "line": 13,
         "sel": "video::cue",
-        "value": "#000"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 14,
-        "sel": ".pl-video",
-        "value": "#000"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 29,
-        "sel": ".pl-stage",
         "value": "#000"
       },
       {
@@ -50,12 +38,6 @@
         "line": 50,
         "sel": ".pl-buf",
         "value": "#ffffff5c"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 52,
-        "sel": ".pl-knob",
-        "value": "#fff"
       },
       {
         "file": "extra-c.css",
@@ -116,18 +98,6 @@
         "line": 87,
         "sel": ".pl-resume, .pl-next",
         "value": "#141b22f2"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 119,
-        "sel": "/* ---------- 横屏全屏：body.pl-land（只由「全屏」按钮进入/退出） ---------- */ body.pl-l",
-        "value": "#000"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 122,
-        "sel": "body.pl-land .pl-main",
-        "value": "#000"
       },
       {
         "file": "extra-c.css",
@@ -223,12 +193,6 @@
         "file": "extra-c.css",
         "line": 286,
         "sel": ".rd-bgs b.rd-bg-white",
-        "value": "#FFFFFF"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 286,
-        "sel": ".rd-bgs b.rd-bg-white",
         "value": "#0F1720"
       },
       {
@@ -265,18 +229,6 @@
         "file": "extra-c.css",
         "line": 317,
         "sel": "/* ---------- 竖屏全屏（不旋转，视频铺满竖屏） ---------- */ body.pl-portrait-full .pl",
-        "value": "#000"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 322,
-        "sel": "body.pl-portrait-full .pl-main",
-        "value": "#000"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 326,
-        "sel": "body.pl-portrait-full .pl-video",
         "value": "#000"
       },
       {
@@ -371,20 +323,8 @@
       },
       {
         "file": "extra-d1.css",
-        "line": 479,
-        "sel": ".pl-v3-video",
-        "value": "#000"
-      },
-      {
-        "file": "extra-d1.css",
         "line": 483,
         "sel": "/* 页内播放：把现有播放器（.pl-wrap 原本是 fixed 全屏）挂进顶部 16:9 窗口。 只留视频舞台，隐藏它自己的顶栏/信息区",
-        "value": "#000"
-      },
-      {
-        "file": "extra-d1.css",
-        "line": 493,
-        "sel": ".pl-v3-mount .pl-stage video",
         "value": "#000"
       },
       {
@@ -398,12 +338,6 @@
         "line": 59,
         "sel": ".tm-shell>.tm-input",
         "value": "#0b1219"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 248,
-        "sel": ".tryit-frame",
-        "value": "#fff"
       },
       {
         "file": "extra-d2.css",
@@ -422,12 +356,6 @@
         "line": 569,
         "sel": ".fs-view-bar button",
         "value": "#fff4"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 571,
-        "sel": ".fs-view-media",
-        "value": "#000"
       },
       {
         "file": "extra-d2.css",
@@ -680,12 +608,6 @@
         "line": 726,
         "sel": ".ui-code-line:first-child:before",
         "value": "#7d8b98"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 727,
-        "sel": "/* 解析器沙箱嵌入：本地 HTML 游戏/工具，不进 App DOM */ .doc-embed-frame",
-        "value": "#000"
       },
       {
         "file": "extra-d2.css",
@@ -1975,6 +1897,18 @@
         "file": "tokens.css",
         "line": 1,
         "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#000000"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#FFFFFF"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
         "value": "#070C10"
       },
       {
@@ -2051,127 +1985,127 @@
       },
       {
         "file": "tokens.css",
-        "line": 64,
+        "line": 66,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#FFFFFF"
       },
       {
         "file": "tokens.css",
-        "line": 64,
+        "line": 66,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#F5F7F9"
       },
       {
         "file": "tokens.css",
-        "line": 64,
+        "line": 66,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#EAEEF2"
       },
       {
         "file": "tokens.css",
-        "line": 64,
+        "line": 66,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#E3E8ED"
       },
       {
         "file": "tokens.css",
-        "line": 64,
+        "line": 66,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#0F1720"
       },
       {
         "file": "tokens.css",
-        "line": 64,
+        "line": 66,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#43525F"
       },
       {
         "file": "tokens.css",
-        "line": 64,
+        "line": 66,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#5A6672"
       },
       {
         "file": "tokens.css",
-        "line": 64,
+        "line": 66,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#EEE7D8"
       },
       {
         "file": "tokens.css",
-        "line": 64,
+        "line": 66,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#B03A08"
       },
       {
         "file": "tokens.css",
-        "line": 64,
+        "line": 66,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#1A6B34"
       },
       {
         "file": "tokens.css",
-        "line": 64,
+        "line": 66,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#6B4600"
       },
       {
         "file": "tokens.css",
-        "line": 64,
+        "line": 66,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#B3261E"
       },
       {
         "file": "tokens.css",
-        "line": 64,
+        "line": 66,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#1B5E7E"
       },
       {
         "file": "tokens.css",
-        "line": 64,
+        "line": 66,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#B3261E"
       },
       {
         "file": "tokens.css",
-        "line": 64,
+        "line": 66,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#141B22"
       },
       {
         "file": "tokens.css",
-        "line": 64,
+        "line": 66,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#2E9E4F"
       },
       {
         "file": "tokens.css",
-        "line": 64,
+        "line": 66,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#E9A000"
       },
       {
         "file": "tokens.css",
-        "line": 64,
+        "line": 66,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#E03B3B"
       },
       {
         "file": "tokens.css",
-        "line": 64,
+        "line": 66,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#2C8FC4"
       },
       {
         "file": "tokens.css",
-        "line": 98,
+        "line": 100,
         "sel": "::-webkit-scrollbar-thumb",
         "value": "#8a8f98"
       },
       {
         "file": "tokens.css",
-        "line": 99,
+        "line": 101,
         "sel": "::-webkit-scrollbar-thumb:active",
         "value": "#FF5A3C"
       },
@@ -2237,12 +2171,6 @@
       },
       {
         "file": "ui.css",
-        "line": 75,
-        "sel": ".hero .dots i.on",
-        "value": "#fff"
-      },
-      {
-        "file": "ui.css",
         "line": 92,
         "sel": ".card .ph .phfb",
         "value": "#1b242d"
@@ -2300,12 +2228,6 @@
         "line": 208,
         "sel": ".switch i",
         "value": "#8fa0ac"
-      },
-      {
-        "file": "ui.css",
-        "line": 211,
-        "sel": ".switch.on i",
-        "value": "#fff"
       },
       {
         "file": "ui.css",

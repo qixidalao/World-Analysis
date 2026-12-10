@@ -246,7 +246,7 @@
 .site-console-form .btn{flex:0 0 auto}
 .tryit-page{position:absolute;inset:calc(var(--topbar-h) + env(safe-area-inset-top)) 0 0 0;display:flex;flex-direction:column;min-height:0}
 .tryit-meta{flex:0 0 auto;padding:8px var(--pad);font:11px var(--sans);color:var(--txt3);border-bottom:1px solid var(--line)}
-.tryit-frame{flex:1;width:100%;border:0;background:#fff;min-height:0}
+.tryit-frame{flex:1;width:100%;border:0;background:var(--knob);min-height:0}
 .st-log-row .tm{flex:0 0 auto;font:var(--cap);color:var(--txt3)}
 .st-log-row .ms{flex:1;min-width:0;white-space:pre-wrap;word-break:break-all}
 .st-log-row.lv-ok .ms{color:var(--ok-ink)}
@@ -569,7 +569,7 @@ body.code-editor-open #toast{z-index:var(--z-toast)}
 .fs-view-bar b{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fs-view-bar button{border:1px solid #fff4;border-radius:9px;background:var(--scrim-soft);color:var(--on-fill);padding:6px 10px}
 .fs-view-img{max-width:100%;max-height:88%;object-fit:contain;border-radius:8px}
-.fs-view-media{width:100%;max-height:82%;background:#000;border-radius:8px}
+.fs-view-media{width:100%;max-height:82%;background:var(--media-bg);border-radius:8px}
 .fs-view-audio{width:min(520px,100%);}
 
 .fs-perm{display:flex;align-items:center;gap:10px;margin:8px var(--pad) 2px;padding:10px;border:1px solid color-mix(in srgb,var(--warn, #ffb74d) 45%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--warn, #ffb74d) 10%,var(--surface))}
@@ -727,7 +727,7 @@ body.code-editor-open #toast{z-index:var(--z-toast)}
 .ui-code-line:first-child:before{color:#7d8b98}
 
 /* 解析器沙箱嵌入：本地 HTML 游戏/工具，不进 App DOM */
-.doc-embed-frame{display:block;width:100%;border:1px solid var(--line);border-radius:12px;background:#000;margin:8px 0;
+.doc-embed-frame{display:block;width:100%;border:1px solid var(--line);border-radius:12px;background:var(--media-bg);margin:8px 0;
   /* 脚本返回的 embed 高度是固定 vh（86vh/82vh）；小屏上会伸到 Tab 栏/系统导航栏下面。
      这里按可视高度夹紧，iframe 内部由脚本自己的 flex 布局压缩，按钮仍完整可见。 */
   max-height:calc(100vh - var(--tabbar-h) - var(--topbar-h) - var(--s4));

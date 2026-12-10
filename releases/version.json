@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.80",
-  "versionCode": 92,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.80/SourceVerse-0.3.80-arm64.apk",
-  "notes": "0.3.80：下载自检支持多源自动降级（Apple CDN 不通时换 mux.dev 测试流），失败时报告会写明每个源各自的错误，避免一次失败就白跑。",
+  "versionName": "0.3.81",
+  "versionCode": 93,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.81/SourceVerse-0.3.81-arm64.apk",
+  "notes": "0.3.81：长按阈值统一 500ms（播放器与设置里原为 550，和全局 longpress 不一致）；刷新过期层级注释；ladder 门禁仍为 0/0/0。",
   "at": "2026-12-10"
 }

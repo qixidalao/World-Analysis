@@ -470,7 +470,7 @@ html.ce-editing .ce-hl,html.ce-editing .ce-hl code{text-shadow:none !important;b
   border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.04);backdrop-filter:blur(6px)}
 .pl-v3-hint{font:var(--cap);color:var(--txt3);text-align:center;padding:0 16px}
 .pl-v3 .pl-v3-stage{width:100vw;max-width:100vw;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw)}
-/* .pl-home 是 position:fixed/z-index:60（旧版全屏播放器首页），会把页面顶部的标题栏整个盖住。
+/* .pl-home 是 position:fixed + 全局层（--z-overlay），会把页面顶部的标题栏整个盖住；
    v3 用页面正常流：标题栏在上，内容在下。 */
 .pl-home.pl-v3{position:static;inset:auto;z-index:auto;overflow:visible;padding:0 0 28px}
 .pl-card-emo{font-size:24px;line-height:1;color:var(--txt2)}

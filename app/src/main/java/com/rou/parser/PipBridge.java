@@ -90,7 +90,8 @@ public class PipBridge {
                 o.put("path", p);
                 o.put("exists", p != null && !p.isEmpty() && new File(p).isDirectory());
                 o.put("registered", true);
-                o.put("source", "store");
+                String src = rec.optString("src", "");
+                o.put("source", src.isEmpty() ? "pip" : src);
                 if (p != null && !p.isEmpty()) seenPaths.add(new File(p).getAbsolutePath());
                 arr.put(o);
             }
@@ -476,6 +477,8 @@ public class PipBridge {
             rec.put("path", dest.getAbsolutePath());
             rec.put("level", androidWheel ? "android" : "pure");
             rec.put("ts", System.currentTimeMillis() / 1000L);
+            /* 来源标签由前端按商店分类推断，这里不落库（保持 installed.json 兼容旧版本） */
+            rec.put("src", "pip");
             db.put(key, rec);
             writeInstalled(db);
             pyAddSite(dest.getAbsolutePath());
@@ -959,10 +962,35 @@ public class PipBridge {
         emit(ev);
     }
 
+    /* 事件去重：安装失败时 worker 会反复给出同一条错误，
+       之前实测 60 秒内推了 38000 多次 evaluateJavascript（CPU 白烧）。
+       同一条事件 500ms 内只放行一次；终态事件（err/done）每个 job 最多 3 次。 */
+    private String lastEv = "";
+    private long lastEvAt = 0;
+    private final java.util.HashMap<String, Integer> evCount = new java.util.HashMap<>();
+
     private void emit(JSONObject ev) {
         final WebView w = web;
         if (w == null) return;
-        final String js = "window.__pipEv&&window.__pipEv(" + ev.toString() + ")";
+        final String js;
+        try {
+            String s = ev.toString();
+            long now = System.currentTimeMillis();
+            boolean terminal = "err".equals(ev.optString("t")) || "done".equals(ev.optString("t"));
+            if (s.equals(lastEv) && now - lastEvAt < 500) { lastEvAt = now; return; }
+            if (terminal) {
+                String k = ev.optString("j", "") + "|" + s;
+                int n = evCount.containsKey(k) ? evCount.get(k) : 0;
+                if (n >= 3) { lastEv = s; lastEvAt = now; return; }
+                evCount.put(k, n + 1);
+                if (evCount.size() > 200) evCount.clear();
+            }
+            lastEv = s;
+            lastEvAt = now;
+            js = "window.__pipEv&&window.__pipEv(" + s + ")";
+        } catch (Throwable ignore) {
+            return;
+        }
         ui.post(new Runnable() {
             @Override
             public void run() {

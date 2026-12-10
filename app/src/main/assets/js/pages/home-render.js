@@ -275,7 +275,8 @@
       const r = window.Native && Native.pipList ? JSON.parse(Native.pipList()) : null;
       const list = (r && r.packages) ? r.packages : (DB.installed() || []);
       list.forEach(function (p) {
-        const isDep = (p && typeof p.root === 'boolean') ? !p.root : !!(p && p.requiredBy && p.requiredBy.length);
+        const isDep = (p && typeof p.root === 'boolean') ? !p.root
+          : (!!(p && p.requiredBy && p.requiredBy.length) || DB.isDepName(p && p.pkg));
         if (isDep) depN++; else moduleN++;
       });
       /* 旧数据没有 root/requiredBy：全部算模块，宁可显示多也不显示 0 */
@@ -284,11 +285,16 @@
       try { moduleN = DB.installed().length } catch (_) { }
     }
     let scriptN = 0;
-    try { scriptN = DB.stats().scripts } catch (e) { }
+    let appN = 0;
+    try {
+      const st = DB.stats();
+      scriptN = st.scripts || 0;
+      appN = st.apps || 0;
+    } catch (e) { }
     const cacheN = fmtSize(cacheBytes());
 
     const tiles = [
-      { k: 'apps', i: '🧩', n: '应用' },
+      { k: 'apps', i: '🧩', n: '应用', c: String(appN) },
       { k: 'player', i: '▶️', n: '播放器' },
       { k: 'terminal', i: '🐍', n: '终端' },
       { k: 'module', i: '📦', n: '模块', c: String(moduleN) },

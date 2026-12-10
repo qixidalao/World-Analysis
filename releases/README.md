@@ -1,5 +1,28 @@
 # 发布包
 
+## SourceVerse 0.3.48 / 60
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.48-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.48/SourceVerse-0.3.48-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `466ACDFCE73B178154F554F9BEF8F5A8338896271C5C8A57F9732C0590A8A224` |
+| [SourceVerse-0.3.48-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.48/SourceVerse-0.3.48-x86_64.apk) | x86_64 模拟器/设备，含 Python | `C7D66817DB70A4A761E344FC091D5A7D5C4FE4BF0128C5B55F98D5C1BD22B6BF` |
+| [SourceVerse-0.3.48-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.48/SourceVerse-0.3.48-lean.apk) | 无 Python 运行时，体积小 | `0FD8CADBEB3DE49ABC08AB10929A84A67438E9B0C0FAA4D7277F451B3566F0AC` |
+
+首页统计口径修正（用户："脚本和应用统计 9/1，现在全部统计在脚本里了"）。
+
+```text
+- 原来 应用 格没有数字；脚本格 = 所有非 rule 站点，把带 app 元数据的应用也算进去，
+  于是 10 个站点全显示成 10 个脚本。
+- 现在 DB.stats() 增加 apps 字段：带 app.type(webapp|blocks|parser|service) 的算应用，
+  脚本只数剩下的非 rule 站点；首页两格分别显示。
+- 顺带修模块格：旧记录没有 root 标记时用已知依赖名兜底（urllib3/idna/certifi/
+  charset_normalizer/soupsieve/typing_extensions/chaquopy_libxml2/libxslt 等），
+  不再把依赖算成模块。
+
+真机实测（24090RA29C）：10 个站点 → 应用 1 / 脚本 9；已装 9 个包 → 模块 3（requests/lxml/six）
+（另 6 个是依赖），缓存 72.1 KB。
+```
+
 ## SourceVerse 0.3.47 / 59
 
 | 文件 | 用途 | SHA-256 |

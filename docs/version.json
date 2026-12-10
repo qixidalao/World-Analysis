@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.47",
-  "versionCode": 59,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.47/SourceVerse-0.3.47-arm64.apk",
-  "notes": "0.3.47：真依赖记账（root/requiredBy）——装时跳过已存在依赖、卸载级联清理孤儿依赖、首页模块格只数模块数。",
+  "versionName": "0.3.48",
+  "versionCode": 60,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.48/SourceVerse-0.3.48-arm64.apk",
+  "notes": "0.3.48：首页应用/脚本分开统计（应用只数应用、脚本只数脚本）；模块格排除依赖只数主动安装的模块。",
   "at": "2026-12-10"
 }

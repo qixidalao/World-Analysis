@@ -518,3 +518,7 @@ body.pl-land .pl-v3-stop{position:fixed;top:8px;right:8px;z-index:calc(var(--z-m
 .dlt-summary{font:600 13px var(--font);color:var(--txt);margin:10px 0 6px}
 .dlt-report{margin-top:6px}
 .dlt-pre{white-space:pre-wrap;font:11px var(--mono);background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:10px;max-height:38vh;overflow:auto}
+
+/* 空状态容器不要画出空边框（快照审查发现自检页多了个空盒子） */
+.dlt-report:empty{display:none}
+.dlt-summary:empty{display:none}

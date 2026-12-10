@@ -1,5 +1,28 @@
 # 发布包
 
+## SourceVerse 0.3.62 / 74
+
+真机验证通过：已下载文件能在播放器顶部窗口里播放。
+
+```text
+这条链路踩了三个坑，逐个记下来：
+1) 路径解析：localMediaUrl 之前只试公共 Downloads，App 私有 files/downloads 完全没试；
+   且公共 Download 在 Android 11+ 没全盘权限时读不到（EACCES）。
+   → 现在私有目录优先，并支持 files/downloads/x、Download/SourceVerse/x、仅文件名等六种形态。
+2) 路由：/__local 之前一律 octet-stream，<video> 直接拒绝 → 已按扩展名给 video/mp4、video/mp2t、
+   application/vnd.apple.mpegurl 等。
+3) Range：WebView 的 shouldInterceptRequest 下 206 不可靠（实测 206 但 body 为空，
+   <video> 永远卡在「缓冲中」，readyState 恒 0）。→ 改为页面里 fetch(200 全量) 成 blob 再播，
+   实测 readyState=4、duration=6s、播完停在 5.8s。
+
+同批 UI 修复（4 个审核代理的 P0）：
+· 布局 P0：日志页 .st-toolbar 吸顶 top:0 盖住顶栏（返回键点不到）→ top:var(--topbar-h)。
+· 布局 B P0：.cm-adv 全屏编辑器 z1400 盖住 #dialog(220)/#sheet(200)，未保存确认框看不见 →
+  对话框 1500 / 抽屉 1450 / 吐司 1600，编辑器之下依次分层（符合 UI-GUIDE 的层级表）。
+· 播放器下载行：进度条/百分比/字节挤成三行（行高 92）→ 改为网格两行；失败徽标不再被省略号裁掉。
+· 内嵌播放器点全屏后 wrap 仍是 375×210 → body.pl-land 时挂载点接管全屏。
+```
+
 ## SourceVerse 0.3.61 / 73
 
 UI 审核（视觉 + 布局）第一批修复：对比度门禁真正生效。

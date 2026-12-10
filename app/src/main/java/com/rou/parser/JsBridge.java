@@ -1388,20 +1388,26 @@ public class JsBridge {
             /* 路径形态归一：绝对路径 / Downloads/x.mp4 / Download/x.mp4 / Download/SourceVerse/x.mp4 /
                files/downloads/x.mp4 / 只有文件名 —— 逐个试探，命中即用。 */
             String bare = p0.replaceFirst("^/+", "");
-            String[] rels = new String[]{ bare, bare.replaceFirst("^(Downloads|Download)/", ""),
-                    "SourceVerse/" + bare.replaceFirst("^(Downloads|Download)/", ""),
-                    bare.replaceFirst("^(Downloads|Download)/", "SourceVerse/") };
+            String noPlat = bare.replaceFirst("^(Downloads|Download)/", "");
+            String noPrivate = bare.replaceFirst("^files/downloads/", "");
+            String[] rels = new String[]{ bare, noPlat,
+                    "SourceVerse/" + noPlat,
+                    noPlat.replaceFirst("^(Downloads|Download)/", "SourceVerse/"),
+                    noPrivate, "downloads/" + noPrivate };
             java.io.File f = new java.io.File(p0);
             if (!f.isFile()) {
                 String pubDl = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS).getAbsolutePath();
                 String pubDlDm = new java.io.File(new java.io.File(pubDl).getParent(), "Download").getAbsolutePath();
                 java.util.ArrayList<String> bases = new java.util.ArrayList<>();
+                /* 私有目录优先：App 自己写的文件一定可读；公共 Download 在 Android 11+
+                   没有全盘权限时读不到（EACCES），必须排在后面。 */
+                bases.add(act.getFilesDir().getAbsolutePath() + "/downloads");
+                bases.add(act.getFilesDir().getAbsolutePath());
+                if (act.getExternalFilesDir(null) != null) bases.add(act.getExternalFilesDir(null).getAbsolutePath() + "/downloads");
                 bases.add(pubDl);
                 bases.add(pubDlDm);
                 bases.add(pubDl + "/SourceVerse");
                 bases.add(pubDlDm + "/SourceVerse");
-                bases.add(act.getFilesDir().getAbsolutePath() + "/downloads");
-                if (act.getExternalFilesDir(null) != null) bases.add(act.getExternalFilesDir(null).getAbsolutePath() + "/downloads");
                 outer:
                 for (String base : bases) {
                     for (String rel : rels) {

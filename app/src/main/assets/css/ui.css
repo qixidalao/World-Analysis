@@ -127,7 +127,7 @@ body.is-loading, .is-loading{opacity:.45;pointer-events:none;transition:opacity 
 /* 用 visibility 而不是 display 控制显隐：display:none→block 与 .on 同一帧生效时
    浏览器不会插值，mask 的 opacity 与 pane 的 transform 过渡实际上全被跳过（浮层是"啪"一下出现）。
    关闭时延迟到动画结束再隐藏，且隐藏态不接收指针事件。 */
-#sheet{position:fixed;inset:0;z-index:200;display:block;visibility:hidden;
+#sheet{position:fixed;inset:0;z-index:1450;display:block;visibility:hidden;
   pointer-events:none;transition:visibility 0s linear 280ms}
 #sheet.on{visibility:visible;pointer-events:auto;transition:none}
 :root[data-motion="off"] #sheet{transition:none}
@@ -142,7 +142,7 @@ body.is-loading, .is-loading{opacity:.45;pointer-events:none;transition:opacity 
 #sheet .pbody{overflow-y:auto;padding:0 0 var(--s5)}
 
 /* ---------- 弹窗 C-11 ---------- */
-#dialog{position:fixed;inset:0;z-index:220;display:flex;align-items:center;justify-content:center;padding:var(--s5);visibility:hidden;pointer-events:none}
+#dialog{position:fixed;inset:0;z-index:1500;display:flex;align-items:center;justify-content:center;padding:var(--s5);visibility:hidden;pointer-events:none}
 #dialog.on{visibility:visible;pointer-events:auto}
 #dialog .mask{position:absolute;inset:0;background:#000b}
 #dialog .box{position:relative;width:100%;max-width:340px;max-height:80vh;overflow-y:auto;background:var(--surface);border-radius:var(--r-l);
@@ -151,7 +151,7 @@ body.is-loading, .is-loading{opacity:.45;pointer-events:none;transition:opacity 
 #dialog p{font:var(--sub);color:var(--txt2);line-height:1.65;margin-bottom:var(--s5);word-break:break-word}
 #dialog .acts{display:flex;gap:var(--s2);justify-content:flex-end}
 
-/* ---------- Toast C-12 ---------- */#toast{position:fixed;left:50%;bottom:calc(var(--tabbar-h) + 24px);transform:translate(-50%,10px);
+/* ---------- Toast C-12 ---------- */#toast{z-index:1600;position:fixed;left:50%;bottom:calc(var(--tabbar-h) + 24px);transform:translate(-50%,10px);
   background:#000d;color:#fff;font:500 13px/18px var(--font);padding:9px 16px;border-radius:var(--r-full);
   opacity:0;transition:var(--base);z-index:400;pointer-events:none;max-width:80%;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}

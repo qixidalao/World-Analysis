@@ -222,7 +222,8 @@
 .st-lg .v{font:var(--cap);color:var(--txt3)}
 
 /* ---------- P-18 日志 ---------- */
-.st-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px var(--pad);position:sticky;top:0;z-index:30;background:var(--bg);border-bottom:1px solid var(--line);box-shadow:0 6px 16px color-mix(in srgb,var(--bg) 80%,transparent)}
+/* 布局审核 P0：吸顶工具条原来 top:0，滚动后盖住顶栏（返回键点不到）。贴到顶栏下沿。 */
+.st-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px var(--pad);position:sticky;top:var(--topbar-h);z-index:30;background:var(--bg);border-bottom:1px solid var(--line);box-shadow:0 6px 16px color-mix(in srgb,var(--bg) 80%,transparent)}
 .st-toolbar .seg{flex:0 0 auto;padding:2px;align-self:center}
 .st-toolbar .seg b{padding:4px 9px;min-height:28px;font-size:12px}
 .st-toolbar .btn{min-height:32px;height:32px;padding:0 10px;font-size:12px;flex:0 1 auto}

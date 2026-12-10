@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.55",
-  "versionCode": 67,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.55/SourceVerse-0.3.55-arm64.apk",
-  "notes": "0.3.55：删掉我手搓的第二个播放器，改为把项目现有的播放器直接挂进顶部窗口播放（隐藏 url 面板，收起恢复）。",
+  "versionName": "0.3.56",
+  "versionCode": 68,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.56/SourceVerse-0.3.56-arm64.apk",
+  "notes": "0.3.56：下载 P0 第一批——本地媒体路径三形态归一、/__local 正确 MIME、播放器本地地址短路（不走站点解析与代理）。",
   "at": "2026-12-10"
 }

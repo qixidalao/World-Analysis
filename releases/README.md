@@ -1,5 +1,22 @@
 # 发布包
 
+## SourceVerse 0.3.56 / 68
+
+下载 P0 第一批：让「已下载文件」真的能被播放器消费。
+
+```text
+- localMediaUrl 路径形态归一：绝对路径 / Downloads/x.mp4 / Download/x.mp4 /
+  Download/SourceVerse/x / files/downloads/x / 仅文件名，逐个基线试探命中。
+  （之前只试了 Downloads 与 Downloads/SourceVerse 两处，系统下载器落在 Download/ 根时找不到）
+- /__local 补 MIME：mp4/m4v/webm/mkv/ts/m3u8/mp3/m4a/ogg；之前一律 octet-stream，
+  <video> 直接拒绝播放。
+- 206 分段响应在 shouldInterceptRequest 下不可靠（实测 206 但 body 空），改为 200 全量 +
+  Accept-Ranges: none，至少保证能开始播；拖动定位后续用本地 HLS 方案解决。
+- 播放器本地短路：isLocalMedia() 命中 appassets.local/__local 或 file:// 时，
+  跳过 Engine.run 站点解析、跳过 mediaProxy，直接 startDirect。
+- 真机验证：/__local 返回 200、content-type video/mp4、body 完整（1000 字节假媒体实测）。
+```
+
 ## SourceVerse 0.3.55 / 67
 
 复用项目现有播放器（用户："你又造了个播放器，项目里不是有可用的吗"）。

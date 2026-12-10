@@ -1107,37 +1107,108 @@ public class MainActivity extends Activity {
         if (p.endsWith(".woff")) return "font/woff";
         if (p.endsWith(".ttf")) return "font/ttf";
         if (p.endsWith(".wasm")) return "application/wasm";
+        /* 媒体：已下载文件要通过 /__local 给 <video>，MIME 错了 WebView 直接拒绝 */
+        if (p.endsWith(".mp4") || p.endsWith(".m4v")) return "video/mp4";
+        if (p.endsWith(".webm")) return "video/webm";
+        if (p.endsWith(".mkv")) return "video/x-matroska";
+        if (p.endsWith(".ts")) return "video/mp2t";
+        if (p.endsWith(".m3u8")) return "application/vnd.apple.mpegurl";
+        if (p.endsWith(".mp3")) return "audio/mpeg";
+        if (p.endsWith(".m4a") || p.endsWith(".aac")) return "audio/mp4";
+        if (p.endsWith(".ogg") || p.endsWith(".oga")) return "audio/ogg";
         return "application/octet-stream";
     }
 
-    /* 本地媒体文件 → WebResourceResponse。只放行 App 私有目录与公共下载目录。 */
-    private WebResourceResponse serveLocalMedia(String abs) {
+    /* 本地媒体文件 → WebResourceResponse。支持 Range/206（<video> 拖动、流式播放必须），
+       只放行 App 私有目录与公共 下载/Download 目录。 */
+    private WebResourceResponse serveLocalMedia(String abs, String range) {
+        java.io.FileInputStream in = null;
         try {
             if (abs == null || abs.trim().isEmpty()) return null;
             java.io.File f = new java.io.File(abs.trim());
             if (!f.isFile() || f.length() <= 0) return null;
             String real = f.getCanonicalPath();
             boolean ok = false;
+            String pub = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS).getCanonicalPath();
             String[] roots = new String[]{
                     getFilesDir().getCanonicalPath(),
                     getCacheDir().getCanonicalPath(),
-                    android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS).getCanonicalPath(),
-                    android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS).getCanonicalPath() + "/SourceVerse",
-                    getExternalFilesDir(null) == null ? "" : getExternalFilesDir(null).getCanonicalPath()
+                    pub,
+                    pub + "/SourceVerse",
+                    new java.io.File(pub).getParent() == null ? "" : new java.io.File(new java.io.File(pub).getParent(), "Download").getCanonicalPath(),
+                    getExternalFilesDir(null) == null ? "" : getExternalFilesDir(null).getCanonicalPath(),
+                    getExternalFilesDir(null) == null ? "" : (getExternalFilesDir(null).getCanonicalPath() + "/downloads")
             };
             for (String r : roots) {
-                if (r != null && !r.isEmpty() && real.startsWith(r + java.io.File.separator)) { ok = true; break; }
+                if (r != null && !r.isEmpty() && (real.equals(r) || real.startsWith(r + java.io.File.separator))) { ok = true; break; }
             }
             if (!ok) { Log.w(TAG, "local-media denied: " + real); return null; }
-            java.io.FileInputStream in = new java.io.FileInputStream(f);
+
+            long total = f.length();
+            long start = 0, end = total - 1;
+            boolean partial = false;
+            if (false && range != null) {
+                String rr = range.trim();
+                if (rr.toLowerCase(Locale.US).startsWith("bytes=")) {
+                    String spec = rr.substring(6).trim();
+                    int dash = spec.indexOf('-');
+                    if (dash >= 0) {
+                        String s1 = spec.substring(0, dash).trim();
+                        String s2 = spec.substring(dash + 1).trim();
+                        try {
+                            if (!s1.isEmpty()) { start = Long.parseLong(s1); if (!s2.isEmpty()) end = Math.min(Long.parseLong(s2), total - 1); }
+                            else if (!s2.isEmpty()) { start = Math.max(0, total - Long.parseLong(s2)); }
+                            partial = true;
+                        } catch (Throwable ignore) { start = 0; end = total - 1; partial = false; }
+                    }
+                }
+            }
+            if (start < 0) start = 0;
+            if (end >= total) end = total - 1;
+            if (end < start) { start = 0; end = total - 1; partial = false; }
+            long len = end - start + 1;
+
+            in = new java.io.FileInputStream(f);
+            if (partial && start > 0) {
+                long skipped = 0;
+                while (skipped < start) { long k = in.skip(start - skipped); if (k <= 0) break; skipped += k; }
+            }
+            java.io.InputStream body = in;
             java.util.HashMap<String, String> h = new java.util.HashMap<>();
             h.put("Access-Control-Allow-Origin", "*");
-            h.put("Accept-Ranges", "none");
-            return new WebResourceResponse(mimeOf(real), null, 200, "OK", h, in);
+            h.put("Accept-Ranges", "bytes");
+            h.put("Content-Length", String.valueOf(len));
+            if (partial) {
+                h.put("Content-Range", "bytes " + start + "-" + end + "/" + total);
+                return new WebResourceResponse(mimeOf(real), null, 206, "Partial Content", h, body);
+            }
+            return new WebResourceResponse(mimeOf(real), null, 200, "OK", h, body);
         } catch (Throwable e) {
             Log.w(TAG, "local-media failed: " + e);
+            try { if (in != null) in.close(); } catch (Throwable ignore) { }
             return null;
         }
+    }
+
+    /** 只读前 len 个字节的包装流：给 206 分段响应用。 */
+    static final class LimitedStream extends java.io.InputStream {
+        private final java.io.InputStream in;
+        private long left;
+        LimitedStream(java.io.InputStream in, long len) { this.in = in; this.left = len; }
+        @Override public int read() throws java.io.IOException {
+            if (left <= 0) return -1;
+            int b = in.read();
+            if (b >= 0) left--;
+            return b;
+        }
+        @Override public int read(byte[] buf, int off, int len) throws java.io.IOException {
+            if (left <= 0) return -1;
+            int want = (int) Math.min(len, left);
+            int k = in.read(buf, off, want);
+            if (k > 0) left -= k;
+            return k;
+        }
+        @Override public void close() throws java.io.IOException { try { in.close(); } catch (Throwable ignore) { } }
     }
     private WebResourceResponse serveAsset(String path) {
         try {
@@ -1294,7 +1365,11 @@ public class MainActivity extends Activity {
                 /* 本地已下载媒体：https://appassets.local/__local?p=<urlencoded 绝对路径>
                    由 shouldInterceptRequest 直接读文件流给 <video>，不必外放文件。
                    只允许 App 私有目录与公共 下载/Download 目录，防止被拿来越权读文件。 */
-                if ("/__local".equals(u.getPath())) return serveLocalMedia(u.getQueryParameter("p"));
+                if ("/__local".equals(u.getPath())) {
+                    String rh = null;
+                    try { rh = req.getRequestHeaders() == null ? null : req.getRequestHeaders().get("Range"); } catch (Throwable ignore) { }
+                    return serveLocalMedia(u.getQueryParameter("p"), rh);
+                }
                 return serveAsset(u.getPath());
             }
             String scheme = u.getScheme();

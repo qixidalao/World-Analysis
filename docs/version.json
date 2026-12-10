@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.48",
-  "versionCode": 60,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.48/SourceVerse-0.3.48-arm64.apk",
-  "notes": "0.3.48：首页应用/脚本分开统计（应用只数应用、脚本只数脚本）；模块格排除依赖只数主动安装的模块。",
+  "versionName": "0.3.49",
+  "versionCode": 61,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.49/SourceVerse-0.3.49-arm64.apk",
+  "notes": "0.3.49：播放器首页重做——顶部播放窗口、下载三态（进行中带进度/已完成/失败）、已播放横排续播；格子统计已下载完成数。",
   "at": "2026-12-10"
 }

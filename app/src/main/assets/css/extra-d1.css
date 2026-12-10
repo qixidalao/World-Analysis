@@ -473,3 +473,4 @@ html.ce-editing .ce-hl,html.ce-editing .ce-hl code{text-shadow:none !important;b
 /* .pl-home 是 position:fixed/z-index:60（旧版全屏播放器首页），会把页面顶部的标题栏整个盖住。
    v3 用页面正常流：标题栏在上，内容在下。 */
 .pl-home.pl-v3{position:static;inset:auto;z-index:auto;overflow:visible;padding:0 0 28px}
+.pl-card-emo{font-size:22px;line-height:1;color:var(--txt2)}

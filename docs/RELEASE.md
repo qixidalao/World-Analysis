@@ -1,5 +1,30 @@
 # 发布记录
 
+## SourceVerse 0.3.52 / 64
+
+播放历史点击/封面/进度刷新/删除动作（用户反馈 + 子代理评审）。
+
+```text
+1) 点播放历史不再跳详情页
+   - 之前：if (x.site) App.go('detail')。现在直接 play(url, pos)：播放器本来就会用站点脚本
+     把页面链接解析成播放源（和详情页里点播放同一条链路），并带 startPos 断点。
+   - 实测：点历史卡片后页面里出现 <video>，即在播放器里续播。
+
+2) 播放历史卡片有图了
+   - 原因：playedList() 只拷了 url/title/site/id，把 hist.pic 丢了，卡片永远走 📺 占位。
+   - 现在带 pic（无图时退到站点 icon，再退 📺）。实测卡片渲染出
+     <img src="https://v.hersav.me/images/...">。
+
+3) 进度实时推进 / 完成后换组
+   - 之前 tick 只改本地缓存值，从不问原生状态 → 进度冻结、下载中不消失。
+   - 现在 tick 每 1.5s 先 refreshStatus() 再更新条与百分比。
+
+4) 假动作变成真动作
+   - 新增 JsBridge.downloadCancel(dmId)（DownloadManager.remove）与 fileDelete(path)
+     （白名单：App 私有目录 + 公共下载目录）。
+   - 「取消下载」「删除（记录并移除本地）」现在真的生效；删不掉会如实提示原因。
+```
+
 ## SourceVerse 0.3.51 / 63
 
 播放器按用户 ASCII 图逐项对齐。

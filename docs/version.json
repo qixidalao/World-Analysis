@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.79",
-  "versionCode": 91,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.79/SourceVerse-0.3.79-arm64.apk",
-  "notes": "0.3.79：深底面板色收成 token（--code-bg2/--on-deep），组件硬编码 168→159；主题契约新增「固定深底面上的文字必须 ≥4.5」检查（code-fg/on-deep/语法三色）。",
+  "versionName": "0.3.80",
+  "versionCode": 92,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.80/SourceVerse-0.3.80-arm64.apk",
+  "notes": "0.3.80：下载自检支持多源自动降级（Apple CDN 不通时换 mux.dev 测试流），失败时报告会写明每个源各自的错误，避免一次失败就白跑。",
   "at": "2026-12-10"
 }

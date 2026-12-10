@@ -19,6 +19,15 @@
         const next = { status: "downloading", bytes: +r.bytes || 0 };
         if (+r.total > 0) next.total = +r.total;
         DB.updateDownload(rec.id, next);
+        /* 续传提示：第一条进度就带 from>0，说明这是接着上次的残片下的，别让用户以为是重下 */
+        if (+r.from > 0) {
+          if (!window.__dlResumeHint) window.__dlResumeHint = {};
+          if (!window.__dlResumeHint[r.path]) {
+            window.__dlResumeHint[r.path] = 1;
+            const mb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : (n >= 1024 ? Math.round(n / 1024) + ' KB' : n + ' B'));
+            if (window.UI) UI.toast('从 ' + mb(+r.from) + ' 处继续下载');
+          }
+        }
         if (window.__dlKeepSync) window.__dlKeepSync();
       } catch (e) { }
     };

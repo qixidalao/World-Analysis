@@ -1746,6 +1746,7 @@ public class JsBridge {
             pj.put("path", fout.getAbsolutePath());
             pj.put("bytes", got);
             pj.put("total", total);
+            pj.put("from", ffrom);
             final String js2 = "window.__mediaProg&&window.__mediaProg(" + JSONObject.quote(pj.toString()) + ")";
             if (web != null) web.post(new Runnable() { @Override public void run() { try { web.evaluateJavascript(js2, null); } catch (Throwable ignored) { } } });
           } catch (Throwable ignored) { }
@@ -1770,6 +1771,7 @@ public class JsBridge {
                         r.put("name", fn);
                         r.put("path", fout.getAbsolutePath());
                         if (fout.exists()) r.put("bytes", fout.length());
+            r.put("from", ffrom);
                         if (!ok) r.put("error", err);
                         final String js = "window.__mediaDl&&window.__mediaDl(" + JSONObject.quote(r.toString()) + ")";
                         if (web != null) web.post(new Runnable() { @Override public void run() { try { web.evaluateJavascript(js, null); } catch (Throwable ignored) { } } });

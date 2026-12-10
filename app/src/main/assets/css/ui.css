@@ -170,17 +170,17 @@ html.resume-bar-on #pageview{padding-bottom:calc(var(--tabbar-h,60px) + 96px)}
 .css-ref-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .css-ref-main code { color:var(--accent-ink); font: 12px/17px var(--mono-font); word-break: break-all; }
 .css-ref-main span { color: var(--txt3); font: var(--cap); line-height: 1.5; }
-.css-ref-row .btn { flex: 0 0 auto; height: 34px; padding: 0 10px; }
+.css-ref-row .btn { flex: 0 0 auto; height:32px; padding: 0 10px; }
 .css-ref-ex { display: flex; align-items: center; gap: var(--s2); padding: 8px 0; border-bottom: 1px solid var(--line); }
 .css-ref-ex-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .css-ref-ex-t b { font: 600 12px/17px var(--font); }
 .css-ref-ex-t code { color: var(--txt3); font: 11px/16px var(--mono-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.css-ref-ex .btn { flex: 0 0 auto; height: 34px; padding: 0 10px; }
+.css-ref-ex .btn { flex: 0 0 auto; height:32px; padding: 0 10px; }
 
 /* ---------- 自定义 CSS 示例块 ---------- */
 .doc-code { margin: 0 var(--s4) var(--s3); padding: 12px; border-radius: var(--r-m); background: var(--surface2); color: var(--txt2); font: 12px/18px var(--mono-font); white-space: pre-wrap; overflow-x: auto; }
 
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 var(--s4);
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:38px;padding:0 var(--s4);
   border-radius:var(--r-m);border:1px solid var(--line);background:var(--surface);color:var(--txt);
   font:var(--body-b);transition:var(--fast)}
 .btn:active{opacity:.85}

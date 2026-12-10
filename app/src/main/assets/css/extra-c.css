@@ -75,7 +75,7 @@ video::cue { font-size: 18px; color: #fff; background: rgba(0,0,0,.65); text-sha
 .pl-err.on { display: flex; }
 .pl-err b { color:var(--err); font: var(--body-b); }
 .pl-err span { word-break: break-all; }
-.pl-err .btn { height: 34px; margin-top: var(--s1); }
+.pl-err .btn { height: 32px; margin-top: var(--s1); }
 .pl-bigplay { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 7;
   width: 64px; height: 64px; border: 0; border-radius: var(--r-full); background: #000000a8;
   color: #fff; font-size: 26px; line-height: 1; display: none; align-items: center; justify-content: center; padding-left: 4px; }
@@ -92,7 +92,7 @@ video::cue { font-size: 18px; color: #fff; background: rgba(0,0,0,.65); text-sha
 .pl-next { bottom: calc(132px + env(safe-area-inset-bottom)); }
 .pl-resume.on, .pl-next.on { display: flex; }
 .pl-resume > span, .pl-next > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pl-resume .btn, .pl-next .btn { height: 30px; padding: 0 var(--s3); font: var(--cap); }
+.pl-resume .btn, .pl-next .btn { height: 32px; padding: 0 var(--s3); font: var(--cap); }
 .pl-next b { color:var(--accent); font: var(--body-b); }
 
 /* ---------- 竖屏内容页：标题 / 操作行 / 选集胶囊 / 相关推荐 ---------- */
@@ -231,7 +231,7 @@ body.pl-land .pl-top .pl-ico:active { background: #ffffff22; }
   border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); font: var(--sub); color: var(--txt2); }
 .au-err.on { display: flex; }
 .au-err b { color:var(--err-ink); }
-.au-err .btn { align-self: flex-start; height: 30px; font: var(--cap); }
+.au-err .btn { align-self: flex-start; height: 32px; font: var(--cap); }
 .au-empty { display: flex; align-items: center; justify-content: center; }
 
 /* ============================================================

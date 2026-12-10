@@ -137,6 +137,7 @@ async function main() {
         { id:'s2', name:'另一个脚本', site:'demo2', enabled:false, rule:{ host:'demo2.example.com' }, at:Date.now()-86400e3 }
       ];
       DB.sites = function(){ return SITES.slice(); };
+      DB.hist = function(){ return HIST.slice(); };
       DB.downloads = function(){ return DLS.slice(); };
       DB.clearHist = function(){};
       DB.addDownload = function(){};

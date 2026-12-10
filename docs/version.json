@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.50",
-  "versionCode": 62,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.50/SourceVerse-0.3.50-arm64.apk",
-  "notes": "0.3.50：播放器按新布局重做（宽屏窗口/URL 行/已播放横排+全部清除/下载中带 99.9% 进度与重试/已下载列表+长按菜单）；站点播放历史已同步；新增本地媒体地址桥。",
+  "versionName": "0.3.51",
+  "versionCode": 63,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.51/SourceVerse-0.3.51-arm64.apk",
+  "notes": "0.3.51：播放器补标题栏、播放器窗口居中放 URL+播放、分区（播放历史/下载中/已下载）与分隔线；修 .pl-home 固定定位盖住标题栏。",
   "at": "2026-12-10"
 }

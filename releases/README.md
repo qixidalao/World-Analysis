@@ -1,5 +1,32 @@
 # 发布包
 
+## SourceVerse 0.3.51 / 63
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.51-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.51/SourceVerse-0.3.51-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `03A2BBBF067E50BABE93F634646B6388B843A0702846AE96711C895A89F5B7D4` |
+| [SourceVerse-0.3.51-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.51/SourceVerse-0.3.51-x86_64.apk) | x86_64 模拟器/设备，含 Python | `CE5C81BEE569C874E7B3B09406F4F4F2D43F8A990562802379F7908C3A8CA60E` |
+| [SourceVerse-0.3.51-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.51/SourceVerse-0.3.51-lean.apk) | 无 Python 运行时，体积小 | `2D8D627E933E4509792A253CE407346602B8412ADA2C46E18C3B4AD39E1500F9` |
+
+播放器按用户 ASCII 图逐项对齐。
+
+```text
+- 补标题栏：‹ 播放器（之前没有，"看着奇怪"）。
+- 播放器窗口回来了：16:9 满宽，URL 编辑框 + 播放按钮居中放在窗口里，下面一行提示。
+  之前把窗口当成了"预览视频区"删掉，理解错了。
+- 分区：播放历史（右侧「全部清除」，水平平铺卡片，有封面位、进度条、剩余时长）/
+  下载中（预览图+名字+进度条同列，99.9%，失败标记+重试）/ 已下载（垂直列表）——区块之间用分隔线。
+- 长按提示放在页脚，避免用户不知道有长按菜单。
+
+修掉的坑
+- 标题栏被盖住：`.pl-home` 是 position:fixed;inset:0;z-index:60（旧版全屏播放器样式），
+  把页面顶栏压在下面。给 `.pl-home.pl-v3` 覆盖回 static 后标题栏正常显示。
+- 进入播放器时页面滚动位置继承上一页 → 顶部被滚出屏幕：渲染后复位 scrollTop。
+
+真机实测（24090RA29C）：标题栏「‹ 播放器」可见；播放器窗口满宽 375、输入框与播放按钮居中；
+播放历史有 1 条（站点里播过的已同步，带封面位与"未开始"）；已下载为空态提示。
+```
+
 ## SourceVerse 0.3.50 / 62
 
 | 文件 | 用途 | SHA-256 |

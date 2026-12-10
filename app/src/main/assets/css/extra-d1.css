@@ -434,3 +434,42 @@ html.ce-editing .ce-hl,html.ce-editing .ce-hl code{text-shadow:none !important;b
   color:var(--txt2);font:11px var(--mono-font);padding:7px 9px;margin-bottom:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* 播放窗口"宽屏占满顶部"：突破页面左右内边距（实测原来只有 338/375 宽） */
 .pl-v3 .pl-v3-stage{width:100vw;max-width:100vw;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);border-radius:0}
+
+/* 播放器 v4：标题栏 + 顶部面板（url+播放）+ 分区（播放历史/下载中/已下载），区块间用分隔线 */
+.pl-v3{padding-bottom:28px}
+.pl-v3-panel{display:flex;gap:8px;align-items:center;margin:10px var(--pad) 0;padding:10px;
+  border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.pl-v3-input{flex:1;min-width:0;height:40px}
+.pl-v3-go{flex:0 0 84px;height:40px;min-height:40px}
+.pl-v3-sec{margin:0 var(--pad);padding:12px 0 4px;border-top:1px solid var(--line)}
+.pl-v3-sec:first-of-type{border-top:0}
+.pl-v3-h{display:flex;align-items:center;gap:6px;font:600 13px var(--font);color:var(--txt);margin-bottom:9px}
+.pl-v3-h em{font-style:normal;font-weight:400;font:var(--cap);color:var(--txt3)}
+.pl-v3-clear{margin-left:auto;border:0;background:none;color:var(--txt3);font:var(--cap);padding:2px 0}
+.pl-v3-clear:active{color:var(--accent)}
+.pl-v3-strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.pl-v3-strip::-webkit-scrollbar{display:none}
+.pl-card{flex:0 0 40%;min-width:124px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);
+  padding:0;display:flex;flex-direction:column;gap:0;text-align:left;color:var(--txt);overflow:hidden}
+.pl-card-th{display:flex;align-items:center;justify-content:center;aspect-ratio:16/9;background:var(--surface);
+  font-size:18px;color:var(--txt3);overflow:hidden}
+.pl-card-th img{width:100%;height:100%;object-fit:cover;display:block}
+.pl-card-t{font:600 11.5px var(--font);padding:6px 8px 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-card-b{height:3px;margin:0 8px;border-radius:2px;background:var(--line);overflow:hidden}
+.pl-card-b>i{display:block;height:100%;background:var(--accent)}
+.pl-card-s{font:10px var(--font);color:var(--txt3);padding:4px 8px 7px}
+.pl-thumb{flex:0 0 64px;height:40px;border-radius:7px;overflow:hidden;background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:18px}
+.pl-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.pl-v3-tip{margin:14px var(--pad) 0;font:var(--cap);color:var(--txt3);text-align:center}
+
+/* 播放器 v5：播放器窗口（16:9，满宽）居中放 url + 播放按钮 */
+.pl-v3-stage{position:relative;width:100%;aspect-ratio:16/9;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:10px;background:radial-gradient(120% 120% at 50% 0%,rgba(255,90,60,.16),rgba(10,13,18,.96));
+  border-bottom:1px solid var(--line)}
+.pl-v3-panel{width:calc(100% - 32px);max-width:440px;display:flex;gap:8px;align-items:center;padding:8px;
+  border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.04);backdrop-filter:blur(6px)}
+.pl-v3-hint{font:var(--cap);color:var(--txt3);text-align:center;padding:0 16px}
+.pl-v3 .pl-v3-stage{width:100vw;max-width:100vw;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw)}
+/* .pl-home 是 position:fixed/z-index:60（旧版全屏播放器首页），会把页面顶部的标题栏整个盖住。
+   v3 用页面正常流：标题栏在上，内容在下。 */
+.pl-home.pl-v3{position:static;inset:auto;z-index:auto;overflow:visible;padding:0 0 28px}

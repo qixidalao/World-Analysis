@@ -25,7 +25,8 @@
         pb.querySelector('[data-c]').onclick = function () { UI.closeSheet(); };
         pb.querySelector('[data-file]').onclick = function () {
           window.__docPicked = function (uri, req) {
-            if (req !== 1003 || !uri) return;
+            /* 原生 pickFile 回调固定 req=1002（交互审核 P0：这里等 1003 所以永远无回调） */
+          if (req !== 1002 || !uri) return;
             try {
               var st = JSON.parse(Native.readTextUri(uri) || '{}');
               if (!st.ok) { UI.toast('读取失败：' + (st.err || '未知错误')); return; }

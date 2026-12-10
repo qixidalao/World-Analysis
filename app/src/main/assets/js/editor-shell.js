@@ -991,7 +991,8 @@ function toggleComment() {
         }).join('');
         var layer = document.createElement('div');
         layer.className = 'cm-adv';
-        layer.style.cssText = 'position:fixed;inset:0;z-index:120;background:var(--bg);display:flex;flex-direction:column';
+        /* 交互审核 P0：全屏编辑器是 1300，这里原来 120 会被完全盖住，点了没反应 */
+    layer.style.cssText = 'position:fixed;inset:0;z-index:1400;background:var(--bg);display:flex;flex-direction:column';
         layer.innerHTML = '<style>' +
           '.cm-adv-bar{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--surface);flex-wrap:nowrap;min-height:54px;box-sizing:border-box}' +
           '.cm-adv-title{flex:0 0 auto;white-space:nowrap;font:600 13px var(--sans);color:var(--txt)}' +

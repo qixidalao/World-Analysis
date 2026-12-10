@@ -1,5 +1,20 @@
 # 发布记录
 
+## SourceVerse 0.3.78 / 90
+
+颜色收口第一批：把「值不变、只是没名字」的写死颜色变成 token。
+
+```text
+· 新增语义 token（值与原实现完全一致，纯改名，零视觉风险）：
+  --on-fill:#FFFFFF（深底白字，53 处 color:#fff）
+  --scrim-weak/soft//strong/max（黑色遮罩 #0006/#0008/#000a/#000c/#000e，22 处）
+  --code-bg:#070C10 / --code-fg:#C8D4DD（终端与代码面板，浅色主题也保持深底）
+  --syn-type/--syn-const/--syn-num（语法高亮三色）
+· 组件硬编码颜色：266 → 168；主题文件里的字面量（tokens/skins/home-preset，241 处）不计入违规，
+  门禁现在分开报 hexComp / hexTheme，避免用"主题定义"掩盖"组件硬编码"。
+· 基线同步更新为 { btnHeight:0, fontSize:0, zIndex:0, hexComp:168 }。
+```
+
 ## SourceVerse 0.3.77 / 89
 
 第四轮（批量替换回归）复审发现 3 个问题，全部修掉；另给下载失败补上 HTTP 状态码。

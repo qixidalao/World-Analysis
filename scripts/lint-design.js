@@ -30,6 +30,10 @@ const strict = args.includes('--strict');
 
 const files = fs.readdirSync(CSS_DIR).filter(function (f) { return f.endsWith('.css'); });
 const issues = { btnHeight: [], fontSize: [], zIndex: [], hex: [] };
+/* 这三个文件本来就要写字面色值（皮肤/语义 token/首页预设），单独统计 */
+const THEME_FILES = new Set(['tokens.css', 'skins.css', 'home-preset.css']);
+const hexComp = [];
+const hexTheme = [];
 
 function lineOf(src, idx) {
   return src.slice(0, idx).split('\n').length;
@@ -81,6 +85,7 @@ for (const f of files) {
     let hh;
     while ((hh = hx.exec(body))) {
       issues.hex.push({ file: f, line: ln, sel: sel.slice(0, 70), value: hh[0] });
+      (THEME_FILES.has(f) ? hexTheme : hexComp).push({ file: f, line: ln, sel: sel.slice(0, 70), value: hh[0] });
     }
   }
 }
@@ -90,6 +95,8 @@ const summary = {
   fontSize: issues.fontSize.length,
   zIndex: issues.zIndex.length,
   hex: issues.hex.length,
+  hexComp: hexComp.length,
+  hexTheme: hexTheme.length,
   btnHeightValues: [...new Set(issues.btnHeight.map(function (x) { return x.value; }))].sort(function (a, b) { return a - b; }),
   fontSizeValues: [...new Set(issues.fontSize.map(function (x) { return x.value; }))].sort(function (a, b) { return a - b; })
 };
@@ -101,7 +108,7 @@ if (asJson) {
   console.log('  按钮高度不合规: ' + summary.btnHeight + ' 处' + (summary.btnHeightValues.length ? '  取值=' + summary.btnHeightValues.join('/') : ''));
   console.log('  字号不在字阶:   ' + summary.fontSize + ' 处' + (summary.fontSizeValues.length ? '  取值=' + summary.fontSizeValues.join('/') : ''));
   console.log('  z-index 写死:   ' + summary.zIndex + ' 处');
-  console.log('  颜色写死 hex:   ' + summary.hex + ' 处');
+  console.log('  组件硬编码色:   ' + summary.hexComp + ' 处（主题文件里的字面量 ' + summary.hexTheme + ' 处不计）');
   const top = function (arr, n) {
     const byK = {};
     arr.forEach(function (x) { const k = x.file + ':' + x.value; byK[k] = (byK[k] || 0) + 1; });
@@ -127,7 +134,7 @@ if (strict) {
     fs.writeFileSync(bp, JSON.stringify(summary, null, 2), 'utf8');
     console.log('DESIGN LINT BASELINE CREATED');
   }
-  const keys = ['btnHeight', 'fontSize', 'zIndex', 'hex'];
+  const keys = ['btnHeight', 'fontSize', 'zIndex', 'hexComp'];
   let bad = 0;
   keys.forEach(function (k) {
     if (base && summary[k] > base[k]) { console.log('STRICT FAIL: ' + k + ' ' + summary[k] + ' > baseline ' + base[k]); bad++; }

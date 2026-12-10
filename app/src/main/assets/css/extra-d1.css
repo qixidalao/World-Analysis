@@ -3,11 +3,11 @@
    编辑器 / 日志等代码区域固定用深色（浅色主题下也保持代码可读），单独定义 --d1-code-* 组件级变量。 */
 
 :root{
-  --d1-code-bg:#070c10;
+  --d1-code-bg:var(--code-bg);
   --d1-code-bg2:#0B1116;
   --d1-code-fg:#E6EDF3;
   --d1-code-dim:#8A8F98;
-  --d1-code-accent:#7DD3FC;
+  --d1-code-accent:var(--syn-type);
 }
 
 /* ensureStyles 的探测点：样式表加载后该变量才存在 */
@@ -90,7 +90,7 @@
 .d1-result>summary::-webkit-details-marker{display:none}
 .d1-result-body{padding:0}
 .d1-pre{margin:0;padding:var(--s2) var(--s3);max-height:26vh;overflow:auto;
-  background:var(--d1-code-bg);color:#C8D4DD;font-family:var(--mono-font);font-size:11px;line-height:1.6;
+  background:var(--d1-code-bg);color:var(--code-fg);font-family:var(--mono-font);font-size:11px;line-height:1.6;
   white-space:pre-wrap;word-break:break-all}
 .d1-pre-err{color:#FF8A65}
 .d1-test-b{padding:var(--s2) var(--s3) var(--s3)}
@@ -209,7 +209,7 @@ pre.d1-codebox-pre{height:auto;max-height:44vh;white-space:pre-wrap;word-break:b
   font-family:var(--mono-font);font-size:11px;line-height:1.65;white-space:pre-wrap;word-break:break-all}
 .d1-code{margin:var(--s2) var(--s4);padding:var(--s3);overflow:auto;
   background:var(--d1-code-bg);border:1px solid var(--line);border-radius:var(--r-m);
-  color:#C8D4DD;font-family:var(--mono-font);font-size:11px;line-height:1.7;
+  color:var(--code-fg);font-family:var(--mono-font);font-size:11px;line-height:1.7;
   white-space:pre-wrap;word-break:break-all}
 
 /* ================= CodeEditor 代码高亮（js/editor.js；组件前缀 .ce-） =================
@@ -230,7 +230,7 @@ pre.d1-codebox-pre{height:auto;max-height:44vh;white-space:pre-wrap;word-break:b
   --ce-com:#6E7B87;
   --ce-fn:#82AAFF;
   --ce-punct:#93A1AD;
-  --ce-key:#7DD3FC;
+  --ce-key:var(--syn-type);
   --ce-note-bg:var(--surface2);
   position:relative;display:flex;flex:1 1 auto;height:100%;min-height:0;overflow:hidden;
   background:var(--ce-bg);border-top:1px solid var(--line);
@@ -422,7 +422,7 @@ html.ce-editing .ce-hl,html.ce-editing .ce-hl code{text-shadow:none !important;b
 .pl-col{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
 .pl-name{font:600 12.5px var(--font);color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pl-badge{font:9.5px var(--font);border-radius:4px;padding:0 4px;margin-left:6px}
-.pl-badge.fail{color:#fff;background:#d33}
+.pl-badge.fail{color:var(--on-fill);background:#d33}
 .pl-bar{height:5px;border-radius:3px;background:var(--surface2);overflow:hidden}
 .pl-bar>i{display:block;height:100%;background:var(--accent);border-radius:3px;transition:width .3s}
 .pl-bar.fail{background:#d3333a}
@@ -479,7 +479,7 @@ html.ce-editing .ce-hl,html.ce-editing .ce-hl code{text-shadow:none !important;b
 .pl-v3-video{position:absolute;inset:0;width:100%;height:100%;background:#000;object-fit:contain;z-index:2}
 .pl-v3-video[hidden]{display:none}
 .pl-v3-stop{position:absolute;right:8px;top:8px;z-index:3;border:0;border-radius:14px;padding:3px 10px;
-  background:rgba(0,0,0,.55);color:#fff;font:11px var(--font)}
+  background:rgba(0,0,0,.55);color:var(--on-fill);font:11px var(--font)}
 .pl-v3-panel[hidden],.pl-v3-hint[hidden]{display:none}
 /* 页内播放：把现有播放器（.pl-wrap 原本是 fixed 全屏）挂进顶部 16:9 窗口。
    只留视频舞台，隐藏它自己的顶栏/信息区/操作区/相关推荐，避免出现"页面里的页面"。 */

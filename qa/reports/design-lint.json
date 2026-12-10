@@ -1,10 +1,12 @@
 {
-  "at": "2026-12-10T14:19:41.373Z",
+  "at": "2026-12-10T14:25:50.919Z",
   "summary": {
     "btnHeight": 0,
     "fontSize": 0,
     "zIndex": 0,
-    "hex": 495,
+    "hex": 409,
+    "hexComp": 168,
+    "hexTheme": 241,
     "btnHeightValues": [],
     "fontSizeValues": []
   },
@@ -13,30 +15,6 @@
     "fontSize": [],
     "zIndex": [],
     "hex": [
-      {
-        "file": "extra-a.css",
-        "line": 121,
-        "sel": ".hrow .pic .prog",
-        "value": "#0007"
-      },
-      {
-        "file": "extra-a.css",
-        "line": 128,
-        "sel": ".hrow .pl:active",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-b.css",
-        "line": 26,
-        "sel": ".p3-go",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 13,
-        "sel": "video::cue",
-        "value": "#fff"
-      },
       {
         "file": "extra-c.css",
         "line": 13,
@@ -60,18 +38,6 @@
         "line": 31,
         "sel": "/* 竖屏右下角常驻「⛶」（控制条出现时让位，避免挡住按钮） */ .pl-full-fl",
         "value": "#00000080"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 31,
-        "sel": "/* 竖屏右下角常驻「⛶」（控制条出现时让位，避免挡住按钮） */ .pl-full-fl",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 38,
-        "sel": "/* 底栏：进度条 + 按钮行，浮在视频内 */ .pl-bottom",
-        "value": "#000e"
       },
       {
         "file": "extra-c.css",
@@ -99,12 +65,6 @@
       },
       {
         "file": "extra-c.css",
-        "line": 52,
-        "sel": ".pl-knob",
-        "value": "#0006"
-      },
-      {
-        "file": "extra-c.css",
         "line": 60,
         "sel": ".pl-btn",
         "value": "#ffffff2e"
@@ -114,12 +74,6 @@
         "line": 60,
         "sel": ".pl-btn",
         "value": "#ffffff14"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 60,
-        "sel": ".pl-btn",
-        "value": "#fff"
       },
       {
         "file": "extra-c.css",
@@ -153,33 +107,15 @@
       },
       {
         "file": "extra-c.css",
-        "line": 70,
-        "sel": ".pl-err",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-c.css",
         "line": 79,
         "sel": ".pl-bigplay",
         "value": "#000000a8"
       },
       {
         "file": "extra-c.css",
-        "line": 79,
-        "sel": ".pl-bigplay",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-c.css",
         "line": 83,
         "sel": ".pl-osd",
         "value": "#000000b8"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 83,
-        "sel": ".pl-osd",
-        "value": "#fff"
       },
       {
         "file": "extra-c.css",
@@ -195,27 +131,9 @@
       },
       {
         "file": "extra-c.css",
-        "line": 87,
-        "sel": ".pl-resume, .pl-next",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 116,
-        "sel": ".pl-epsx b.on",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-c.css",
         "line": 119,
         "sel": "/* ---------- 横屏全屏：body.pl-land（只由「全屏」按钮进入/退出） ---------- */ body.pl-l",
         "value": "#000"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 119,
-        "sel": "/* ---------- 横屏全屏：body.pl-land（只由「全屏」按钮进入/退出） ---------- */ body.pl-l",
-        "value": "#fff"
       },
       {
         "file": "extra-c.css",
@@ -225,39 +143,9 @@
       },
       {
         "file": "extra-c.css",
-        "line": 126,
-        "sel": "body.pl-land .pl-top",
-        "value": "#000c"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 130,
-        "sel": "body.pl-land .pl-title",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 131,
-        "sel": "body.pl-land .pl-top .pl-ico",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-c.css",
         "line": 132,
         "sel": "body.pl-land .pl-top .pl-ico:active",
         "value": "#ffffff22"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 156,
-        "sel": ".pl-eps b.on",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 160,
-        "sel": ".pl-seg b.on",
-        "value": "#fff"
       },
       {
         "file": "extra-c.css",
@@ -267,51 +155,9 @@
       },
       {
         "file": "extra-c.css",
-        "line": 161,
-        "sel": "/* ============================================================ P-21 图",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 182,
-        "sel": ".im-top",
-        "value": "#000c"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 185,
-        "sel": ".im-title",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 187,
-        "sel": ".im-ico",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-c.css",
         "line": 189,
         "sel": ".im-ico:active",
         "value": "#ffffff22"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 190,
-        "sel": ".im-foot",
-        "value": "#000c"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 193,
-        "sel": ".im-page",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 208,
-        "sel": ".au-cover img",
-        "value": "#0008"
       },
       {
         "file": "extra-c.css",
@@ -447,12 +293,6 @@
       },
       {
         "file": "extra-c.css",
-        "line": 317,
-        "sel": "/* ---------- 竖屏全屏（不旋转，视频铺满竖屏） ---------- */ body.pl-portrait-full .pl",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-c.css",
         "line": 322,
         "sel": "body.pl-portrait-full .pl-main",
         "value": "#000"
@@ -471,33 +311,9 @@
       },
       {
         "file": "extra-c.css",
-        "line": 340,
-        "sel": ".pl-pipbar .pli",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-c.css",
         "line": 345,
         "sel": ".pl-dlprog",
         "value": "#ffffff2a"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 345,
-        "sel": ".pl-dlprog",
-        "value": "#000c"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 345,
-        "sel": ".pl-dlprog",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-d1.css",
-        "line": 1,
-        "sel": "/* extra-d1.css — agent-d1 页面样式：P-04 脚本列表 / P-05 脚本编辑 / P-06 脚本详情 / P-",
-        "value": "#070c10"
       },
       {
         "file": "extra-d1.css",
@@ -519,27 +335,9 @@
       },
       {
         "file": "extra-d1.css",
-        "line": 1,
-        "sel": "/* extra-d1.css — agent-d1 页面样式：P-04 脚本列表 / P-05 脚本编辑 / P-06 脚本详情 / P-",
-        "value": "#7DD3FC"
-      },
-      {
-        "file": "extra-d1.css",
-        "line": 92,
-        "sel": ".d1-pre",
-        "value": "#C8D4DD"
-      },
-      {
-        "file": "extra-d1.css",
         "line": 95,
         "sel": ".d1-pre-err",
         "value": "#FF8A65"
-      },
-      {
-        "file": "extra-d1.css",
-        "line": 210,
-        "sel": ".d1-code",
-        "value": "#C8D4DD"
       },
       {
         "file": "extra-d1.css",
@@ -579,12 +377,6 @@
       },
       {
         "file": "extra-d1.css",
-        "line": 214,
-        "sel": "/* ================= CodeEditor 代码高亮（js/editor.js；组件前缀 .ce-） =========",
-        "value": "#7DD3FC"
-      },
-      {
-        "file": "extra-d1.css",
         "line": 317,
         "sel": ".ms-upd",
         "value": "#f5a52455"
@@ -600,12 +392,6 @@
         "line": 398,
         "sel": ".pl-v3-stage",
         "value": "#0b0f14"
-      },
-      {
-        "file": "extra-d1.css",
-        "line": 425,
-        "sel": ".pl-badge.fail",
-        "value": "#fff"
       },
       {
         "file": "extra-d1.css",
@@ -627,12 +413,6 @@
       },
       {
         "file": "extra-d1.css",
-        "line": 481,
-        "sel": ".pl-v3-stop",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-d1.css",
         "line": 483,
         "sel": "/* 页内播放：把现有播放器（.pl-wrap 原本是 fixed 全屏）挂进顶部 16:9 窗口。 只留视频舞台，隐藏它自己的顶栏/信息区",
         "value": "#000"
@@ -645,39 +425,9 @@
       },
       {
         "file": "extra-d2.css",
-        "line": 24,
-        "sel": ".tm-out .term",
-        "value": "#070c10"
-      },
-      {
-        "file": "extra-d2.css",
         "line": 27,
         "sel": ".tm-line.err",
         "value": "#ff8a65"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 36,
-        "sel": ".tm-input textarea.tm-ta",
-        "value": "#070c10"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 36,
-        "sel": ".tm-input textarea.tm-ta",
-        "value": "#c8d4dd"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 47,
-        "sel": ".tm-bar b.on",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 48,
-        "sel": "/* ============================================================ P-09 终",
-        "value": "#070c10"
       },
       {
         "file": "extra-d2.css",
@@ -687,122 +437,8 @@
       },
       {
         "file": "extra-d2.css",
-        "line": 63,
-        "sel": ".tm-input>textarea.tm-ta",
-        "value": "#c8d4dd"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 81,
-        "sel": ".tm-input>.tm-go:active",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 99,
-        "sel": ".tm-keys b:active",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 100,
-        "sel": ".tm-keys b.on",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 137,
-        "sel": ".tm-prev",
-        "value": "#070c10"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 137,
-        "sel": ".tm-prev",
-        "value": "#c8d4dd"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 139,
-        "sel": ".tm-edit",
-        "value": "#070c10"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 139,
-        "sel": ".tm-edit",
-        "value": "#c8d4dd"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 203,
-        "sel": ".st-ops b.on",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-d2.css",
         "line": 248,
         "sel": ".tryit-frame",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 288,
-        "sel": "/* Python 返回值：淡色 py> 前缀 + 输出色（错误仍走 .tm-line.err 红色） */ .tm-line.tm-pyo",
-        "value": "#c8d4dd"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 298,
-        "sel": ".tm-fnkeys b:active",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 299,
-        "sel": ".ce-type",
-        "value": "#7DD3FC"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 300,
-        "sel": ".ce-const",
-        "value": "#C4B5FD"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 300,
-        "sel": ".ce-bi",
-        "value": "#FBBF24"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 304,
-        "sel": ":root",
-        "value": "#7DD3FC"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 304,
-        "sel": ":root",
-        "value": "#C4B5FD"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 304,
-        "sel": ":root",
-        "value": "#FBBF24"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 316,
-        "sel": ".code-actionbar .ed-save",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 514,
-        "sel": ".swipe-del",
         "value": "#fff"
       },
       {
@@ -813,69 +449,15 @@
       },
       {
         "file": "extra-d2.css",
-        "line": 521,
-        "sel": ".sel-check",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 536,
-        "sel": ".swipe-mark",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 557,
-        "sel": ".fs-ico",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-d2.css",
         "line": 560,
         "sel": ".fs-badge",
         "value": "#000b"
       },
       {
         "file": "extra-d2.css",
-        "line": 560,
-        "sel": ".fs-badge",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 566,
-        "sel": ".fs-view",
-        "value": "#000e"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 567,
-        "sel": ".fs-view-bar",
-        "value": "#000c"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 567,
-        "sel": ".fs-view-bar",
-        "value": "#fff"
-      },
-      {
-        "file": "extra-d2.css",
         "line": 569,
         "sel": ".fs-view-bar button",
         "value": "#fff4"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 569,
-        "sel": ".fs-view-bar button",
-        "value": "#0008"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 569,
-        "sel": ".fs-view-bar button",
-        "value": "#fff"
       },
       {
         "file": "extra-d2.css",
@@ -911,19 +493,7 @@
         "file": "extra-d2.css",
         "line": 584,
         "sel": ".cb-banner-shade",
-        "value": "#0008"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 584,
-        "sel": ".cb-banner-shade",
         "value": "#0002"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 585,
-        "sel": ".cb-banner-c",
-        "value": "#fff"
       },
       {
         "file": "extra-d2.css",
@@ -1188,12 +758,6 @@
         "line": 69,
         "sel": ".home-preset-aurora .sec-h h3::before",
         "value": "#3BA7FF"
-      },
-      {
-        "file": "pages-lead.css",
-        "line": 32,
-        "sel": ".eps b.on",
-        "value": "#fff"
       },
       {
         "file": "skins.css",
@@ -2439,127 +2003,199 @@
       },
       {
         "file": "tokens.css",
-        "line": 54,
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#fff"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#FFFFFF"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#070C10"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#C8D4DD"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#7DD3FC"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#C4B5FD"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#FBBF24"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#0006"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#0008"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#000a"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#000c"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#000e"
+      },
+      {
+        "file": "tokens.css",
+        "line": 60,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#FFFFFF"
       },
       {
         "file": "tokens.css",
-        "line": 54,
+        "line": 60,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#F5F7F9"
       },
       {
         "file": "tokens.css",
-        "line": 54,
+        "line": 60,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#EAEEF2"
       },
       {
         "file": "tokens.css",
-        "line": 54,
+        "line": 60,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#E3E8ED"
       },
       {
         "file": "tokens.css",
-        "line": 54,
+        "line": 60,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#0F1720"
       },
       {
         "file": "tokens.css",
-        "line": 54,
+        "line": 60,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#43525F"
       },
       {
         "file": "tokens.css",
-        "line": 54,
+        "line": 60,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#5A6672"
       },
       {
         "file": "tokens.css",
-        "line": 54,
+        "line": 60,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#EEE7D8"
       },
       {
         "file": "tokens.css",
-        "line": 54,
+        "line": 60,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#B03A08"
       },
       {
         "file": "tokens.css",
-        "line": 54,
+        "line": 60,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#1A6B34"
       },
       {
         "file": "tokens.css",
-        "line": 54,
+        "line": 60,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#6B4600"
       },
       {
         "file": "tokens.css",
-        "line": 54,
+        "line": 60,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#B3261E"
       },
       {
         "file": "tokens.css",
-        "line": 54,
+        "line": 60,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#1B5E7E"
       },
       {
         "file": "tokens.css",
-        "line": 54,
+        "line": 60,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#B3261E"
       },
       {
         "file": "tokens.css",
-        "line": 54,
+        "line": 60,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#141B22"
       },
       {
         "file": "tokens.css",
-        "line": 54,
+        "line": 60,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#2E9E4F"
       },
       {
         "file": "tokens.css",
-        "line": 54,
+        "line": 60,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#E9A000"
       },
       {
         "file": "tokens.css",
-        "line": 54,
+        "line": 60,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#E03B3B"
       },
       {
         "file": "tokens.css",
-        "line": 54,
+        "line": 60,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#2C8FC4"
       },
       {
         "file": "tokens.css",
-        "line": 88,
+        "line": 94,
         "sel": "::-webkit-scrollbar-thumb",
         "value": "#8a8f98"
       },
       {
         "file": "tokens.css",
-        "line": 89,
+        "line": 95,
         "sel": "::-webkit-scrollbar-thumb:active",
         "value": "#FF5A3C"
       },
@@ -2571,39 +2207,9 @@
       },
       {
         "file": "ui.css",
-        "line": 38,
-        "sel": ".channels b.on",
-        "value": "#fff"
-      },
-      {
-        "file": "ui.css",
-        "line": 41,
-        "sel": "/* 浏览页加载提示：明确显示「正在做什么」 */ .load-pill",
-        "value": "#000c"
-      },
-      {
-        "file": "ui.css",
-        "line": 41,
-        "sel": "/* 浏览页加载提示：明确显示「正在做什么」 */ .load-pill",
-        "value": "#fff"
-      },
-      {
-        "file": "ui.css",
-        "line": 41,
-        "sel": "/* 浏览页加载提示：明确显示「正在做什么」 */ .load-pill",
-        "value": "#0007"
-      },
-      {
-        "file": "ui.css",
         "line": 47,
         "sel": ".load-pill .spin",
         "value": "#fff6"
-      },
-      {
-        "file": "ui.css",
-        "line": 47,
-        "sel": ".load-pill .spin",
-        "value": "#fff"
       },
       {
         "file": "ui.css",
@@ -2616,18 +2222,6 @@
         "line": 58,
         "sel": ".load-pill.fail",
         "value": "#7a1f26"
-      },
-      {
-        "file": "ui.css",
-        "line": 59,
-        "sel": "#loadcustom",
-        "value": "#000a"
-      },
-      {
-        "file": "ui.css",
-        "line": 59,
-        "sel": "#loadcustom",
-        "value": "#fff"
       },
       {
         "file": "ui.css",
@@ -2652,12 +2246,6 @@
         "line": 68,
         "sel": ".hero .ov",
         "value": "#071319e0"
-      },
-      {
-        "file": "ui.css",
-        "line": 70,
-        "sel": ".hero .cap h2",
-        "value": "#000a"
       },
       {
         "file": "ui.css",
@@ -2717,12 +2305,6 @@
         "file": "ui.css",
         "line": 96,
         "sel": ".card .ph em",
-        "value": "#000a"
-      },
-      {
-        "file": "ui.css",
-        "line": 96,
-        "sel": ".card .ph em",
         "value": "#dfe7ec"
       },
       {
@@ -2730,12 +2312,6 @@
         "line": 119,
         "sel": "/* ---------- 区块错误条 C-09 ---------- */ .errbar",
         "value": "#E7B3A8"
-      },
-      {
-        "file": "ui.css",
-        "line": 134,
-        "sel": "#sheet .mask",
-        "value": "#000a"
       },
       {
         "file": "ui.css",
@@ -2751,18 +2327,6 @@
       },
       {
         "file": "ui.css",
-        "line": 153,
-        "sel": "/* ---------- Toast C-12 ---------- */#toast",
-        "value": "#fff"
-      },
-      {
-        "file": "ui.css",
-        "line": 187,
-        "sel": ".btn.pri",
-        "value": "#fff"
-      },
-      {
-        "file": "ui.css",
         "line": 208,
         "sel": ".switch i",
         "value": "#8fa0ac"
@@ -2772,18 +2336,6 @@
         "line": 211,
         "sel": ".switch.on i",
         "value": "#fff"
-      },
-      {
-        "file": "ui.css",
-        "line": 233,
-        "sel": "/* ---------- 终端 C-19 ---------- */ .term",
-        "value": "#070c10"
-      },
-      {
-        "file": "ui.css",
-        "line": 237,
-        "sel": ".term .o",
-        "value": "#c8d4dd"
       },
       {
         "file": "ui.css",
@@ -2808,48 +2360,6 @@
         "line": 246,
         "sel": "/* ---------- 通用小件 ---------- */ .phg",
         "value": "#131b22"
-      },
-      {
-        "file": "ui.css",
-        "line": 271,
-        "sel": ".cb-img figcaption",
-        "value": "#fff"
-      },
-      {
-        "file": "ui.css",
-        "line": 271,
-        "sel": ".cb-img figcaption",
-        "value": "#000c"
-      },
-      {
-        "file": "ui.css",
-        "line": 279,
-        "sel": ".cb-chips span.on",
-        "value": "#fff"
-      },
-      {
-        "file": "ui.css",
-        "line": 291,
-        "sel": ".cb-img .cb-ov,.cb-hero .cb-ov",
-        "value": "#000c"
-      },
-      {
-        "file": "ui.css",
-        "line": 292,
-        "sel": ".cb-cap",
-        "value": "#fff"
-      },
-      {
-        "file": "ui.css",
-        "line": 302,
-        "sel": ".cb-hero-t",
-        "value": "#fff"
-      },
-      {
-        "file": "ui.css",
-        "line": 302,
-        "sel": ".cb-hero-t",
-        "value": "#000a"
       },
       {
         "file": "ui.css",
@@ -2955,33 +2465,9 @@
       },
       {
         "file": "ui.css",
-        "line": 413,
-        "sel": ".cb-page-btn.on",
-        "value": "#fff"
-      },
-      {
-        "file": "ui.css",
-        "line": 418,
-        "sel": ".cb-menu-items",
-        "value": "#0006"
-      },
-      {
-        "file": "ui.css",
         "line": 434,
         "sel": ".cb[data-tip]:hover::after",
         "value": "#000d"
-      },
-      {
-        "file": "ui.css",
-        "line": 434,
-        "sel": ".cb[data-tip]:hover::after",
-        "value": "#fff"
-      },
-      {
-        "file": "ui.css",
-        "line": 463,
-        "sel": ".tag-chip.on",
-        "value": "#fff"
       }
     ]
   }

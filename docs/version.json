@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.77",
-  "versionCode": 89,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.77/SourceVerse-0.3.77-arm64.apk",
-  "notes": "0.3.77：批量替换回归修复——.btn 的 44px min-height 吃掉 38 档（门禁假阴性，已加 min-height 检查）、涟漪 z-index 被重复声明压回 9999、文档 H1 与 H2 同级回滚到 20；下载失败文案带 HTTP 状态码。",
+  "versionName": "0.3.78",
+  "versionCode": 90,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.78/SourceVerse-0.3.78-arm64.apk",
+  "notes": "0.3.78：组件硬编码颜色 266→168——深底白字收成 --on-fill、黑色遮罩收成 --scrim*、终端/代码面板配色提升为 --code-bg/--code-fg 与 --syn-*（值全部不变）；门禁把主题字面量与组件硬编码分开统计。",
   "at": "2026-12-10"
 }

@@ -2,7 +2,9 @@
   "btnHeight": 0,
   "fontSize": 0,
   "zIndex": 0,
-  "hex": 495,
+  "hex": 409,
+  "hexComp": 168,
+  "hexTheme": 241,
   "btnHeightValues": [],
   "fontSizeValues": []
 }

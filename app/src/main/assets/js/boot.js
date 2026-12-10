@@ -183,6 +183,9 @@
   window.__back = function () {
     if ($('#dialog').classList.contains('on')) { UI.closeDialog(); return true }
     if (document.body.classList.contains('code-editor-open') && $('#sheet').classList.contains('on')) { UI.closeSheet(); return true }
+    /* 高级编辑层（.cm-adv）优先：它盖在编辑器之上，返回应先关它，而不是走编辑器那套
+       「销毁并静默丢修改」的 __codeOverlayBack。 */
+    if (typeof window.__advEditBack === 'function') { try { if (window.__advEditBack()) return true } catch (e) { } }
     if (typeof window.__codeOverlayBack === 'function') { try { if (window.__codeOverlayBack()) return true } catch (e) { } }
     if ($('#sheet').classList.contains('on')) { UI.closeSheet(); return true }
     /* 播放器横屏时先退出横屏（页面自己注册的钩子） */

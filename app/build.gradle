@@ -11,8 +11,8 @@ android {
         applicationId 'com.rou.parser'
         minSdk 24
         targetSdk 35
-        versionCode 55
-        versionName '0.3.43'
+        versionCode 56
+        versionName '0.3.44'
         // Python 只跑在 arm 上；x86 仅给模拟器用，可删
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
     }

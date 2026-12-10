@@ -513,7 +513,7 @@
       if (!alive) return;
       var h = '';
       h += '<div class="seg ms-seg">' + [
-        ['official', '官方商店'], ['mine', '作者商店'], ['third', '第三方商店'], ['installed', '已安装'], ['feedback', '反馈']
+        ['official', '官方'], ['mine', '作者'], ['third', '第三方'], ['installed', '已安装'], ['feedback', '反馈']
       ].map(function (x) {
         return '<b data-cat="' + x[0] + '" class="' + (cat === x[0] ? 'on' : '') + '">' + x[1] + '</b>';
       }).join('') + '</div>';
@@ -543,8 +543,8 @@
         h += '<div class="st-grp">官方 · 纯 Python（PyPI）</div>';
         h += PURE.filter(function (x) { return hit({ id: x[0], name: x[0], summary: x[1] }); }).map(function (x) { return userCard({ id: x[0], name: x[0], summary: x[1] }); }).join('');
         h += '<div class="st-grp">官方 · Android 预编译（Chaquopy 仓库）</div>';
-        h += '<div class="ms-empty">lxml 5.3.0 官方 Android 轮子已可用，但需要 libxml2/libxslt companion；<br>' +
-          '等预加载接好后在「我的商店」提供；当前请用 beautifulsoup4/html5lib 纯 Python 替代。</div>';
+        h += '<div class="ms-empty">lxml 这类带 C 扩展的包请去「作者商店」安装（Chaquopy 编译版 + libxml2/libxslt companion，' +
+          '实测 lxml 6.1.3 可在本机 import 并跑 XPath）；纯 Python 的替代品有 beautifulsoup4 / html5lib。</div>';
       } else if (cat === 'third') {
         h += '<div class="st-grp">第三方商店 · 自定义 modules.json</div>';
         h += RT.thirdStores.map(function (u, i) {
@@ -572,19 +572,20 @@
           if (p.registered === false) return '本地目录';
           var k = normId(p.pkg);
           var r = REC[k];
-          if (r === 'official') return '官方';
-          if (r === 'mine') return '作者';
-          if (r === 'third') return '第三方';
-          if (r) return 'pip';
+          /* 标签直接写"来源商店"，用户才知道这个包是从哪儿装的 */
+          if (r === 'official') return '官方商店';
+          if (r === 'mine') return '作者商店';
+          if (r === 'third') return '第三方商店';
+          if (r) return 'pip 安装';
           var m = modFor(p.pkg);
           if (m && m.id) {
-            if (RT.myStore && (RT.myStore.modules || []).some(function (x) { return normId(x.id) === k; })) return '作者';
+            if (RT.myStore && (RT.myStore.modules || []).some(function (x) { return normId(x.id) === k; })) return '作者商店';
             var third = RT.thirdData || [];
             for (var i = 0; i < third.length; i++) {
-              if (((third[i] && third[i].modules) || []).some(function (x) { return normId(x.id) === k; })) return '第三方';
+              if (((third[i] && third[i].modules) || []).some(function (x) { return normId(x.id) === k; })) return '第三方商店';
             }
           }
-          return 'pip';
+          return 'pip 安装';
         }
         h += '<div class="st-grp">已安装第三方模块（' + RT.installed.length + '）</div>';
         function instRow(p) {
@@ -592,12 +593,18 @@
           var m = modFor(p.pkg);
           var up = !!(m && m.version && verCmp(m.version, p.version) > 0);
           var isDep = !!dep[normId(p.pkg)];
-          return '<div class="row"><div class="t"><div class="nm">' + esc(p.pkg) +
-            ' <span class="tag">' + esc(srcLabel(p)) + '</span>' +
-            (isDep ? ' <span class="tag">依赖</span>' : '') +
-            (loaded ? ' <span class="tag">会话中</span>' : '') +
-            (up ? ' <span class="tag">可更新 ' + esc(m.version) + '</span>' : '') + '</div>' +
-            '<div class="ds mono">' + esc(p.version || '版本未知') + ' · ' + esc(p.path) + '</div></div>' +
+          /* 路径太长会折成两三行（截图里 idna 的路径就断在最后一段），
+             这里只显示 files/py/site/<目录>，完整路径放 title。 */
+          var shortPath = String(p.path || '').replace(/^.*?(\/files\/)/, 'files/');
+          /* 标签最多两个：来源 + 一个状态（依赖/会话中/可更新），再多就会挤到第二行 */
+          var tags = ['<span class="tag tag-src">' + esc(srcLabel(p)) + '</span>'];
+          if (isDep) tags.push('<span class="tag">依赖</span>');
+          else if (loaded) tags.push('<span class="tag">会话中</span>');
+          else if (up) tags.push('<span class="tag">可更新 ' + esc(m.version) + '</span>');
+          return '<div class="row ms-mod"><div class="t"><div class="nm">' + esc(p.pkg) +
+            ' ' + tags.join(' ') + '</div>' +
+            '<div class="ds mono" title="' + esc(p.path || '') + '">' + esc(p.version || '版本未知') +
+            ' · ' + esc(shortPath || '') + '</div></div>' +
             (up ? '<button class="btn pri" data-in="' + esc(m.id) + '">更新</button>' : '') +
             '<button class="btn ghost" data-load="' + esc(p.pkg) + '">' + (loaded ? '移出' : '加载') + '</button>' +
             '<button class="btn ghost" data-un="' + esc(p.pkg) + '">卸载</button></div>';

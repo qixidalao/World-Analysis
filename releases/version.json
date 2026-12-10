@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.43",
-  "versionCode": 55,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.43/SourceVerse-0.3.43-arm64.apk",
-  "notes": "0.3.43：模块商店按来源分类（官方/作者/第三方）、已安装合并为一张表并标注来源、修 Python 环境面板解析失败、修 pip 事件风暴。",
+  "versionName": "0.3.44",
+  "versionCode": 56,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.44/SourceVerse-0.3.44-arm64.apk",
+  "notes": "0.3.44：模块商店标签栏单行、来源标签写清分类名（官方商店/作者商店/第三方商店）、路径单行省略、标签不再换行；修正 lxml 结论（作者商店可装）。",
   "at": "2026-12-10"
 }

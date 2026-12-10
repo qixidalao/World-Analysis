@@ -41,6 +41,7 @@
   --on-fill:#FFFFFF;
   /* 终端/代码面板：固定深底，浅色主题也保持深色（值与原实现一致） */
   --code-bg:#070C10; --code-fg:#C8D4DD;
+  --code-bg2:#0B1116; --on-deep:#DFE7EC; --on-deep-strong:#E6EDF3;
   --syn-type:#7DD3FC; --syn-const:#C4B5FD; --syn-num:#FBBF24;
   --scrim-weak:#0006; --scrim-soft:#0008; --scrim:#000a; --scrim-strong:#000c; --scrim-max:#000e;
   --z-content:1; --z-topbar:20; --z-toolbar:30; --z-fab:40;

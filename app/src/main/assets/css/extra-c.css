@@ -43,7 +43,7 @@ video::cue { font-size:17px; color:var(--on-fill); background: rgba(0,0,0,.65); 
 .pl-wrap .pl-bottom { opacity: 0; pointer-events: none; }
 .pl-wrap.ctl .pl-bottom { opacity: 1; pointer-events: auto; }
 
-.pl-timebar { display: flex; align-items: center; gap: var(--s2); font: var(--cap); color: #dfe7ec; }
+.pl-timebar { display: flex; align-items: center; gap: var(--s2); font: var(--cap); color: var(--on-deep); }
 .pl-timebar > span { min-width: 42px; text-align: center; }
 .pl-track { position: relative; flex: 1; height: 28px; display: flex; align-items: center; touch-action: none; }
 .pl-track::before { content: ''; position: absolute; left: 0; right: 0; height: 3px; border-radius: var(--r-full); background: #ffffff33; }
@@ -70,7 +70,7 @@ video::cue { font-size:17px; color:var(--on-fill); background: rgba(0,0,0,.65); 
 .pl-err { position: absolute; left: 50%; top: 50%; z-index: 12; width: 78%; max-width: 420px;
   transform: translate(-50%, -50%);
   display: none; flex-direction: column; align-items: center; gap: var(--s2); padding: var(--s4);
-  border: 1px solid #ffffff26; border-radius: var(--r-m); background: #0b1116e6;
+  border: 1px solid #ffffff26; border-radius: var(--r-m); background: color-mix(in srgb, var(--code-bg2) 90%, transparent);
   color:var(--on-fill); font: var(--sub); text-align: center; }
 .pl-err.on { display: flex; }
 .pl-err b { color:var(--err); font: var(--body-b); }
@@ -282,7 +282,7 @@ body.pl-land .pl-top .pl-ico:active { background: #ffffff22; }
 .rd-bgs b { flex: 1; padding: 12px 0; text-align: center; border-radius: var(--r-m);
   border: 2px solid transparent; font: var(--sub); font-weight: 600; }
 .rd-bgs b.on { border-color:var(--accent); }
-.rd-bgs b.rd-bg-night { background: #0B1116; color: #E6EDF3; }
+.rd-bgs b.rd-bg-night { background: var(--code-bg2); color: var(--on-deep-strong); }
 .rd-bgs b.rd-bg-white { background: #FFFFFF; color: #0F1720; border-color: #E3E8ED; }
 .rd-bgs b.rd-bg-beige { background: #F7F0E1; color: #2B2118; }
 .rd-bgs b.rd-bg-green { background: #CCE8CF; color: #1B2B1E; }

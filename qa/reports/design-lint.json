@@ -1,12 +1,12 @@
 {
-  "at": "2026-12-10T14:25:50.919Z",
+  "at": "2026-12-10T14:48:53.841Z",
   "summary": {
     "btnHeight": 0,
     "fontSize": 0,
     "zIndex": 0,
-    "hex": 409,
-    "hexComp": 168,
-    "hexTheme": 241,
+    "hex": 403,
+    "hexComp": 159,
+    "hexTheme": 244,
     "btnHeightValues": [],
     "fontSizeValues": []
   },
@@ -38,12 +38,6 @@
         "line": 31,
         "sel": "/* 竖屏右下角常驻「⛶」（控制条出现时让位，避免挡住按钮） */ .pl-full-fl",
         "value": "#00000080"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 45,
-        "sel": ".pl-timebar",
-        "value": "#dfe7ec"
       },
       {
         "file": "extra-c.css",
@@ -98,12 +92,6 @@
         "line": 70,
         "sel": ".pl-err",
         "value": "#ffffff26"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 70,
-        "sel": ".pl-err",
-        "value": "#0b1116e6"
       },
       {
         "file": "extra-c.css",
@@ -233,18 +221,6 @@
       },
       {
         "file": "extra-c.css",
-        "line": 285,
-        "sel": ".rd-bgs b.rd-bg-night",
-        "value": "#0B1116"
-      },
-      {
-        "file": "extra-c.css",
-        "line": 285,
-        "sel": ".rd-bgs b.rd-bg-night",
-        "value": "#E6EDF3"
-      },
-      {
-        "file": "extra-c.css",
         "line": 286,
         "sel": ".rd-bgs b.rd-bg-white",
         "value": "#FFFFFF"
@@ -314,18 +290,6 @@
         "line": 345,
         "sel": ".pl-dlprog",
         "value": "#ffffff2a"
-      },
-      {
-        "file": "extra-d1.css",
-        "line": 1,
-        "sel": "/* extra-d1.css — agent-d1 页面样式：P-04 脚本列表 / P-05 脚本编辑 / P-06 脚本详情 / P-",
-        "value": "#0B1116"
-      },
-      {
-        "file": "extra-d1.css",
-        "line": 1,
-        "sel": "/* extra-d1.css — agent-d1 页面样式：P-04 脚本列表 / P-05 脚本编辑 / P-06 脚本详情 / P-",
-        "value": "#E6EDF3"
       },
       {
         "file": "extra-d1.css",
@@ -557,12 +521,6 @@
       },
       {
         "file": "extra-d2.css",
-        "line": 655,
-        "sel": "/* 代码卡片：行号、语言点、复制反馈、折叠 */ .doc-code",
-        "value": "#0b1116"
-      },
-      {
-        "file": "extra-d2.css",
         "line": 659,
         "sel": ".doc-lang",
         "value": "#aebdca"
@@ -674,12 +632,6 @@
         "line": 710,
         "sel": ".ui-steps i",
         "value": "#ffb09a"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 716,
-        "sel": ".ui-code",
-        "value": "#0b1116"
       },
       {
         "file": "extra-d2.css",
@@ -2029,6 +1981,24 @@
         "file": "tokens.css",
         "line": 1,
         "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#0B1116"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#DFE7EC"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#E6EDF3"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
         "value": "#7DD3FC"
       },
       {
@@ -2075,127 +2045,127 @@
       },
       {
         "file": "tokens.css",
-        "line": 60,
+        "line": 61,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#FFFFFF"
       },
       {
         "file": "tokens.css",
-        "line": 60,
+        "line": 61,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#F5F7F9"
       },
       {
         "file": "tokens.css",
-        "line": 60,
+        "line": 61,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#EAEEF2"
       },
       {
         "file": "tokens.css",
-        "line": 60,
+        "line": 61,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#E3E8ED"
       },
       {
         "file": "tokens.css",
-        "line": 60,
+        "line": 61,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#0F1720"
       },
       {
         "file": "tokens.css",
-        "line": 60,
+        "line": 61,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#43525F"
       },
       {
         "file": "tokens.css",
-        "line": 60,
+        "line": 61,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#5A6672"
       },
       {
         "file": "tokens.css",
-        "line": 60,
+        "line": 61,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#EEE7D8"
       },
       {
         "file": "tokens.css",
-        "line": 60,
+        "line": 61,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#B03A08"
       },
       {
         "file": "tokens.css",
-        "line": 60,
+        "line": 61,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#1A6B34"
       },
       {
         "file": "tokens.css",
-        "line": 60,
+        "line": 61,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#6B4600"
       },
       {
         "file": "tokens.css",
-        "line": 60,
+        "line": 61,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#B3261E"
       },
       {
         "file": "tokens.css",
-        "line": 60,
+        "line": 61,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#1B5E7E"
       },
       {
         "file": "tokens.css",
-        "line": 60,
+        "line": 61,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#B3261E"
       },
       {
         "file": "tokens.css",
-        "line": 60,
+        "line": 61,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#141B22"
       },
       {
         "file": "tokens.css",
-        "line": 60,
+        "line": 61,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#2E9E4F"
       },
       {
         "file": "tokens.css",
-        "line": 60,
+        "line": 61,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#E9A000"
       },
       {
         "file": "tokens.css",
-        "line": 60,
+        "line": 61,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#E03B3B"
       },
       {
         "file": "tokens.css",
-        "line": 60,
+        "line": 61,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#2C8FC4"
       },
       {
         "file": "tokens.css",
-        "line": 94,
+        "line": 95,
         "sel": "::-webkit-scrollbar-thumb",
         "value": "#8a8f98"
       },
       {
         "file": "tokens.css",
-        "line": 95,
+        "line": 96,
         "sel": "::-webkit-scrollbar-thumb:active",
         "value": "#FF5A3C"
       },
@@ -2300,12 +2270,6 @@
         "line": 94,
         "sel": ".card .ph .phg",
         "value": "#131b22"
-      },
-      {
-        "file": "ui.css",
-        "line": 96,
-        "sel": ".card .ph em",
-        "value": "#dfe7ec"
       },
       {
         "file": "ui.css",

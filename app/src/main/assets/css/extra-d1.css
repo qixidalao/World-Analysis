@@ -4,8 +4,8 @@
 
 :root{
   --d1-code-bg:var(--code-bg);
-  --d1-code-bg2:#0B1116;
-  --d1-code-fg:#E6EDF3;
+  --d1-code-bg2:var(--code-bg2);
+  --d1-code-fg:var(--on-deep-strong);
   --d1-code-dim:#8A8F98;
   --d1-code-accent:var(--syn-type);
 }

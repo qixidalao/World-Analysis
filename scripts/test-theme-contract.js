@@ -91,6 +91,18 @@ list.forEach(t => {
     ['txt2', 4.5], ['txt3', 4.5],
     ['accent-ink', 4.5], ['ok-ink', 4.5], ['warn-ink', 4.5], ['err-ink', 4.5], ['info-ink', 4.5], ['danger-ink', 4.5]
   ];
+  /* 固定深底面（终端/代码面板）与主题无关，但上面的文字同样要达标 */
+  [['dark', dark], ['light', light]].forEach(function (pair) {
+    const mode = pair[0], m = pair[1];
+    if (m['code-bg'] && m['code-fg']) {
+      const pairs = [['code-fg', m['code-fg']], ['on-deep', m['on-deep']], ['syn-type', m['syn-type']], ['syn-const', m['syn-const']], ['syn-num', m['syn-num']]];
+      pairs.forEach(function (pr) {
+        if (!pr[1]) return;
+        const rr = ratio(pr[1], m['code-bg']);
+        if (rr < 4.5) { console.log('FAIL ' + t.id + ' ' + mode + ' --' + pr[0] + ' on --code-bg ' + rr.toFixed(2)); fail++; }
+      });
+    }
+  });
   [['dark', dark], ['light', light]].forEach(function (pair) {
     const mode = pair[0], m = pair[1];
     /* 语义色还要在 surface2 上可读（徽标、选中行底） */

@@ -596,7 +596,7 @@
           '<div class="pl-v3-mount" data-pmount hidden></div>' +
           '<button class="pl-v3-stop" data-stop hidden>收起</button>' +
           '<div class="pl-v3-panel">' +
-            '<input class="input pl-v3-input" id="plurl" type="url" inputmode="url" autocomplete="off" placeholder="粘贴 m3u8 / mp4 或详情页链接">' +
+            '<input class="input pl-v3-input" id="plurl" type="url" inputmode="url" autocomplete="off" placeholder="粘贴播放链接 / m3u8 / mp4">' +
             '<button class="btn pri pl-v3-go" id="plgo">播放</button>' +
           '</div>' +
           '<div class="pl-v3-hint">粘贴直链直接播；站点详情页链接会用当前站点脚本解析</div>' +

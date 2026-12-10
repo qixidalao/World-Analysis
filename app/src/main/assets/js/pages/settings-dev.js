@@ -149,6 +149,12 @@
       }
     }));
     body.appendChild(Kit.row({
+      title: '下载自检（HLS）',
+      desc: '下载纯 TS 与 fMP4 各一个公开测试流，验证「合并产物可播」，并给出可复制报告',
+      right: '开始',
+      onClick: function () { App.go('dlTest'); }
+    }));
+    body.appendChild(Kit.row({
       title: '端口',
       desc: 'MCP HTTP 端口（默认 8765）',
       right: String(mcpPort)

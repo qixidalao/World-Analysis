@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.93",
-  "versionCode": 105,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.93/SourceVerse-0.3.93-arm64.apk",
-  "notes": "0.3.93：图片查看器的「保存」真正接入相册（MediaStore / 老系统扫描），空图集时保存/分享置灰；快照覆盖扩到 24 个页面。",
+  "versionName": "0.3.94",
+  "versionCode": 106,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.94/SourceVerse-0.3.94-arm64.apk",
+  "notes": "0.3.94：本轮收口版——新增 docs/ROUND-REPORT.md（交付清单、四轮审核、门禁用法、三项待真机确认项与恢复步骤）。",
   "at": "2026-12-11"
 }

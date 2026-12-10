@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.rou.parser"
-    android:versionCode="105"
-    android:versionName="0.3.93">
+    android:versionCode="106"
+    android:versionName="0.3.94">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />

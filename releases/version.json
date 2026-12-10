@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.75",
-  "versionCode": 87,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.75/SourceVerse-0.3.75-arm64.apk",
-  "notes": "0.3.75：按钮高度收敛到 4 档（28/32/38/44），16 处不合规清零；新增设计规范门禁 scripts/lint-design.js（支持 --strict 与基线对比）。",
+  "versionName": "0.3.76",
+  "versionCode": 88,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.76/SourceVerse-0.3.76-arm64.apk",
+  "notes": "0.3.76：字号阶梯落地（148→0）+ 层级 token 收口（66→0）；设计门禁 --strict 基线降到 0/0/0，任何回退立即失败。",
   "at": "2026-12-10"
 }

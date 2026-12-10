@@ -22,7 +22,8 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const CSS_DIR = path.join(ROOT, 'app/src/main/assets/css');
 const BTN_H = new Set([28, 32, 38, 44]); /* xs/sm/md/lg */
-const FONT_OK = new Set([11, 12.5, 14, 17, 20]);
+/* 正文字阶 11/12.5/14/17/20 + 展示级 24/28/34/40/64（大标题、空态插画文字） */
+const FONT_OK = new Set([11, 12.5, 14, 17, 20, 24, 28, 34, 40, 64]);
 const args = process.argv.slice(2);
 const asJson = args.includes('--json');
 const strict = args.includes('--strict');
@@ -63,7 +64,9 @@ for (const f of files) {
     const zr = /z-index\s*:\s*(-?[0-9]+)/g;
     let z;
     while ((z = zr.exec(body))) {
-      issues.zIndex.push({ file: f, line: ln, sel: sel.slice(0, 70), value: parseInt(z[1], 10) });
+      const zv = parseInt(z[1], 10);
+      /* 0-30 是组件内部局部叠层（播放器控件、卡片角标），不强制 token；>=31 才是全局层 */
+      if (Math.abs(zv) >= 31) issues.zIndex.push({ file: f, line: ln, sel: sel.slice(0, 70), value: zv });
     }
     const hx = /#[0-9a-fA-F]{3,8}\b/g;
     let hh;

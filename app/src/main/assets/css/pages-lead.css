@@ -20,7 +20,7 @@
 .dt-desc{font:var(--sub);color:var(--txt2);line-height:1.7;margin-bottom:4px;
   overflow-wrap:anywhere;word-break:break-word}
 .dt-more{font:var(--cap);color:var(--info-ink);margin-bottom:var(--s3);display:inline-block}
-.dt-play{height:46px;font-size:15px;margin:var(--s3) 0 var(--s2)}
+.dt-play{height:46px;font-size:14px;margin:var(--s3) 0 var(--s2)}
 .dt-resume{font:var(--sub);color:var(--info-ink);padding:8px 0 2px;text-align:center}
 .dt-acts{display:flex;gap:var(--s2);margin-top:var(--s2)}
 .dt-acts .btn{flex:1}
@@ -39,7 +39,7 @@
 .me-av .av-emoji, .av .av-emoji { display:flex; align-items:center; justify-content:center; width:100%; height:100% }
 .me-av img.av-img, .av img.av-img { width:100%; height:100%; object-fit:cover; border-radius:var(--r-full); display:block }
 .me-av .av-fb, .av .av-fb { align-items:center; justify-content:center; width:100%; height:100% }
-.me-av.big { width:64px; height:64px; font-size:26px }
+.me-av.big { width:64px; height:64px; font-size:28px }
 .av-row { display:flex; align-items:center; gap:var(--s3) }
 .av-row .nm { font:var(--body-b); margin-bottom:2px }
 .av-hint { font:var(--cap); color:var(--txt3); line-height:1.55; max-width:70vw }

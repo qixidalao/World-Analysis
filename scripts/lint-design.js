@@ -55,6 +55,15 @@ for (const f of files) {
         if (!BTN_H.has(v)) issues.btnHeight.push({ file: f, line: ln, sel: sel.slice(0, 70), value: v });
       }
     }
+    /* min-height 也会决定按钮的渲染高度（0.3.76 就栽在这：门禁只扫 height，44 的 min-height 把 38 档吃掉了） */
+    if (isBtn) {
+      const mr = /min-height\s*:\s*([0-9.]+)px/g;
+      let mm;
+      while ((mm = mr.exec(body))) {
+        const v = parseFloat(mm[1]);
+        if (!BTN_H.has(v)) issues.btnHeight.push({ file: f, line: ln, sel: sel.slice(0, 70) + ' (min-height)', value: v });
+      }
+    }
     const fr = isPseudo ? /(?!)/g : /font-size\s*:\s*([0-9.]+)px/g;
     let fsz;
     while ((fsz = fr.exec(body))) {

@@ -17,7 +17,7 @@
 .md{flex:1 1 auto;min-height:0;overflow:auto;padding:2px var(--pad) 24px;color:var(--txt2);
   font:12.5px/1.6 var(--font);word-break:break-word;-webkit-overflow-scrolling:touch}
 .md h1,.md h2,.md h3,.md h4,.md h5,.md h6{color:var(--txt);font-weight:700;line-height:1.35;margin:14px 0 6px;scroll-margin-top:8px}
-.md h1{font-size:17px;margin-top:2px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.md h1{font-size:20px;margin-top:2px;padding-bottom:6px;border-bottom:1px solid var(--line)}
 .md h2{font-size:17px;padding-bottom:4px;border-bottom:1px solid var(--line)}
 .md h3{font-size:14px}
 .md h4{font-size:14px}

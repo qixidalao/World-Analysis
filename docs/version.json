@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.86",
-  "versionCode": 98,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.86/SourceVerse-0.3.86-arm64.apk",
-  "notes": "0.3.86：横向滚动行加右缘渐隐提示（播放历史条、终端快捷键行）；快照覆盖扩到 15 个页面（新增新建脚本/脚本编辑/终端/模块/应用）。",
+  "versionName": "0.3.87",
+  "versionCode": 99,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.87/SourceVerse-0.3.87-arm64.apk",
+  "notes": "0.3.87：下载记录的状态移到行首并上色（以前在行尾被省略号吃掉）；新增 scripts/qa-all.ps1 一条命令跑完审计+主题契约+设计门禁（可加 -Shots 带截图）。",
   "at": "2026-12-10"
 }

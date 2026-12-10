@@ -14,6 +14,17 @@
     } catch (e) { return ''; }
   }
 
+  /* 状态放在行首并上色：以前状态拼在行尾，被 overflow 省略号吃掉 */
+  function stBadge(r) {
+    const st = r.status || '';
+    let label = '已开始', cls = '';
+    if (st === 'complete') { label = '已完成'; cls = 'ok'; }
+    else if (st === 'downloading') { label = '下载中' + (r.total ? (' ' + Math.min(100, Math.round((+r.bytes || 0) * 100 / (+r.total || 1))) + '%') : ''); cls = 'ing'; }
+    else if (st === 'failed') { label = '失败' + (r.err ? ('（' + String(r.err).replace(/^下载失败/, '').replace(/[（）]/g, '') + '）') : ''); cls = 'err'; }
+    else if (st) { label = esc(st); }
+    return '<span class="dls-b ' + cls + '">' + esc(label) + '</span> · ';
+  }
+
   function render(root) {
     root.innerHTML = '';
     root.appendChild(Kit.topbar({ title: '下载记录' }));
@@ -48,8 +59,7 @@
       row.className = 'row dl-row';
       row.innerHTML = '<div class="t"><div class="nm">' + esc(r.name || '未命名') + '</div>' +
         '<div class="ds mono">' + esc(r.path || '') + '</div>' +
-        '<div class="ds">' + ds(r.at) + ' · ' + fmt(r.bytes) + ' · ' + esc(r.kind || '') + ' · ' +
-        (r.status === 'downloading' ? ('下载中 ' + (r.done || 0) + '/' + (r.total || '?') + ' 片') : (r.status === 'complete' ? '已完成' : esc(r.status || '已开始'))) + '</div></div>' +
+        '<div class="ds">' + stBadge(r) + ds(r.at) + ' · ' + fmt(r.bytes) + ' · ' + esc(r.kind || '') + '</div></div>' +
         '<button class="btn ghost" data-dl-copy>复制路径</button>' +
         '<button class="btn ghost" data-dl-share>分享</button>' +
         '<button class="btn ghost danger" data-dl-del>删除</button>';

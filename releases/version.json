@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.60",
-  "versionCode": 72,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.60/SourceVerse-0.3.60-arm64.apk",
-  "notes": "0.3.60：mp4 下载改为内置优先（带站点 headers/proxy，落 App 私有目录），并加真实进度回调（bytes/total）；系统 DownloadManager 降级为兜底。",
+  "versionName": "0.3.61",
+  "versionCode": 73,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.61/SourceVerse-0.3.61-arm64.apk",
+  "notes": "0.3.61：对比度门禁真正生效（语义色/ink/on-accent 纳入校验，5 主题全 PASS）+ 浅色皮肤文字色修正 + ink token 体系 + 下载行长路径省略；新增 docs/UI-GUIDE.md 与 docs/UPGRADE-PLAN.md。",
   "at": "2026-12-10"
 }

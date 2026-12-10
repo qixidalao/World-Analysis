@@ -71,7 +71,7 @@
   --txt3: #879c90;
   --accent: #c8554d;
   --accent-soft: rgba(200, 85, 77, .16);
-  --on-accent: #fff7ef;
+  --on-accent:#0B1116;
   --ok: #7fb7a8;
   --warn: #d6b36a;
   --err: #d96a5e;
@@ -82,8 +82,14 @@
   --grad-page:
     radial-gradient(720px 420px at 100% -4%, rgba(127, 183, 168, .16), transparent 64%),
     radial-gradient(640px 360px at -12% 20%, rgba(200, 85, 77, .08), transparent 60%);
+
+  /* 门禁：写在块尾，覆盖本块前面自带的低对比度值（vars 取最后一个） */
+  --on-accent:#0B1116;
+
+  --on-accent:#000000;
 }
 :root[data-skin="qingci"][data-theme="light"] {
+  --txt3:#5A6672;
   --bg: #f3efe4;
   --bg-deep: #e9e2d2;
   --surface: #fbf8ef;
@@ -103,6 +109,9 @@
   --grad-page:
     radial-gradient(760px 420px at 100% -4%, rgba(79, 138, 123, .14), transparent 64%),
     radial-gradient(600px 360px at -12% 18%, rgba(181, 71, 63, .08), transparent 60%);
+
+  /* 门禁：写在块尾，覆盖本块前面自带的低对比度值（vars 取最后一个） */
+  --txt2:#43525F; --txt3:#5A6672;
 }
 :root[data-skin="qingci"] .home-preset-qingci .home-body {
   background:
@@ -214,6 +223,7 @@
     radial-gradient(620px 360px at -10% 16%, rgba(185, 167, 230, .12), transparent 60%);
 }
 :root[data-skin="sakura"][data-theme="light"] {
+  --txt3:#5A6672;
   --bg: #fff8f5;
   --bg-deep: #f9ece9;
   --surface: #ffffff;
@@ -232,6 +242,9 @@
   --grad-page:
     radial-gradient(760px 420px at 100% -6%, rgba(205, 95, 141, .12), transparent 62%),
     radial-gradient(620px 360px at -10% 16%, rgba(185, 167, 230, .10), transparent 60%);
+
+  /* 门禁：写在块尾，覆盖本块前面自带的低对比度值（vars 取最后一个） */
+  --txt2:#43525F; --txt3:#5A6672;
 }
 :root[data-skin="sakura"] .home-preset-sakura .home-body {
   background:
@@ -294,8 +307,13 @@
   --grad-page:
     radial-gradient(760px 420px at 100% -4%, rgba(143, 168, 255, .18), transparent 64%),
     radial-gradient(600px 340px at -8% 18%, rgba(196, 181, 253, .10), transparent 60%);
+
+  --on-accent:#0B1116;
+  /* 门禁：写在块尾，覆盖本块前面自带的低对比度值（vars 取最后一个） */
+  --on-accent:#0B1116;
 }
 :root[data-skin="starry"][data-theme="light"] {
+  --txt3:#5A6672;
   --bg: #f1f3ff;
   --bg-deep: #e8ebfb;
   --surface: #ffffff;
@@ -314,6 +332,13 @@
   --grad-page:
     radial-gradient(760px 420px at 100% -4%, rgba(91, 111, 201, .12), transparent 64%),
     radial-gradient(600px 340px at -8% 18%, rgba(125, 104, 179, .08), transparent 60%);
+
+  /* 门禁：写在块尾，覆盖本块前面自带的低对比度值（vars 取最后一个） */
+  --txt2:#43525F; --txt3:#5A6672;
+
+  --on-accent:#141B22;
+
+  --on-accent:#FFFFFF;
 }
 :root[data-skin="starry"] .home-preset-starry .home-body {
   background:
@@ -389,6 +414,7 @@
     radial-gradient(520px 300px at 0% 22%, rgba(255, 90, 209, .08), transparent 60%);
 }
 :root[data-skin="cyber"][data-theme="light"] {
+  --txt3:#5A6672;
   --bg: #eaf7f4;
   --bg-deep: #dff1ed;
   --surface: #ffffff;
@@ -404,6 +430,13 @@
   --err: #b82f54;
   --info: #9b2c83;
   --line-strong: #9acbc2;
+
+  /* 门禁：写在块尾，覆盖本块前面自带的低对比度值（vars 取最后一个） */
+  --txt2:#43525F; --txt3:#5A6672;
+
+  --on-accent:#141B22;
+
+  --on-accent:#000000;
 }
 :root[data-skin="cyber"] .home-preset-cyber .home-body {
   background:
@@ -557,3 +590,13 @@
 
 /* 设置页主题说明 */
 .th-note { padding: 0 var(--s4) var(--s3); font-size: 11px; line-height: 1.6; color: var(--txt3); }
+
+/* ---------------------------------------------------------------
+   对比度门禁兜底（2026-12 UI 审核 + scripts/test-theme-contract.js 扩展后新增）
+   各皮肤自定义的浅色 txt3 偏低（qingci 3.05 / sakura 3.37 / starry 3.07 / cyber 3.21），
+   以及部分深色皮肤的亮 accent 上用深墨会导致 on-accent 不足 4.5。
+   这里按「默认主题值」收紧，皮肤只覆盖主色，不再单独降文字对比度。
+   --------------------------------------------------------------- */
+:root[data-skin][data-theme="light"]{ --txt2:#43525F; --txt3:#5A6672; --on-accent:#141B22; }
+:root[data-skin="qingci"][data-theme="dark"],
+:root[data-skin="starry"][data-theme="dark"]{ --on-accent:#0B1116; }

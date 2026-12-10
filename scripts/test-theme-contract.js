@@ -16,7 +16,11 @@ function loadThemes() {
 }
 
 function block(css, selector) {
-  const i = css.indexOf(selector);
+  /* 精确到 `selector {`：只写 selector 会先命中 .home-preset-x 之类的后代规则 */
+  /* 传进来的 selector 可能自带 '{'（例如 ':root{'），先剥掉再匹配两种写法 */
+  const needle = selector.replace(/\s*\{$/, '');
+  let i = css.indexOf(needle + ' {');
+  if (i < 0) i = css.indexOf(needle + '{');
   if (i < 0) return '';
   const a = css.indexOf('{', i);
   let d = 0;
@@ -80,6 +84,23 @@ list.forEach(t => {
   const lr = ratio(light.txt, light.bg);
   if (dr < 4.5) { console.log('FAIL ' + t.id + ' dark contrast ' + dr.toFixed(2)); fail++; }
   if (lr < 4.5) { console.log('FAIL ' + t.id + ' light contrast ' + lr.toFixed(2)); fail++; }
+  const inkChecks = [
+    ['txt2', 4.5], ['txt3', 4.5],
+    ['accent-ink', 4.5], ['ok-ink', 4.5], ['warn-ink', 4.5], ['err-ink', 4.5], ['info-ink', 4.5], ['danger-ink', 4.5]
+  ];
+  [['dark', dark], ['light', light]].forEach(function (pair) {
+    const mode = pair[0], m = pair[1];
+    inkChecks.forEach(function (c) {
+      const v = m[c[0]];
+      if (!v) { console.log('FAIL ' + t.id + ' ' + mode + ' missing --' + c[0]); fail++; return; }
+      const r = ratio(v, m.bg);
+      if (r < c[1]) { console.log('FAIL ' + t.id + ' ' + mode + ' --' + c[0] + ' contrast ' + r.toFixed(2)); fail++; }
+    });
+    const oa = m['on-accent'], ac = m['accent'];
+    if (!oa) { console.log('FAIL ' + t.id + ' ' + mode + ' missing --on-accent'); fail++; }
+    else { const r2 = ratio(oa, ac); if (r2 < 4.5) { console.log('FAIL ' + t.id + ' ' + mode + ' --on-accent on accent ' + r2.toFixed(2)); fail++; } }
+  });
+
   console.log('PASS ' + t.id + ' contrast dark=' + dr.toFixed(2) + ' light=' + lr.toFixed(2));
 });
 

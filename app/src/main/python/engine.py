@@ -21,7 +21,11 @@ _ENTRIES = {}
 
 
 def set_user_dir(path):
-    """设置用户脚本目录（幂等）。返回 JSON。"""
+    """设置用户脚本目录（幂等）。返回 JSON。
+
+    顺带把第三方包目录（与「模块商店」同一个 files/py/site）挂进 sys.path，
+    并注入 pipinst 的包目录，避免出现"脚本能 import、商店里却 0 个"的分裂。
+    """
     global USER_DIR
     try:
         USER_DIR = path or ''
@@ -29,6 +33,17 @@ def set_user_dir(path):
             os.makedirs(USER_DIR, exist_ok=True)
             if USER_DIR not in sys.path:
                 sys.path.insert(0, USER_DIR)
+            try:
+                site = os.path.join(os.path.dirname(USER_DIR.rstrip('/')), 'py', 'site')
+                if not os.path.isdir(site):
+                    site = os.path.join(USER_DIR, 'site')
+                os.makedirs(site, exist_ok=True)
+                os.environ['ROU_PKG_DIR'] = site
+                if site not in sys.path:
+                    sys.path.insert(1, site)
+                load_site_dirs()
+            except Exception:
+                pass
         return json.dumps({'ok': True, 'dir': USER_DIR}, ensure_ascii=False)
     except Exception as e:
         return json.dumps({'ok': False, 'error': str(e)}, ensure_ascii=False)
@@ -87,7 +102,12 @@ def remove_site_dir(path):
 
 
 def load_site_dirs():
-    """启动时把 installed.json 里登记的包目录挂回 sys.path。"""
+    """启动时把 installed.json 里登记的包目录挂回 sys.path。
+
+    另外扫一遍 site 目录里的每个子目录：有些包是运行时 pipinst 装的、
+    或者旧版本留下的，installed.json 里可能没有记录 —— 只要目录在，就挂上，
+    这样「已安装」列表和"脚本能不能 import"始终一致。
+    """
     n = 0
     try:
         root = _site_root()
@@ -103,7 +123,19 @@ def load_site_dirs():
                     if p and os.path.isdir(p) and p not in sys.path:
                         sys.path.insert(0, p)
                         n += 1
-            importlib.invalidate_caches()
+        if root and os.path.isdir(root):
+            for name in os.listdir(root):
+                p = os.path.join(root, name)
+                if not os.path.isdir(p) or name.startswith('.'):
+                    continue
+                if p not in sys.path:
+                    try:
+                        _preload_native(p)
+                    except Exception:
+                        pass
+                    sys.path.insert(0, p)
+                    n += 1
+        importlib.invalidate_caches()
     except Exception:
         pass
     return json.dumps({'ok': True, 'loaded': n, 'site': _site_root()}, ensure_ascii=False)

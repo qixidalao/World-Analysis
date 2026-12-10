@@ -559,11 +559,12 @@
           var loaded = window.__loaded && window.__loaded[normId(p.pkg)];
           var m = modFor(p.pkg);
           var up = !!(m && m.version && verCmp(m.version, p.version) > 0);
+          var srcTag = p.registered === false ? '目录' : '商店';
           return '<div class="row"><div class="t"><div class="nm">' + esc(p.pkg) +
-            ' <span class="tag">' + esc(srcOf(p)) + '</span>' +
+            ' <span class="tag">' + srcTag + '</span>' +
             (loaded ? ' <span class="tag">会话中</span>' : '') +
             (up ? ' <span class="tag">可更新 ' + esc(m.version) + '</span>' : '') + '</div>' +
-            '<div class="ds mono">' + esc(p.version) + ' · ' + esc(p.path) + '</div></div>' +
+            '<div class="ds mono">' + esc(p.version || '版本未知') + ' · ' + esc(p.path) + '</div></div>' +
             (up ? '<button class="btn pri" data-in="' + esc(m.id) + '">更新</button>' : '') +
             '<button class="btn ghost" data-load="' + esc(p.pkg) + '">' + (loaded ? '移出' : '加载') + '</button>' +
             '<button class="btn ghost" data-un="' + esc(p.pkg) + '">卸载</button></div>';
@@ -575,6 +576,18 @@
         if (!deps.length) h += '<div class="ms-empty">没有自动安装的依赖</div>';
         else h += deps.filter(hit).map(instRow).join('');
         h += '<div class="st-note">「安装」把包写入模块目录；站点脚本执行时会自动读取 installed.json 并挂载，重启 App 也会自动恢复。「加载」只用于让当前交互式 Python 会话立即 import。</div>';
+        /* 用户困惑：「模块库一个都没装，脚本里的 requests/lxml 怎么跑起来的？」
+           这里把 Python 环境摊开说清楚：内置 stdlib / pip 安装 / 模块包三种来源。 */
+        h += '<div class="st-grp">Python 环境</div>' +
+          '<div class="row tap" data-pip-add><div class="t"><div class="nm">安装 pip 包…</div>' +
+          '<div class="ds">输入包名（如 requests、lxml==5.2.1），装到与商店同一个目录</div></div><div class="arw">›</div></div>' +
+          '<div class="row tap" data-pyenv><div class="t"><div class="nm">查看 Python 环境</div>' +
+          '<div class="ds">版本、sys.path、已装 pip 包、脚本能 import 哪些库</div></div><div class="arw">›</div></div>' +
+          '<div class="st-note">这个列表 = <strong>所有第三方模块</strong>（商店安装的 + pip 目录里的），' +
+          '都可以在这里卸载；解释器自带的标准库（json/urllib/re/html.parser…）<strong>不在</strong>这里，' +
+          '它们随 APK 内置、任何脚本直接 import。<br>' +
+          '装包：用上面的商店搜索安装，或在终端 → Python REPL 里 ' +
+          '<span class="mono">import pipinst; pipinst.install("requests")</span>（装完回这个页面刷新即可看到）。</div>';
       } else {
         h += '<div class="st-grp">反馈 · 需要什么模块？</div>' +
           '<div class="ms-form"><input class="input" id="fbModel" placeholder="模块名，如 lxml / numpy / pandas">' +
@@ -599,7 +612,103 @@
       return false;
     }
 
+    /* Py.eval 返回 { ok, repr }；让它返回 json.dumps(...) 的字符串，再还原成 JS 值 */
+    function pyEvalJson(expr) {
+      return Py.eval('__import__("json").dumps(' + expr + ', ensure_ascii=False)').then(function (r) {
+        if (!r || !r.ok) throw new Error((r && r.err) || 'Python 调用失败');
+        var s = String(r.repr == null ? '' : r.repr);
+        if (s.charAt(0) === "'" || s.charAt(0) === '"') s = s.slice(1, -1);
+        s = s.replace(/\\'/g, "'").replace(/\\\\/g, '\\');
+        try { return JSON.parse(s); } catch (e) { throw new Error('解析 Python 输出失败'); }
+      });
+    }
+
+    /* 「脚本里的第三方模块怎么跑起来的」——把 Python 环境摊开 */
+    function openPyEnv() {
+      if (!window.Py || !Py.available()) { UI.toast('Python 运行时不可用（lean 包不含 Python）'); return; }
+      UI.toast('正在读取 Python 环境…');
+      var mods = ['requests', 'lxml', 'bs4', 'pyquery', 'urllib3', 'numpy', 'pandas'];
+      pyEvalJson("__import__('sys').version.split()[0]").then(function (ver) {
+        return Promise.all([
+          pyEvalJson("[p for p in __import__('sys').path if p]").catch(function () { return []; }),
+          pyEvalJson("sorted(__import__('os').listdir(__import__('pipinst').pkg_dir()))").catch(function () { return []; }),
+          pyEvalJson("__import__('pipinst').pkg_dir()").catch(function () { return ''; }),
+        ]).then(function (res) {
+          var paths = res[0] || [], pkgs = res[1] || [], pkgdir = res[2] || '';
+          return Promise.all(mods.map(function (m) {
+            return pyEvalJson("getattr(__import__('" + m + "'), '__version__', '已装')")
+              .then(function (v) { return m + ' · ' + (v || '已装'); }, function () { return null; });
+          })).then(function (probe) {
+            var ok = probe.filter(Boolean), miss = mods.filter(function (m, i) { return !probe[i]; });
+            var h = '<div class="d1-pad"><div class="d1-sheet-h">Python 环境</div>' +
+              '<div class="st-grp">运行时</div>' +
+              '<div class="st-note mono">Python ' + esc(ver) + '（APK 内置的 CPython，标准库可直接 import）</div>' +
+              '<div class="st-grp">pip 包目录</div>' +
+              '<div class="st-note mono">' + esc(pkgdir || '（未初始化）') + '</div>' +
+              (pkgs.length
+                ? '<div class="st-note mono">' + pkgs.map(esc).join('<br>') + '</div>'
+                : '<div class="ms-empty">还没有 pip 安装的包</div>') +
+              '<div class="st-grp">脚本里能 import 的第三方库</div>' +
+              (ok.length ? '<div class="st-note mono">✓ ' + ok.map(esc).join('<br>✓ ') + '</div>' : '<div class="ms-empty">都没找到</div>') +
+              (miss.length ? '<div class="st-note">✗ 缺失：' + miss.map(esc).join('、') + '</div>' : '') +
+              '<div class="st-grp">sys.path</div>' +
+              '<div class="st-note mono">' + paths.map(esc).join('<br>') + '</div>' +
+              '<div class="st-grp">为什么「已安装」是 0</div>' +
+              '<div class="st-note">模块商店的「已安装」只统计<strong>模块包</strong>（installed.json）。' +
+              '站点脚本能用到的第三方模块还有两条来源，不在这个列表里：<br><br>' +
+              '① <strong>内置标准库</strong>：APK 自带 CPython（json、urllib、re、html.parser、sqlite3…），任何脚本直接 import；<br>' +
+              '② <strong>pip 安装</strong>：运行时装进上面的包目录，重启后仍在，并挂进 sys.path；<br>' +
+              '③ <strong>模块包</strong>：商店安装的包，脚本执行时自动挂载。<br><br>' +
+              '所以「已安装 0」不等于脚本不能用第三方库——看上面「能 import 的库」才是准的。' +
+              '装包：终端 → Python REPL → <span class="mono">import pipinst; pipinst.install("requests")</span>。</div>' +
+              '<div class="st-btnwrap"><button class="btn ghost" id="pyenvCopy">复制诊断</button></div>' +
+              '<div class="st-note mono" id="pyenvDump" style="display:none">' +
+              esc(JSON.stringify({ python: ver, pkgdir: pkgdir, pkgs: pkgs, ok: ok, missing: miss, path: paths }, null, 2)) +
+              '</div></div>';
+            UI.sheet(h, {
+              onOpen: function (pb) {
+                var cp = pb.querySelector('#pyenvCopy');
+                if (cp) cp.onclick = function () { UI.copyText(pb.querySelector('#pyenvDump').textContent, '已复制 Python 环境诊断'); };
+              }
+            });
+          });
+        });
+      }).catch(function (e) {
+        UI.toast('读取失败：' + ((e && e.message) || e));
+      });
+    }
+
     function bind() {
+      /* Python 环境面板：把「脚本为什么能 import 到东西」摊开 */
+      var pyenv = body.querySelector('[data-pyenv]');
+      if (pyenv) pyenv.onclick = function () { openPyEnv(); };
+      var pipAdd = body.querySelector('[data-pip-add]');
+      if (pipAdd) pipAdd.onclick = function () {
+        /* 用带输入框的 ask（不是 dialog：dialog 不支持输入） */
+        var ask = (window.KitOverlay && KitOverlay.ask) || (window.UI && UI.ask);
+        var onOk = function (v) {
+          var spec = String(v || '').trim();
+          if (!spec) { UI.toast('包名不能为空'); return; }
+          pipCall(spec, { deps: true }, [spec.split('==')[0].split('[')[0]]);
+          UI.toast('已加入安装队列：' + spec);
+          RT.status = '准备安装 ' + spec + '…';
+        };
+        if (ask) {
+          ask({
+            title: '安装 pip 包',
+            value: 'requests',
+            placeholder: '包名 或 包名==版本',
+            hint: '纯 Python 包直接装；带 C 扩展的包需要 Chaquopy 有对应轮子。装完会出现在上面的列表里。',
+            onOk: onOk
+          });
+        } else {
+          UI.dialog({
+            title: '安装 pip 包',
+            msg: '在终端 → Python REPL 里执行：import pipinst; pipinst.install("包名")',
+            okText: '知道了'
+          });
+        }
+      };
       var search = $('#msSearch', body);
       if (search) {
         search.oninput = function () {

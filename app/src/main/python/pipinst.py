@@ -14,16 +14,38 @@ ABI = 'arm64_v8a'
 CHAQUO_IDX = 'https://chaquo.com/pypi-13.1'      # Chaquopy 轮子索引（与插件版本对应）
 UA = {'User-Agent': 'RouParser-Installer/1.0'}
 
-# Android: files/pkg ; 桌面测试: /tmp/rvpkg
+# 包目录：必须和「模块商店」看到的目录是同一个（files/py/site），
+# 否则会出现"脚本能 import、商店里却 0 个"的误会。
+# 优先级：ROU_PKG_DIR（engine 启动时注入）→ files/py/site（从 engine.USER_DIR 推导）
+#        → ROU_PKG_DIR 环境变量 → 桌面测试用 /tmp/rvpkg
 def pkg_dir():
     base = os.environ.get('ROU_PKG_DIR')
     if base:
+        try:
+            os.makedirs(base, exist_ok=True)
+        except Exception:
+            pass
         return base
+    try:
+        import engine
+        ud = getattr(engine, 'USER_DIR', '') or ''
+        if ud:
+            site = os.path.join(os.path.dirname(ud), 'py', 'site')
+            if not os.path.isdir(site):
+                site = os.path.join(ud, 'site')
+            os.makedirs(site, exist_ok=True)
+            os.environ['ROU_PKG_DIR'] = site
+            return site
+    except Exception:
+        pass
     try:
         from java import jclass
         ctx = jclass('org.rou.parser.AppCtx').get()
         d = ctx.getFilesDir().getAbsolutePath()
-        return os.path.join(d, 'pkg')
+        site = os.path.join(d, 'py', 'site')
+        os.makedirs(site, exist_ok=True)
+        os.environ['ROU_PKG_DIR'] = site
+        return site
     except Exception:
         return '/tmp/rvpkg'
 

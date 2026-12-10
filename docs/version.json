@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.41",
-  "versionCode": 53,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.41/SourceVerse-0.3.41-arm64.apk",
-  "notes": "0.3.41：修复清缓存后仍有 \"幽灵缓存\"（在途写入复活 + 远程文档缓存未计入也未清理）。",
+  "versionName": "0.3.42",
+  "versionCode": 54,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.42/SourceVerse-0.3.42-arm64.apk",
+  "notes": "0.3.42：模块商店「已安装」统一为所有第三方模块（商店 + pip 目录），支持安装/卸载；pipinst 包目录修正到 files/py/site。",
   "at": "2026-12-10"
 }

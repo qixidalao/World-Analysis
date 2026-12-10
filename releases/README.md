@@ -1,5 +1,36 @@
 # 发布包
 
+## SourceVerse 0.3.52 / 64
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.52-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.52/SourceVerse-0.3.52-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `8CCF176F806FA7282D90252AF7CFE3D8854FD66CE7B872F4F453966C5B11C138` |
+| [SourceVerse-0.3.52-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.52/SourceVerse-0.3.52-x86_64.apk) | x86_64 模拟器/设备，含 Python | `C9505A51CACE9EE8436DAA8273DFBBE5657F22D4E7A486694DA5BB2A7373A8E2` |
+| [SourceVerse-0.3.52-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.52/SourceVerse-0.3.52-lean.apk) | 无 Python 运行时，体积小 | `E382AFE85847A73AF2F9607DFA518D3FB543F94845A40A038607C5224CFA886B` |
+
+播放历史点击/封面/进度刷新/删除动作（用户反馈 + 子代理评审）。
+
+```text
+1) 点播放历史不再跳详情页
+   - 之前：if (x.site) App.go('detail')。现在直接 play(url, pos)：播放器本来就会用站点脚本
+     把页面链接解析成播放源（和详情页里点播放同一条链路），并带 startPos 断点。
+   - 实测：点历史卡片后页面里出现 <video>，即在播放器里续播。
+
+2) 播放历史卡片有图了
+   - 原因：playedList() 只拷了 url/title/site/id，把 hist.pic 丢了，卡片永远走 📺 占位。
+   - 现在带 pic（无图时退到站点 icon，再退 📺）。实测卡片渲染出
+     <img src="https://v.hersav.me/images/...">。
+
+3) 进度实时推进 / 完成后换组
+   - 之前 tick 只改本地缓存值，从不问原生状态 → 进度冻结、下载中不消失。
+   - 现在 tick 每 1.5s 先 refreshStatus() 再更新条与百分比。
+
+4) 假动作变成真动作
+   - 新增 JsBridge.downloadCancel(dmId)（DownloadManager.remove）与 fileDelete(path)
+     （白名单：App 私有目录 + 公共下载目录）。
+   - 「取消下载」「删除（记录并移除本地）」现在真的生效；删不掉会如实提示原因。
+```
+
 ## SourceVerse 0.3.51 / 63
 
 | 文件 | 用途 | SHA-256 |

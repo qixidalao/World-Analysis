@@ -1237,6 +1237,52 @@ public class JsBridge {
         }
     }
 
+    /** 取消系统下载任务（DownloadManager.remove）。id 来自 downloadMedia 返回。 */
+    @JavascriptInterface
+    public String downloadCancel(long id) {
+        JSONObject o = new JSONObject();
+        try {
+            DownloadManager dm = (DownloadManager) act.getSystemService(Context.DOWNLOAD_SERVICE);
+            int n = dm == null ? 0 : dm.remove(id);
+            o.put("ok", n > 0);
+            o.put("removed", n);
+        } catch (Throwable t) {
+            try { o.put("ok", false); o.put("err", String.valueOf(t)); } catch (Throwable ignore) { }
+        }
+        return o.toString();
+    }
+
+    /** 删除本地文件（只允许 App 私有目录与公共下载目录）。用于「删除记录并移除本地」。 */
+    @JavascriptInterface
+    public String fileDelete(String path) {
+        JSONObject o = new JSONObject();
+        try {
+            String p = path == null ? "" : path.trim();
+            if (p.isEmpty()) { o.put("ok", false); o.put("err", "空路径"); return o.toString(); }
+            java.io.File f = new java.io.File(p);
+            if (!f.isFile()) {
+                java.io.File dl = new java.io.File(android.os.Environment
+                        .getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), p);
+                if (dl.isFile()) f = dl;
+            }
+            if (!f.isFile()) { o.put("ok", false); o.put("err", "文件不存在"); return o.toString(); }
+            String real = f.getCanonicalPath();
+            String[] roots = new String[]{
+                    act.getFilesDir().getCanonicalPath(),
+                    act.getCacheDir().getCanonicalPath(),
+                    android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS).getCanonicalPath(),
+                    act.getExternalFilesDir(null) == null ? "" : act.getExternalFilesDir(null).getCanonicalPath()
+            };
+            boolean ok = false;
+            for (String r : roots) if (r != null && !r.isEmpty() && real.startsWith(r + java.io.File.separator)) { ok = true; break; }
+            if (!ok) { o.put("ok", false); o.put("err", "目录不在允许范围"); return o.toString(); }
+            o.put("ok", f.delete());
+        } catch (Throwable t) {
+            try { o.put("ok", false); o.put("err", String.valueOf(t)); } catch (Throwable ignore) { }
+        }
+        return o.toString();
+    }
+
     /** 查询 DownloadManager 任务状态；id 来自 downloadMedia 返回。 */
     @JavascriptInterface
     public String downloadStatus(long id) {

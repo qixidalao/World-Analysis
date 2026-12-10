@@ -449,7 +449,7 @@
           let pr = null;
           try { pr = DB.lastProgress(h.site || '', h.id || '') || null; } catch (e) { pr = null; }
           out.push({
-            url: h.url, title: h.title || h.url, site: h.site || '', id: h.id || '',
+            url: h.url, title: h.title || h.url, site: h.site || '', id: h.id || '', pic: h.pic || h.cover || h.poster || '',
             pos: pr ? (+pr.pos || 0) : 0, dur: pr ? (+pr.dur || 0) : 0,
             at: Math.max(+h.at || 0, pr ? (+pr.at || 0) : 0), idx: i
           });
@@ -494,8 +494,9 @@
     function removeLocal(name, path) {
       if (!path) return;
       try {
-        if (window.Native && Native.termExec) {
-          Native.termExec('rm -f "' + String(path).replace(/"/g, '"\\""') + '"', '/', 8000);
+        if (window.Native && Native.fileDelete) {
+          const r = JSON.parse(Native.fileDelete(String(path)) || '{}');
+          if (r && !r.ok && r.err) UI.toast('本地文件未删除：' + r.err);
         }
       } catch (e) { }
     }
@@ -530,9 +531,10 @@
       };
       const histCard = function (x, i) {
         const p = (x.dur > 0 && x.pos > 0) ? Math.min(100, Math.round(x.pos * 100 / x.dur)) : 0;
-        const thumb = x.thumb || x.cover || x.poster || '';
+        let thumb = x.pic || x.thumb || x.cover || x.poster || '';
+        if (!thumb && x.site) { try { const s0 = DB.site(x.site); if (s0 && s0.icon) thumb = s0.icon; } catch (e) { } }
         return '<button class="pl-card" data-hidx="' + i + '">' +
-          '<span class="pl-card-th">' + (thumb ? '<img src="' + esc(thumb) + '" alt="" loading="lazy">' : '📺') + '</span>' +
+          '<span class="pl-card-th">' + (thumb ? (/^(https?:|data:)/i.test(thumb) ? '<img src="' + esc(thumb) + '" alt="" loading="lazy">' : '<b class="pl-card-emo">' + esc(thumb) + '</b>') : '<b class="pl-card-emo">📺</b>') + '</span>' +
           '<span class="pl-card-t">' + esc(x.title) + '</span>' +
           '<span class="pl-card-b"><i style="width:' + p + '%"></i></span>' +
           '<span class="pl-card-s">' + (p > 0 ? (p + '% · 剩 ' + fmtLeft(x.dur - x.pos)) : '未开始') + '</span></button>';
@@ -587,8 +589,9 @@
         const x = played[+b.dataset.hidx];
         if (!x) return;
         b.onclick = function () {
-          if (x.id && x.site) App.go('detail', { url: x.url, site: x.site });
-          else play(x.url, x.pos, x.title);
+          /* 直接交给播放器：page 链接由播放器用站点脚本解析（和详情页里点播放同一条链路），
+             并把断点位置传进去，避免"跳详情页重新加载"。 */
+          play(x.url, x.pos, x.title);
         };
         bindLongPress(b, function () {
           UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">' + esc(x.title) + '</div>' +
@@ -664,8 +667,8 @@
           } catch (e) { UI.toast('导出失败'); }
         } else if (a === 'cancel') {
           try {
-            if (row.dmId && window.Native && Native.downloadCancel) {
-              const r2 = JSON.parse(Native.downloadCancel(row.dmId) || '{}');
+            if (row && row.dmId && window.Native && Native.downloadCancel) {
+              const r2 = JSON.parse(Native.downloadCancel(Number(row.dmId)) || '{}');
               UI.toast(r2 && r2.ok ? '已取消下载' : '取消失败');
             } else UI.toast('当前下载通道不支持取消');
           } catch (e) { UI.toast('取消失败'); }
@@ -688,6 +691,7 @@
       const kindsNow = function () { return (DB.downloads() || []).map(function (r) { return groupOf(r); }).join(','); };
       box.dataset.kinds = kindsNow();
       function tick() {
+        refreshStatus();
         (DB.downloads() || []).forEach(function (r) {
           if (groupOf(r) !== 'run') return;
           const rowEl = box.querySelector('[data-dlrow="' + String(r.id).replace(/"/g, '') + '"]');

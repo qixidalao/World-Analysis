@@ -1,5 +1,33 @@
 # 发布记录
 
+## SourceVerse 0.3.43 / 55
+
+模块商店分类重做 + 两处真机 bug（用户反馈与真机实测）。
+
+```text
+分类（用户：已安装/直接安装/依赖是啥分类？商店该分官方/作者/第三方）
+- 标签页改成：官方商店 / 作者商店 / 第三方商店 / 已安装 / 反馈。
+- 「已安装」合并成一张表「已安装第三方模块（N）」，不再有「直接安装 / 依赖」两段；
+  每个包用标签说明来源：官方 / 作者 / 第三方 / pip / 本地目录，另有「依赖」「会话中」「可更新」。
+- 来源在安装时记录（sv.modsrc），目录扫描进来的包标「本地目录」，手动装的标「pip」。
+
+真机 bug 1：Python 环境面板「解析 Python 输出失败」
+- 原实现让 Python 返回列表再 JSON.parse，repr 里含单引号（如 ["['a']"]）必然解析失败。
+- 改成只取单行字符串结果（| 分隔）再 split，彻底避开 repr 解析。
+
+真机 bug 2：pip 安装失败时事件风暴
+- PipBridge.emit 没去重：lxml 安装失败后 60 秒推了 38000 多次 evaluateJavascript。
+- 修：同一条事件 500ms 内只放行一次；终态事件每个 job 最多 3 次。
+
+真机验证（24090RA29C / Android 16 / arm64）
+- 通过 App 安装 requests：成功，连带 charset_normalizer/idna/urllib3/certifi，共 5 个包，
+  落盘 files/py/site，import requests → 2.34.2，列表显示「已安装第三方模块（5）」；
+- lxml：明确失败——PyPI 无 *-none-any.whl，也没有 cp314-android arm64 轮子，需要 NDK 交叉编译；
+- 脚本 site_requests.py 修成 requests/lxml 互相独立：有 requests 用它抓页，无 lxml 走标准库解析；
+  真机 home() 返回 25 张卡片（之前因硬 import lxml 直接失败）。
+- 远程文档：真机走 gcore.jsdelivr.net 拿到 10 份清单（2.7s）。
+```
+
 ## SourceVerse 0.3.42 / 54
 
 修「模块库没装任何模块，脚本的第三方模块怎么还能跑」（用户反馈）。

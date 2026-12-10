@@ -1237,6 +1237,20 @@ public class JsBridge {
         }
     }
 
+    /** 正在下载的内置任务（path -> 取消标记）。Progress 回调里检查，取消就抛异常中断。 */
+    private static final java.util.Set<String> dlCancelled = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+
+    /** 取消内置下载（按目标文件路径）。 */
+    @JavascriptInterface
+    public String mediaCancel(String path) {
+        try {
+            if (path != null && !path.trim().isEmpty()) dlCancelled.add(path.trim());
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            return o.toString();
+        } catch (Throwable t) { return "{\"ok\":false}"; }
+    }
+
     /** 取消系统下载任务（DownloadManager.remove）。id 来自 downloadMedia 返回。 */
     @JavascriptInterface
     public String downloadCancel(long id) {
@@ -1259,13 +1273,8 @@ public class JsBridge {
         try {
             String p = path == null ? "" : path.trim();
             if (p.isEmpty()) { o.put("ok", false); o.put("err", "空路径"); return o.toString(); }
-            java.io.File f = new java.io.File(p);
-            if (!f.isFile()) {
-                java.io.File dl = new java.io.File(android.os.Environment
-                        .getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), p);
-                if (dl.isFile()) f = dl;
-            }
-            if (!f.isFile()) { o.put("ok", false); o.put("err", "文件不存在"); return o.toString(); }
+            java.io.File f = resolveDownloadFile(p);
+            if (f == null || !f.isFile()) { o.put("ok", false); o.put("err", "文件不存在"); return o.toString(); }
             String real = f.getCanonicalPath();
             String[] roots = new String[]{
                     act.getFilesDir().getCanonicalPath(),
@@ -1380,49 +1389,42 @@ public class JsBridge {
     /* ---------------- 安全源（合成 https origin）与一次性数据迁移 ---------------- */
 
     /** 本地已下载媒体 → 可给 <video> 用的 https 地址（由 MainActivity 的 __local 路由读文件流）。 */
-    @JavascriptInterface
-    public String localMediaUrl(String path) {
+    /** 把任意形态的下载路径解析成真实 File（私有目录优先）。localMediaUrl / fileDelete 共用。 */
+    private java.io.File resolveDownloadFile(String path) {
         try {
             String p0 = path == null ? "" : path.trim();
-            if (p0.isEmpty()) return "";
-            /* 路径形态归一：绝对路径 / Downloads/x.mp4 / Download/x.mp4 / Download/SourceVerse/x.mp4 /
-               files/downloads/x.mp4 / 只有文件名 —— 逐个试探，命中即用。 */
+            if (p0.isEmpty()) return null;
+            java.io.File f = new java.io.File(p0);
+            if (f.isFile()) return f;
             String bare = p0.replaceFirst("^/+", "");
             String noPlat = bare.replaceFirst("^(Downloads|Download)/", "");
             String noPrivate = bare.replaceFirst("^files/downloads/", "");
-            String[] rels = new String[]{ bare, noPlat,
-                    "SourceVerse/" + noPlat,
-                    noPlat.replaceFirst("^(Downloads|Download)/", "SourceVerse/"),
-                    noPrivate, "downloads/" + noPrivate };
-            java.io.File f = new java.io.File(p0);
-            if (!f.isFile()) {
-                String pubDl = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS).getAbsolutePath();
-                String pubDlDm = new java.io.File(new java.io.File(pubDl).getParent(), "Download").getAbsolutePath();
-                java.util.ArrayList<String> bases = new java.util.ArrayList<>();
-                /* 私有目录优先：App 自己写的文件一定可读；公共 Download 在 Android 11+
-                   没有全盘权限时读不到（EACCES），必须排在后面。 */
-                bases.add(act.getFilesDir().getAbsolutePath() + "/downloads");
-                bases.add(act.getFilesDir().getAbsolutePath());
-                if (act.getExternalFilesDir(null) != null) bases.add(act.getExternalFilesDir(null).getAbsolutePath() + "/downloads");
-                bases.add(pubDl);
-                bases.add(pubDlDm);
-                bases.add(pubDl + "/SourceVerse");
-                bases.add(pubDlDm + "/SourceVerse");
-                outer:
-                for (String base : bases) {
-                    for (String rel : rels) {
-                        java.io.File c = new java.io.File(base, rel);
-                        if (c.isFile()) { f = c; break outer; }
-                    }
-                }
-            }
-            if (!f.isFile()) return "";
+            String[] rels = new String[]{ bare, noPlat, "SourceVerse/" + noPlat,
+                    noPlat.replaceFirst("^(Downloads|Download)/", "SourceVerse/"), noPrivate, "downloads/" + noPrivate };
+            String pubDl = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS).getAbsolutePath();
+            String pubDlDm = new java.io.File(new java.io.File(pubDl).getParent(), "Download").getAbsolutePath();
+            java.util.ArrayList<String> bases = new java.util.ArrayList<>();
+            bases.add(act.getFilesDir().getAbsolutePath() + "/downloads");
+            bases.add(act.getFilesDir().getAbsolutePath());
+            if (act.getExternalFilesDir(null) != null) bases.add(act.getExternalFilesDir(null).getAbsolutePath() + "/downloads");
+            bases.add(pubDl); bases.add(pubDlDm); bases.add(pubDl + "/SourceVerse"); bases.add(pubDlDm + "/SourceVerse");
+            for (String base : bases) for (String rel : rels) { java.io.File c = new java.io.File(base, rel); if (c.isFile()) return c; }
+        } catch (Throwable ignore) { }
+        return null;
+    }
+
+    @JavascriptInterface
+    public String localMediaUrl(String path) {
+        try {
+            java.io.File f = resolveDownloadFile(path);
+            if (f == null) return "";
             String enc = java.net.URLEncoder.encode(f.getCanonicalPath(), "UTF-8");
             return "https://appassets.local/__local?p=" + enc;
         } catch (Throwable t) {
             return "";
         }
     }
+
     @JavascriptInterface
     public String assetOriginGet() {
         try {
@@ -1714,6 +1716,7 @@ public class JsBridge {
       new NetClient.Progress() {
         private long last = 0;
         @Override public void onProgress(long got, long total) {
+          if (dlCancelled.contains(fout.getAbsolutePath())) throw new RuntimeException("cancelled");
           long now = System.currentTimeMillis();
           if (now - last < 300) return;
           last = now;
@@ -1732,7 +1735,9 @@ public class JsBridge {
                     } catch (Throwable e) {
                         err = String.valueOf(e.getMessage());
                     }
-                    if (!ok) { try { fout.delete(); } catch (Throwable ignored) { } }
+                    boolean wasCancelled = dlCancelled.remove(fout.getAbsolutePath());
+  if (!ok || wasCancelled) { try { fout.delete(); } catch (Throwable ignored) { } }
+  if (wasCancelled) err = "已取消";
                     try {
                         JSONObject r = new JSONObject();
                         r.put("ok", ok);

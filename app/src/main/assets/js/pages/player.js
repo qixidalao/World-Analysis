@@ -748,6 +748,15 @@
           } catch (e) { UI.toast('导出失败'); }
         } else if (a === 'cancel') {
           try {
+            /* 内置下载优先用 mediaCancel(path)；系统 DM 任务才用 downloadCancel(dmId) */
+            if (row && row.path && window.Native && Native.mediaCancel) {
+              try { Native.mediaCancel(row.path); } catch (e) { }
+              try { if (window.Native && Native.fileDelete) Native.fileDelete(row.path); } catch (e) { }
+              DB.updateDownload(row.id, { status: 'cancelled' });
+              UI.toast('已取消下载');
+              build();
+              return;
+            }
             if (row && row.dmId && window.Native && Native.downloadCancel) {
               const r2 = JSON.parse(Native.downloadCancel(Number(row.dmId)) || '{}');
               UI.toast(r2 && r2.ok ? '已取消下载' : '取消失败');

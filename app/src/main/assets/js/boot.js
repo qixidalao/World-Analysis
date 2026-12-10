@@ -1,5 +1,45 @@
 /* boot.js — 启动：种子站点 / 主题 / Tab 接线 / 返回键 / 深度同步 */
 (function () {
+  /* 内置下载（OkHttp）的全局回调：原生侧永远往 window 上抛，不能只在播放器页里定义，
+     否则从其它页面发起的下载既没有进度也不会落记录（真机实测：DB 里一条都没有）。 */
+  if (!window.__mediaProg) {
+    window.__mediaProg = function (raw) {
+      try {
+        const r = JSON.parse(raw || "{}");
+        if (!r || !r.path) return;
+        const list = (window.DB && DB.downloads()) || [];
+        let rec = null;
+        for (let i = 0; i < list.length; i++) if (list[i] && list[i].path === r.path) { rec = list[i]; break; }
+        if (!rec) {
+          DB.addDownload({ id: "f" + Date.now().toString(36), name: r.name || "视频", path: r.path,
+            kind: "internal", status: "downloading", at: Date.now(), bytes: 0, total: 0 });
+          rec = (DB.downloads() || []).filter(function (x) { return x && x.path === r.path; })[0];
+        }
+        if (!rec) return;
+        const next = { status: "downloading", bytes: +r.bytes || 0 };
+        if (+r.total > 0) next.total = +r.total;
+        DB.updateDownload(rec.id, next);
+      } catch (e) { }
+    };
+  }
+  if (!window.__mediaDl) {
+    window.__mediaDl = function (raw) {
+      try {
+        const r = JSON.parse(raw || "{}");
+        const list = (window.DB && DB.downloads()) || [];
+        const ex = list.filter(function (x) { return x && r.path && x.path === r.path; })[0];
+        if (!r.ok) {
+          if (ex) DB.updateDownload(ex.id, { status: "failed", err: r.error || "下载失败" });
+          if (window.UI) UI.toast("下载失败：" + (r.error || "未知错误"));
+          return;
+        }
+        if (ex) DB.updateDownload(ex.id, { status: "complete", bytes: r.bytes || 0 });
+        else DB.addDownload({ name: r.name || "视频", path: r.path || "", bytes: r.bytes || 0, kind: "internal", status: "complete", at: Date.now() });
+        if (window.UI) UI.toast("下载完成：" + (r.name || "视频"));
+      } catch (e) { }
+    };
+  }
+
   Engine.init();
 
   /* HLS 原生回调统一入口：HlsDownloader 固定调用 window.__hlsDl(cb,json)。

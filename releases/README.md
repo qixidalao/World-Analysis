@@ -1,5 +1,26 @@
 # 发布包
 
+## SourceVerse 0.3.63 / 75
+
+下载策略 P0-2 收尾：内置下载的进度、取消、记录、路径全部打通。
+
+```text
+· 下载回调提升为全局（boot.js）：之前 __mediaProg/__mediaDl 只在播放器页里定义，
+  从其它页面发起的下载「有进度也不会落记录」——真机实测 DB 里一条都没有。
+· 取消：新增 JsBridge.mediaCancel(path)，Progress 回调里检测取消标记并抛异常中断；
+  取消后删除半截文件；JS 侧同时调 fileDelete 兜底。实测「取消后文件已删除」。
+· 路径解析统一：抽出 resolveDownloadFile(path)（私有目录优先，六种形态），
+  localMediaUrl / fileDelete 共用——之前 fileDelete 只认公共 Downloads，删不掉私有目录的文件。
+· 进度：downloadToFile 的 Progress 每 300ms 推一次 {bytes,total} → 记录里 downloading 状态
+  实时刷新（实测 7898 → 2848208 字节），完成后自动转 complete。
+
+真机实测（24090RA29C）：
+  downloadMedia → fallback:true（内置）→ 记录 downloading 7.9KB/2.8MB → complete 2848208B；
+  mediaCancel + fileDelete → localMediaUrl 返回空（文件确实删掉了）。
+
+仍缺：断点续传（Resume）、App 退后台保活（前台服务）。已记入 UPGRADE-PLAN 的 P0 清单。
+```
+
 ## SourceVerse 0.3.62 / 74
 
 真机验证通过：已下载文件能在播放器顶部窗口里播放。

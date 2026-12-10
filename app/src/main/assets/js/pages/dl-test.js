@@ -165,7 +165,7 @@
     }));
     var logBox = Kit.el('div', 'st-note dlt-log', { text: '准备中…' });
     body.appendChild(logBox);
-    var report = Kit.el('div', 'st-note dlt-report');
+    var report = Kit.el('div', 'dlt-report'); /* 默认无边框，结果写进来时再加样式 */
     body.appendChild(report);
     var run = Kit.button({
       label: '开始自检', variant: 'pri block',
@@ -183,6 +183,7 @@
         }
         var text = ['# 下载自检 ' + new Date().toLocaleString()].concat(lines).join('\n');
         report.innerHTML = '';
+        report.className = 'st-note dlt-report';
         var summary = Kit.el('div', 'dlt-summary', {
           text: results.map(function (r) { return (r.ok ? '✅ ' : '❌ ') + r.label + ' ' + (r.ext || ''); }).join('   ')
         });

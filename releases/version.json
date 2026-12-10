@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.81",
-  "versionCode": 93,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.81/SourceVerse-0.3.81-arm64.apk",
-  "notes": "0.3.81：长按阈值统一 500ms（播放器与设置里原为 550，和全局 longpress 不一致）；刷新过期层级注释；ladder 门禁仍为 0/0/0。",
+  "versionName": "0.3.82",
+  "versionCode": 94,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.82/SourceVerse-0.3.82-arm64.apk",
+  "notes": "0.3.82：新增 qa/ui-shot.mjs（headless 出图做视觉复核，不需要设备）；用它查出并修掉下载自检页的空边框盒子。",
   "at": "2026-12-10"
 }

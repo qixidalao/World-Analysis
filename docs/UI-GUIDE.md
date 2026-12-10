@@ -391,3 +391,19 @@ node scripts/lint-design.js --strict   # 与基线比较，任何一项变多就
 
 规则：**0–30 允许作为组件内部局部叠层**（播放器控件、卡片角标），>=31 必须用 token；
 `node scripts/lint-design.js --strict` 会把任何回退判失败。
+---
+
+## 附四：无真机也能做视觉复核（qa/ui-shot.mjs）
+
+批量改 CSS 之后最怕「改了等于没改」或「改破版」。这个脚本用 headless Edge 渲染真实页面并出图：
+
+```bash
+node qa/ui-shot.mjs                 # 拍 375×747 的首页/播放器/开发设置/下载自检
+node qa/ui-shot.mjs 375x747 320x640 # 两个视口都拍
+```
+
+输出：`qa/tmp/shots/<页面>-<视口>.png` + `report.json`（每个页面的顶栏高度、按钮实际高度、
+是否有横向滚动、文档高度，以及控制台错误）。
+
+注意：脚本会给页面注入一个 mock 的 `Native` 桥，所以**只验证样式与布局**，不验证原生能力。
+原生相关（下载、播放、文件系统）仍必须真机验证。

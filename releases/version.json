@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.89",
-  "versionCode": 101,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.89/SourceVerse-0.3.89-arm64.apk",
-  "notes": "0.3.89：下载记录支持多选批量操作（全选/清空/导出选中/删除记录/删除记录和文件）；多选时隐藏行内按钮，路径、状态、时长、来源不再被截断。",
+  "versionName": "0.3.90",
+  "versionCode": 102,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.90/SourceVerse-0.3.90-arm64.apk",
+  "notes": "0.3.90：失败下载记录新增「重试」（复用 0.3.88 存的 url/headers，断点续传会自动接上）；下载页底栏 4 个按钮改为两排，不再被压成竖排文字。",
   "at": "2026-12-11"
 }

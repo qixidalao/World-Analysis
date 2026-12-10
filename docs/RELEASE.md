@@ -1,5 +1,19 @@
 # 发布记录
 
+## SourceVerse 0.3.90 / 102
+
+失败可重试 + 底栏不再挤成一团。
+
+```text
+· 失败的下载记录现在有「重试」按钮：用记录里存的原始 url 和 headers 重新发起；
+  直链走 downloadMedia、m3u8 走 downloadHls；因为本地 .part 还在，断点续传会自动接上，
+  不用从头下。重试成功会把记录状态改回「下载中」。
+· 下载页底栏加了「多选」后是 4 个按钮，一行放不下会被压成「导入记/录」两行文字；
+  改成 flex-wrap + 每个按钮占一半宽，现在是 2×2 两排。
+· 快照验证：失败行出现「重试」，底栏 2×2、无横向滚动、无控制台异常。
+· 门禁：AUDIT PASSED / THEME CONTRACT PASS 5 themes / DESIGN LINT PASS（hexComp 159）。
+```
+
 ## SourceVerse 0.3.89 / 101
 
 下载记录多选批量操作。

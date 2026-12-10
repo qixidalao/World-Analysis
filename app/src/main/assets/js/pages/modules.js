@@ -888,17 +888,15 @@
               loadInstalled();
             } else toast('卸载失败：' + ((r && r.err) || ''));
           };
-          /* 它是别人依赖的包 → 先讲清后果 */
-          if (needers.length) {
-            UI.dialog({
-              title: '卸载依赖 ' + pkg + '？',
-              msg: '这些模块需要它：' + needers.join('、') + '。\n卸载后它们可能无法运行。',
-              okText: '仍然卸载', cancelText: '取消', danger: true,
-              onOk: done
-            });
-            return;
-          }
-          done();
+          /* 危险操作：一律二次确认（依赖 / 普通模块都拦一次） */
+          UI.dialog({
+            title: (needers.length ? '卸载依赖 ' : '卸载 ') + pkg + '？',
+            msg: needers.length
+              ? ('这些模块需要它：' + needers.join('、') + '\n卸载后它们可能无法运行。')
+              : '会删除这个包的目录与登记信息，之后需要重新安装。',
+            okText: needers.length ? '仍然卸载' : '卸载', cancelText: '取消', danger: true,
+            onOk: done
+          });
         };
       });
       $$('[data-load]', body).forEach(function (b) {

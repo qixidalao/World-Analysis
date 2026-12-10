@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.57",
-  "versionCode": 69,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.57/SourceVerse-0.3.57-arm64.apk",
-  "notes": "0.3.57：UI 审核第一批修复——补齐 4 个从未定义的 CSS token（--sans/--r/--bg3/--danger），修复 10px 小字实际渲染成 14px、左滑项无圆角、选中标签无底色、危险色缺失。",
+  "versionName": "0.3.58",
+  "versionCode": 70,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.58/SourceVerse-0.3.58-arm64.apk",
+  "notes": "0.3.58：交互审核 P0 修复——模块卸载补二次确认、应用导入文件回调号修正（1003→1002）、高级编辑层 z-index 提到 1400 不再被编辑器盖住。",
   "at": "2026-12-10"
 }

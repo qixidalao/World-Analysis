@@ -179,9 +179,25 @@
     }
     return 0;
   }
+  /* pip 自动带出来的依赖（catalog 里没有 deps 声明的那些），只列常见的几组，
+     避免把 requests 的 urllib3/idna/certifi/charset_normalizer 误算成"模块"。 */
+  var PIP_DEPS = {
+    requests: ['urllib3', 'idna', 'certifi', 'charset_normalizer'],
+    lxml: [],
+    beautifulsoup4: ['soupsieve'],
+    'beautifulsoup4': ['soupsieve']
+  };
+
   function depSet() {
     var set = {};
     allModules().forEach(function (m) { (m.deps || []).forEach(function (d) { set[normId(d.name || d)] = 1; }); });
+    /* 已安装包自带的 pip 依赖也算依赖 */
+    (RT.installed || []).forEach(function (p) {
+      var k = normId(p && p.pkg);
+      var list = PIP_DEPS[k];
+      if (!list) return;
+      list.forEach(function (d) { if (normId(d) !== k) set[normId(d)] = 1; });
+    });
     return set;
   }
   function updates() {
@@ -195,6 +211,12 @@
 
   /* ---------- pip 安装队列（页面无关；失败即中止剩余队列） ---------- */
   function pipCall(spec, opts, loads) {
+    /* 安装前拍快照：失败回滚只删"这次新装的"，不会把已有包全卸掉
+       （没有快照时旧代码 before={} 会把所有已装包当成新增）。 */
+    if (!RT.installBefore) {
+      RT.installBefore = {};
+      (RT.installed || []).forEach(function (p) { if (p && p.pkg) RT.installBefore[normId(p.pkg)] = 1; });
+    }
     RT.queue.push({ spec: spec, opts: opts || { deps: true } });
     if (loads && loads.length) RT.pendingLoads = RT.pendingLoads.concat(loads);
     pump();
@@ -282,11 +304,16 @@
       RT.pendingLoads = [];
       var rollbackMsg = '';
       try {
-        var before = RT.installBefore || {};
-        loadInstalled();
-        var added = RT.installed.filter(function (p) { return p && p.pkg && !before[normId(p.pkg)]; });
-        added.forEach(function (p) { try { call('pipRemove', [p.pkg]); } catch (x) { } });
-        if (added.length) rollbackMsg = '；已回滚 ' + added.map(function (p) { return p.pkg; }).join('、');
+        var before = RT.installBefore;
+        if (!before) {
+          /* 没有快照就不回滚：宁可留着半装状态让用户手动删，也不能把已有包一起卸掉 */
+          rollbackMsg = '；未回滚（没有安装前快照）';
+        } else {
+          loadInstalled();
+          var added = RT.installed.filter(function (p) { return p && p.pkg && !before[normId(p.pkg)]; });
+          added.forEach(function (p) { try { call('pipRemove', [p.pkg]); } catch (x) { } });
+          if (added.length) rollbackMsg = '；已回滚 ' + added.map(function (p) { return p.pkg; }).join('、');
+        }
       } catch (x) { }
       RT.installBefore = null;
       RT.status = '安装失败：' + (e.error || '未知错误') + rollbackMsg;
@@ -590,17 +617,23 @@
         var direct = RT.installed.filter(function (p) { return !dep[normId(p.pkg)]; });
         var deps = RT.installed.filter(function (p) { return !!dep[normId(p.pkg)]; });
         /* 用户要求：模块与依赖分成两个收纳盒，可收起展开（状态记住） */
-        function fold(key, title, count, list) {
+        function fold(key, title, list) {
           var open = true;
           try { open = localStorage.getItem('sv.mods.fold.' + key) !== '0'; } catch (e) { }
+          var matched = list.filter(hit);
           return '<details class="ms-fold" data-fold="' + key + '"' + (open ? ' open' : '') + '>' +
-            '<summary><b>' + title + '</b><em>' + count + '</em></summary>' +
+            '<summary><b>' + title + '</b><em>' + matched.length + ' 个' +
+            (matched.length !== list.length ? ' / 共 ' + list.length : '') + '</em></summary>' +
             '<div class="ms-fold-body">' +
-            (list.length ? list.filter(hit).map(instRow).join('') : '<div class="ms-empty">没有</div>') +
+            (matched.length ? matched.map(instRow).join('') : '<div class="ms-empty">' + (q ? '没有匹配的模块' : '没有') + '</div>') +
             '</div></details>';
         }
-        h += fold('direct', '模块', direct.length + ' 个', direct);
-        h += fold('deps', '依赖', deps.length + ' 个', deps);
+        if (!RT.installed.length) {
+          h += '<div class="ms-empty">还没有安装任何第三方模块<br>用上面的搜索安装，或到「官方 / 作者 / 第三方」页挑一个。</div>';
+        } else {
+          h += fold('direct', '模块', direct);
+          h += fold('deps', '依赖', deps);
+        }
         function instRow(p) {
           var loaded = window.__loaded && window.__loaded[normId(p.pkg)];
           var m = modFor(p.pkg);
@@ -622,8 +655,8 @@
             '<button class="btn ghost" data-load="' + esc(p.pkg) + '">' + (loaded ? '移出' : '加载') + '</button>' +
             '<button class="btn ghost" data-un="' + esc(p.pkg) + '">卸载</button></div>';
         }
-        if (!RT.installed.length) h += '<div class="ms-empty">还没有安装任何第三方模块</div>';
-        else h += RT.installed.filter(hit).map(instRow).join('');
+        /* 注意：这里不要再平铺渲染一遍 RT.installed —— 那会让收纳盒下面多出一整份列表
+           （0.3.45 的 bug：两个盒子收起来了，下面还是把 6 个模块全列了一遍）。 */
         h += '<div class="st-note">「安装」把包写入模块目录；站点脚本执行时会自动读取 installed.json 并挂载，重启 App 也会自动恢复。「加载」只用于让当前交互式 Python 会话立即 import。</div>';
         /* 用户困惑：「模块库一个都没装，脚本里的 requests/lxml 怎么跑起来的？」
            这里把 Python 环境摊开说清楚：内置 stdlib / pip 安装 / 模块包三种来源。 */
@@ -742,6 +775,15 @@
     }
 
     function bind() {
+      /* 收纳盒的开合状态写回 localStorage（之前只读不写，文案说"会记住"其实没记住） */
+      Array.prototype.forEach.call(body.querySelectorAll('.ms-fold'), function (d) {
+        var key = d.getAttribute('data-fold');
+        if (!key || d.__foldBound) return;
+        d.__foldBound = true;
+        d.addEventListener('toggle', function () {
+          try { localStorage.setItem('sv.mods.fold.' + key, d.open ? '1' : '0'); } catch (e) { }
+        });
+      });
       /* Python 环境面板：把「脚本为什么能 import 到东西」摊开 */
       var pyenv = body.querySelector('[data-pyenv]');
       if (pyenv) pyenv.onclick = function () { openPyEnv(); };

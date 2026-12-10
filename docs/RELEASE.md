@@ -1,5 +1,32 @@
 # 发布记录
 
+## SourceVerse 0.3.46 / 58
+
+模块商店三处布局/逻辑缺陷（用户截图 + 三个子代理交叉审查）。
+
+```text
+1) 标签栏与搜索框超出屏幕（真机 R384 > 375）
+   根因：.ms-seg 同时有 margin:var(--pad)（extra-d1.css:310）和 width:100%（后加的规则），
+   100% 按容器内容宽算，左右 14px margin 叠加后右缘 = 14+370 = 384，被 overflow-x:hidden 裁掉。
+   修：width:auto;max-width:100%，b 保持 flex:1 1 0 + min-width:0，字号回到 12px。
+   实测 375：标签栏 14..356、五段全部可见；320 宽也不溢出。
+   另：搜索框原先没有任何 CSS（满宽贴边），补 .ms-search{margin:calc(var(--s2)+2px) var(--pad) var(--s2)}，
+   与标签栏对齐且顶部留 10px。
+
+2) 收纳盒下面又平铺一遍全部模块
+   根因：替换「已安装」为收纳盒时，旧的一行 else h += RT.installed.filter(hit).map(instRow) 没删。
+   修：删除；盒外行实测 0。
+
+3) 交叉审查发现的其它缺陷（一并修）
+   - 折叠状态只读不写（文案说"会记住"其实没记）：补 toggle 写回 localStorage。
+   - 搜索无命中时盒子仍显示原数量：标题改成"匹配 n 个 / 共 N"，空盒显示"没有匹配的模块"。
+   - 零安装时的全局空态被误删：补回。
+   - 依赖判定把 requests 的 pip 依赖算成模块：补 PIP_DEPS 映射，
+     现在模块 2 个（requests/lxml）+ 依赖 6 个（urllib3/idna/certifi/charset_normalizer/libxml2/libxslt）。
+   - P0：安装失败回滚在无快照时 before={}，会把所有已装包当成新增全部卸载；
+     修：pipCall 入队时拍快照，无快照时不回滚并如实提示。
+```
+
 ## SourceVerse 0.3.45 / 57
 
 模块商店：分收纳盒 + 杜绝水平滚动（用户反馈）。

@@ -367,3 +367,28 @@ html.ce-editing .ce-hl,html.ce-editing .ce-hl code{text-shadow:none !important;b
 /* 长包名 + 来源标签也不能折行：包名可省略，标签不缩 */
 .row.ms-mod .nm{flex-wrap:nowrap}
 .row.ms-mod .nm .pkg{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 播放器首页：顶部窗口 + 下载列表（进度条）+ 已播放横排 */
+.pl-home-stage{position:relative;margin:8px var(--pad) 0;aspect-ratio:16/9;border-radius:14px;overflow:hidden;
+  background:linear-gradient(160deg,rgba(255,90,60,.20),rgba(20,24,32,.92));border:1px solid var(--line);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:12px;text-align:center}
+.pl-home-mark{font-size:34px;color:var(--accent);opacity:.9;line-height:1}
+.pl-home-st-t{font:600 14px var(--font);color:var(--txt)}
+.pl-home-st-s{font:var(--cap);color:var(--txt3);max-width:88%}
+.pl-home-stage .btn{margin-top:4px;height:30px;min-height:30px;font-size:12px}
+.pl-sec{margin:12px var(--pad) 0}
+.pl-sec-h{display:flex;align-items:baseline;gap:6px;font:600 13px var(--font);color:var(--txt);margin-bottom:6px}
+.pl-sec-h em{font-style:normal;font-weight:400;font:var(--cap);color:var(--txt3)}
+.pl-sub{font:10px var(--font);color:var(--txt3);margin:8px 0 4px;letter-spacing:.03em}
+.pl-dl{margin:0 0 6px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:8px 10px;align-items:center}
+.pl-dl-bar{height:4px;border-radius:3px;background:var(--surface2);margin-top:6px;overflow:hidden}
+.pl-dl-bar>i{display:block;height:100%;width:0;background:var(--accent);border-radius:3px;transition:width .3s}
+.pl-played-sec{margin-top:14px}
+.pl-played{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.pl-played::-webkit-scrollbar{display:none}
+.pl-played-i{flex:0 0 46%;min-width:150px;border:1px solid var(--line);border-radius:10px;background:var(--surface);
+  padding:8px 10px;text-align:left;display:flex;flex-direction:column;gap:3px;color:var(--txt)}
+.pl-played-t{font:600 12px var(--font);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-played-s{font:10px var(--font);color:var(--txt3)}
+.pl-played-bar{height:3px;border-radius:2px;background:var(--surface2);overflow:hidden}
+.pl-played-bar>i{display:block;height:100%;background:var(--accent)}

@@ -1,5 +1,39 @@
 # 发布包
 
+## SourceVerse 0.3.49 / 61
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.49-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.49/SourceVerse-0.3.49-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `8E7AE3DC847457CE86A30FD61762FF1D192EA66877E9A1CF35271ABDA002BC4E` |
+| [SourceVerse-0.3.49-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.49/SourceVerse-0.3.49-x86_64.apk) | x86_64 模拟器/设备，含 Python | `9854DDF807CCA7A59AC459B9EBFEC2ABBD32D619585C1CEF2E985EC7809C20FA` |
+| [SourceVerse-0.3.49-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.49/SourceVerse-0.3.49-lean.apk) | 无 Python 运行时，体积小 | `BC4F86791A72906F57BB14DAD66BBFFC2ED836126E1F8640C0F88E57B7A1E6EF` |
+
+播放器首页改版（用户要求：顶部播放窗口 / 下载列表带进度 / 已播放横排续播）。
+
+```text
+布局（单页三段，零 tab、整页滚动）
+- 顶部：16:9 播放器窗口 + 「粘贴链接播放」（输入框默认收起）。
+- 列表：正在下载（进度条+百分比+速度/剩余时间）/ 下载失败（可处理）/ 已下载完成（播放或打开）。
+- 水平横排：已播放（来自 progress 表，带百分比与剩余时长），点击从断点续播（startPos）。
+- 首页「播放器」格子数字 = 已下载完成数。
+
+取最优：设计稿 + 审查报告 + 开源做法合并
+- 三态分组取自 Beam 的 DownloadsUiState(completed/inProgress/failed)；
+  速度用最近采样加权的平滑，避免跳变（AnkiDroid 的同类经验）；
+  已完成行显示时长/大小而非只有路径（AntennaPod）；分组标题带计数（yt-dlp GUI）。
+
+修掉审查发现的 P0
+- 进度恒 0%：原生 downloadStatus 只回 bytes/total（无 done），改为按字节计算；
+  实测 3.0 MB / 10.0 MB → 30%。
+- 已下载资源"假装能播"：没有 http 地址的记录不再给播放按钮，改为「打开」并提示用系统播放器/复制路径。
+- 每 1.5s 整页 build()（输入框、滚动、键盘每秒丢失）：改成就地更新进度条与速度，只有分组结构变化才重排。
+- 已播放列表原来用浏览历史（没有 pos/dur，恒"未看"）：改读 progress 表。
+- st.cleanup 定时器泄漏：renderPlayerHome 补 st 形参并正确挂 cleanup。
+
+真机实测（24090RA29C）：造三条记录后 → 分组「正在下载 1 / 下载失败 1 / 已下载完成 1」，
+进度条 30%、文案「下载中 · 30% · 3.0 MB / 10.0 MB」，顶部「1 已下载 · 1 下载中 · 1 失败」。
+```
+
 ## SourceVerse 0.3.48 / 60
 
 | 文件 | 用途 | SHA-256 |

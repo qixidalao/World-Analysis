@@ -295,7 +295,13 @@
 
     const tiles = [
       { k: 'apps', i: '🧩', n: '应用', c: String(appN) },
-      { k: 'player', i: '▶️', n: '播放器' },
+{ k: 'player', i: '▶️', n: '播放器', c: (function () {
+          /* 播放器格子统计"已下载完成"的资源数（用户要求）。 */
+          try {
+            const dl = DB.downloads() || [];
+            return String(dl.filter(function (x) { return x && x.status === 'complete'; }).length);
+          } catch (e) { return ''; }
+        })() },
       { k: 'terminal', i: '🐍', n: '终端' },
       { k: 'module', i: '📦', n: '模块', c: String(moduleN) },
       { k: 'script', i: '📜', n: '脚本', c: String(scriptN) },

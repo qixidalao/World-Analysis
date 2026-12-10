@@ -348,65 +348,282 @@
 
   /* ---------------- 播放器专属入口页 ----------------
      只属于播放器模块：主页快捷方式、手动链接都落到这里，不分散到设置/首页逻辑。 */
-  function renderPlayerHome(root, params) {
+  /* 播放器首页（点「播放器」格子进来）：
+     顶部播放器窗口 → 下载列表（正在下载带进度 / 已完成）→ 水平「已播放」继续播放。
+     用户要求：统计已下载完成的资源；列表显示已下载与正在下载及进度；已播放资源横排可续播。 */
+  /* 播放器首页（点首页「播放器」格子）。取最优合并后的版本：
+     参考开源做法（Beam 的 completed/inProgress/failed 三态、AnkiDroid 的线性进度+速度平滑、
+     AntennaPod 统一行样式、yt-dlp GUI 分组计数），并修掉审查发现的几个 P0：
+       · 进度按 bytes/total 算（原生 downloadStatus 没有 done，之前恒 0%）
+       · tick 只就地改 DOM，绝不整页 build()（否则输入框/滚动/键盘每秒丢一次）
+       · 已播放横排用 progress 表（有 pos/dur），不再用没有进度的浏览历史
+       · 已下载资源没有 http 地址时不再假装能播：给「打开/复制路径」并说明
+       · 本地路径/失败项/空态都有明确归属
+     布局：顶部播放窗口 → 下载（正在下载 / 已完成 / 失败）→ 已播放横排 → 最近输入。 */
+  function renderPlayerHome(root, params, st) {
     const KEY = 'rouparser.player.recent';
+    const MAX_ROWS = 40;                        /* 列表上限：再多只给「查看更多」 */
     function readRecent() {
-      try { const a = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a.slice(0, 8) : [] } catch (e) { return [] }
+      try { const a = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a.slice(0, 6) : [] } catch (e) { return [] }
     }
     function saveRecent(u) {
       const a = readRecent().filter(function (x) { return x && x.u !== u });
       a.unshift({ u: u, at: Date.now() });
-      try { localStorage.setItem(KEY, JSON.stringify(a.slice(0, 8))) } catch (e) { }
+      try { localStorage.setItem(KEY, JSON.stringify(a.slice(0, 6))) } catch (e) { }
     }
-    function direct(u) {
-      return /\.(m3u8|mp4|webm|ogg|mp3|m4a|flv)([?#]|$)/i.test(u) || /\/api\/hls\//i.test(u);
-    }
-    function play(u) {
+    function direct(u) { return /\.(m3u8|mp4|webm|ogg|mp3|m4a|flv)([?#]|$)/i.test(u) || /\/api\/hls\//i.test(u) }
+    function play(u, startPos, title) {
       u = String(u || '').trim();
       if (!u) { UI.toast('先粘贴播放链接'); return; }
-      if (!/^https?:\/\//i.test(u)) { UI.toast('只支持 http/https 链接'); return; }
+      if (!/^https?:\/\//i.test(u)) { UI.toast('本地文件请在「下载记录」里用系统播放器打开'); return; }
       const siteId = params.site || App.siteId || (DB.sites()[0] && DB.sites()[0].id) || '';
-      const d = direct(u);
       saveRecent(u);
-      App.go('player', { url: u, play: d ? u : '', title: d ? '指定链接播放' : '', site: siteId });
+      App.go('player', { url: u, play: direct(u) ? u : '', title: title || '指定链接播放', site: siteId, startPos: startPos || 0 });
     }
-    root.innerHTML = '';
-    const box = document.createElement('div');
-    box.className = 'pl-home';
-    const list = readRecent();
-    box.innerHTML =
-      '<div class="pl-home-top"><button class="pl-home-back" data-back aria-label="返回">‹</button><b>播放器</b><span>独立播放器</span></div>' +
-      '<div class="pl-home-hero"><div class="pl-home-mark">▶</div><h2>粘贴链接直接播放</h2>' +
-      '<p>支持 m3u8 / mp4 / webm 直链，也支持站点详情页链接。播放器只负责播放，不把逻辑散到其他页面。</p></div>' +
-      '<div class="pl-home-box"><label for="plurl">播放链接</label>' +
-      '<input class="input pl-home-input" id="plurl" type="url" inputmode="url" autocomplete="off" placeholder="https://…/index.m3u8 或详情页链接">' +
-      '<div class="pl-home-actions"><button class="btn pri" id="plgo">播放</button><button class="btn ghost" id="plpaste">从剪贴板读取</button></div>' +
-      '<div class="pl-home-hint">直链会直接交给播放器；详情页链接会用当前站点脚本解析。</div></div>' +
-      (list.length ? '<div class="pl-home-recent"><div class="pl-home-h">最近</div>' + list.map(function (x, i) {
-        return '<button class="pl-home-item" data-recent="' + i + '"><span>' + esc(x.u) + '</span><em>›</em></button>';
-      }).join('') + '</div>' : '');
-    root.appendChild(box);
-    const input = $('[id="plurl"]', box);
-    $('[data-back]', box).onclick = function () { App.back(); };
-    $('[id="plgo"]', box).onclick = function () { play(input.value); };
-    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); play(input.value); } });
-    const paste = $('[id="plpaste"]', box);
-    paste.onclick = async function () {
+    function fmtB(n) {
+      n = +n || 0;
+      if (n >= 1073741824) return (n / 1073741824).toFixed(2) + ' GB';
+      if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB';
+      if (n >= 1024) return Math.round(n / 1024) + ' KB';
+      return n + ' B';
+    }
+    function fmtLeft(sec) {
+      if (!isFinite(sec) || sec <= 0) return '';
+      if (sec < 60) return Math.round(sec) + ' 秒';
+      if (sec < 3600) return Math.round(sec / 60) + ' 分钟';
+      return (sec / 3600).toFixed(1) + ' 小时';
+    }
+    /* 进度：优先字节（原生只给 bytes/total），其次分片 done/total，最后才靠状态猜 */
+    function progressOf(r) {
+      if (!r) return null;
+      if (+r.bytes > 0 && +r.size > 0) return Math.min(100, Math.round(+r.bytes * 100 / +r.size));
+      if (+r.bytes > 0 && +r.total > 0 && +r.total > 1024) return Math.min(100, Math.round(+r.bytes * 100 / +r.total));
+      if (+r.done > 0 && +r.total > 0) return Math.min(100, Math.round(+r.done * 100 / +r.total));
+      return r.status === 'complete' ? 100 : null;
+    }
+    const RUN = { downloading: 1, started: 1, paused: 1, queued: 1, running: 1 };
+    const DONE = { complete: 1, completed: 1, done: 1 };
+    const FAIL = { failed: 1, error: 1, canceled: 1, cancelled: 1 };
+    function groupOf(r) {
+      if (!r) return '';
+      const s = String(r.status || '');
+      if (RUN[s]) return 'run';
+      if (DONE[s]) return 'done';
+      if (FAIL[s]) return 'fail';
+      return r.path ? 'done' : 'run';
+    }
+
+    /* 用原生状态刷新记录；返回是否有变化 */
+    function refreshStatus() {
+      let changed = false;
       try {
-        let t = '';
-        if (window.Native && Native.clipRead) {
-          const r = JSON.parse(await Native.clipRead() || '{}');
-          t = r && r.ok ? (r.text || '') : '';
+        if (!window.Native || !Native.downloadStatus) return false;
+        (DB.downloads() || []).forEach(function (r) {
+          if (!r || !r.dmId) return;
+          const stt = JSON.parse(Native.downloadStatus(r.dmId) || '{}');
+          if (!stt.ok) return;
+          const next = {};
+          if (stt.status && stt.status !== r.status) next.status = stt.status;
+          if (+stt.bytes > 0 && +stt.bytes !== (+r.bytes || 0)) next.bytes = +stt.bytes;
+          if (+stt.total > 0) next.total = +stt.total;
+          if (Object.keys(next).length) { DB.updateDownload(r.id, next); changed = true; }
+        });
+      } catch (e) { }
+      return changed;
+    }
+
+    /* 速度平滑：每秒采一次，最近 3 次平均，避免数字跳 */
+    const speed = {};
+    let lastTick = 0;
+    function sampleSpeed(list) {
+      const now = Date.now();
+      const dt = lastTick ? (now - lastTick) / 1000 : 0;
+      lastTick = now;
+      if (dt <= 0) return;
+      list.forEach(function (r) {
+        if (!r || !r.id) return;
+        const cur = +r.bytes || 0;
+        const prev = speed[r.id] && speed[r.id].last != null ? speed[r.id].last : null;
+        speed[r.id] = speed[r.id] || { avg: 0, last: cur };
+        if (prev != null) {
+          const inst = Math.max(0, (cur - prev) / dt);
+          speed[r.id].avg = speed[r.id].avg ? (speed[r.id].avg * 0.6 + inst * 0.4) : inst;
         }
-        if (!t && navigator.clipboard && navigator.clipboard.readText) t = await navigator.clipboard.readText();
-        if (!t) { UI.toast('剪贴板没有可读取的链接'); return; }
-        input.value = String(t).trim(); input.focus();
-      } catch (e) { UI.toast('读取剪贴板失败'); }
-    };
-    $$('[data-recent]', box).forEach(function (b) {
-      b.onclick = function () { play(readRecent()[+b.dataset.recent] && readRecent()[+b.dataset.recent].u); };
-    });
-    setTimeout(function () { try { input.focus() } catch (e) { } }, 60);
+        speed[r.id].last = cur;
+      });
+    }
+
+    function rowHTML(r) {
+      const g = groupOf(r);
+      const pct = progressOf(r);
+      const id = esc(r.id || '');
+      let right = '';
+      if (g === 'run') right = '<button class="btn ghost" data-dl-open="' + id + '">查看</button>';
+      else if (g === 'fail') right = '<button class="btn ghost" data-dl-open="' + id + '">处理</button>';
+      else right = r.url
+        ? '<button class="btn pri" data-dl-play="' + id + '">播放</button>'
+        : '<button class="btn ghost" data-dl-open="' + id + '">打开</button>';
+      const sub = g === 'run'
+        ? ('下载中' + (pct != null ? ' · ' + pct + '%' : '') + ' · ' + fmtB(r.bytes) + (r.total ? (' / ' + fmtB(r.total)) : ''))
+        : (g === 'fail' ? ('下载失败' + (r.err ? ' · ' + esc(r.err) : '')) : ('已完成 · ' + fmtB(r.bytes) + (r.dur ? ' · ' + Math.round(r.dur / 60) + ' 分钟' : '')));
+      return '<div class="row pl-dl" data-dlrow="' + id + '">' +
+        '<div class="t"><div class="nm">' + esc(r.name || r.title || '未命名') + '</div>' +
+        '<div class="ds">' + sub + '</div>' +
+        (g === 'run' && pct != null ? '<div class="pl-dl-bar"><i style="width:' + pct + '%"></i></div>' : '') +
+        (g === 'run' ? '<div class="ds pl-speed" data-speed="' + id + '"></div>' : '') +
+        '</div>' + right + '</div>';
+    }
+
+    function playedCard(x) {
+      const p = (x.dur > 0 && x.pos > 0) ? Math.min(100, Math.round(x.pos * 100 / x.dur)) : null;
+      return '<button class="pl-played-i" data-played="' + esc(x.url) + '" data-pos="' + (x.pos || 0) + '">' +
+        '<span class="pl-played-t">' + esc(x.title || x.url) + '</span>' +
+        '<span class="pl-played-s">' + (p != null ? (p + '% · ' + fmtLeft(x.dur - x.pos) + ' 剩余') : '未开始') + '</span>' +
+        (p != null ? '<span class="pl-played-bar"><i style="width:' + p + '%"></i></span>' : '') + '</button>';
+    }
+
+    /* 已播放：progress 表里有 pos/dur，和浏览历史按 url 合并标题 */
+    function playedList() {
+      const out = [];
+      try {
+        const pm = (DB._get && DB._get('progress', {})) || {};
+        const hist = (DB.hist && DB.hist()) || [];
+        const titleOf = {};
+        hist.forEach(function (h) { if (h && h.url) titleOf[h.url] = h.title || ''; });
+        Object.keys(pm).forEach(function (k) {
+          const p = pm[k];
+          if (!p || !(p.url || p.u)) return;
+          const url = p.url || p.u;
+          out.push({ url: url, pos: +p.pos || 0, dur: +p.dur || 0, at: +p.at || 0, title: titleOf[url] || p.title || url });
+        });
+        out.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+      } catch (e) { }
+      return out.slice(0, 20);
+    }
+
+    function build() {
+      const dls = DB.downloads() || [];
+      const run = [], done = [], fail = [];
+      dls.forEach(function (r) { const g = groupOf(r); if (g === 'run') run.push(r); else if (g === 'fail') fail.push(r); else done.push(r); });
+      const played = playedList();
+      const list = readRecent();
+      root.innerHTML = '';
+      const box = document.createElement('div');
+      box.className = 'pl-home';
+      const sec = function (title, em, rows, empty) {
+        return '<div class="pl-sec"><div class="pl-sec-h">' + title + '<em>' + em + '</em></div>' +
+          (rows.length ? rows.slice(0, MAX_ROWS).map(rowHTML).join('') + (rows.length > MAX_ROWS ? '<div class="ms-empty">仅显示前 ' + MAX_ROWS + ' 条</div>' : '') : (empty || '')) + '</div>';
+      };
+      box.innerHTML =
+        '<div class="pl-home-top"><button class="pl-home-back" data-back aria-label="返回">‹</button><b>播放器</b>' +
+          '<span>' + done.length + ' 已下载 · ' + run.length + ' 下载中' + (fail.length ? ' · ' + fail.length + ' 失败' : '') + '</span></div>' +
+        '<div class="pl-home-stage">' +
+          '<div class="pl-home-mark">▶</div>' +
+          '<div class="pl-home-st-t">播放器窗口</div>' +
+          '<div class="pl-home-st-s">' + (done.length ? ('点下面已下载资源播放（' + done.length + ' 个）') : '还没有已下载资源；可粘贴链接直接播放') + '</div>' +
+          '<button class="btn pri" data-paste-open>粘贴链接播放</button>' +
+        '</div>' +
+        '<div class="pl-home-box" hidden data-paste-box><label for="plurl">播放链接</label>' +
+          '<input class="input pl-home-input" id="plurl" type="url" inputmode="url" autocomplete="off" placeholder="https://…/index.m3u8 或详情页链接">' +
+          '<div class="pl-home-actions"><button class="btn pri" id="plgo">播放</button>' +
+          '<button class="btn ghost" id="plpaste">从剪贴板读取</button></div>' +
+          '<div class="pl-home-hint">直链直接播；详情页链接用当前站点脚本解析。本地文件请到「下载记录」用系统播放器打开。</div></div>' +
+        (run.length ? sec('正在下载', run.length + ' 个', run) : '') +
+        (fail.length ? sec('下载失败', fail.length + ' 个', fail) : '') +
+        (done.length ? sec('已下载完成', done.length + ' 个', done) : '') +
+        (!dls.length ? '<div class="pl-sec"><div class="ms-empty">还没有下载记录：在详情页点「下载」，完成的资源会出现在这里。</div></div>' : '') +
+        (played.length ? '<div class="pl-sec pl-played-sec"><div class="pl-sec-h">已播放<em>点一下继续</em></div>' +
+          '<div class="pl-played">' + played.map(playedCard).join('') + '</div></div>' : '') +
+        (list.length ? '<div class="pl-home-recent"><div class="pl-home-h">最近输入</div>' + list.map(function (x, i) {
+          return '<button class="pl-home-item" data-recent="' + i + '"><span>' + esc(x.u) + '</span><em>›</em></button>';
+        }).join('') + '</div>' : '');
+      root.appendChild(box);
+
+      const input = $('[id="plurl"]', box);
+      const pasteBox = $('[data-paste-box]', box);
+      $('[data-back]', box).onclick = function () { App.back(); };
+      const openPaste = $('[data-paste-open]', box);
+      if (openPaste) openPaste.onclick = function () { pasteBox.hidden = false; try { input.focus() } catch (e) { } };
+      $('[id="plgo"]', box).onclick = function () { play(input.value); };
+      input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); play(input.value); } });
+      const paste = $('[id="plpaste"]', box);
+      paste.onclick = async function () {
+        try {
+          let t = '';
+          if (window.Native && Native.clipRead) {
+            const r = JSON.parse(await Native.clipRead() || '{}');
+            t = r && r.ok ? (r.text || '') : '';
+          }
+          if (!t && navigator.clipboard && navigator.clipboard.readText) t = await navigator.clipboard.readText();
+          if (!t) { UI.toast('剪贴板没有可读取的链接'); return; }
+          input.value = String(t).trim(); input.focus();
+        } catch (e) { UI.toast('读取剪贴板失败'); }
+      };
+      $$('[data-recent]', box).forEach(function (b) {
+        b.onclick = function () { const r = readRecent()[+b.dataset.recent]; play(r && r.u); };
+      });
+      const byId = function (id) { return (DB.downloads() || []).filter(function (x) { return x && String(x.id) === String(id); })[0]; };
+      $$('[data-dl-play]', box).forEach(function (b) {
+        b.onclick = function () {
+          const r = byId(b.dataset.dlPlay);
+          if (!r) return;
+          play(r.url, r.pos || 0, r.name || '');
+        };
+      });
+      $$('[data-dl-open]', box).forEach(function (b) {
+        b.onclick = function () {
+          const r = byId(b.dataset.dlOpen);
+          if (!r) return;
+          const p = r.path || '';
+          if (p && /^(content|file):/i.test(p)) { try { Native.openUrl(p); } catch (e) { UI.copyText(p, '已复制路径'); } return; }
+          UI.dialog({
+            title: r.name || '下载记录',
+            msg: '状态：' + (r.status || '未知') + '\n' + (p ? ('路径：' + p) : '没有可用的文件路径') +
+              '\n\n本地文件请在「下载记录」页用系统播放器打开，或复制路径到文件管理器。',
+            okText: '复制路径', cancelText: '关闭',
+            onOk: function () { if (p) UI.copyText(p, '已复制路径'); }
+          });
+        };
+      });
+      $$('[data-played]', box).forEach(function (b) {
+        b.onclick = function () { play(b.dataset.played, +b.dataset.pos || 0); };
+      });
+
+      /* 轮询：只就地更新进度条/速度文案，绝不重建页面 */
+      let timer = 0;
+      function tick() {
+        const dls2 = DB.downloads() || [];
+        sampleSpeed(dls2.filter(function (r) { return groupOf(r) === 'run'; }));
+        dls2.forEach(function (r) {
+          if (groupOf(r) !== 'run') return;
+          const row = box.querySelector('[data-dlrow="' + String(r.id).replace(/"/g, '') + '"]');
+          if (!row) return;
+          const pct = progressOf(r);
+          const bar = row.querySelector('.pl-dl-bar > i');
+          if (bar && pct != null) bar.style.width = pct + '%';
+          const ds = row.querySelector('.ds');
+          if (ds) ds.textContent = '下载中' + (pct != null ? ' · ' + pct + '%' : '') + ' · ' + fmtB(r.bytes) + (r.total ? (' / ' + fmtB(r.total)) : '');
+          const sp = row.querySelector('[data-speed]');
+          const s = speed[r.id];
+          if (sp && s && s.avg > 0) {
+            const left = (r.total > 0 && r.bytes > 0) ? ((r.total - r.bytes) / s.avg) : 0;
+            sp.textContent = fmtB(s.avg) + '/s' + (left ? (' · 剩余 ' + fmtLeft(left)) : '');
+          }
+        });
+        /* 有任务完成/失败 → 需要重排一次（这是结构变化，不是进度变化） */
+        const kinds = dls2.map(function (r) { return groupOf(r); }).join(',');
+        if (kinds !== box.dataset.kinds) { stopTimer(); build(); }
+      }
+      function stopTimer() { if (timer) { clearInterval(timer); timer = 0; } }
+      box.dataset.kinds = (DB.downloads() || []).map(function (r) { return groupOf(r); }).join(',');
+      if (run.length) timer = setInterval(tick, 1500);
+      st = st || {};
+      const oldCleanup = st.cleanup;
+      st.cleanup = function () { stopTimer(); try { oldCleanup && oldCleanup(); } catch (e) { } };
+    }
+
+    refreshStatus();
+    build();
   }
 
   /* ---------------- 页面 ---------------- */
@@ -421,7 +638,7 @@
       localStorage.removeItem(DB.NS + 'resume');
     } catch (e) { }
     /* 没有播放目标时进入播放器专属入口页，而不是直接报“缺少播放地址” */
-    if (!params.play && !params.url) { renderPlayerHome(root, params); return; }
+    if (!params.play && !params.url) { renderPlayerHome(root, params, st); return; }
 
     /* 上一次实例若没被路由清理（如 refresh 重渲染），先停掉，避免串音 */
     if (typeof window.__rouPlayerCleanup === 'function') {

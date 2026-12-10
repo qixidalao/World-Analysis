@@ -1701,22 +1701,29 @@ public class JsBridge {
         try {
             File dir = new File(act.getFilesDir(), "downloads");
             if (!dir.exists() && !dir.mkdirs() && !dir.isDirectory()) return jsonFail("no-dir", "无法创建下载目录");
-            File out = uniqueFile(dir, name);
-            int guard = 0;
-            while (!out.createNewFile() && guard++ < 20) out = uniqueFile(dir, name);
+  /* 有残片就复用同名目标，续传才有意义；否则用唯一名避免覆盖已有文件。 */
+  File cand = new File(dir, name);
+  File candPart = new File(dir, name + ".part");
+  File out = (candPart.exists() && candPart.length() > 0) ? cand : uniqueFile(dir, name);
+  int guard = 0;
+  while (!out.exists() && !out.createNewFile() && guard++ < 20) out = uniqueFile(dir, name);
+  if (guard > 20) return jsonFail("name", "无法创建下载文件");
             if (guard > 20) return jsonFail("name", "无法创建下载文件");
             final File fout = out;
+            /* 断点续传：先写 <name>.part，失败保留残片，下次同名下载从这里继续；成功后改名。 */
+            final File fpart = new File(dir, out.getName() + ".part");
+            final long ffrom = fpart.exists() ? fpart.length() : 0L;
             final String fu = u, fh = headersJson == null ? "{}" : headersJson, fn = fout.getName();
             new Thread(new Runnable() {
                 @Override public void run() {
                     boolean ok = false;
                     String err = "";
                     try {
-                        ok = NetClient.get().downloadToFile(fu, fh, 60000, 4L * 1024 * 1024 * 1024, fout,
+                        ok = NetClient.get().downloadToFile(fu, fh, 60000, 4L * 1024 * 1024 * 1024, fpart, ffrom,
       new NetClient.Progress() {
         private long last = 0;
         @Override public void onProgress(long got, long total) {
-          if (dlCancelled.contains(fout.getAbsolutePath())) throw new RuntimeException("cancelled");
+          if (dlCancelled.contains(fout.getAbsolutePath()) || dlCancelled.contains(fpart.getAbsolutePath())) throw new RuntimeException("cancelled");
           long now = System.currentTimeMillis();
           if (now - last < 300) return;
           last = now;
@@ -1735,9 +1742,12 @@ public class JsBridge {
                     } catch (Throwable e) {
                         err = String.valueOf(e.getMessage());
                     }
-                    boolean wasCancelled = dlCancelled.remove(fout.getAbsolutePath());
-  if (!ok || wasCancelled) { try { fout.delete(); } catch (Throwable ignored) { } }
-  if (wasCancelled) err = "已取消";
+                    boolean wasCancelled = dlCancelled.remove(fout.getAbsolutePath()) || dlCancelled.remove(fpart.getAbsolutePath());
+  if (wasCancelled) { try { fpart.delete(); } catch (Throwable ignored) { } err = "已取消"; }
+  if (ok) {
+    try { if (fout.exists()) fout.delete(); } catch (Throwable ignored) { }
+    if (!fpart.renameTo(fout)) { try { fpart.delete(); } catch (Throwable ignored) { } ok = false; err = "无法完成文件写入"; }
+  }
                     try {
                         JSONObject r = new JSONObject();
                         r.put("ok", ok);

@@ -635,6 +635,14 @@ public final class NetClient {
      */
     public boolean downloadToFile(String url, String headersJson, int timeoutMs, long maxBytes,
                                   File dest, Progress cb) {
+        return downloadToFile(url, headersJson, timeoutMs, maxBytes, dest, 0L, cb);
+    }
+
+    /** 支持断点续传：resumeFrom>0 时带 Range 头并从该偏移继续写（服务器不支持 Range 则从头来）。 */
+    public boolean downloadToFile(String url, String headersJson, int timeoutMs, long maxBytes,
+                                  File dest, long resumeFrom, Progress cb) {
+        if (url == null || dest == null) return false;
+        if (resumeFrom < 0) resumeFrom = 0;
         if (url == null || dest == null) return false;
         OkHttpClient c = client.newBuilder()
                 .connectTimeout(timeoutMs, TimeUnit.MILLISECONDS)
@@ -649,6 +657,7 @@ public final class NetClient {
             Request.Builder rb = new Request.Builder();
             rb.url(url);
             applyHeaders(rb, headersJson);
+            if (resumeFrom > 0) rb.header("Range", "bytes=" + resumeFrom + "-");
             rb.get();
             call = c.newCall(rb.build());
             Response resp = call.execute();
@@ -659,11 +668,15 @@ public final class NetClient {
                 }
                 ResponseBody body = resp.body();
                 if (body == null) return false;
+                boolean partial = (resp.code() == 206 && resumeFrom > 0);
                 long total = body.contentLength();
+                if (!partial) resumeFrom = 0;              /* 服务器不支持 Range：从头下 */
+                else if (total > 0) total += resumeFrom;   /* 206 的 contentLength 只是剩余部分 */
                 in = body.byteStream();
-                out = new FileOutputStream(dest);
+                out = new FileOutputStream(dest, partial && resumeFrom > 0);
                 byte[] buf = new byte[64 * 1024];
-                long got = 0;
+                long got = partial ? resumeFrom : 0;
+                if (cb != null && got > 0) { try { cb.onProgress(got, total); } catch (Throwable ignore) { } }
                 int n;
                 long last = 0;
                 while ((n = in.read(buf)) > 0) {
@@ -700,7 +713,7 @@ public final class NetClient {
                 if (out != null) out.close();
             } catch (Throwable ignore) { }
             if (call != null) { try { call.cancel(); } catch (Throwable ignore) { } }
-            if (!ok && dest.exists()) {
+            if (!ok && dest.exists() && resumeFrom == 0) {
                 try {
                     dest.delete();
                 } catch (Throwable ignore) { }

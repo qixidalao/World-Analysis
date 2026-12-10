@@ -11,14 +11,20 @@
     {
       key: 'ts',
       label: '纯 TS 流',
-      url: 'https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/bipbop_4x3_variant.m3u8',
-      expect: '.ts'
+      expect: '.ts',
+      urls: [
+        'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
+        'https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/bipbop_4x3_variant.m3u8'
+      ]
     },
     {
       key: 'fmp4',
       label: 'fMP4 流',
-      url: 'https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8',
-      expect: '.mp4'
+      expect: '.mp4',
+      urls: [
+        'https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8',
+        'https://test-streams.mux.dev/tos_ismc/main.m3u8'
+      ]
     }
   ];
 
@@ -115,13 +121,19 @@
   }
 
   async function runOne(c, log) {
-    var out = { label: c.label, url: c.url, steps: [] };
-    var t0 = now();
-    log(c.label + '：开始下载（可能需要 1–3 分钟）…');
-    var name = 'selftest-' + c.key + '-' + now().toString(36);
-    var dl = await downloadHls(c.url, name);
-    out.steps.push('下载 ' + (dl.ok ? '成功' : '失败：' + (dl.error || '')) + '，耗时 ' + fmt(now() - t0));
-    if (!dl.ok) { out.ok = false; return out; }
+    var out = { label: c.label, steps: [], tries: [] };
+    var dl = null, used = '';
+    for (var i = 0; i < c.urls.length; i++) {
+      var t0 = now();
+      log(c.label + '：尝试第 ' + (i + 1) + ' 个源（可能需要 1–3 分钟）…');
+      var name = 'selftest-' + c.key + '-' + i + '-' + now().toString(36);
+      dl = await downloadHls(c.urls[i], name);
+      out.tries.push({ url: c.urls[i], ok: !!dl.ok, error: dl.error || '', sec: +(now() - t0) / 1000 });
+      if (dl.ok) { used = c.urls[i]; out.steps.push('下载成功（源 ' + (i + 1) + '），耗时 ' + fmt(now() - t0)); break; }
+      out.steps.push('源 ' + (i + 1) + ' 失败：' + (dl.error || '未知') + '（' + fmt(now() - t0) + '）');
+    }
+    out.url = used;
+    if (!dl || !dl.ok) { out.ok = false; out.steps.push('所有候选源都失败，请把本报告发回'); return out; }
 
     var path = dl.path || '';
     out.path = path;

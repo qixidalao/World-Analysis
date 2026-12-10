@@ -1,5 +1,18 @@
 # 发布包
 
+## SourceVerse 0.3.80 / 92
+
+下载自检：多源自动降级（让"跑一次就能拿到结论"更可靠）。
+
+```text
+· 每条用例有两个候选源：
+  纯 TS ： test-streams.mux.dev/x36xhzz → Apple bipbop_4x3（备用）
+  fMP4  ： Apple img_bipbop_adv_example_fmp4 → test-streams.mux.dev/tos_ismc（备用）
+· 第一个源失败会自动换第二个；每个源各自的错误与耗时都写进报告（tries 列表），
+  这样即便两条都失败，也能看出是网络问题还是实现问题。
+· 报告里会记录实际使用的源，便于复现。
+```
+
 ## SourceVerse 0.3.79 / 91
 
 固定深底面（终端/代码面板）的配色收口，并把它们纳入主题契约。

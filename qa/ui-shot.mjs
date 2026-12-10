@@ -127,8 +127,8 @@ async function main() {
         { url:"https://v.example.com/b.mp4", title:"第二个历史", site:"demo", play:"https://v.example.com/b.mp4", pos:12, dur:90, at:Date.now()-3600e3 }
       ];
       var DLS = [
-        { id:"d1", name:"演示_下载中.mp4", path:"/tmp/files/downloads/d1.mp4", kind:"internal", status:"downloading", bytes:1258291, total:2097152, at:Date.now() },
-        { id:"d2", name:"演示_失败的长名字资源_需要被截断.mp4", path:"", kind:"internal", status:"failed", err:"下载失败（HTTP 403）", bytes:0, total:0, at:Date.now()-60000 },
+        { id:"d1", name:"演示_下载中.mp4", path:"/tmp/files/downloads/d1.mp4", kind:"internal", status:"downloading", bytes:1258291, total:2097152, at:Date.now(), url:"https://cdn.example.com/videos/demo_1.m3u8?token=abcdef123456&exp=9999999", site:"demo", dur:612 },
+        { id:"d2", name:"演示_失败的长名字资源_需要被截断.mp4", path:"", kind:"internal", status:"failed", err:"下载失败（HTTP 403）", bytes:0, total:0, at:Date.now()-60000, url:"https://cdn.example.com/very/long/path/to/some/video/file_403.mp4", site:"demo", dur:0 },
         { id:"d3", name:"演示_已下载.mp4", path:"/tmp/files/downloads/d3.mp4", kind:"internal", status:"complete", bytes:3145728, total:3145728, at:Date.now()-120000 }
       ];
       var SITES = [{ id:'demo', name:'示例站点', url:'https://demo.example.com', enabled:true, icon:'' }];

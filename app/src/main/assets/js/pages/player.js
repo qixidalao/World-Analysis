@@ -2130,7 +2130,9 @@
           try {
             DB.addDownload({
               id: hlsRecId, name: name, path: '', bytes: 0,
-              kind: 'hls', status: 'downloading', done: 0, total: 0, at: Date.now()
+              kind: 'hls', status: 'downloading', done: 0, total: 0, at: Date.now(),
+          url: src, site: (site && site.id) || '', pic: (state.pic || ''), title: (state.title || ''),
+          dur: (isFinite(video.duration) ? Math.round(video.duration) : 0), hdrs: headers
             });
           } catch (e) { }
           if (window.__dlKeepWant !== 1 && window.Native && typeof Native.dlKeepAlive === 'function') { try { window.__dlKeepWant = 1; Native.dlKeepAlive('1'); } catch (e) { } }
@@ -2150,7 +2152,9 @@
           DB.addDownload({
             id: r.id ? ('dm-' + r.id) : undefined, dmId: r.id || 0,
             name: r.name || name, path: r.path || '', bytes: 0,
-            kind: r.fallback ? 'fallback' : 'direct', status: r.fallback ? 'downloading' : 'started', at: Date.now()
+            kind: r.fallback ? 'fallback' : 'direct', status: r.fallback ? 'downloading' : 'started', at: Date.now(),
+        url: src, site: (site && site.id) || '', pic: (state.pic || ''), title: (state.title || ''),
+        dur: (isFinite(video.duration) ? Math.round(video.duration) : 0), hdrs: headers
           });
         } catch (e) { }
         UI.toast(r.fallback ? '系统下载不可用，正在用 App 下载' : ('已加入系统下载：' + (r.name || name)));

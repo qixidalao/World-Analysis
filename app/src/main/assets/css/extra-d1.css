@@ -532,3 +532,7 @@ body.pl-land .pl-v3-stop{position:fixed;top:8px;right:8px;z-index:calc(var(--z-m
 .dls-b.ok{color:var(--ok-ink)}
 .dls-b.ing{color:var(--accent-ink)}
 .dls-b.err{color:var(--err-ink)}
+
+/* 下载记录里的来源链接：窄列里允许折两行，否则只能看到域名开头 */
+.dl-row .ds.url{white-space:normal;overflow-wrap:anywhere;word-break:normal;display:-webkit-box;-webkit-line-clamp:2;
+  -webkit-box-orient:vertical;overflow:hidden;color:var(--txt3)}

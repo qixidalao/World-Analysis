@@ -15,6 +15,27 @@
   }
 
   /* 状态放在行首并上色：以前状态拼在行尾，被 overflow 省略号吃掉 */
+  function durTxt(s) {
+    s = Math.round(+s || 0);
+    if (!s) return '';
+    const m = Math.floor(s / 60), sec = s % 60;
+    return m ? (m + '分' + (sec ? sec + '秒' : '')) : (sec + '秒');
+  }
+  /* 展示用：只留「主机 + 末尾两段路径」，查询串和中间目录对用户没意义，还占宽度 */
+  function clipUrl(u) {
+    var raw = String(u || "").split("?")[0].replace(/[?#].*$/, "");
+    try {
+      var m = raw.match(/^(https?:\/\/)([^/]+)(\/.*)?$/i);
+      if (m) {
+        var host = m[2];
+        var segs = (m[3] || "").split("/").filter(Boolean);
+        var tail = segs.slice(-2).join("/");
+        var out = host + (tail ? ("/\u2026/" + tail) : "");
+        return out.length > 42 ? (out.slice(0, 40) + "\u2026") : out;
+      }
+    } catch (e) { }
+    return raw.length > 42 ? (raw.slice(0, 40) + "\u2026") : raw;
+  }
   function stBadge(r) {
     const st = r.status || '';
     let label = '已开始', cls = '';
@@ -59,7 +80,9 @@
       row.className = 'row dl-row';
       row.innerHTML = '<div class="t"><div class="nm">' + esc(r.name || '未命名') + '</div>' +
         '<div class="ds mono">' + esc(r.path || '') + '</div>' +
-        '<div class="ds">' + stBadge(r) + ds(r.at) + ' · ' + fmt(r.bytes) + ' · ' + esc(r.kind || '') + '</div></div>' +
+        '<div class="ds">' + stBadge(r) + ds(r.at) + ' · ' + fmt(r.bytes) + (r.dur ? (' · ' + durTxt(r.dur)) : '') + '</div>' +
+        (r.url ? '<div class="ds mono url">' + (r.site ? ('[' + esc(r.site) + '] ') : '') + esc(clipUrl(r.url)) + '</div>' : '') +
+        '</div>' +
         '<button class="btn ghost" data-dl-copy>复制路径</button>' +
         '<button class="btn ghost" data-dl-share>分享</button>' +
         '<button class="btn ghost danger" data-dl-del>删除</button>';

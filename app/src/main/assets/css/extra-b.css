@@ -14,7 +14,7 @@
   padding:var(--s4) var(--pad);font:var(--sub);color:var(--txt3)}
 .p1-foot:empty{display:none;padding:0}
 .p1-end{color:var(--txt3)}
-.p1-err{max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--err)}
+.p1-err{max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--err-ink)}
 .p1-foot .btn{height:calc(var(--s5) + var(--s2));padding:0 var(--s3);font:var(--sub)}
 
 /* ================= P-03 搜索 ================= */
@@ -28,7 +28,7 @@
   color:#fff;font:var(--body-b);transition:opacity var(--fast)}
 .p3-go:active{opacity:.85}
 .p3-cancel{flex:0 0 auto;display:flex;align-items:center;justify-content:center;
-  min-height:44px;padding:0 var(--s1);color:var(--accent);font:var(--body-b);transition:opacity var(--fast)}
+  min-height:44px;padding:0 var(--s1);color:var(--accent-ink);font:var(--body-b);transition:opacity var(--fast)}
 .p3-cancel:active{opacity:.7}
 .p3-body{padding-top:var(--s1)}
 
@@ -36,7 +36,7 @@
 .p3-hint{display:flex;align-items:center;gap:var(--s2);margin:var(--s3) var(--pad) 0;
   padding:var(--s2) var(--s3);border:1px solid var(--line);border-radius:var(--r-m);
   background:var(--surface);font:var(--sub);color:var(--txt2)}
-.p3-hint b{margin-left:auto;color:var(--accent);font-weight:700}
+.p3-hint b{margin-left:auto;color:var(--accent-ink);font-weight:700}
 
 /* 搜索历史：整行点按直搜，右侧 ✕ 单条删除 */
 .p3-hist{display:flex;flex-direction:column}
@@ -48,7 +48,7 @@
 .p3-htxt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--body)}
 .p3-hdel{flex:0 0 auto;width:44px;height:44px;display:flex;align-items:center;justify-content:center;
   color:var(--txt3);font:var(--sub)}
-.p3-hdel:active{color:var(--err)}
+.p3-hdel:active{color:var(--err-ink)}
 
 /* 热门标签（cats） */
 .p3-chips{display:flex;flex-wrap:wrap;gap:var(--s2)}
@@ -56,6 +56,6 @@
   border:1px solid var(--line);border-radius:var(--r-full);background:var(--surface);
   color:var(--txt2);font:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   transition:background var(--fast),border-color var(--fast),color var(--fast)}
-.p3-chip:active{background:var(--surface2);border-color:var(--accent);color:var(--txt)}
+.p3-chip:active{background:var(--surface2);border-color:var(--accent-ink);color:var(--txt)}
 .p3-chip-sk{width:calc(var(--s5) * 3);height:calc(var(--s5) + var(--s3));
   border-radius:var(--r-full);flex:0 0 auto}

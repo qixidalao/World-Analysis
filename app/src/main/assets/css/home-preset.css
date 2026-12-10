@@ -162,4 +162,4 @@
 .an-preset span{font-size:10px;color:var(--txt3);line-height:1.4}
 .an-preset:active{transform:scale(.975);border-color:rgba(255,154,196,.5)}
 .fb-mail-row{display:flex;align-items:center;gap:8px;padding:9px 2px 12px;font-size:12px;color:var(--txt2)}
-.fb-mail-row input{width:18px;height:18px;accent-color:var(--accent)}
+.fb-mail-row input{width:18px;height:18px;accent-color:var(--accent-ink)}

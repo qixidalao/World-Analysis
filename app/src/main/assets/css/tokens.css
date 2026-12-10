@@ -74,7 +74,7 @@ input, textarea, pre, code, .selectable{
   -webkit-user-select:text; user-select:text;
 }
 img, a{ -webkit-user-drag:none; -webkit-touch-callout:none; }
-a{color:var(--info);text-decoration:none}
+a{color:var(--info-ink);text-decoration:none}
 b,strong{font-weight:700}
 s{text-decoration:none}
 button,select,input,textarea{font:inherit;color:inherit}

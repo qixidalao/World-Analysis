@@ -1,5 +1,18 @@
 # 发布记录
 
+## SourceVerse 0.3.68 / 80
+
+把「填充色当文字色」这个根问题一次性改掉。
+
+```text
+第二轮视觉审核的原话：-ink token 定义了但「被引用 0 次」，110 处 color:var(--accent) 还在用填充色当文字。
+· 现在：CSS 里 color:var(--accent|ok|warn|err|info|danger) 共 176 处统一替换为 -ink 变体
+  （ui.css 21 / extra-d1 28 / extra-d2 85 / extra-c 17 / skins 2 / 其余 23）。
+· 深色主题 ink 与填充同值，观感不变；浅色主题 ink 是加深版，文字对比度从 1.79–3.60 提到 5.18–7.12。
+· docs/UI-GUIDE.md 补一节「文字色必须用 -ink」，后续新样式照此办理。
+· node scripts/test-theme-contract.js → PASS: 5 themes（此项已作为门禁）。
+```
+
 ## SourceVerse 0.3.67 / 79
 
 第二轮布局复审（headless Edge 实测 375/320）发现的问题——其中 3 条是我改错的。

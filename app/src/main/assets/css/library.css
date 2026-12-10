@@ -1,7 +1,7 @@
 /* 组件库（manifest 驱动）：折叠列表 + 全量示例。默认收起，点开才展开参数表。 */
 .lib-hd{display:flex;align-items:baseline;gap:8px;padding:10px var(--pad) 0}
 .lib-cnt{font:400 10px var(--font);color:var(--txt3);font-style:normal;margin-left:4px}
-.lib-docbtn{border:0;background:none;color:var(--accent);font:var(--cap);padding:2px 0;cursor:pointer}
+.lib-docbtn{border:0;background:none;color:var(--accent-ink);font:var(--cap);padding:2px 0;cursor:pointer}
 .lib-note{padding:2px var(--pad) 8px;font:var(--cap);color:var(--txt3);line-height:1.55}
 .lib-tools{display:flex;gap:6px;align-items:center;padding:0 var(--pad) 8px;position:sticky;top:0;z-index:3;background:var(--bg)}
 .lib-q{flex:1;min-width:0;height:34px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface2);color:var(--txt);font:12.5px/1.4 var(--font);outline:0}
@@ -15,7 +15,7 @@
 .lib-sum::-webkit-details-marker{display:none}
 .lib-ic{flex:0 0 auto;width:18px;text-align:center;font-size:14px;line-height:1}
 .lib-nm{flex:0 1 auto;font:600 12.5px var(--font);color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lib-ty{flex:0 0 auto;font:10px var(--mono-font);color:var(--accent)}
+.lib-ty{flex:0 0 auto;font:10px var(--mono-font);color:var(--accent-ink)}
 .lib-ct{margin-left:auto;flex:0 0 auto;font:9.5px var(--font);color:var(--txt3)}
 .lib-body{padding:0 9px 8px;border-top:1px solid var(--line)}
 .lib-doc{font:10.5px/1.5 var(--font);color:var(--txt3);padding:6px 0 4px}
@@ -26,7 +26,7 @@
 .lib-tb th:nth-child(2),.lib-pt{width:14%}
 .lib-tb th:nth-child(3),.lib-pr{width:9%}
 .lib-pn{font-family:var(--mono-font);color:var(--txt)}
-.lib-pr b{color:var(--accent);font-weight:600}
+.lib-pr b{color:var(--accent-ink);font-weight:600}
 .lib-al{font-style:normal;color:var(--txt3);font-size:9px}
 .lib-exlab{font:9.5px var(--font);color:var(--txt3);margin:7px 0 3px}
 .lib-ex{margin:0;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--surface2);color:var(--txt2);
@@ -46,7 +46,7 @@
 .lb-item{border:1px solid var(--line);border-radius:9px;background:var(--surface);margin-bottom:6px;padding:6px 9px 8px}
 .lb-hd{display:flex;align-items:baseline;gap:6px}
 .lb-hd b{font:600 12px var(--font);color:var(--txt)}
-.lb-hd code{font:10px var(--mono-font);color:var(--accent)}
+.lb-hd code{font:10px var(--mono-font);color:var(--accent-ink)}
 .lb-hd span{margin-left:auto;font:9.5px var(--font);color:var(--txt3)}
 .lb-doc{font:10px/1.45 var(--font);color:var(--txt3);margin:2px 0 4px}
 .lb-ex{margin:0;padding:6px 8px;border-radius:7px;background:var(--surface2);color:var(--txt2);

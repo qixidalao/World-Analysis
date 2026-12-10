@@ -537,7 +537,7 @@
   transition: border-color var(--fast), transform var(--fast);
 }
 .th-card:active { transform: scale(.98); }
-.th-card.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.th-card.on { border-color:var(--accent-ink); box-shadow: 0 0 0 2px var(--accent-soft); }
 .th-prev {
   position: relative; height: 94px; overflow: hidden;
   border-bottom: 1px solid var(--line);
@@ -581,7 +581,7 @@
 .th-meta span { display: block; margin-top: 2px; font-size: 10px; line-height: 1.45; color: var(--txt3); }
 .th-swatch { display: flex; gap: 4px; padding: 0 10px 9px; }
 .th-swatch i { width: 13px; height: 13px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .22); }
-.th-card.on .th-meta b::after { content: " ✓"; color: var(--accent); }
+.th-card.on .th-meta b::after { content: " ✓"; color:var(--accent-ink); }
 
 [data-skin="qingci"] .th-card { border-radius: 4px 12px 4px 12px; }
 [data-skin="sakura"] .th-card { border-radius: 18px; }

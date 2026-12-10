@@ -56,6 +56,9 @@ App.pages['detail'] = function (root, params) {
   root.appendChild(back);
   /* 正常态顶栏是透明的、标题留空（大图上不需要标题）；
      但出错/缺地址时没有大图，顶栏不能空着，否则只剩一个返回箭头。 */
+  function setTitle(t) {
+    try { const tt = back.querySelector(".tt"); if (tt && !tt.textContent.trim() && t) tt.textContent = String(t).slice(0, 18); } catch (e) { }
+  }
   function errTitle() {
     try {
       const tt = back.querySelector('.tt');
@@ -102,6 +105,8 @@ App.pages['detail'] = function (root, params) {
     /* 看完的也要能「继续」就说不通了：接近片尾（<10s）不再提示续播。 */
     const resumable = !!(prog && prog.pos > 30 && DB.cfg().play.resume &&
       (!prog.dur || prog.pos < prog.dur - 10));
+    /* 没有封面/封面加载失败时，顶栏留空会让人以为还是上一页 → 用标题补上 */
+    if (!d.pic) setTitle(d.title);
     const meta = (d.desc || '').split('\n')[0].slice(0, 90);
     const showDesc = (d.desc || '').length > 110;
 

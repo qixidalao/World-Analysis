@@ -53,6 +53,26 @@
 
   Engine.init();
 
+  /* 一次性清理重复下载记录：真机上曾因旧逻辑堆出 99 条同名「下载中」。
+     规则：同 path 只留最新（at 最大）；path 为空的同名记录只留最新一条。 */
+  try {
+    const rows = (DB.downloads && DB.downloads()) || [];
+    const keep = {};
+    const dupIds = [];
+    rows.forEach(function (r) {
+      if (!r) return;
+      const key = r.path ? ("p:" + r.path) : ("n:" + (r.name || "") + ":" + (r.status || ""));
+      const prev = keep[key];
+      if (!prev) { keep[key] = r; return; }
+      if ((+r.at || 0) > (+prev.at || 0)) { dupIds.push(prev.id); keep[key] = r; }
+      else { dupIds.push(r.id); }
+    });
+    if (dupIds.length) {
+      dupIds.forEach(function (id) { try { DB.removeDownload(id); } catch (e) { } });
+      Log.info('清理重复下载记录 ' + dupIds.length + ' 条');
+    }
+  } catch (e) { }
+
   /* 下载保活：把「当前还有几个下载在跑」同步给原生前台服务。
    没有活跃任务时一定要关，否则通知栏会一直挂着「正在下载」。 */
 window.__dlKeepSync = function () {

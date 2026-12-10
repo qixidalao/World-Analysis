@@ -629,6 +629,121 @@
         window.scrollTo(0, 0);
       } catch (e) { }
 
+    /* ---------- 下载中 / 已下载：多选 + 全选 + 批量删除 ---------- */
+    (function attachBulk() {
+      if (box.dataset.bulkBound === "1") return;
+      box.dataset.bulkBound = "1";
+      const secs = $$(".pl-v3-sec", box);
+      secs.forEach(function (sec) {
+        const rowsEls = $$("[data-dlrow]", sec);
+        if (!rowsEls.length) return;
+        const head = sec.querySelector(".pl-v3-h");
+        if (!head || head.querySelector("[data-bulk]")) return;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "pl-v3-clear";
+        btn.setAttribute("data-bulk", "1");
+        btn.textContent = "多选";
+        head.appendChild(btn);
+        const sel = {};
+        function sync() {
+          const n = Object.keys(sel).length;
+          const info = sec.querySelector(".pl-bulk-info");
+          if (info) info.textContent = "已选 " + n + " 条";
+        }
+        function clearAll() {
+          Object.keys(sel).forEach(function (k) { delete sel[k]; });
+          $$(".pl-dlrow", sec).forEach(function (rowEl) {
+            const cb = rowEl.querySelector(".dl-cb");
+            if (cb) cb.checked = false;
+            rowEl.classList.remove("on");
+          });
+          sync();
+        }
+        btn.onclick = function () {
+          const on = !sec.classList.contains("bulk-on");
+          sec.classList.toggle("bulk-on", on);
+          btn.textContent = on ? "退出多选" : "多选";
+          $$(".pl-dlrow", sec).forEach(function (rowEl) {
+            const id = rowEl.getAttribute("data-dlrow");
+            let cb = rowEl.querySelector(".dl-cb");
+            if (on) {
+              if (!cb) {
+                cb = document.createElement("input");
+                cb.type = "checkbox";
+                cb.className = "dl-cb";
+                rowEl.insertBefore(cb, rowEl.firstChild);
+              }
+              cb.onchange = function () {
+                if (cb.checked) sel[id] = 1; else delete sel[id];
+                rowEl.classList.toggle("on", cb.checked);
+                sync();
+              };
+              rowEl.classList.add("pl-dlsel");
+            } else {
+              if (cb) cb.remove();
+              rowEl.classList.remove("on", "pl-dlsel");
+            }
+          });
+          let bar = sec.querySelector(".pl-bulkbar");
+          if (on) {
+            if (!bar) {
+              bar = document.createElement("div");
+              bar.className = "pl-bulkbar";
+              const info = document.createElement("div");
+              info.className = "pl-bulk-info";
+              info.textContent = "已选 0 条";
+              bar.appendChild(info);
+              function mk(label, cls, fn) {
+                const b = document.createElement("button");
+                b.type = "button";
+                b.className = "btn ghost" + (cls ? (" " + cls) : "");
+                b.textContent = label;
+                b.onclick = fn;
+                bar.appendChild(b);
+              }
+              mk("全选", "", function () {
+                $$(".pl-dlrow", sec).forEach(function (rowEl) {
+                  const cb = rowEl.querySelector(".dl-cb");
+                  if (!cb) return;
+                  cb.checked = true;
+                  sel[rowEl.getAttribute("data-dlrow")] = 1;
+                  rowEl.classList.add("on");
+                });
+                sync();
+              });
+              mk("清空", "", clearAll);
+              mk("删除记录", "", function () {
+                const ids = Object.keys(sel);
+                if (!ids.length) { UI.toast("还没选"); return; }
+                UI.dialog({ title: "删除 " + ids.length + " 条记录？", msg: "只删记录，本地文件保留。", danger: true, okText: "删除", onOk: function () {
+                  ids.forEach(function (id) { try { DB.removeDownload(id); } catch (e) { } });
+                  UI.toast("已删除 " + ids.length + " 条"); build();
+                } });
+              });
+              mk("删记录和文件", "danger", function () {
+                const ids = Object.keys(sel);
+                if (!ids.length) { UI.toast("还没选"); return; }
+                UI.dialog({ title: "删除 " + ids.length + " 条并移除文件？", msg: "本地文件会一起删除，无法恢复。", danger: true, okText: "删除", onOk: function () {
+                  ids.forEach(function (id) {
+                    const rec = (DB.downloads() || []).filter(function (x) { return x && String(x.id) === String(id); })[0];
+                    if (rec) removeLocal(rec.name, rec.path);
+                    try { DB.removeDownload(id); } catch (e) { }
+                  });
+                  UI.toast("已删除并清理文件"); build();
+                } });
+              });
+              sec.appendChild(bar);
+            }
+            bar.hidden = false;
+          } else if (bar) {
+            bar.hidden = true;
+            clearAll();
+          }
+        };
+      });
+    })();
+
       const stopBtn = $('[data-stop]', box);
       if (stopBtn) stopBtn.onclick = function () { stopInline(); };
       const input = $('[id="plurl"]', box);
@@ -2028,6 +2143,14 @@
       const list = DB.downloads() || [];
       let rec = null;
       for (let i = 0; i < list.length; i++) { if (list[i] && list[i].path === r.path) { rec = list[i]; break; } }
+      /* 分支：占位记录（path 还空着）按同名认领，避免每次进度都新建一条 */
+      if (!rec) {
+        for (let i = 0; i < list.length; i++) {
+          const x = list[i];
+          if (x && (!x.path) && x.name === r.name && (x.status === 'downloading' || x.status === 'started')) { rec = x; break; }
+        }
+        if (rec) { try { DB.updateDownload(rec.id, { path: r.path }); } catch (e) { } }
+      }
       if (!rec) {
         rec = { id: 'f' + Date.now().toString(36), name: r.name || '视频', path: r.path, kind: 'fallback', status: 'downloading', at: Date.now(), bytes: 0, total: 0 };
         try { DB.addDownload(rec); } catch (e) { return; }
@@ -2036,6 +2159,12 @@
       const next = { status: 'downloading', bytes: +r.bytes || 0 };
       if (+r.total > 0) next.total = +r.total;
       try { DB.updateDownload(rec.id, next); } catch (e) { }
+      /* 去重：同一个 path 只留一条（真机上曾出现 99 条同名「下载中」） */
+      try {
+        (DB.downloads() || []).forEach(function (x) {
+          if (x && x.id !== rec.id && r.path && x.path === r.path) { try { DB.removeDownload(x.id); } catch (e) { } }
+        });
+      } catch (e) { }
     } catch (e) { }
   };
 
@@ -2119,6 +2248,11 @@
       }
       const headers = JSON.stringify(Net.headersFor(site) || {});
       const name = String(state.title || 'video').replace(/[\\/:*?"<>|]/g, '_').slice(0, 60) || 'video';
+    /* 同名检测：已有同名「下载中」时不再发起/再插记录（真机上曾堆出 99 条同名行） */
+    const dupRun = (DB.downloads() || []).filter(function (x) {
+      return x && x.name === name && (x.status === 'downloading' || x.status === 'started');
+    })[0];
+    if (dupRun) { UI.toast('同名任务已在下载中：' + name); return; }
       if (/\.m3u8(?:[?#]|$)/i.test(src) || /\/api\/hls\//i.test(src)) {
         if (!(window.Native && typeof Native.downloadHls === 'function')) {
           UI.toast('当前安装包不支持 HLS 下载');

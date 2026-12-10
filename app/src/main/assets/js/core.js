@@ -412,6 +412,14 @@ const App = {
   renderTab() {
     if (window.UI && UI.clearAllStyles) UI.clearAllStyles();
     const box = $('#tabview');
+    const pv0 = $('#pageview');
+    const st0 = this.stacks[this.tab];
+    if (st0 && st0.length) {
+      box.style.display = 'none';
+      box.classList.remove('on');
+      if (pv0) { pv0.style.display = 'block'; pv0.classList.add('on'); }
+      return;
+    }
     if (this.tab === 'home' || this.tab === 'browse') this.ensureActiveSite();
     if (this.tab === 'home' && this._homeDirty) {
       this._homeDirty = false;
@@ -445,6 +453,13 @@ const App = {
   renderPage() {
     const box = $('#pageview');
     const st = this.stacks[this.tab];
+    /* 关键：页面栈非空时，Tab 容器必须彻底隐藏（含 class），否则透明区域会透出一级页。 */
+    const tv0 = $('#tabview');
+    if (tv0) {
+      tv0.style.display = st.length ? 'none' : 'block';
+      if (st.length) tv0.classList.remove('on'); else tv0.classList.add('on');
+    }
+    if (st.length) box.classList.add('on'); else box.classList.remove('on');
     box.style.display = st.length ? 'block' : 'none';
     /* 第 2 层页面压在 Tab 之上：隐藏底部 Tab，退出页面时恢复 */
     const tb = $('#tabbar');
@@ -1844,7 +1859,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '0.3.94', versionCode: 106, packageName: 'com.rou.parser' };
+App.info = { version: '0.3.95', versionCode: 107, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

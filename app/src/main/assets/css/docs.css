@@ -11,23 +11,23 @@
 .doc-loading{padding:24px;text-align:center;color:var(--txt3);font:var(--cap)}
 .doc-foot{display:flex;gap:8px;padding:8px var(--pad) calc(8px + env(safe-area-inset-bottom));
   border-top:1px solid var(--line);background:var(--bg)}
-.doc-foot .btn{height:32px;min-height:32px;font-size:12px}
+.doc-foot .btn{height:32px;min-height:32px;font-size:12.5px}
 
 /* Markdown 正文：紧凑、表格式排版 */
 .md{flex:1 1 auto;min-height:0;overflow:auto;padding:2px var(--pad) 24px;color:var(--txt2);
   font:12.5px/1.6 var(--font);word-break:break-word;-webkit-overflow-scrolling:touch}
 .md h1,.md h2,.md h3,.md h4,.md h5,.md h6{color:var(--txt);font-weight:700;line-height:1.35;margin:14px 0 6px;scroll-margin-top:8px}
-.md h1{font-size:19px;margin-top:2px;padding-bottom:6px;border-bottom:1px solid var(--line)}
-.md h2{font-size:16px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.md h1{font-size:17px;margin-top:2px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.md h2{font-size:17px;padding-bottom:4px;border-bottom:1px solid var(--line)}
 .md h3{font-size:14px}
-.md h4{font-size:13px}
-.md h5,.md h6{font-size:12px;color:var(--txt3)}
+.md h4{font-size:14px}
+.md h5,.md h6{font-size:12.5px;color:var(--txt3)}
 .md p{margin:6px 0}
 .md ul,.md ol{margin:6px 0;padding-left:20px}
 .md li{margin:2px 0}
 .md a{color:var(--accent-ink);text-decoration:none}
 .md strong{color:var(--txt)}
-.md code{font-family:var(--mono-font);font-size:11.5px;padding:1px 4px;border-radius:4px;
+.md code{font-family:var(--mono-font);font-size:12.5px;padding:1px 4px;border-radius:4px;
   background:var(--surface2);color:var(--txt)}
 .md pre{border:1px solid var(--line);border-radius:8px;background:var(--surface2);margin:7px 0;
   padding:8px 9px;overflow:auto;max-height:420px}

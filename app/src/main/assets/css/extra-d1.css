@@ -19,7 +19,7 @@
 .d1-sheet-h{font:var(--h2);padding:var(--s2) var(--s4) var(--s2)}
 .d1-note{font:var(--cap);color:var(--txt3);line-height:1.65;padding:var(--s2) var(--s4)}
 .d1-hint{font:var(--cap);color:var(--err-ink);line-height:1.55;padding:0 var(--s4) var(--s2)}
-.d1-copybox{min-height:150px;margin-top:var(--s2);font-family:var(--mono-font);font-size:12px;line-height:1.6}
+.d1-copybox{min-height:150px;margin-top:var(--s2);font-family:var(--mono-font);font-size:12.5px;line-height:1.6}
 .d1-sheet-acts{display:flex;gap:var(--s2);justify-content:flex-end;padding:var(--s3) 0 0}
 .d1-file{display:block;width:100%;margin:var(--s2) 0;padding:var(--s2);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-m);font:var(--sub);color:var(--txt2)}
 .d1-warn{display:flex;align-items:flex-start;gap:var(--s2);margin:var(--s3) var(--pad) 0;padding:10px 12px;
@@ -49,7 +49,7 @@
 .d1-si-n{font:var(--body-b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .d1-si-m{font:var(--cap);color:var(--txt3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .d1-si .switch{flex:0 0 auto}
-.d1-si-arw{flex:0 0 auto;width:22px;text-align:right;color:var(--txt3);font-size:18px;line-height:1}
+.d1-si-arw{flex:0 0 auto;width:22px;text-align:right;color:var(--txt3);font-size:17px;line-height:1}
 
 /* ---------- P-05 脚本编辑 ---------- */
 /* 第 2 层页面会隐藏底部 Tab（core.js renderPage），所以页面按整屏高排版；
@@ -62,10 +62,10 @@
   background:var(--d1-code-bg2);border-top:1px solid var(--line)}
 .d1-edwrap{flex:1;min-height:0;display:flex;overflow:hidden}
 .d1-gutter{flex:0 0 auto;width:42px;padding:var(--s3) var(--s1) var(--s3) 0;text-align:right;
-  font-family:var(--mono-font);font-size:13px;line-height:19px;color:var(--d1-code-dim);
+  font-family:var(--mono-font);font-size:14px;line-height:19px;color:var(--d1-code-dim);
   background:var(--d1-code-bg);border-right:1px solid var(--line);overflow:hidden;white-space:pre}
 .d1-ed{flex:1;min-width:0;height:100%;padding:var(--s3);border:0;outline:0;resize:none;
-  background:transparent;color:var(--d1-code-fg);font-family:var(--mono-font);font-size:13px;line-height:19px;
+  background:transparent;color:var(--d1-code-fg);font-family:var(--mono-font);font-size:14px;line-height:19px;
   white-space:pre;overflow:auto;tab-size:4;-webkit-text-size-adjust:100%}
 .d1-form{flex:1;min-height:0;overflow-y:auto;padding-bottom:var(--s3)}
 .d1-field{display:flex;align-items:center;gap:var(--s3);min-height:54px;padding:var(--s2) var(--s4);
@@ -74,7 +74,7 @@
 .d1-field .lb small{display:block;margin-top:2px;font:var(--cap);color:var(--txt3);font-weight:400}
 .d1-field input{flex:1;min-width:0;height:36px;padding:0;border:0;outline:0;background:transparent;
   text-align:right;font:var(--body);color:var(--txt)}
-.d1-field input.mono{font-family:var(--mono-font);font-size:12px;color:var(--txt2)}
+.d1-field input.mono{font-family:var(--mono-font);font-size:12.5px;color:var(--txt2)}
 .d1-req{color:var(--err-ink);font-weight:700}
 .d1-expr{margin:var(--s2) var(--s4);padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-s);
   background:var(--d1-code-bg);color:var(--d1-code-accent);
@@ -82,7 +82,7 @@
 .d1-tools{flex:0 0 auto;display:flex;gap:var(--s1);
   padding:var(--s2) var(--s2) calc(var(--s2) + env(safe-area-inset-bottom));
   background:var(--bg);border-top:1px solid var(--line)}
-.d1-tools .btn{flex:1;height:38px;padding:0 var(--s1);font-size:12px;border-radius:var(--r-s);white-space:nowrap}
+.d1-tools .btn{flex:1;height:38px;padding:0 var(--s1);font-size:12.5px;border-radius:var(--r-s);white-space:nowrap}
 
 .d1-reswrap{flex:0 0 auto;max-height:36vh;overflow:auto;border-top:1px solid var(--line);background:var(--surface)}
 .d1-result>summary{list-style:none;padding:8px var(--s3);background:var(--surface2);
@@ -104,7 +104,7 @@
 /* ---------- P-06 脚本详情 ---------- */
 .d1-hero{display:flex;align-items:center;gap:var(--s3);padding:var(--s3) var(--pad) var(--s2)}
 .d1-hero-ico{flex:0 0 auto;width:56px;height:56px;display:flex;align-items:center;justify-content:center;
-  border-radius:var(--r-l);background:var(--surface2);font-size:26px;line-height:1}
+  border-radius:var(--r-l);background:var(--surface2);font-size:28px;line-height:1}
 .d1-hero-t{flex:1;min-width:0}
 .d1-hero-n{font:var(--h1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .d1-hero-m{font:var(--cap);color:var(--txt3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -117,10 +117,10 @@
 .d1-in{height:34px;min-width:0;padding:0 var(--s2);border:1px solid var(--line);border-radius:var(--r-s);
   background:var(--surface2);color:var(--txt);font:var(--sub);outline:0}
 .d1-in:focus{border-color:var(--accent)}
-.d1-in.k{flex:0 0 38%;width:38%;font-family:var(--mono-font);font-size:12px}
-.d1-in.v{flex:1;font-family:var(--mono-font);font-size:12px;color:var(--txt2)}
+.d1-in.k{flex:0 0 38%;width:38%;font-family:var(--mono-font);font-size:12.5px}
+.d1-in.v{flex:1;font-family:var(--mono-font);font-size:12.5px;color:var(--txt2)}
 .d1-x{flex:0 0 auto;width:28px;height:28px;display:flex;align-items:center;justify-content:center;
-  border-radius:var(--r-s);background:rgba(255,82,82,.12);color:var(--err-ink);font-size:12px}
+  border-radius:var(--r-s);background:rgba(255,82,82,.12);color:var(--err-ink);font-size:12.5px}
 
 /* ---------- P-19 向导 ---------- */
 .d1-wizpage{display:flex;flex-direction:column;
@@ -138,23 +138,23 @@
   border:2px solid var(--line);border-radius:var(--r-m);background:var(--surface);transition:border-color var(--fast)}
 .d1-type:active{background:var(--surface2)}
 .d1-type.on{border-color:var(--accent)}
-.d1-type-i{flex:0 0 32px;text-align:center;font-size:22px;line-height:1}
+.d1-type-i{flex:0 0 32px;text-align:center;font-size:24px;line-height:1}
 .d1-type-body{flex:1;min-width:0}
 .d1-type-n{font:var(--body-b);margin-bottom:2px}
 .d1-type-d{font:var(--cap);color:var(--txt3);line-height:1.55}
 .d1-emoji{display:flex;flex-wrap:wrap;gap:var(--s2);padding:0 var(--s4) var(--s3)}
 .d1-emoji b{width:40px;height:40px;display:flex;align-items:center;justify-content:center;
-  border:2px solid transparent;border-radius:var(--r-m);background:var(--surface2);font-size:19px;font-weight:400}
+  border:2px solid transparent;border-radius:var(--r-m);background:var(--surface2);font-size:17px;font-weight:400}
 .d1-emoji b.on{border-color:var(--accent)}
 .d1-select{flex:0 0 auto;display:flex;align-items:center;justify-content:flex-end;gap:var(--s1);
   max-width:56%;font:var(--sub);color:var(--info-ink);text-align:right}
 .d1-select span{color:var(--txt3)}
 .d1-codebox{display:block;width:calc(100% - var(--pad) * 2);height:44vh;margin:0 var(--pad);padding:var(--s3);
   border:1px solid var(--line);border-radius:var(--r-m);background:var(--d1-code-bg);color:var(--d1-code-fg);
-  font-family:var(--mono-font);font-size:13px;line-height:19px;outline:0;resize:none;overflow:auto;
+  font-family:var(--mono-font);font-size:14px;line-height:19px;outline:0;resize:none;overflow:auto;
   white-space:pre;tab-size:4}
 pre.d1-codebox-pre{height:auto;max-height:44vh;white-space:pre-wrap;word-break:break-all;
-  font-size:12px;line-height:1.7}
+  font-size:12.5px;line-height:1.7}
 .d1-test{margin:var(--s3) var(--pad) 0;background:var(--surface);border:1px solid var(--line);
   border-radius:var(--r-m);overflow:hidden}
 .d1-test-h{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);
@@ -174,7 +174,7 @@ pre.d1-codebox-pre{height:auto;max-height:44vh;white-space:pre-wrap;word-break:b
 .d1-pkgcard{padding:var(--s3);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-m)}
 .d1-pkgcard>.d1-note{padding-left:0;padding-right:0}
 .d1-pkg-h{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2);margin-bottom:var(--s1)}
-.d1-pkg-n{font-family:var(--mono-font);font-size:15px;font-weight:700;line-height:1.5}
+.d1-pkg-n{font-family:var(--mono-font);font-size:14px;font-weight:700;line-height:1.5}
 .d1-pkg-v{font:var(--sub);color:var(--txt3)}
 .d1-lv{display:inline-flex;align-items:center;padding:2px 8px;border-radius:var(--r-full);font:var(--cap)}
 .d1-lv.l1{background:rgba(76,175,80,.16);color:var(--ok-ink)}
@@ -182,7 +182,7 @@ pre.d1-codebox-pre{height:auto;max-height:44vh;white-space:pre-wrap;word-break:b
 .d1-lv.l3{background:rgba(255,82,82,.16);color:var(--err-ink)}
 .d1-pkg-acts{display:flex;gap:var(--s2);margin-top:var(--s3)}
 .d1-pkg-acts .btn{flex:1;min-height:38px;height:auto;padding:7px 6px;border-radius:var(--r-s);
-  font-size:12px;line-height:1.3;white-space:normal}
+  font-size:12.5px;line-height:1.3;white-space:normal}
 .d1-empty{margin:0 var(--pad);padding:var(--s4);border:1px dashed var(--line);border-radius:var(--r-m);
   font:var(--sub);color:var(--txt3);text-align:center;line-height:1.65}
 .d1-instlist{margin:0 var(--pad)}
@@ -308,7 +308,7 @@ html.ce-editing .ce-hl,html.ce-editing .ce-hl code{text-shadow:none !important;b
 
 /* ===== 模块商店 (P-07) ===== */
 .ms-seg{margin:var(--s2) var(--pad) 0}
-.ms-status{padding:var(--s2) var(--pad);font-size:12px;color:var(--info-ink);border-bottom:1px solid var(--line)}
+.ms-status{padding:var(--s2) var(--pad);font-size:12.5px;color:var(--info-ink);border-bottom:1px solid var(--line)}
 .ms-status[hidden]{display:none}
 .ms-empty{padding:var(--s4);text-align:center;color:var(--txt3);font:var(--sub)}
 .ms-body .row .btn{flex:0 0 auto;margin-left:var(--s1)}
@@ -331,11 +331,11 @@ html.ce-editing .ce-hl,html.ce-editing .ce-hl code{text-shadow:none !important;b
 .top-actions .ico{width:36px;height:36px}
 /* 多文件标签栏 */
 .file-strip{display:flex;align-items:center;gap:4px;padding:6px var(--pad);overflow-x:auto;overflow-y:hidden;background:var(--bg);border-bottom:1px solid var(--line);-webkit-overflow-scrolling:touch}
-.file-tab{flex:0 0 auto;display:flex;align-items:center;gap:4px;height:30px;padding:0 10px;border-radius:7px;font-size:12px;color:var(--txt3);background:var(--bg2);white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis}
+.file-tab{flex:0 0 auto;display:flex;align-items:center;gap:4px;height:30px;padding:0 10px;border-radius:7px;font-size:12.5px;color:var(--txt3);background:var(--bg2);white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis}
 .file-tab.on{color:var(--txt);background:var(--bg3)}
-.file-tab .star{color:var(--accent-ink);font-size:10px}
+.file-tab .star{color:var(--accent-ink);font-size:11px}
 .file-tab .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:0 0 auto}
-.file-add{flex:0 0 auto;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:7px;color:var(--txt3);background:var(--bg2);font-size:16px}
+.file-add{flex:0 0 auto;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:7px;color:var(--txt3);background:var(--bg2);font-size:17px}
 /* 已安装模块行：名字与来源标签同一行（不挤成两行），路径单行省略不折行 */
 .row.ms-mod .t{min-width:0}
 .row.ms-mod .nm{display:flex;align-items:center;flex-wrap:wrap;gap:4px;min-width:0}
@@ -347,8 +347,8 @@ html.ce-editing .ce-hl,html.ce-editing .ce-hl code{text-shadow:none !important;b
    写 width:100% 就会把标签栏推出屏幕右边（实测 R384 > 375）。 */
 .ms-seg{display:flex;flex-wrap:nowrap;width:auto;max-width:100%;box-sizing:border-box;overflow:hidden}
 .ms-search{margin:calc(var(--s2) + 2px) var(--pad) var(--s2);padding:0;box-sizing:border-box}
-.ms-seg b{flex:1 1 0;min-width:0;text-align:center;white-space:nowrap;padding:5px 4px;font-size:12px;overflow:hidden;text-overflow:ellipsis}
-.row.ms-mod .nm .tag{font-size:10px;padding:0 5px;line-height:1.6}
+.ms-seg b{flex:1 1 0;min-width:0;text-align:center;white-space:nowrap;padding:5px 4px;font-size:12.5px;overflow:hidden;text-overflow:ellipsis}
+.row.ms-mod .nm .tag{font-size:11px;padding:0 5px;line-height:1.6}
 .row.ms-mod .nm .tag-src{color:var(--accent-ink);border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
 
 /* 已安装的「模块 / 依赖」收纳盒 */
@@ -375,7 +375,7 @@ html.ce-editing .ce-hl,html.ce-editing .ce-hl code{text-shadow:none !important;b
 .pl-home-mark{font-size:34px;color:var(--accent-ink);opacity:.9;line-height:1}
 .pl-home-st-t{font:600 14px var(--font);color:var(--txt)}
 .pl-home-st-s{font:var(--cap);color:var(--txt3);max-width:88%}
-.pl-home-stage .btn{margin-top:4px;height:32px;min-height:32px;font-size:12px}
+.pl-home-stage .btn{margin-top:4px;height:32px;min-height:32px;font-size:12.5px}
 .pl-sec{margin:12px var(--pad) 0}
 .pl-sec-h{display:flex;align-items:baseline;gap:6px;font:600 13px var(--font);color:var(--txt);margin-bottom:6px}
 .pl-sec-h em{font-style:normal;font-weight:400;font:var(--cap);color:var(--txt3)}
@@ -417,7 +417,7 @@ html.ce-editing .ce-hl,html.ce-editing .ce-hl code{text-shadow:none !important;b
 .pl-card-s{font:10px var(--font);color:var(--txt3)}
 .pl-dlrow{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;background:var(--surface);
   padding:8px 10px;margin-bottom:6px}
-.pl-thumb{flex:0 0 64px;height:40px;border-radius:7px;overflow:hidden;background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:18px}
+.pl-thumb{flex:0 0 64px;height:40px;border-radius:7px;overflow:hidden;background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:17px}
 .pl-thumb img{width:100%;height:100%;object-fit:cover;display:block}
 .pl-col{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
 .pl-name{font:600 12.5px var(--font);color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -452,13 +452,13 @@ html.ce-editing .ce-hl,html.ce-editing .ce-hl code{text-shadow:none !important;b
 .pl-card{flex:0 0 40%;min-width:124px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);
   padding:0;display:flex;flex-direction:column;gap:0;text-align:left;color:var(--txt);overflow:hidden}
 .pl-card-th{display:flex;align-items:center;justify-content:center;aspect-ratio:16/9;background:var(--surface);
-  font-size:18px;color:var(--txt3);overflow:hidden}
+  font-size:17px;color:var(--txt3);overflow:hidden}
 .pl-card-th img{width:100%;height:100%;object-fit:cover;display:block}
 .pl-card-t{font:600 11.5px var(--font);padding:6px 8px 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pl-card-b{height:3px;margin:0 8px;border-radius:2px;background:var(--line);overflow:hidden}
 .pl-card-b>i{display:block;height:100%;background:var(--accent)}
 .pl-card-s{font:10px var(--font);color:var(--txt3);padding:4px 8px 7px}
-.pl-thumb{flex:0 0 64px;height:40px;border-radius:7px;overflow:hidden;background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:18px}
+.pl-thumb{flex:0 0 64px;height:40px;border-radius:7px;overflow:hidden;background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:17px}
 .pl-thumb img{width:100%;height:100%;object-fit:cover;display:block}
 .pl-v3-tip{margin:14px var(--pad) 0;font:var(--cap);color:var(--txt3);text-align:center}
 
@@ -473,7 +473,7 @@ html.ce-editing .ce-hl,html.ce-editing .ce-hl code{text-shadow:none !important;b
 /* .pl-home 是 position:fixed/z-index:60（旧版全屏播放器首页），会把页面顶部的标题栏整个盖住。
    v3 用页面正常流：标题栏在上，内容在下。 */
 .pl-home.pl-v3{position:static;inset:auto;z-index:auto;overflow:visible;padding:0 0 28px}
-.pl-card-emo{font-size:22px;line-height:1;color:var(--txt2)}
+.pl-card-emo{font-size:24px;line-height:1;color:var(--txt2)}
 /* 内联播放器：video 占满顶部窗口，面板隐藏 */
 .pl-v3-stage{position:relative}
 .pl-v3-video{position:absolute;inset:0;width:100%;height:100%;background:#000;object-fit:contain;z-index:2}
@@ -507,9 +507,9 @@ html.ce-editing .ce-hl,html.ce-editing .ce-hl code{text-shadow:none !important;b
 .pl-dlrow .pl-name .pl-badge{position:absolute;right:0;top:2px;margin:0;flex:none}
 .pl-dlrow .pl-bar{grid-column:1;min-width:40px;flex:none}
 .pl-dlrow .pl-pct{grid-column:2;justify-self:end;white-space:nowrap;flex:none}
-.pl-dlrow .pl-sub{grid-column:1 / -1;font-size:10px;color:var(--txt3)}
+.pl-dlrow .pl-sub{grid-column:1 / -1;font-size:11px;color:var(--txt3)}
 /* 内嵌播放器点全屏后：让挂载点接管全屏，否则 wrap 仍是 375×210 */
-body.pl-land .pl-v3-mount{position:fixed !important;inset:0 !important;z-index:1200 !important}
+body.pl-land .pl-v3-mount{position:fixed !important;inset:0 !important;z-index:var(--z-mount) !important}
 body.pl-land .pl-v3-mount .pl-wrap{position:absolute !important;inset:0 !important}
 body.pl-land .pl-v3-stop{position:fixed;top:8px;right:8px;z-index:calc(var(--z-mount) + 10)}
 

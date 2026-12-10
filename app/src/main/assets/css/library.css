@@ -27,12 +27,12 @@
 .lib-tb th:nth-child(3),.lib-pr{width:9%}
 .lib-pn{font-family:var(--mono-font);color:var(--txt)}
 .lib-pr b{color:var(--accent-ink);font-weight:600}
-.lib-al{font-style:normal;color:var(--txt3);font-size:9px}
+.lib-al{font-style:normal;color:var(--txt3);font-size:11px}
 .lib-exlab{font:9.5px var(--font);color:var(--txt3);margin:7px 0 3px}
 .lib-ex{margin:0;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--surface2);color:var(--txt2);
   font:10px/1.45 var(--mono-font);white-space:pre-wrap;word-break:break-word;max-height:104px;overflow:auto}
 .lib-acts{display:flex;gap:5px;margin-top:7px}
-.lib-acts .btn{height:28px;min-height:28px;font-size:11.5px;padding:0 10px;flex:0 0 auto}
+.lib-acts .btn{height:28px;min-height:28px;font-size:12.5px;padding:0 10px;flex:0 0 auto}
 .lib-acts .btn.pri{flex:1 1 auto}
 .lib-pv{margin-top:7px;padding:8px;border:1px dashed var(--line);border-radius:7px;background:var(--bg);overflow:hidden}
 .lib-empty{padding:20px var(--pad);text-align:center;font:var(--cap);color:var(--txt3)}

@@ -63,7 +63,10 @@ function ratio(a, b) {
 
 const Themes = loadThemes();
 const css = fs.readFileSync(CSS, 'utf8');
-const base = vars(block(fs.readFileSync(TOKENS, 'utf8'), ':root{'));
+const tokensRoot = vars(block(fs.readFileSync(TOKENS, 'utf8'), ':root{'));
+/* skins.css 也有一个 :root 层（会覆盖部分语义 token），不把它合并进来，门禁就是假绿 */
+const skinsRoot = vars(block(css, ':root'));
+const base = Object.assign({}, tokensRoot, skinsRoot);
 const lightBase = Object.assign({}, base, vars(block(fs.readFileSync(TOKENS, 'utf8'), ':root[data-theme="light"]')));
 const list = Themes.list();
 let fail = 0;
@@ -90,6 +93,12 @@ list.forEach(t => {
   ];
   [['dark', dark], ['light', light]].forEach(function (pair) {
     const mode = pair[0], m = pair[1];
+    /* 语义色还要在 surface2 上可读（徽标、选中行底） */
+    ['accent-ink', 'err-ink', 'ok-ink', 'warn-ink'].forEach(function (k) {
+      if (!m[k] || !m.surface2) return;
+      const r2 = ratio(m[k], m.surface2);
+      if (r2 < 4.5) { console.log('FAIL ' + t.id + ' ' + mode + ' --' + k + ' on surface2 ' + r2.toFixed(2)); fail++; }
+    });
     inkChecks.forEach(function (c) {
       const v = m[c[0]];
       if (!v) { console.log('FAIL ' + t.id + ' ' + mode + ' missing --' + c[0]); fail++; return; }

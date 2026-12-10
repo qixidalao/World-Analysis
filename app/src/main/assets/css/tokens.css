@@ -36,6 +36,9 @@
   --info-ink:#2C8FC4;
   --danger-ink:#FF5252;
   --r:var(--r-m);
+  /* z-index 层级表（UI-GUIDE §6）：内容 < 顶栏 < 工具条 < 悬浮 < 内嵌播放器 < 编辑器 < 抽屉 < 对话框 < 吐司 */
+  --z-content:1; --z-topbar:20; --z-toolbar:30; --z-fab:40;
+  --z-mount:1200; --z-editor:1400; --z-sheet:1450; --z-dialog:1500; --z-toast:1600;
   --bg3:color-mix(in srgb,var(--surface2) 72%,var(--bg));
   --danger:var(--err);
   /* 动效 */
@@ -48,7 +51,8 @@
   --bg:#FFFFFF; --surface:#F5F7F9; --surface2:#EAEEF2; --line:#E3E8ED;
   --txt:#0F1720; --txt2:#43525F; --txt3:#5A6672;
   /* 浅色主题：这些 -ink 才是「当文字用」的语义色（填充色留在按钮/标签背景上用） */
-  --accent-ink:#C2410C; --ok-ink:#1F7A3C; --warn-ink:#7A5200;
+  /* 实测：在浅色 surface2（#EEE7D8 等）上，C2410C/1F7A3C 只有 4.21–4.44，继续压深一档 */
+  --accent-ink:#B03A08; --ok-ink:#1A6B34; --warn-ink:#6B4600;
   --err-ink:#B3261E; --info-ink:#1B5E7E; --danger-ink:#B3261E;
   --on-accent:#141B22;
   --ok:#2E9E4F; --warn:#E9A000; --err:#E03B3B; --info:#2C8FC4;

@@ -336,3 +336,14 @@ html.ce-editing .ce-hl,html.ce-editing .ce-hl code{text-shadow:none !important;b
 .file-tab .star{color:var(--accent);font-size:10px}
 .file-tab .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:0 0 auto}
 .file-add{flex:0 0 auto;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:7px;color:var(--txt3);background:var(--bg2);font-size:16px}
+/* 已安装模块行：名字与来源标签同一行（不挤成两行），路径单行省略不折行 */
+.row.ms-mod .t{min-width:0}
+.row.ms-mod .nm{display:flex;align-items:center;flex-wrap:wrap;gap:4px;min-width:0}
+.row.ms-mod .nm .tag{flex:0 0 auto;white-space:nowrap}
+.row.ms-mod .ds.mono{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+
+/* 模块商店标签栏：5 段时必须不换行（截图里「官方商/店」被折成两行） */
+.ms-seg{display:flex;flex-wrap:nowrap;width:100%;box-sizing:border-box;overflow:hidden}
+.ms-seg b{flex:1 1 0;min-width:0;text-align:center;white-space:nowrap;padding:5px 4px;font-size:12.5px;overflow:hidden;text-overflow:ellipsis}
+.row.ms-mod .nm .tag{font-size:10px;padding:0 5px;line-height:1.6}
+.row.ms-mod .nm .tag-src{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}

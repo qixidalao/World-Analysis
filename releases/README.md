@@ -1,5 +1,24 @@
 # 发布包
 
+## SourceVerse 0.3.60 / 72
+
+下载策略 P0-2：mp4 直链改为内置下载优先。
+
+```text
+之前：downloadMedia 先看系统有没有 DownloadManager，有就交给它 —— 它不带我们的站点
+  proxy/DoH/运行时 Cookie，需要 Referer 的源直接 403，且失败不回退。
+
+现在：
+  · 先走内置 mediaFallback（OkHttp，带 headersJson，落 files/downloads/），成功即返回；
+  · 内置起不来（目录不可写等）才退系统 DownloadManager；两者都没有就如实返回错误。
+  · 内置下载补了真实进度：downloadToFile 的 Progress 回调节流 300ms →
+    window.__mediaProg({name,path,bytes,total}) → 播放器首页进度条按字节走（不再是既没有进度也没有总数）。
+  · 完成回调 __mediaDl 改为按 path 更新已有记录（之前会再插一条重复记录）。
+
+待验证/未做：断点续传、下载中取消（DownloadManager 的 cancel 已有桥，内置通道还没）、
+  前台服务保活（退后台会被杀）。需要手机连上后真机验证一次再继续。
+```
+
 ## SourceVerse 0.3.59 / 71
 
 修交互审核里最危险的一条：编辑器未保存内容会被静默丢弃。

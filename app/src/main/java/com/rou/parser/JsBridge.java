@@ -1642,9 +1642,13 @@ public class JsBridge {
                 String ext = low.contains(".mp4") ? ".mp4" : low.contains(".webm") ? ".webm" : low.contains(".mkv") ? ".mkv" : low.contains(".m4v") ? ".m4v" : ".mp4";
                 n += ext;
             }
-            if (act.getPackageManager().resolveContentProvider("downloads", 0) == null) {
-                return mediaFallback(u, n, headersJson);
-            }
+            /* 用户要求：内置下载优先（带站点 proxy/headers），系统 DownloadManager 只做兜底。 */
+            String inner = mediaFallback(u, n, headersJson);
+            try {
+                JSONObject j0 = new JSONObject(inner);
+                if (j0.optBoolean("ok", false)) return inner;
+            } catch (Throwable ignored) { }
+            if (act.getPackageManager().resolveContentProvider("downloads", 0) == null) return inner;
             DownloadManager dm = (DownloadManager) act.getSystemService(Context.DOWNLOAD_SERVICE);
             if (dm == null) return mediaFallback(u, n, headersJson);
             DownloadManager.Request rq = new DownloadManager.Request(Uri.parse(u));
@@ -1700,7 +1704,24 @@ public class JsBridge {
                     boolean ok = false;
                     String err = "";
                     try {
-                        ok = NetClient.get().downloadToFile(fu, fh, 60000, 4L * 1024 * 1024 * 1024, fout, null);
+                        ok = NetClient.get().downloadToFile(fu, fh, 60000, 4L * 1024 * 1024 * 1024, fout,
+      new NetClient.Progress() {
+        private long last = 0;
+        @Override public void onProgress(long got, long total) {
+          long now = System.currentTimeMillis();
+          if (now - last < 300) return;
+          last = now;
+          try {
+            JSONObject pj = new JSONObject();
+            pj.put("name", fn);
+            pj.put("path", fout.getAbsolutePath());
+            pj.put("bytes", got);
+            pj.put("total", total);
+            final String js2 = "window.__mediaProg&&window.__mediaProg(" + JSONObject.quote(pj.toString()) + ")";
+            if (web != null) web.post(new Runnable() { @Override public void run() { try { web.evaluateJavascript(js2, null); } catch (Throwable ignored) { } } });
+          } catch (Throwable ignored) { }
+        }
+      });
                         if (!ok) err = "下载失败";
                     } catch (Throwable e) {
                         err = String.valueOf(e.getMessage());

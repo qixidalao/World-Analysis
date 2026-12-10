@@ -162,7 +162,16 @@ async function main() {
     { name: 'scriptEdit', go: "'scriptEdit', { id: 's1' }" },
     { name: 'terminal', go: "'terminal'" },
     { name: 'module', go: "'module'" },
-    { name: 'apps', go: "'apps'" }
+    { name: 'apps', go: "'apps'" },
+    { name: 'search', go: "'search'" },
+    { name: 'fav', go: "'fav'" },
+    { name: 'images', go: "'images'" },
+    { name: 'audio', go: "'audio'" },
+    { name: 'doc', go: "'doc', { name: 'README' }" },
+    { name: 'settings-ui', go: "'settings.ui'" },
+    { name: 'settings-net', go: "'settings.net'" },
+    { name: 'settings-play', go: "'settings.play'" },
+    { name: 'settings-storage', go: "'settings.storage'" }
   ];
 
   const report = { at: new Date().toISOString(), viewports: [], errors: logs };

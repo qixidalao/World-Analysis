@@ -107,6 +107,10 @@ function hideState(el) { el.classList.remove('on'); el.innerHTML = '' }
       </div>
     `;
     root.appendChild(wrap);
+    if (!list.length) {
+      const dis = function (sel) { const el = $(sel, wrap); if (el) { el.disabled = true; el.style.opacity = '0.45'; } };
+      dis('[data-save]'); dis('[data-share]');
+    }
 
     const track = document.getElementById('imTrack');
     const pageEl = document.getElementById('imPage');
@@ -290,8 +294,17 @@ function hideState(el) { el.classList.remove('on'); el.innerHTML = '' }
 
     $('[data-back]', wrap).onclick = function () { App.back() };
     $('[data-save]', wrap).onclick = function () {
-      /* 真正写相册要 Java 侧 MediaStore，WebView 版本不假装成功写库 */
-      UI.toast('保存未接入');
+      /* 写相册交给原生 MediaStore（Android 10+ RELATIVE_PATH，老系统扫描文件） */
+      if (!(window.Native && typeof Native.saveImage === 'function')) { UI.toast('当前安装包不支持保存图片'); return; }
+      const it0 = list[cur];
+      if (!it0 || !it0.url) { UI.toast('没有可保存的图片'); return; }
+      UI.toast('正在保存到相册…');
+      setTimeout(function () {
+        try {
+          const r = JSON.parse(Native.saveImage(it0.url, it0.name || '') || '{}');
+          UI.toast(r.ok ? '已保存到相册' : ('保存失败：' + (r.error || '未知错误')));
+        } catch (e) { UI.toast('保存失败'); }
+      }, 30);
     };
     $('[data-share]', wrap).onclick = function () {
       const it = list[cur];

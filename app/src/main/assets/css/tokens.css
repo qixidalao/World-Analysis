@@ -37,6 +37,12 @@
   --danger-ink:#FF5252;
   --r:var(--r-m);
   /* z-index 层级表（UI-GUIDE §6）：内容 < 顶栏 < 工具条 < 悬浮 < 内嵌播放器 < 编辑器 < 抽屉 < 对话框 < 吐司 */
+  /* 深底上的文字与遮罩：原来散在组件里写死 #fff / #000x，值不变只是取名 */
+  --on-fill:#FFFFFF;
+  /* 终端/代码面板：固定深底，浅色主题也保持深色（值与原实现一致） */
+  --code-bg:#070C10; --code-fg:#C8D4DD;
+  --syn-type:#7DD3FC; --syn-const:#C4B5FD; --syn-num:#FBBF24;
+  --scrim-weak:#0006; --scrim-soft:#0008; --scrim:#000a; --scrim-strong:#000c; --scrim-max:#000e;
   --z-content:1; --z-topbar:20; --z-toolbar:30; --z-fab:40;
   /* 0–30 允许作为组件内部局部叠层（播放器控件、卡片角标等），不强制 token；
      31 以上视为全局层，必须用下面的 token。 */

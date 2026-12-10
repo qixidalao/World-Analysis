@@ -118,14 +118,14 @@
 .hrow .pic{position:relative;flex:0 0 var(--hist-w);width:var(--hist-w);height:var(--hist-h);
   border-radius:var(--r-s);overflow:hidden;background:var(--surface2)}
 .hrow .pic img{width:100%;height:100%;object-fit:cover}
-.hrow .pic .prog{position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:0;background:#0007}
+.hrow .pic .prog{position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:0;background:var(--scrim-weak)}
 .hrow .t{flex:1;min-width:0}
 .hrow .t .nm{font:var(--body);color:var(--txt);line-height:1.45}
 .hrow .t .ds{font:var(--cap);color:var(--txt3);margin-top:var(--s1)}
 .hrow .pl{width:40px;height:40px;flex:0 0 auto;border-radius:var(--r-full);
   display:flex;align-items:center;justify-content:center;
   background:var(--surface2);color:var(--accent-ink);font-size:var(--fz-emoji-sm)}
-.hrow .pl:active{background:var(--accent);color:#fff}
+.hrow .pl:active{background:var(--accent);color:var(--on-fill)}
 
 /* ---------------- T-4 我的：资料卡 + 统计 ---------------- */
 .me-card{display:flex;align-items:center;gap:var(--s3);margin:var(--s4) var(--pad) 0;

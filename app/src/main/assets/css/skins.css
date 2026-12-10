@@ -7,7 +7,6 @@
   --bg-deep: var(--bg);
   --surface-glass: color-mix(in srgb, var(--surface) 76%, transparent);
   --line-strong: color-mix(in srgb, var(--line) 55%, var(--txt2));
-  --on-accent: #fff;
   --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
   --shadow-1: 0 10px 28px rgba(0, 0, 0, .18);
   --shadow-2: 0 22px 54px rgba(0, 0, 0, .30);
@@ -597,6 +596,5 @@
    以及部分深色皮肤的亮 accent 上用深墨会导致 on-accent 不足 4.5。
    这里按「默认主题值」收紧，皮肤只覆盖主色，不再单独降文字对比度。
    --------------------------------------------------------------- */
-:root[data-skin][data-theme="light"]{ --txt2:#43525F; --txt3:#5A6672; --on-accent:#141B22; }
 :root[data-skin="qingci"][data-theme="dark"],
 :root[data-skin="starry"][data-theme="dark"]{ --on-accent:#0B1116; }

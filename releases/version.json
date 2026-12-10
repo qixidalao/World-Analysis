@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.64",
-  "versionCode": 76,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.64/SourceVerse-0.3.64-arm64.apk",
-  "notes": "0.3.64：HLS 下载产物可播——fMP4 源合并后存 .mp4（能直接播），纯 TS 源改由 hls.js 播放（页面内生成单分片 m3u8）。",
+  "versionName": "0.3.65",
+  "versionCode": 77,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.65/SourceVerse-0.3.65-arm64.apk",
+  "notes": "0.3.65：第二轮审核发现的真问题——on-accent 被 skins.css 写死成 #fff（深色皮肤亮 accent 上只有 1.78）、门禁未合并 skins :root 等于假绿、浅色 ink 在 surface2 上不足；已逐条修复并加严门禁。",
   "at": "2026-12-10"
 }

@@ -483,7 +483,7 @@ html.ce-editing .ce-hl,html.ce-editing .ce-hl code{text-shadow:none !important;b
 .pl-v3-panel[hidden],.pl-v3-hint[hidden]{display:none}
 /* 页内播放：把现有播放器（.pl-wrap 原本是 fixed 全屏）挂进顶部 16:9 窗口。
    只留视频舞台，隐藏它自己的顶栏/信息区/操作区/相关推荐，避免出现"页面里的页面"。 */
-.pl-v3-mount{position:absolute;inset:0;z-index:2;background:#000;overflow:hidden}
+.pl-v3-mount{position:absolute;inset:0;z-index:var(--z-mount);background:#000;overflow:hidden}
 .pl-v3-mount[hidden]{display:none}
 .pl-v3-mount .pl-wrap{position:absolute !important;inset:0 !important;z-index:auto !important;width:100%;height:100%}
 .pl-v3-mount .pl-top,.pl-v3-mount .pl-info,.pl-v3-mount .pl-acts,.pl-v3-mount .pl-sec,

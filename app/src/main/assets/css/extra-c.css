@@ -222,7 +222,7 @@ body.pl-land .pl-top .pl-ico:active { background: #ffffff22; }
 .au-btn { width: 52px; height: 52px; border: 0; border-radius: var(--r-full); background: transparent;
   color: var(--txt); font-size: 24px; line-height: 1; }
 .au-btn:active { background: var(--surface2); }
-.au-btn.big { width: 72px; height: 72px; background: var(--accent); color: #fff; font-size: 28px; }
+.au-btn.big { width: 72px; height: 72px; background: var(--accent); color: var(--on-accent); font-size: 28px; }
 .au-btn.big:active { opacity: .9; }
 .au-foot { display: flex; justify-content: center; gap: var(--s2); padding: 0 var(--s4) calc(var(--s3) + env(safe-area-inset-bottom)); }
 .au-foot .pl-btn { border-color: var(--line); background: var(--surface); color: var(--txt2); }

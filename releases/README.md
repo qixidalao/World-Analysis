@@ -1,5 +1,29 @@
 # 发布包
 
+## SourceVerse 0.3.65 / 77
+
+第二轮交叉验证抓到的真问题（第一轮与我上一版的修复都有漏洞）。
+
+```text
+1) on-accent 一直是死值：skins.css:10 的 :root{--on-accent:#fff} 在 tokens.css 之后加载，
+   把我设的按皮肤取值全覆盖了。深色皮肤（cyan/cyber 等）accent 偏亮时，accent 上的白字
+   实测最低 1.78:1 —— 按钮文字基本看不清。
+   → 删掉 skins 里的写死值；把 7 处 `background:var(--accent);color:#fff` 改成 color:var(--on-accent)。
+
+2) 门禁是「假绿」：它只从 tokens.css 取 base，从不合并 skins.css 的 :root 层，
+   也不校验语义色在 surface2（徽标/选中行底）上的可读性。
+   → base 改为 tokens:root + skins:root 合并；新增 4 个语义 ink 对 surface2 ≥4.5 的检查。
+   加严后立刻暴露 6 项真实失败（accent-ink 在浅色 surface2 上 4.21–4.44）。
+   → 浅色 ink 再压深一档（accent #B03A08 / ok #1A6B34 / warn #6B4600），实测在 5 套浅色
+   surface2 上 4.94–6.82，全部达标；THEME CONTRACT PASS: 5 themes。
+
+3) 我上一版加的「浅色统一中性灰」兜底块把皮肤色相抹平了，还让青瓷浅色主按钮对比度
+   从 5.13 掉到 3.26 —— 已删除该块，改为只保留逐皮肤的定点覆盖。
+
+4) z-index 收敛：新增 --z-content/--z-topbar/--z-toolbar/--z-mount/--z-editor/--z-sheet/
+   --z-dialog/--z-toast 一组 token，#sheet/#dialog/#toast/.st-toolbar/.pl-v3-mount 改为引用。
+```
+
 ## SourceVerse 0.3.64 / 76
 
 下载策略 P0-3：HLS 合并产物能被播放器消费。

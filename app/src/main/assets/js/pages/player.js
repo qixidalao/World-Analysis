@@ -501,6 +501,65 @@
       } catch (e) { }
     }
 
+    /* ---------- 内联播放（就在顶部窗口里播，不跳页） ---------- */
+    let inline = null;            /* { url, site, pos, title, id } */
+    let boxEl = null;             /* 当前渲染的容器：startInline/stopInline 在 build() 外也要能拿到 */
+    let hlsInst = null;
+    function stopInline() {
+      inline = null;
+      try { if (hlsInst) { hlsInst.destroy(); hlsInst = null; } } catch (e) { }
+      if (!boxEl) return;
+      const v = $('.pl-v3-video', boxEl);
+      if (v) { try { v.pause(); } catch (e) { } v.removeAttribute('src'); try { v.load(); } catch (e) { } v.hidden = true; }
+      const pn = $('.pl-v3-panel', boxEl), hint = $('.pl-v3-hint', boxEl), stp = $('[data-stop]', boxEl);
+      if (pn) pn.hidden = false; if (hint) hint.hidden = false; if (stp) stp.hidden = true;
+    }
+    function startInline(url, pos, title, site, id) {
+      if (!url) { UI.toast('没有可播放地址'); return; }
+      stopInline();
+      inline = { url: url, site: site || '', pos: +pos || 0, title: title || '', id: id || '' };
+      if (!boxEl) { UI.toast('页面还没准备好，稍后再试'); return; }
+      const v = $('.pl-v3-video', boxEl), pn = $('.pl-v3-panel', boxEl), hint = $('.pl-v3-hint', boxEl), stp = $('[data-stop]', boxEl);
+      if (!v) { UI.toast('找不到播放窗口'); return; }
+      if (pn) pn.hidden = true; if (hint) hint.hidden = true; if (stp) stp.hidden = false;
+      v.hidden = false;
+      let src = url;
+      try { src = (Net.mediaProxy && Net.mediaProxy(url, inline.site)) || url; } catch (e) { src = url; }
+      const isHls = /\.m3u8(?:[?#]|$)/i.test(url);
+      if (isHls && typeof Hls !== 'undefined' && Hls.isSupported()) {
+        hlsInst = new Hls({ maxBufferLength: 30 });
+        hlsInst.on(Hls.Events.ERROR, function (e, data) { if (data && data.fatal) UI.toast('HLS 播放出错：' + (data.details || '')); });
+        hlsInst.loadSource(src);
+        hlsInst.attachMedia(v);
+      } else {
+        v.src = src;
+      }
+      /* 有站点会拒绝直连/Range 请求：代理失败时退回 Net.playSource（blob），保证顶部窗口里能播 */
+      v.onerror = async function () {
+        if (!inline || v.dataset.fallback === '1') return;
+        v.dataset.fallback = '1';
+        UI.toast('直连播放失败，正在改用内嵌数据播放…');
+        try {
+          const r2 = await Net.playSource(url, { site: inline.site, timeout: 90 });
+          if (r2 && r2.url) { v.src = r2.url; v.load(); const p2 = v.play(); if (p2 && p2.catch) p2.catch(function () { }); }
+          else UI.toast('播放失败：' + String((r2 && r2.error) || '不支持的格式').slice(0, 40));
+        } catch (e) { UI.toast('播放失败：' + String((e && e.message) || e).slice(0, 40)); }
+      };
+      const seekTo = inline.pos;
+      v.onloadedmetadata = function () { if (seekTo > 1 && isFinite(v.duration)) { try { v.currentTime = seekTo; } catch (e) { } } };
+      const pr = v.play(); if (pr && pr.catch) pr.catch(function () { UI.toast('点一下画面开始播放'); });
+      /* 进度回写：每 5 秒一次 */
+      let lastSave = 0;
+      v.ontimeupdate = function () {
+        const t = Date.now();
+        if (t - lastSave < 5000 || !inline) return;
+        lastSave = t;
+        try {
+          DB.setProgress(inline.site, inline.id || inline.url, 0, v.currentTime || 0, v.duration || 0);
+        } catch (e) { }
+      };
+    }
+
     function build() {
       const dls = DB.downloads() || [];
       const run = [], done = [], fail = [];
@@ -512,6 +571,7 @@
       root.appendChild(Kit.topbar({ title: '播放器', back: true }));
       const box = document.createElement('div');
       box.className = 'pl-home pl-v3';
+      boxEl = box;
 
       const dlRow = function (r) {
         const g = groupOf(r);
@@ -543,6 +603,8 @@
       box.innerHTML =
         /* 顶部：播放器窗口；url 编辑框 + 播放按钮居中放在窗口里（用户明确要求） */
         '<div class="pl-v3-stage">' +
+          '<video class="pl-v3-video" playsinline controls preload="metadata" hidden></video>' +
+          '<button class="pl-v3-stop" data-stop hidden>收起</button>' +
           '<div class="pl-v3-panel">' +
             '<input class="input pl-v3-input" id="plurl" type="url" inputmode="url" autocomplete="off" placeholder="粘贴 m3u8 / mp4 或详情页链接">' +
             '<button class="btn pri pl-v3-go" id="plgo">播放</button>' +
@@ -577,8 +639,25 @@
         window.scrollTo(0, 0);
       } catch (e) { }
 
+      const stopBtn = $('[data-stop]', box);
+      if (stopBtn) stopBtn.onclick = function () { stopInline(); };
       const input = $('[id="plurl"]', box);
-      $('[id="plgo"]', box).onclick = function () { play(input.value); };
+      $('[id="plgo"]', box).onclick = async function () {
+        const u = String(input.value || '').trim();
+        if (!u) { UI.toast('先粘贴播放链接'); return; }
+        if (isDirect(u) && /\.(mp4|webm|ogg|mp3|m4a)(?:[?#]|$)/i.test(u)) { startInline(u, 0, '指定链接播放', '', u); return; }
+        if (/\.m3u8(?:[?#]|$)/i.test(u)) { startInline(u, 0, '指定链接播放', '', u); return; }
+        const sid = params.site || App.siteId || (DB.sites()[0] && DB.sites()[0].id) || '';
+        UI.toast('正在解析播放地址…');
+        try {
+          const r = await Engine.run(sid, u, { intent: 'detail', timeout: 45000 });
+          if (r && r.ok) {
+            const d = (r.data && (r.data.detail || r.data)) || {};
+            if (d.play) { try { DB.pushHist({ url: u, title: d.title || '', pic: d.pic || '', site: sid, play: d.play }); } catch (e) { } startInline(d.play, 0, d.title || '指定链接播放', sid, u); return; }
+          }
+          UI.toast('解析失败：' + String((r && r.error) || '没有播放地址').slice(0, 40));
+        } catch (e) { UI.toast('解析失败：' + String((e && e.message) || e).slice(0, 40)); }
+      };
       input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); play(input.value); } });
       $$('[data-ridx]', box).forEach(function (b) {
         b.onclick = function () { const r = readRecent()[+b.dataset.ridx]; play(r && r.u); };
@@ -591,8 +670,8 @@
         b.onclick = async function () {
           /* 有缓存的播放地址就直接播；没有就在这一层用该记录自己的站点解析一次，
              拿到 play 再进播放器（避免播放器里二次解析出问题），全程不跳详情页。 */
-          if (x.play) { play(x.play, x.pos, x.title, x.site, x.pic); return; }
-          if (!x.site) { play(x.url, x.pos, x.title, x.site, x.pic); return; }
+          if (x.play) { startInline(x.play, x.pos, x.title, x.site, x.id || x.url); return; }
+          if (!x.site) { startInline(x.url, x.pos, x.title, x.site, x.url); return; }
           UI.toast('正在解析播放地址…');
           try {
             const r = await Engine.run(x.site, x.url, { intent: 'detail', timeout: 45000 });
@@ -600,7 +679,7 @@
               const d = (r.data && (r.data.detail || r.data)) || {};
               if (d.play) {
                 try { DB.pushHist({ url: x.url, title: d.title || x.title, pic: d.pic || x.pic, site: x.site, play: d.play }); } catch (e) { }
-                play(d.play, x.pos, d.title || x.title, x.site, d.pic || x.pic);
+                startInline(d.play, x.pos, d.title || x.title, x.site, x.id || x.url);
                 return;
               }
             }
@@ -647,7 +726,7 @@
           if (g === 'run' || g === 'fail') { UI.toast(g === 'fail' ? '这条下载失败了，长按可以重试' : ('下载中 ' + (pct1(r) || 0).toFixed(1) + '%')); return; }
           const u = localUrlOf(r);
           if (!u) { UI.toast('没有可播放地址，可长按「分享 url / 导出」'); return; }
-          play(u, r.pos || 0, r.name || '');
+          startInline(u, r.pos || 0, r.name || '', '', r.id || '');
         };
         bindLongPress(rowEl, function () {
           const items = g === 'done'
@@ -726,7 +805,7 @@
       if (run.length) timer = setInterval(tick, 1500);
       st = st || {};
       const old = st.cleanup;
-      st.cleanup = function () { stop(); try { old && old(); } catch (e) { } };
+      st.cleanup = function () { stop(); try { stopInline(); } catch (e) { } try { old && old(); } catch (e) { } };
     }
 
     refreshStatus();

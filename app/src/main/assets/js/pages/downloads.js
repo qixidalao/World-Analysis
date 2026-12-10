@@ -104,6 +104,118 @@
       };
       rows.appendChild(row);
     });
+    /* ---------- 多选批量操作 ---------- */
+    const btnRow = body.querySelector('.btn-row');
+    const selBtn = document.createElement('button');
+    selBtn.className = 'btn ghost';
+    selBtn.textContent = '多选';
+    if (btnRow && list.length) btnRow.appendChild(selBtn);
+    selBtn.onclick = function () {
+      const sel = {};
+      function count() { return Object.keys(sel).length; }
+      const rowEls = Array.prototype.slice.call(rows.querySelectorAll('.row'));
+      rowEls.forEach(function (rowEl, idx) {
+        const r = list[idx];
+        if (!r) return;
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.className = 'dl-cb';
+        cb.setAttribute('aria-label', '选择 ' + (r.name || ''));
+        rowEl.insertBefore(cb, rowEl.firstChild);
+        rowEl.classList.add('dl-row-sel');
+        const sync = function () { rowEl.classList.toggle('on', cb.checked); if (cb.checked) sel[r.id] = r; else delete sel[r.id]; info(); };
+        cb.onchange = sync;
+        rowEl.onclick = function (e) { if (e.target === cb) return; cb.checked = !cb.checked; sync(); };
+      });
+      const note = body.querySelector('.st-note');
+      function info() { if (note) note.textContent = '已选 ' + count() + ' 条（点行可勾选）'; }
+      info();
+      if (btnRow) {
+        btnRow.style.display = 'none';
+        const bar = document.createElement('div');
+        bar.className = 'dl-bulk';
+        const row1 = document.createElement('div'); row1.className = 'btn-row';
+        const row2 = document.createElement('div'); row2.className = 'btn-row';
+        bar.appendChild(row1); bar.appendChild(row2);
+        btnRow.parentNode.insertBefore(bar, btnRow.nextSibling);
+        const all = document.createElement('button');
+        all.className = 'btn ghost';
+        all.textContent = '全选';
+        all.onclick = function () {
+          rowEls.forEach(function (rowEl) {
+            const cb = rowEl.querySelector('.dl-cb');
+            if (!cb) return;
+            cb.checked = true;
+            const idx = rowEls.indexOf(rowEl);
+            if (list[idx]) sel[list[idx].id] = list[idx];
+            rowEl.classList.add('on');
+          });
+          info();
+        };
+        const none = document.createElement('button');
+        none.className = 'btn ghost';
+        none.textContent = '清空';
+        none.onclick = function () {
+          Object.keys(sel).forEach(function (k) { delete sel[k]; });
+          rowEls.forEach(function (rowEl) { const cb = rowEl.querySelector('.dl-cb'); if (cb) cb.checked = false; rowEl.classList.remove('on'); });
+          info();
+        };
+        const expSel = document.createElement('button');
+        expSel.className = 'btn ghost';
+        expSel.textContent = '导出选中';
+        expSel.onclick = function () {
+          const arr = Object.keys(sel).map(function (k) { return sel[k]; });
+          if (!arr.length) { UI.toast('还没选'); return; }
+          try {
+            const name = 'downloads-sel-' + Date.now() + '.json';
+            const json = JSON.stringify(arr, null, 2);
+            let raw = '';
+            if (window.Native && Native.writePublicText) raw = Native.writePublicText(name, json);
+            else { Native.termMkdir('exports', ''); raw = Native.termWrite('exports/' + name, json, ''); }
+            const rr = JSON.parse(raw || '{}');
+            UI.toast(rr.ok ? ('已导出 ' + arr.length + ' 条') : ('导出失败：' + (rr.err || rr.error || '未知错误')));
+          } catch (e) { UI.toast('导出失败'); }
+        };
+        const delRec = document.createElement('button');
+        delRec.className = 'btn ghost';
+        delRec.textContent = '删除记录';
+        delRec.onclick = function () {
+          const arr = Object.keys(sel).map(function (k) { return sel[k]; });
+          if (!arr.length) { UI.toast('还没选'); return; }
+          UI.dialog({
+            title: '删除 ' + arr.length + ' 条记录？', msg: '只删记录，已下载的文件保留。', danger: true,
+            okText: '删除', onOk: function () { arr.forEach(function (x) { DB.removeDownload(x.id); }); render(root); }
+          });
+        };
+        const delFile = document.createElement('button');
+        delFile.className = 'btn ghost danger';
+        delFile.textContent = '删除记录和文件';
+        delFile.onclick = function () {
+          const arr = Object.keys(sel).map(function (k) { return sel[k]; });
+          if (!arr.length) { UI.toast('还没选'); return; }
+          UI.dialog({
+            title: '删除 ' + arr.length + ' 条记录并移除文件？', msg: '文件会从本地删除，无法恢复。', danger: true,
+            okText: '删除',
+            onOk: function () {
+              let gone = 0;
+              arr.forEach(function (x) {
+                try { if (x.path && window.Native && Native.fileDelete) { const g = JSON.parse(Native.fileDelete(x.path) || '{}'); if (g.ok) gone++; } } catch (e) { }
+                DB.removeDownload(x.id);
+              });
+              UI.toast('已删除 ' + arr.length + ' 条记录' + (gone ? ('，移除 ' + gone + ' 个文件') : ''));
+              render(root);
+            }
+          });
+        };
+        const done = document.createElement('button');
+        done.className = 'btn ghost block';
+        done.textContent = '完成';
+        done.onclick = function () { render(root); };
+        [all, none, done].forEach(function (b) { row1.appendChild(b); });
+        [expSel, delRec, delFile].forEach(function (b) { row2.appendChild(b); });
+      }
+    };
+
     const imp = body.querySelector('[data-dl-import]');
     if (imp) imp.onclick = function () {
       window.__docPicked = function (uri, req) {

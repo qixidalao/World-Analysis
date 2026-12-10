@@ -212,6 +212,15 @@ async function main() {
         info.shot = f;
       }
       row.pages[p.name] = { nav: r, info };
+      /* 下载记录页：再点一次「多选」，验证批量模式的复选框与工具条 */
+      if (p.name === 'downloads') {
+        const clicked = await evalJs('(function(){var bs=[].slice.call(document.querySelectorAll(".btn"));var b=bs.filter(function(x){return (x.textContent||"").trim()==="多选"})[0];if(!b)return "no-btn";b.click();return "clicked"})()');
+        await wait(500);
+        const selInfo = await evalJs('(function(){var cbs=document.querySelectorAll(".dl-cb");var btns=[].slice.call(document.querySelectorAll(".btn")).map(function(x){return (x.textContent||"").trim()});return {cbs:cbs.length, btns:btns.slice(-8), hScroll: document.documentElement.scrollWidth>window.innerWidth+1}})()');
+        const shot2 = await send('Page.captureScreenshot', { format: 'png' });
+        if (shot2.result && shot2.result.data) { const f2 = join(OUT, 'downloads-sel-' + vp + '.png'); writeFileSync(f2, Buffer.from(shot2.result.data, 'base64')); selInfo.shot = f2; }
+        row.pages[p.name].batch = { clicked: clicked, info: selInfo };
+      }
     if (p.name === 'home') row.seed = seedRes;
     }
     report.viewports.push(row);

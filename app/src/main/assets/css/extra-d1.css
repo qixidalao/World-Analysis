@@ -536,3 +536,18 @@ body.pl-land .pl-v3-stop{position:fixed;top:8px;right:8px;z-index:calc(var(--z-m
 /* 下载记录里的来源链接：窄列里允许折两行，否则只能看到域名开头 */
 .dl-row .ds.url{white-space:normal;overflow-wrap:anywhere;word-break:normal;display:-webkit-box;-webkit-line-clamp:2;
   -webkit-box-orient:vertical;overflow:hidden;color:var(--txt3)}
+
+/* 下载记录多选：行首复选框 + 选中高亮 */
+.dl-row-sel{cursor:pointer}
+.dl-row-sel .dl-cb{margin:0 8px 0 0;flex:0 0 auto;width:20px;height:20px;accent-color:var(--accent)}
+.dl-row.on{background:var(--accent-soft)}
+.dl-row.on .nm{color:var(--txt)}
+
+/* 批量工具条：两排按钮，拒接挤成竖排文字 */
+.dl-bulk{margin-top:8px}
+.dl-bulk .btn-row{display:flex;gap:var(--s2);margin-top:6px}
+.dl-bulk .btn{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 多选模式下不需要每行的复制/分享/删除（会被复选与整行点击取代），隐藏后文字列也变宽 */
+.dl-row-sel > .btn{display:none}
+.dl-row-sel{align-items:center}

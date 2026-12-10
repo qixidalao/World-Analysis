@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.52",
-  "versionCode": 64,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.52/SourceVerse-0.3.52-arm64.apk",
-  "notes": "0.3.52：播放历史点击直接续播（不再跳详情页）、历史卡片显示封面图；进度实时推进；取消下载/删除本地真正生效。",
+  "versionName": "0.3.53",
+  "versionCode": 65,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.53/SourceVerse-0.3.53-arm64.apk",
+  "notes": "0.3.53：播放历史点击留在播放器内解析并播放（不再跳详情页），解析结果会缓存；封面图来源修正。",
   "at": "2026-12-10"
 }

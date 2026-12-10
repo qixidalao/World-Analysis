@@ -1,5 +1,19 @@
 # 发布包
 
+## SourceVerse 0.3.53 / 65
+
+播放历史点击必须"在播放器里续播"，不跳详情页。
+
+```text
+- 之前两版都没做到：0.3.51 跳详情页；0.3.52 虽进播放器，但用的是当前站点
+  （params.site||App.siteId）解析这条属于别的站点的链接 → 解析失败。
+- 现在：点历史 → 在本页用这条记录自己的 site 调 Engine.run 解析一次 → 拿到 mp4/m3u8
+  直接进播放器（params.play 已给，播放器不再二次解析）。
+- 解析成功后把 play 地址写回历史（pushHist→play 字段），下次点击零解析直接播。
+- 实测：栈顶 player/site=badnews_requests/play 已给；video.readyState=4，
+  src 走本地媒体代理 http://127.0.0.1:41181/?u=…；历史已缓存 play 地址。
+```
+
 ## SourceVerse 0.3.52 / 64
 
 | 文件 | 用途 | SHA-256 |

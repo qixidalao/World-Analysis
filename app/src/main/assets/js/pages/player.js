@@ -378,13 +378,13 @@
       try { localStorage.setItem(KEY, JSON.stringify(a.slice(0, 5))) } catch (e) { }
     }
     function isDirect(u) { return /\.(m3u8|mp4|webm|ogg|mp3|m4a|flv)([?#]|$)/i.test(u) || /\/api\/hls\//i.test(u) }
-    function play(u, startPos, title) {
+    function play(u, startPos, title, siteId0, pic0) {
       u = String(u || '').trim();
       if (!u) { UI.toast('先粘贴播放链接'); return; }
       if (!/^(https?|content|file):/i.test(u)) { UI.toast('只支持 http(s) 或本地媒体地址'); return; }
-      const siteId = params.site || App.siteId || (DB.sites()[0] && DB.sites()[0].id) || '';
+      const siteId = siteId0 || params.site || App.siteId || (DB.sites()[0] && DB.sites()[0].id) || '';
       if (/^https?:/i.test(u)) saveRecent(u);
-      App.go('player', { url: u, play: isDirect(u) ? u : '', title: title || '指定链接播放', site: siteId, startPos: startPos || 0 });
+      App.go('player', { url: u, play: isDirect(u) ? u : '', title: title || '指定链接播放', site: siteId, pic: pic0 || '', startPos: startPos || 0 });
     }
     function fmtB(n) {
       n = +n || 0;
@@ -450,7 +450,7 @@
           try { pr = DB.lastProgress(h.site || '', h.id || '') || null; } catch (e) { pr = null; }
           out.push({
             url: h.url, title: h.title || h.url, site: h.site || '', id: h.id || '', pic: h.pic || h.cover || h.poster || '',
-            pos: pr ? (+pr.pos || 0) : 0, dur: pr ? (+pr.dur || 0) : 0,
+            pos: pr ? (+pr.pos || 0) : 0, dur: pr ? (+pr.dur || 0) : 0, play: h.play || '',
             at: Math.max(+h.at || 0, pr ? (+pr.at || 0) : 0), idx: i
           });
         });
@@ -588,10 +588,26 @@
       $$('[data-hidx]', box).forEach(function (b) {
         const x = played[+b.dataset.hidx];
         if (!x) return;
-        b.onclick = function () {
-          /* 直接交给播放器：page 链接由播放器用站点脚本解析（和详情页里点播放同一条链路），
-             并把断点位置传进去，避免"跳详情页重新加载"。 */
-          play(x.url, x.pos, x.title);
+        b.onclick = async function () {
+          /* 有缓存的播放地址就直接播；没有就在这一层用该记录自己的站点解析一次，
+             拿到 play 再进播放器（避免播放器里二次解析出问题），全程不跳详情页。 */
+          if (x.play) { play(x.play, x.pos, x.title, x.site, x.pic); return; }
+          if (!x.site) { play(x.url, x.pos, x.title, x.site, x.pic); return; }
+          UI.toast('正在解析播放地址…');
+          try {
+            const r = await Engine.run(x.site, x.url, { intent: 'detail', timeout: 45000 });
+            if (r && r.ok) {
+              const d = (r.data && (r.data.detail || r.data)) || {};
+              if (d.play) {
+                try { DB.pushHist({ url: x.url, title: d.title || x.title, pic: d.pic || x.pic, site: x.site, play: d.play }); } catch (e) { }
+                play(d.play, x.pos, d.title || x.title, x.site, d.pic || x.pic);
+                return;
+              }
+            }
+            UI.toast('解析失败：' + String((r && r.error) || '没有播放地址').slice(0, 40));
+          } catch (e) {
+            UI.toast('解析失败：' + String((e && e.message) || e).slice(0, 40));
+          }
         };
         bindLongPress(b, function () {
           UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">' + esc(x.title) + '</div>' +
@@ -1572,6 +1588,13 @@
         if ((!state.episodes || !state.episodes.length) && d.episodes && d.episodes.length) state.episodes = d.episodes;
         if ((!state.lines || !state.lines.length) && d.lines && d.lines.length) state.lines = d.lines;
         if (!state.series) state.series = d.series || '';
+        /* 记住解析出的真实播放地址：历史里点进来可以直接播，避免二次解析失败 */
+        try {
+          if (state.play) {
+            DB.pushHist({ url: state.url || state.play, title: state.title || '', pic: state.pic || '',
+              site: site, id: state.id || '', play: state.play, ep: state.ep || 0 });
+          }
+        } catch (e) { }
         if (!state.id) state.id = d.id || state.url;
         /* 详情解析若顺带给了相关推荐，补上；tags 是标签，绝不当作视频推荐 */
         if ((!state.related || !state.related.length) && Array.isArray(d.related)) {

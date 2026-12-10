@@ -267,10 +267,19 @@
     const hc = DB.cfg().home || {};
     const layout = hc.tilesLayout || '3x2';
     const cls = layout === 'cols4' ? ' cols4' : (layout === 'cols2' ? ' cols2' : '');
+    /* 模块格显示「模块数」而不是"所有包"：依赖是随模块自动装的，不该算进模块数。
+       （用户反馈：首页显示 8，但实际只装了 2 个模块 + 6 个依赖。） */
     let moduleN = 0;
+    let depN = 0;
     try {
       const r = window.Native && Native.pipList ? JSON.parse(Native.pipList()) : null;
-      moduleN = (r && r.packages) ? r.packages.length : DB.installed().length;
+      const list = (r && r.packages) ? r.packages : (DB.installed() || []);
+      list.forEach(function (p) {
+        const isDep = (p && typeof p.root === 'boolean') ? !p.root : !!(p && p.requiredBy && p.requiredBy.length);
+        if (isDep) depN++; else moduleN++;
+      });
+      /* 旧数据没有 root/requiredBy：全部算模块，宁可显示多也不显示 0 */
+      if (!moduleN && depN) { moduleN = depN; depN = 0; }
     } catch (e) {
       try { moduleN = DB.installed().length } catch (_) { }
     }

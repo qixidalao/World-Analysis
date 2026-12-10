@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.46",
-  "versionCode": 58,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.46/SourceVerse-0.3.46-arm64.apk",
-  "notes": "0.3.46：修标签栏溢出（width:auto）、去掉收纳盒下的重复列表、搜索框留白；折叠状态真正记入本地；失败回滚不再误卸已有包。",
+  "versionName": "0.3.47",
+  "versionCode": 59,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.47/SourceVerse-0.3.47-arm64.apk",
+  "notes": "0.3.47：真依赖记账（root/requiredBy）——装时跳过已存在依赖、卸载级联清理孤儿依赖、首页模块格只数模块数。",
   "at": "2026-12-10"
 }

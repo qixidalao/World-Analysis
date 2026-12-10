@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.90",
-  "versionCode": 102,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.90/SourceVerse-0.3.90-arm64.apk",
-  "notes": "0.3.90：失败下载记录新增「重试」（复用 0.3.88 存的 url/headers，断点续传会自动接上）；下载页底栏 4 个按钮改为两排，不再被压成竖排文字。",
+  "versionName": "0.3.91",
+  "versionCode": 103,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.91/SourceVerse-0.3.91-arm64.apk",
+  "notes": "0.3.91：续传显性化——native 进度回调带 from 字段，续传时提示「从 X 继续下载」；UPGRADE-PLAN §8 更新到 0.3.91。",
   "at": "2026-12-11"
 }

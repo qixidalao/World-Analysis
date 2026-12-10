@@ -1751,7 +1751,10 @@ public class JsBridge {
           } catch (Throwable ignored) { }
         }
       });
-                        if (!ok) err = "下载失败";
+                        if (!ok) {
+                int code = NetClient.lastHttpStatus;
+                err = code > 0 ? ("下载失败（HTTP " + code + "）") : "下载失败";
+            }
                     } catch (Throwable e) {
                         err = String.valueOf(e.getMessage());
                     }

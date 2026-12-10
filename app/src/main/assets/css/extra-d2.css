@@ -623,7 +623,7 @@ body.code-editor-open #toast{z-index:var(--z-toast)}
 @keyframes btn-spin{to{transform:rotate(360deg)}}
 
 /* 轻量按压反馈：小、短、柔和 */
-.ui-tap-ripple{position:fixed;left:0;top:0;width:44px;height:44px;z-index:calc(var(--z-max) + 1);margin:-22px 0 0 -22px;border-radius:50%;border:2px solid rgba(255,116,86,.62);background:rgba(255,90,60,.08);box-shadow:0 0 0 5px rgba(255,90,60,.07);pointer-events:none;z-index:var(--z-max);animation:ui-tap-ring .42s cubic-bezier(.2,.7,.2,1) forwards}
+.ui-tap-ripple{position:fixed;left:0;top:0;width:44px;height:44px;z-index:calc(var(--z-max) + 1);margin:-22px 0 0 -22px;border-radius:50%;border:2px solid rgba(255,116,86,.62);background:rgba(255,90,60,.08);box-shadow:0 0 0 5px rgba(255,90,60,.07);pointer-events:none;animation:ui-tap-ring .42s cubic-bezier(.2,.7,.2,1) forwards}
 .ui-tap-ripple.on-pri{border-color:rgba(255,255,255,.6);background:rgba(255,255,255,.10)}
 @keyframes ui-tap-ring{0%{transform:scale(.55);opacity:.85}100%{transform:scale(1.35);opacity:0}}
 .ui-pressed{filter:brightness(1.08);box-shadow:inset 0 0 0 999px rgba(255,255,255,.035),0 0 0 1px rgba(255,116,86,.38)!important}
@@ -748,7 +748,9 @@ body.code-editor-open #toast{z-index:var(--z-toast)}
 #sheet .rows button.row .arw{color:var(--txt3);flex:0 0 auto}
 /* accessibility baseline */
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.topbar .ico,.sheet .ico,.d1-steprow .btn,.btn{min-width:44px;min-height:44px}
+.topbar .ico,.sheet .ico{min-width:44px;min-height:44px}
+/* 文字按钮的触摸目标按 38（与阶梯 md 档一致）；图标按钮仍是 44，避免误触 */
+.btn,.d1-steprow .btn{min-width:44px;min-height:38px}
 .row.tap{min-height:52px}
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important}

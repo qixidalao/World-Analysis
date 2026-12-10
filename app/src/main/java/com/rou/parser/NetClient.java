@@ -625,6 +625,9 @@ public final class NetClient {
     }
 
     /** 下载进度回调（字节数）。 */
+    /** 最近一次下载失败时的 HTTP 状态码（0=不是 HTTP 层失败）。用于把「下载失败」变成可诊断的信息。 */
+    public static volatile int lastHttpStatus = 0;
+
     public interface Progress {
         void onProgress(long got, long total);
     }
@@ -643,6 +646,7 @@ public final class NetClient {
                                   File dest, long resumeFrom, Progress cb) {
         if (url == null || dest == null) return false;
         if (resumeFrom < 0) resumeFrom = 0;
+        lastHttpStatus = 0;
         if (url == null || dest == null) return false;
         OkHttpClient c = client.newBuilder()
                 .connectTimeout(timeoutMs, TimeUnit.MILLISECONDS)
@@ -663,6 +667,7 @@ public final class NetClient {
             Response resp = call.execute();
             try {
                 if (!resp.isSuccessful()) {
+                    lastHttpStatus = resp.code();
                     Log.w(TAG, "下载 HTTP " + resp.code() + " " + url);
                     return false;
                 }

@@ -977,6 +977,15 @@ const DB = {
   },
   clearCache(cats) {
     const want = Array.isArray(cats) && cats.length ? cats : ['img', 'video', 'page'];
+    try {
+      return this._clearCacheInner(want);
+    } catch (e) {
+      /* 绝不把异常抛给界面：清缓存失败也要能说清是哪一步 */
+      try { console.warn('[DB] clearCache 异常: ' + (e && e.message)); } catch (_) { }
+      return Promise.resolve({ n: 0, freed: 0, error: String((e && e.message) || e) });
+    }
+  },
+  _clearCacheInner(want) {
     const pre = this.NS + 'cache.';
     const keys = this._lsKeys();
     let n = 0, freed = 0;

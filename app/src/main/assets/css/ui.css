@@ -94,7 +94,7 @@ body.is-loading, .is-loading{opacity:.45;pointer-events:none;transition:opacity 
 .card .ph .phg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
   color:#5c6b76;font:800 22px/1 var(--font);background:linear-gradient(135deg,#1b242d,#131b22)}
 .card .ph em{position:absolute;right:6px;bottom:6px;font-style:normal;font:var(--cap);background:var(--scrim);
-  padding:2px 5px;border-radius:5px;color:#dfe7ec;backdrop-filter:blur(4px)}
+  padding:2px 5px;border-radius:5px;color:var(--on-deep);backdrop-filter:blur(4px)}
 .card .tt{font:var(--sub);font-weight:500;line-height:1.45;padding:8px 9px;color:var(--txt);
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 

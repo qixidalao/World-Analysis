@@ -1,5 +1,20 @@
 # 发布包
 
+## SourceVerse 0.3.79 / 91
+
+固定深底面（终端/代码面板）的配色收口，并把它们纳入主题契约。
+
+```text
+· 新增 --code-bg2:#0B1116 / --on-deep:#DFE7EC / --on-deep-strong:#E6EDF3；
+  组件里的 #0B1116、#dfe7ec、#E6EDF3、#0b1116e6 改为引用（带透明度那处用 color-mix 90%）。
+· 组件硬编码颜色 168 → 159。
+· scripts/test-theme-contract.js 新增一类检查：无论深色还是浅色主题，
+  --code-fg / --on-deep / --syn-type / --syn-const / --syn-num 在 --code-bg 上都必须 ≥4.5。
+  这样以后谁把 code-bg 改浅，门禁会立刻拦住（之前浅色主题下终端白字是"靠运气"可读）。
+· 修门禁自身一个语法错误：插入检查时把 [[a,b],[c,d]].forEach 写成了 [a,b],[c,d].forEach，
+  导致 m 取到数组、报 TypeError；已修正并亲眼看它 PASS。
+```
+
 ## SourceVerse 0.3.78 / 90
 
 颜色收口第一批：把「值不变、只是没名字」的写死颜色变成 token。

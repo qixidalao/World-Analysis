@@ -1,5 +1,21 @@
 # 发布包
 
+## SourceVerse 0.3.64 / 76
+
+下载策略 P0-3：HLS 合并产物能被播放器消费。
+
+```text
+问题：HlsDownloader 以前不管源是 TS 还是 fMP4，合并后一律写 .ts。
+  · fMP4（有 #EXT-X-MAP）拼起来本来就是合法 MP4，扩展名写错 → 播放器当普通视频处理失败；
+  · 纯 TS 是裸 MPEG-TS 流，<video> 不能直接 demux，塞进去只会黑屏。
+
+现在：
+  · HlsDownloader 判断 playlist 是否含 #EXT-X-MAP：fMP4 → 输出 .mp4（可当普通视频播），
+    纯 TS → 仍 .ts，但播放器改走 hls.js：页面内用 blob 生成一份单分片 m3u8
+    （分片 URI 指到 __local 路由），hls.js 自己 demux TS，支持播放/暂停/进度条。
+  · 若本机不支持 HLS，会明确提示「无法播放已合并的 .ts」，不再假装能播。
+```
+
 ## SourceVerse 0.3.63 / 75
 
 下载策略 P0-2 收尾：内置下载的进度、取消、记录、路径全部打通。

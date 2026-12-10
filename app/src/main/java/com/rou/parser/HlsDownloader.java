@@ -105,7 +105,12 @@ public final class HlsDownloader {
                 cleanupParts(dir);
                 if (dir.getUsableSpace() < MIN_FREE) throw new IllegalStateException("剩余空间不足 32MB");
                 String safe = safeName(name);
-                outFile = new File(dir, safe.endsWith(".ts") ? safe : safe + ".ts");
+                /* 带 EXT-X-MAP 的是 fMP4（init + media 分片），拼起来就是合法 MP4，
+                   扩展名给 .mp4 才能被播放器当普通视频播；纯 TS 仍用 .ts。 */
+                boolean fmp4 = playlist.contains("#EXT-X-MAP:");
+                String wantExt = fmp4 ? ".mp4" : ".ts";
+                String baseName = safe.replaceFirst("(?i)\\.(ts|mp4)$", "");
+                outFile = new File(dir, baseName + wantExt);
                 writeFile = new File(dir, outFile.getName() + ".part");
                 FileOutputStream fos = new FileOutputStream(writeFile);
                 File partsDir = null;

@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.63",
-  "versionCode": 75,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.63/SourceVerse-0.3.63-arm64.apk",
-  "notes": "0.3.63：内置下载完成——真实进度入库、可取消（中断即删文件）、统一的路径解析（私有优先）；系统 DownloadManager 只在内部失败时兜底。",
+  "versionName": "0.3.64",
+  "versionCode": 76,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.64/SourceVerse-0.3.64-arm64.apk",
+  "notes": "0.3.64：HLS 下载产物可播——fMP4 源合并后存 .mp4（能直接播），纯 TS 源改由 hls.js 播放（页面内生成单分片 m3u8）。",
   "at": "2026-12-10"
 }

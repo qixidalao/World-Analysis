@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.70",
-  "versionCode": 82,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.70/SourceVerse-0.3.70-arm64.apk",
-  "notes": "0.3.70：三轮审核交叉验证后的收口 —— 176 处 -ink 替换的副作用（65 处误用于 border/accent-color、3 处固定深底、111 处暗色主题 accent 锁色）全部修复；高级编辑返回前确认、向导钩子不再自清、竖屏收起按钮层级。",
+  "versionName": "0.3.71",
+  "versionCode": 83,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.71/SourceVerse-0.3.71-arm64.apk",
+  "notes": "0.3.71：播放器下载行按实测重排——失败徽标绝对定位固定在名字右侧（不再掉第二行、不被裁）、进度条与百分比同行、字节独立一行；删掉重复冲突的旧规则。",
   "at": "2026-12-10"
 }

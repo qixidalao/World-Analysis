@@ -476,7 +476,7 @@ html.ce-editing .ce-hl,html.ce-editing .ce-hl code{text-shadow:none !important;b
 .pl-card-emo{font-size:24px;line-height:1;color:var(--txt2)}
 /* 内联播放器：video 占满顶部窗口，面板隐藏 */
 .pl-v3-stage{position:relative}
-.pl-v3-video{position:absolute;inset:0;width:100%;height:100%;background:#000;object-fit:contain;z-index:2}
+.pl-v3-video{position:absolute;inset:0;width:100%;height:100%;background:var(--media-bg);object-fit:contain;z-index:2}
 .pl-v3-video[hidden]{display:none}
 .pl-v3-stop{position:absolute;right:8px;top:8px;z-index:3;border:0;border-radius:14px;padding:3px 10px;
   background:rgba(0,0,0,.55);color:var(--on-fill);font:11px var(--font)}
@@ -490,7 +490,7 @@ html.ce-editing .ce-hl,html.ce-editing .ce-hl code{text-shadow:none !important;b
 .pl-v3-mount .pl-safe,.pl-v3-mount .pl-eps,.pl-v3-mount .pl-tools{display:none !important}
 .pl-v3-mount .pl-main{position:absolute;inset:0;overflow:hidden}
 .pl-v3-mount .pl-stage{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto}
-.pl-v3-mount .pl-stage video{width:100%;height:100%;object-fit:contain;background:#000}
+.pl-v3-mount .pl-stage video{width:100%;height:100%;object-fit:contain;background:var(--media-bg)}
 
 /* 布局审核 F01：下载记录行的路径必须省略，否则长路径会压到右侧按钮下面 */
 .dl-row .t .ds{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}

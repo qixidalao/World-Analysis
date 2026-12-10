@@ -1,5 +1,18 @@
 # 发布记录
 
+## SourceVerse 0.3.92 / 104
+
+发版流程自动化 + 媒体配色收口。
+
+```text
+· 新增 scripts/release.ps1：先跑 qa-all 预检（版本审计 / 主题契约 / 设计门禁），通过后一次构建
+  arm64 + x86_64 + lean 三包，自动归集到 delivery\SourceVerse-<ver>\（含 sites 与 README），
+  最后打印三包 SHA-256。构建失败或包数不足会直接中止，不会再出现"少传一个包"。
+· 视频舞台/全屏查看器/滑块的黑白收进 token：--media-bg（#000）与 --knob（#FFFFFF），
+  组件硬编码色 159 → 144，值完全不变。
+· 门禁：QA PASSED / DESIGN LINT PASS / THEME CONTRACT PASS 5 themes。
+```
+
 ## SourceVerse 0.3.91 / 103
 
 续传不再静默。

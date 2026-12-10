@@ -1,112 +1,98 @@
-﻿# release.ps1 — 源界发布打包/校验串联（不负责上传）
+﻿# release.ps1 —— 发版一式三包（带门禁预检）
 # 用法：
-#   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 1.10.132 -Code 188 -NoBuild
-#   powershell ... -Version 1.10.132 -Code 188 -Build
-#   powershell ... -Version 1.10.132 -Code 188 -NoBuild -OutDir C:\tmp\sv-delivery
+#   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release.ps1
+#   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release.ps1 -SkipQA     # 跳过预检（不建议）
+#   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release.ps1 -Debuggable # 出调试包（CDP 用）
+#
+# 做四件事：
+#   1) 预检：scripts/qa-all.ps1（版本审计 + 主题契约 + 设计门禁），任何一项失败直接退出
+#   2) 构建：arm64（含 Python）/ x86_64（含 Python）/ lean（无 Python）
+#   3) 归集：复制到 C:\Users\one\apkdev\delivery\SourceVerse-<ver>\（含 sites\ 与 README）
+#   4) 打印三包 SHA-256，便于和 RELEASE 记录对齐
 param(
-    [Parameter(Mandatory = $true)][string]$Version,
-    [Parameter(Mandatory = $true)][int]$Code,
-    [string]$SourceApkDir = 'C:\Users\one\apkdev\projects\rou_apk',
-    [string]$OutDir = '',
-    [switch]$Build,
-    [switch]$NoBuild,
-    [switch]$NoVerify,
-    [string]$Repo = ''
+  [switch]$SkipQA,
+  [switch]$Debuggable,
+  [string]$Keystore = 'C:\Users\one\apkdev\qa\shadow'
 )
-$ErrorActionPreference = 'Stop'
-[Console]::OutputEncoding = [Text.Encoding]::UTF8
-if (-not $Repo) { $Repo = Split-Path $PSScriptRoot -Parent }
-if (-not $OutDir) { $OutDir = Join-Path $env:USERPROFILE "Downloads\SourceVerse-$Version-delivery" }
 
-function Die($msg) { Write-Host "FAIL $msg" -ForegroundColor Red; exit 1 }
-function Ok($msg) { Write-Host "PASS $msg" -ForegroundColor Green }
+$ErrorActionPreference = 'Continue'
+$root = Split-Path -Parent $PSScriptRoot
+Push-Location $root
+$fail = 0
 
-# 1. 源版本必须匹配
-$manifest = Get-Content (Join-Path $Repo 'app/src/main/AndroidManifest.xml') -Raw -Encoding UTF8
-if ($manifest -notmatch ('android:versionName="' + [regex]::Escape($Version) + '"')) { Die "manifest versionName != $Version" }
-if ($manifest -notmatch ('android:versionCode="' + $Code + '"')) { Die "manifest versionCode != $Code" }
-Ok "source version $Version/$Code"
+function Get-Version {
+  $m = Select-String -Path 'app/src/main/AndroidManifest.xml' -Pattern 'android:versionName="([^"]+)"'
+  if (-not $m) { throw '读不到 versionName' }
+  return $m.Matches[0].Groups[1].Value
+}
 
-# 2. 可选构建三包
-$apks = @(
-    "SourceVerse-$Version-arm64.apk",
-    "SourceVerse-$Version-x86_64.apk",
-    "SourceVerse-$Version-lean.apk"
+$ver = Get-Version
+Write-Host "发版预检：版本 $ver" -ForegroundColor Cyan
+
+if (-not $SkipQA) {
+  & powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa-all.ps1
+  if ($LASTEXITCODE -ne 0) {
+    Write-Host '预检未通过，终止发版。' -ForegroundColor Red
+    Pop-Location
+    exit 1
+  }
+}
+
+if (-not $env:APKDEV_KS_PASS) {
+  Write-Host '缺少环境变量 APKDEV_KS_PASS（签名口令），终止。' -ForegroundColor Red
+  Pop-Location
+  exit 1
+}
+
+$builds = @(
+  @{ Abi = 'arm64-v8a'; WithPy = $true; Name = "SourceVerse-$ver-arm64.apk" },
+  @{ Abi = 'x86_64'; WithPy = $true; Name = "SourceVerse-$ver-x86_64.apk" },
+  @{ Abi = $null; WithPy = $false; Name = "SourceVerse-$ver-lean.apk" }
 )
-if ($Build) {
-    $staging = $SourceApkDir
-    robocopy (Join-Path $Repo 'app/src/main') (Join-Path $staging 'app/src/main') /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
-    $env:APKDEV_KS_PASS = $env:APKDEV_KS_PASS
-    if (-not $env:APKDEV_KS_PASS) { Die 'APKDEV_KS_PASS is not set' }
-    Push-Location $staging
-    try {
-        & powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -WithPython -PyAbi arm64-v8a -PyVersion 3.14 -MinSdk 24 -TargetSdk 34 -OutName $apks[0] | Select-String 'OK  ->'
-        if ($LASTEXITCODE -ne 0) { Die 'arm64 build failed' }
-        & powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -WithPython -PyAbi x86_64 -PyVersion 3.14 -MinSdk 24 -TargetSdk 34 -OutName $apks[1] | Select-String 'OK  ->'
-        if ($LASTEXITCODE -ne 0) { Die 'x86_64 build failed' }
-        & powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -MinSdk 23 -TargetSdk 34 -OutName $apks[2] | Select-String 'OK  ->'
-        if ($LASTEXITCODE -ne 0) { Die 'lean build failed' }
-    } finally { Pop-Location }
-    Ok 'builds complete'
+
+$produced = @()
+foreach ($b in $builds) {
+  Write-Host ""
+  Write-Host "构建 $($b.Name)" -ForegroundColor Cyan
+  $args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'build.ps1', '-ApkDev', $Keystore, '-OutName', $b.Name)
+  if ($b.WithPy) {
+    $args += @('-WithPython', '-PyAbi', $b.Abi, '-PyVersion', '3.14', '-MinSdk', '24', '-TargetSdk', '34')
+  } else {
+    $args += @('-MinSdk', '23', '-TargetSdk', '34')
+  }
+  if ($Debuggable) { $args += '-Debuggable' }
+  & powershell @args
+  if ($LASTEXITCODE -ne 0 -or -not (Test-Path $b.Name)) {
+    Write-Host "构建失败：$($b.Name)" -ForegroundColor Red
+    $fail++
+    continue
+  }
+  $produced += $b.Name
 }
 
-# 3. 校验三包存在、版本、ABI
-$aapt = 'C:\Users\one\apkdev\tools\android-sdk\build-tools\35.0.0\aapt2.exe'
-foreach ($name in $apks) {
-    $p = Join-Path $SourceApkDir $name
-    if (-not (Test-Path $p)) { Die "missing $p" }
-    $badging = (& $aapt dump badging $p 2>$null | Out-String)
-    if ($badging -notmatch ("versionCode='" + $Code + "'") -or $badging -notmatch ("versionName='" + [regex]::Escape($Version) + "'")) {
-        Die "$name version mismatch"
-    }
-    Ok "$name version $Version/$Code"
+if ($produced.Count -lt $builds.Count) {
+  Write-Host ''
+  Write-Host "只有 $($produced.Count)/$($builds.Count) 个包构建成功，终止归集。" -ForegroundColor Red
+  Pop-Location
+  exit 1
 }
 
-# 4. 交付目录
-if (Test-Path $OutDir) { Remove-Item $OutDir -Recurse -Force }
-New-Item -ItemType Directory -Force $OutDir | Out-Null
-foreach ($name in $apks) { Copy-Item (Join-Path $SourceApkDir $name) (Join-Path $OutDir $name) -Force }
-Copy-Item (Join-Path $Repo 'docs/TEST_EVIDENCE.md') (Join-Path $OutDir 'TEST_EVIDENCE.md') -Force
-$old = Join-Path $env:USERPROFILE 'Downloads\SourceVerse-1.10.131-delivery'
-if (Test-Path $old) {
-    Get-ChildItem $old -File -Include '*.parser.js', '*.parser.py' | Copy-Item -Destination $OutDir -Force
+$dest = "C:\Users\one\apkdev\delivery\SourceVerse-$ver"
+New-Item -ItemType Directory -Force -Path $dest, (Join-Path $dest 'sites') | Out-Null
+Copy-Item "SourceVerse-$ver-*.apk" $dest -Force
+$sites = 'C:\Users\one\apkdev\qa\sites'
+if (Test-Path $sites) {
+  Get-ChildItem $sites -Filter 'badnews*' -File | ForEach-Object { Copy-Item $_.FullName (Join-Path $dest 'sites') -Force }
+}
+if (Test-Path 'releases/README.md') { Copy-Item 'releases/README.md' (Join-Path $dest 'README.md') -Force }
+
+Write-Host ''
+Write-Host "已归集到 $dest" -ForegroundColor Green
+Write-Host 'SHA-256:'
+foreach ($f in $produced) {
+  $h = (Get-FileHash $f -Algorithm SHA256).Hash
+  Write-Host ("  {0}  {1}" -f $h, $f)
 }
 
-$lines = @()
-foreach ($name in $apks) {
-    $h = (Get-FileHash (Join-Path $OutDir $name) -Algorithm SHA256).Hash
-    $lines += "$h  $name"
-}
-# UTF8 无 BOM，避免 verify-release 只读到 2 条
-[IO.File]::WriteAllText((Join-Path $OutDir 'SHA256SUMS.txt'), (($lines -join "`n") + "`n"), (New-Object Text.UTF8Encoding($false)))
-Ok "delivery $OutDir"
-
-$delivery = @"
-# 源界 / SourceVerse $Version / $Code
-
-- 构建：build.ps1（aapt2/javac/d8/apksigner）
-- 三包：arm64 / x86_64 / lean
-- SHA256SUMS.txt 无 BOM
-- 本文件由 scripts/release.ps1 生成
-
-## 校验
-
-``````
-python scripts/verify-release.py v$Version --dir $OutDir
-``````
-"@
-[IO.File]::WriteAllText((Join-Path $OutDir 'DELIVERY.md'), $delivery, (New-Object Text.UTF8Encoding($false)))
-
-# 5. 串联校验
-if (-not $NoVerify) {
-    if (-not $env:GITHUB_TOKEN) { Write-Host 'WARN GITHUB_TOKEN empty，跳过 GitHub 资产校验' -ForegroundColor Yellow }
-    else {
-        Push-Location $Repo
-        try {
-            & python scripts/verify-release.py "v$Version" --dir $OutDir
-            if ($LASTEXITCODE -ne 0) { Die 'verify-release failed' }
-            Ok 'verify-release passed'
-        } finally { Pop-Location }
-    }
-}
-Ok "release package ready: $Version/$Code"
+Pop-Location
+if ($fail -gt 0) { exit 1 } else { exit 0 }

@@ -11,7 +11,7 @@
   background: var(--bg); color: var(--txt); overflow: hidden;
   user-select: none; -webkit-user-select: none; }
 video::cue { font-size:17px; color:var(--on-fill); background: rgba(0,0,0,.65); text-shadow: 0 1px 2px #000; }
-.pl-video { position: absolute; inset: 0; width: 100%; height: 100%; background: #000; object-fit: contain; }
+.pl-video { position: absolute; inset: 0; width: 100%; height: 100%; background:var(--media-bg); object-fit: contain; }
 .pl-gest { position: absolute; inset: 0; z-index: 5; touch-action: none; }
 
 /* 顶栏：竖屏是页面头，横屏变成视频上的渐变浮层 */
@@ -27,7 +27,7 @@ video::cue { font-size:17px; color:var(--on-fill); background: rgba(0,0,0,.65); 
 .pl-main { position: relative; flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain; background: var(--bg); }
 .pl-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; flex: 0 0 auto;
-  background: #000; overflow: hidden; }
+  background:var(--media-bg); overflow: hidden; }
 
 /* 竖屏右下角常驻「⛶」（控制条出现时让位，避免挡住按钮） */
 .pl-full-fl { position: absolute; right: var(--s2); bottom: var(--s2); z-index: 11; width: 40px; height: 40px;
@@ -50,7 +50,7 @@ video::cue { font-size:17px; color:var(--on-fill); background: rgba(0,0,0,.65); 
 .pl-buf { position: absolute; left: 0; height: 3px; width: 0; border-radius: var(--r-full); background: #ffffff5c; }
 .pl-fill { position: absolute; left: 0; height: 3px; width: 0; border-radius: var(--r-full); background: var(--accent); }
 .pl-knob { position: absolute; left: 0; width: 12px; height: 12px; margin-left: -6px; border-radius: var(--r-full);
-  background: #fff; box-shadow: 0 0 0 1px var(--scrim-weak); }
+  background:var(--knob); box-shadow: 0 0 0 1px var(--scrim-weak); }
 .pl-mk { position: absolute; top: 50%; height: 9px; margin-top: -4.5px; display: none; pointer-events: none;
   border-radius: 2px; background: var(--accent); opacity: .3; }
 .pl-mk.intro { left: 0; }
@@ -118,8 +118,8 @@ video::cue { font-size:17px; color:var(--on-fill); background: rgba(0,0,0,.65); 
 .pl-safe { height: calc(var(--s5) + env(safe-area-inset-bottom)); }
 
 /* ---------- 横屏全屏：body.pl-land（只由「全屏」按钮进入/退出） ---------- */
-body.pl-land .pl-wrap { display: block; background: #000; color:var(--on-fill); }
-body.pl-land .pl-main { position: absolute; inset: 0; overflow: hidden; background: #000; }
+body.pl-land .pl-wrap { display: block; background:var(--media-bg); color:var(--on-fill); }
+body.pl-land .pl-main { position: absolute; inset: 0; overflow: hidden; background:var(--media-bg); }
 body.pl-land .pl-stage { position: absolute; inset: 0; width: auto; height: auto; aspect-ratio: auto; }
 body.pl-land .pl-info, body.pl-land .pl-acts, body.pl-land .pl-sec, body.pl-land .pl-safe { display: none; }
 body.pl-land .pl-full-fl { display: none; }
@@ -283,7 +283,7 @@ body.pl-land .pl-top .pl-ico:active { background: #ffffff22; }
   border: 2px solid transparent; font: var(--sub); font-weight: 600; }
 .rd-bgs b.on { border-color:var(--accent); }
 .rd-bgs b.rd-bg-night { background: var(--code-bg2); color: var(--on-deep-strong); }
-.rd-bgs b.rd-bg-white { background: #FFFFFF; color: #0F1720; border-color: #E3E8ED; }
+.rd-bgs b.rd-bg-white { background:var(--knob); color: #0F1720; border-color: #E3E8ED; }
 .rd-bgs b.rd-bg-beige { background: #F7F0E1; color: #2B2118; }
 .rd-bgs b.rd-bg-green { background: #CCE8CF; color: #1B2B1E; }
 .rd-bgs b.rd-bg-white.on, .rd-bgs b.rd-bg-beige.on { border-color:var(--accent); }
@@ -319,11 +319,11 @@ body.pl-land .pl-top .pl-ico:active { background: #ffffff22; }
 body.pl-portrait-full .pl-wrap{background:#000;color:var(--on-fill)}
 body.pl-portrait-full .pl-v3-mount{position:fixed !important;inset:0 !important;z-index:var(--z-mount) !important}
 body.pl-portrait-full .pl-v3-stop{position:fixed;top:8px;right:8px;z-index:calc(var(--z-mount) + 10)}
-body.pl-portrait-full .pl-main{position:absolute;inset:0;overflow:hidden;background:#000}
+body.pl-portrait-full .pl-main{position:absolute;inset:0;overflow:hidden;background:var(--media-bg)}
 body.pl-portrait-full .pl-stage{position:absolute;inset:0;width:auto;height:auto;aspect-ratio:auto}
 body.pl-portrait-full .pl-info,body.pl-portrait-full .pl-acts,body.pl-portrait-full .pl-sec,body.pl-portrait-full .pl-safe{display:none}
 body.pl-portrait-full .pl-top{display:none}
-body.pl-portrait-full .pl-video{width:100%;height:100%;object-fit:contain;background:#000}
+body.pl-portrait-full .pl-video{width:100%;height:100%;object-fit:contain;background:var(--media-bg)}
 body.pl-portrait-full .pl-full-fl{display:flex;bottom:calc(env(safe-area-inset-bottom) + 12px);right:12px}
 body.pl-portrait-full .pl-bottom{position:absolute;left:0;right:0;bottom:0;padding-bottom:calc(env(safe-area-inset-bottom) + 8px)}
 body.pl-portrait-full .pl-wrap.ctl .pl-bottom{opacity:1;pointer-events:auto}

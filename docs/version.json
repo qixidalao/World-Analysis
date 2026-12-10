@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.91",
-  "versionCode": 103,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.91/SourceVerse-0.3.91-arm64.apk",
-  "notes": "0.3.91：续传显性化——native 进度回调带 from 字段，续传时提示「从 X 继续下载」；UPGRADE-PLAN §8 更新到 0.3.91。",
+  "versionName": "0.3.92",
+  "versionCode": 104,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.92/SourceVerse-0.3.92-arm64.apk",
+  "notes": "0.3.92：视频舞台/查看器黑白配色收进 token（--media-bg/--knob，组件硬编码 159→144）；新增 scripts/release.ps1 一键预检+三包+归集+SHA256。",
   "at": "2026-12-11"
 }

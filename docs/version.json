@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.62",
-  "versionCode": 74,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.62/SourceVerse-0.3.62-arm64.apk",
-  "notes": "0.3.62：已下载文件真的能播了——本地媒体路径私有优先、blob 播放绕过 WebView 的 Range 限制；另修日志工具条盖顶栏、对话框被编辑器盖住、播放器下载行挤成三行。",
+  "versionName": "0.3.63",
+  "versionCode": 75,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.63/SourceVerse-0.3.63-arm64.apk",
+  "notes": "0.3.63：内置下载完成——真实进度入库、可取消（中断即删文件）、统一的路径解析（私有优先）；系统 DownloadManager 只在内部失败时兜底。",
   "at": "2026-12-10"
 }

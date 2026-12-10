@@ -501,65 +501,48 @@
       } catch (e) { }
     }
 
-    /* ---------- 内联播放（就在顶部窗口里播，不跳页） ---------- */
-    let inline = null;            /* { url, site, pos, title, id } */
-    let boxEl = null;             /* 当前渲染的容器：startInline/stopInline 在 build() 外也要能拿到 */
-    let hlsInst = null;
+    /* ---------- 页内播放：直接复用 App.pages['player']（项目里那套 hls/手势/续播），
+         把它挂到顶部窗口里，不再自己写第二个播放器 ---------- */
+    let inline = null;
+    let boxEl = null;
+    let subSt = null;
     function stopInline() {
       inline = null;
-      try { if (hlsInst) { hlsInst.destroy(); hlsInst = null; } } catch (e) { }
+      try { if (subSt && typeof subSt.cleanup === 'function') subSt.cleanup(); } catch (e) { }
+      try { if (typeof window.__rouPlayerCleanup === 'function') window.__rouPlayerCleanup(); } catch (e) { }
+      subSt = null;
       if (!boxEl) return;
-      const v = $('.pl-v3-video', boxEl);
-      if (v) { try { v.pause(); } catch (e) { } v.removeAttribute('src'); try { v.load(); } catch (e) { } v.hidden = true; }
+      const mount = $('[data-pmount]', boxEl);
+      if (mount) { mount.innerHTML = ''; mount.hidden = true; }
       const pn = $('.pl-v3-panel', boxEl), hint = $('.pl-v3-hint', boxEl), stp = $('[data-stop]', boxEl);
       if (pn) pn.hidden = false; if (hint) hint.hidden = false; if (stp) stp.hidden = true;
     }
     function startInline(url, pos, title, site, id) {
       if (!url) { UI.toast('没有可播放地址'); return; }
+      if (!boxEl) { UI.toast('页面还没准备好，稍后再试'); return; }
+      const mount = $('[data-pmount]', boxEl);
+      if (!mount) { UI.toast('找不到播放窗口'); return; }
       stopInline();
       inline = { url: url, site: site || '', pos: +pos || 0, title: title || '', id: id || '' };
-      if (!boxEl) { UI.toast('页面还没准备好，稍后再试'); return; }
-      const v = $('.pl-v3-video', boxEl), pn = $('.pl-v3-panel', boxEl), hint = $('.pl-v3-hint', boxEl), stp = $('[data-stop]', boxEl);
-      if (!v) { UI.toast('找不到播放窗口'); return; }
+      const pn = $('.pl-v3-panel', boxEl), hint = $('.pl-v3-hint', boxEl), stp = $('[data-stop]', boxEl);
       if (pn) pn.hidden = true; if (hint) hint.hidden = true; if (stp) stp.hidden = false;
-      v.hidden = false;
-      let src = url;
-      try { src = (Net.mediaProxy && Net.mediaProxy(url, inline.site)) || url; } catch (e) { src = url; }
-      const isHls = /\.m3u8(?:[?#]|$)/i.test(url);
-      if (isHls && typeof Hls !== 'undefined' && Hls.isSupported()) {
-        hlsInst = new Hls({ maxBufferLength: 30 });
-        hlsInst.on(Hls.Events.ERROR, function (e, data) { if (data && data.fatal) UI.toast('HLS 播放出错：' + (data.details || '')); });
-        hlsInst.loadSource(src);
-        hlsInst.attachMedia(v);
-      } else {
-        v.src = src;
+      mount.hidden = false;
+      mount.innerHTML = '';
+      subSt = {};
+      try {
+        /* 同一个渲染器：它就是详情页点播放时用的那个播放器 */
+        App.pages['player'](mount, {
+          url: url,
+          play: isDirect(url) ? url : '',
+          site: inline.site,
+          title: inline.title,
+          startPos: inline.pos
+        }, subSt);
+      } catch (e) {
+        UI.toast('播放器挂载失败：' + String((e && e.message) || e).slice(0, 40));
+        stopInline();
       }
-      /* 有站点会拒绝直连/Range 请求：代理失败时退回 Net.playSource（blob），保证顶部窗口里能播 */
-      v.onerror = async function () {
-        if (!inline || v.dataset.fallback === '1') return;
-        v.dataset.fallback = '1';
-        UI.toast('直连播放失败，正在改用内嵌数据播放…');
-        try {
-          const r2 = await Net.playSource(url, { site: inline.site, timeout: 90 });
-          if (r2 && r2.url) { v.src = r2.url; v.load(); const p2 = v.play(); if (p2 && p2.catch) p2.catch(function () { }); }
-          else UI.toast('播放失败：' + String((r2 && r2.error) || '不支持的格式').slice(0, 40));
-        } catch (e) { UI.toast('播放失败：' + String((e && e.message) || e).slice(0, 40)); }
-      };
-      const seekTo = inline.pos;
-      v.onloadedmetadata = function () { if (seekTo > 1 && isFinite(v.duration)) { try { v.currentTime = seekTo; } catch (e) { } } };
-      const pr = v.play(); if (pr && pr.catch) pr.catch(function () { UI.toast('点一下画面开始播放'); });
-      /* 进度回写：每 5 秒一次 */
-      let lastSave = 0;
-      v.ontimeupdate = function () {
-        const t = Date.now();
-        if (t - lastSave < 5000 || !inline) return;
-        lastSave = t;
-        try {
-          DB.setProgress(inline.site, inline.id || inline.url, 0, v.currentTime || 0, v.duration || 0);
-        } catch (e) { }
-      };
     }
-
     function build() {
       const dls = DB.downloads() || [];
       const run = [], done = [], fail = [];
@@ -603,7 +586,7 @@
       box.innerHTML =
         /* 顶部：播放器窗口；url 编辑框 + 播放按钮居中放在窗口里（用户明确要求） */
         '<div class="pl-v3-stage">' +
-          '<video class="pl-v3-video" playsinline controls preload="metadata" hidden></video>' +
+          '<div class="pl-v3-mount" data-pmount hidden></div>' +
           '<button class="pl-v3-stop" data-stop hidden>收起</button>' +
           '<div class="pl-v3-panel">' +
             '<input class="input pl-v3-input" id="plurl" type="url" inputmode="url" autocomplete="off" placeholder="粘贴 m3u8 / mp4 或详情页链接">' +

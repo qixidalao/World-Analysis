@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.56",
-  "versionCode": 68,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.56/SourceVerse-0.3.56-arm64.apk",
-  "notes": "0.3.56：下载 P0 第一批——本地媒体路径三形态归一、/__local 正确 MIME、播放器本地地址短路（不走站点解析与代理）。",
+  "versionName": "0.3.57",
+  "versionCode": 69,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.57/SourceVerse-0.3.57-arm64.apk",
+  "notes": "0.3.57：UI 审核第一批修复——补齐 4 个从未定义的 CSS token（--sans/--r/--bg3/--danger），修复 10px 小字实际渲染成 14px、左滑项无圆角、选中标签无底色、危险色缺失。",
   "at": "2026-12-10"
 }

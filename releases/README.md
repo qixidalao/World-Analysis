@@ -1,5 +1,24 @@
 # 发布包
 
+## SourceVerse 0.3.57 / 69
+
+UI 审核（视觉规范维度）第一批修复：补齐从未定义的 CSS token。
+
+```text
+审核报告：qa/reports/ui-r1-visual.md（47 项问题，P0 6 项）
+
+本轮修掉的 P0：
+- --sans 从未定义 → `font: 10px var(--sans)` 整条简写失效，10px 小字实际渲染成 14px；
+  影响 28 处（extra-d2.css 等）。现定义 --sans: var(--font)，实测 hw-kicker 恢复 10px。
+- --r 从未定义 → 左滑操作项圆角为 0（extra-d2.css:513/518/539）。现 --r: var(--r-m)=12px。
+- --bg3 从未定义 → 选中文件标签没有底色（extra-d1.css:335）。现用 color-mix 由 surface2/bg 推导。
+- --danger 从未定义 → 危险按钮/文字无色。现 --danger: var(--err)，后续把 8 种硬编码红统一过来。
+
+待办（下一批）：浅色皮肤把填充色当文字色（5 套浅色 txt3 仅 2.94–3.37，accent/ok/warn/info
+合计 27/80 组低于 4.5）；scripts/test-theme-contract.js 只校验 txt/bg，需扩展到语义色；
+再收 z-index 与按钮/标签/行/卡片四个原语。
+```
+
 ## SourceVerse 0.3.56 / 68
 
 下载 P0 第一批：让「已下载文件」真的能被播放器消费。

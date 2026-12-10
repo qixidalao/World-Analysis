@@ -24,6 +24,12 @@
   --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px;
   /* 圆角 */
   --r-s:8px; --r-m:12px; --r-l:16px; --r-full:999px;
+  /* 2026-12 UI 审核发现：这 4 个 token 一直在用但从未定义（--sans 导致 font 简写整条失效、
+     --r 让左滑项没圆角、--bg3 让选中标签没底色、--danger 缺失使危险按钮无色）。这里统一补上。 */
+  --sans:var(--font);
+  --r:var(--r-m);
+  --bg3:color-mix(in srgb,var(--surface2) 72%,var(--bg));
+  --danger:var(--err);
   /* 动效 */
   --fast:120ms ease-out; --base:200ms ease-out; --slow:280ms ease-in-out;
   /* 布局 */

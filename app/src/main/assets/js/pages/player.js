@@ -1748,6 +1748,27 @@
       /* 本地文件不要直接喂 URL 给 <video>：WebView 的媒体栈要求 Range(206)，
          而 shouldInterceptRequest 下的 206 不可靠（实测 body 为空 → 永远卡在「缓冲中」）。
          这里先 fetch 成 blob 再播，fetch 走 200 全量是通的（实测 2.8MB / video/mp4）。 */
+      if (isLocalMedia(url) && /\.ts(?:[?#]|$)/i.test(url)) {
+        /* 合并后的 .ts 是裸 MPEG-TS 流，<video> 不能直接解；包一层单分片 m3u8 交给 hls.js，
+           它自己 demux TS。分片地址用 __local 路由，一次读完。 */
+        try {
+          setLoading('准备本地流…');
+          const txt = '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:3600\n#EXT-X-MEDIA-SEQUENCE:0\n#EXT-X-ENDLIST\n#EXTINF:3600,\n' + url + '\n';
+          const mu = URL.createObjectURL(new Blob([txt], { type: 'application/vnd.apple.mpegurl' }));
+          state.blobUrl = mu;
+          if (typeof Hls !== 'undefined' && Hls.isSupported()) {
+            destroyHls();
+            hls = new Hls({ maxBufferLength: 60 });
+            hls.on(Hls.Events.ERROR, function (e, data) { if (data && data.fatal) showError('本地流播放失败：' + (data.details || '')); });
+            hls.loadSource(mu);
+            hls.attachMedia(video);
+            hideLoading();
+            return;
+          }
+          showError('本机不支持 HLS，无法播放已合并的 .ts');
+          return;
+        } catch (e) { showError('本地流准备失败：' + firstLine(e && e.message)); return; }
+      }
       if (isLocalMedia(url)) {
         try {
           setLoading('读取本地文件…');

@@ -1,12 +1,12 @@
 {
-  "at": "2026-12-10T15:04:20.220Z",
+  "at": "2026-12-10T15:50:27.970Z",
   "summary": {
     "btnHeight": 0,
     "fontSize": 0,
     "zIndex": 0,
-    "hex": 403,
+    "hex": 404,
     "hexComp": 159,
-    "hexTheme": 244,
+    "hexTheme": 245,
     "btnHeightValues": [],
     "fontSizeValues": []
   },
@@ -1969,6 +1969,12 @@
         "file": "tokens.css",
         "line": 1,
         "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
+        "value": "#000000"
+      },
+      {
+        "file": "tokens.css",
+        "line": 1,
+        "sel": "/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效 禁止页面内联魔法数字：一律用 va",
         "value": "#070C10"
       },
       {
@@ -2045,127 +2051,127 @@
       },
       {
         "file": "tokens.css",
-        "line": 63,
+        "line": 64,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#FFFFFF"
       },
       {
         "file": "tokens.css",
-        "line": 63,
+        "line": 64,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#F5F7F9"
       },
       {
         "file": "tokens.css",
-        "line": 63,
+        "line": 64,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#EAEEF2"
       },
       {
         "file": "tokens.css",
-        "line": 63,
+        "line": 64,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#E3E8ED"
       },
       {
         "file": "tokens.css",
-        "line": 63,
+        "line": 64,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#0F1720"
       },
       {
         "file": "tokens.css",
-        "line": 63,
+        "line": 64,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#43525F"
       },
       {
         "file": "tokens.css",
-        "line": 63,
+        "line": 64,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#5A6672"
       },
       {
         "file": "tokens.css",
-        "line": 63,
+        "line": 64,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#EEE7D8"
       },
       {
         "file": "tokens.css",
-        "line": 63,
+        "line": 64,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#B03A08"
       },
       {
         "file": "tokens.css",
-        "line": 63,
+        "line": 64,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#1A6B34"
       },
       {
         "file": "tokens.css",
-        "line": 63,
+        "line": 64,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#6B4600"
       },
       {
         "file": "tokens.css",
-        "line": 63,
+        "line": 64,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#B3261E"
       },
       {
         "file": "tokens.css",
-        "line": 63,
+        "line": 64,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#1B5E7E"
       },
       {
         "file": "tokens.css",
-        "line": 63,
+        "line": 64,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#B3261E"
       },
       {
         "file": "tokens.css",
-        "line": 63,
+        "line": 64,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#141B22"
       },
       {
         "file": "tokens.css",
-        "line": 63,
+        "line": 64,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#2E9E4F"
       },
       {
         "file": "tokens.css",
-        "line": 63,
+        "line": 64,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#E9A000"
       },
       {
         "file": "tokens.css",
-        "line": 63,
+        "line": 64,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#E03B3B"
       },
       {
         "file": "tokens.css",
-        "line": 63,
+        "line": 64,
         "sel": ":root[data-theme=\"light\"]",
         "value": "#2C8FC4"
       },
       {
         "file": "tokens.css",
-        "line": 97,
+        "line": 98,
         "sel": "::-webkit-scrollbar-thumb",
         "value": "#8a8f98"
       },
       {
         "file": "tokens.css",
-        "line": 98,
+        "line": 99,
         "sel": "::-webkit-scrollbar-thumb:active",
         "value": "#FF5A3C"
       },

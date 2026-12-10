@@ -2129,7 +2129,8 @@
               kind: 'hls', status: 'downloading', done: 0, total: 0, at: Date.now()
             });
           } catch (e) { }
-          const r = JSON.parse(Native.downloadHls(src, name, headers, 'hlsDl') || '{}');
+          if (window.__dlKeepWant !== 1 && window.Native && typeof Native.dlKeepAlive === 'function') { try { window.__dlKeepWant = 1; Native.dlKeepAlive('1'); } catch (e) { } }
+      const r = JSON.parse(Native.downloadHls(src, name, headers, 'hlsDl') || '{}');
           if (!r.ok) { UI.toast('HLS 下载失败：' + (r.error || '未知错误')); return; }
           if (dlProg) { dlProg.classList.add('on'); dlProg.textContent = 'HLS 下载中…'; }
           UI.toast('HLS 分片下载中，完成后会合并为 .ts');
@@ -2138,7 +2139,8 @@
       }
       try {
         const name = String(state.title || 'video').replace(/[\\/:*?"<>|]/g, '_').slice(0, 60) || 'video';
-        const r = JSON.parse(Native.downloadMedia(src, name, headers) || '{}');
+        if (window.__dlKeepWant !== 1 && window.Native && typeof Native.dlKeepAlive === 'function') { try { window.__dlKeepWant = 1; Native.dlKeepAlive('1'); } catch (e) { } }
+      const r = JSON.parse(Native.downloadMedia(src, name, headers) || '{}');
         if (!r.ok) { UI.toast('下载失败：' + (r.error || '未知错误')); return; }
         try {
           DB.addDownload({

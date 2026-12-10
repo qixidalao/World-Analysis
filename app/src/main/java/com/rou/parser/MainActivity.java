@@ -692,7 +692,8 @@ public class MainActivity extends Activity {
         try { unregisterReceiver(pipActionReceiver); } catch (Throwable ignored) { }
         try { if (hotfix != null) hotfix.detach(); } catch (Throwable ignore) { }
         try { if (mcpServer != null) mcpServer.stop(); } catch (Throwable ignore) { }
-        try { HlsDownloader.cancelAll(); } catch (Throwable ignore) { }
+        /* 前台保活服务在跑 = 还有下载任务，别在这里把分片下载砍掉；真退出时服务会自己停。 */
+  if (!DlService.running) { try { HlsDownloader.cancelAll(); } catch (Throwable ignore) { } }
         try { MediaPlaybackService.bindWeb(null); MediaPlaybackService.stop(this); } catch (Throwable ignore) { }
         Log.i(TAG, "退出：子资源缓存 hit=" + resHit + " miss=" + resMiss);
         try { if (bridge != null) bridge.detach(); } catch (Throwable ignore) { }

@@ -1,5 +1,18 @@
 # 发布包
 
+## SourceVerse 0.3.74 / 86
+
+下载前台服务保活（UPGRADE-PLAN 里的 P0-3「前台服务」）。
+
+```text
+· 新增 DlService（foregroundServiceType=dataSync）：低优先级常驻通知「源界正在下载」。
+· Native.dlKeepAlive("1"|"0") 由 JS 控制：
+  - 启动 downloadMedia / downloadHls 后立刻开；
+  - 进度回调、完成/失败回调整理一次（__dlKeepSync 统计 downloading/queued/merging 数量，0 就关）。
+· MainActivity.onDestroy 以前无条件 HlsDownloader.cancelAll()，退出界面就会把分片下载砍掉；
+  现在服务在跑（=还有任务）时不取消，真正退出时服务先停、再走取消逻辑。
+```
+
 ## SourceVerse 0.3.73 / 85
 
 内置下载断点续传（UPGRADE-PLAN 里挂着的 P0 余项之一）。

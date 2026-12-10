@@ -507,6 +507,8 @@
       const played = playedList();
       const recent = readRecent();
       root.innerHTML = '';
+      /* 标题栏：用户反馈没有标题栏"看着奇怪"，必须有返回 + 标题 */
+      root.appendChild(Kit.topbar({ title: '播放器', back: true }));
       const box = document.createElement('div');
       box.className = 'pl-home pl-v3';
 
@@ -526,36 +528,52 @@
           bar + '<div class="pl-sub">' + (g === 'run' ? fmtB(r.bytes) + (r.total ? ' / ' + fmtB(r.total) : '') : fmtB(r.bytes)) + '</div></div>' +
           '</div>';
       };
+      const histCard = function (x, i) {
+        const p = (x.dur > 0 && x.pos > 0) ? Math.min(100, Math.round(x.pos * 100 / x.dur)) : 0;
+        const thumb = x.thumb || x.cover || x.poster || '';
+        return '<button class="pl-card" data-hidx="' + i + '">' +
+          '<span class="pl-card-th">' + (thumb ? '<img src="' + esc(thumb) + '" alt="" loading="lazy">' : '📺') + '</span>' +
+          '<span class="pl-card-t">' + esc(x.title) + '</span>' +
+          '<span class="pl-card-b"><i style="width:' + p + '%"></i></span>' +
+          '<span class="pl-card-s">' + (p > 0 ? (p + '% · 剩 ' + fmtLeft(x.dur - x.pos)) : '未开始') + '</span></button>';
+      };
 
       box.innerHTML =
-        /* 顶部：宽屏播放窗口 */
+        /* 顶部：播放器窗口；url 编辑框 + 播放按钮居中放在窗口里（用户明确要求） */
         '<div class="pl-v3-stage">' +
-          '<div class="pl-v3-mark">▶</div>' +
-          '<div class="pl-v3-t">' + (done.length ? ('已下载 ' + done.length + ' 个，点下面播放') : '播放器') + '</div>' +
-          '<div class="pl-v3-s">' + (run.length ? ('下载中 ' + run.length + ' 个') : (done.length ? '从「已下载」里选一个开始' : '粘贴链接或从已播放里继续')) + '</div>' +
+          '<div class="pl-v3-panel">' +
+            '<input class="input pl-v3-input" id="plurl" type="url" inputmode="url" autocomplete="off" placeholder="粘贴 m3u8 / mp4 或详情页链接">' +
+            '<button class="btn pri pl-v3-go" id="plgo">播放</button>' +
+          '</div>' +
+          '<div class="pl-v3-hint">粘贴直链直接播；站点详情页链接会用当前站点脚本解析</div>' +
         '</div>' +
-        /* URL 行 */
-        '<div class="pl-v3-url"><input class="input pl-v3-input" id="plurl" type="url" inputmode="url" autocomplete="off" placeholder="粘贴 m3u8 / mp4 或详情页链接">' +
-          '<button class="btn pri pl-v3-go" id="plgo">播放</button></div>' +
-        /* 已播放 */
-        (played.length ? '<div class="pl-v3-sec"><div class="pl-v3-h">已播放<button class="pl-v3-clear" data-plclear>全部清除</button></div>' +
-          '<div class="pl-v3-strip">' + played.map(function (x, i) {
-            const p = (x.dur > 0 && x.pos > 0) ? Math.min(100, Math.round(x.pos * 100 / x.dur)) : 0;
-            return '<button class="pl-card" data-hidx="' + i + '">' +
-              '<span class="pl-card-t">' + esc(x.title) + '</span>' +
-              '<span class="pl-card-b"><i style="width:' + p + '%"></i></span>' +
-              '<span class="pl-card-s">' + (p > 0 ? (p + '% · 剩 ' + fmtLeft(x.dur - x.pos)) : '未开始') + '</span></button>';
-          }).join('') + '</div></div>' : '') +
-        /* 下载中 / 失败 */
-        (run.length || fail.length ? '<div class="pl-v3-sec"><div class="pl-v3-h">下载中<em>' + (run.length + fail.length) + '</em></div>' +
+        /* 播放历史 */
+        '<div class="pl-v3-sec"><div class="pl-v3-h">播放历史' +
+          (played.length ? '<button class="pl-v3-clear" data-plclear>全部清除</button>' : '') + '</div>' +
+          (played.length
+            ? '<div class="pl-v3-strip">' + played.map(histCard).join('') + '</div>'
+            : '<div class="ms-empty">还没有播放记录：上面播放一次，或到站点里播一集就会出现在这里。</div>') +
+        '</div>' +
+        /* 下载中（含失败） */
+        (run.length || fail.length ? '<div class="pl-v3-sec"><div class="pl-v3-h">下载中<em>' + (run.length + fail.length) + ' 个</em></div>' +
           run.map(dlRow).join('') + fail.map(dlRow).join('') + '</div>' : '') +
         /* 已下载 */
-        (done.length ? '<div class="pl-v3-sec"><div class="pl-v3-h">已下载<em>' + done.length + '</em></div>' + done.map(dlRow).join('') + '</div>' : '') +
-        (!dls.length ? '<div class="pl-v3-sec"><div class="ms-empty">还没有下载记录：在详情页点「下载」。</div></div>' : '') +
+        '<div class="pl-v3-sec"><div class="pl-v3-h">已下载' + (done.length ? '<em>' + done.length + ' 个</em>' : '') + '</div>' +
+          (done.length ? done.map(dlRow).join('') : '<div class="ms-empty">还没有已下载的资源：在详情页点「下载」。</div>') +
+        '</div>' +
+        /* 最近输入（次要信息，默认折叠在后面） */
         (recent.length ? '<div class="pl-v3-sec"><div class="pl-v3-h">最近输入</div>' + recent.map(function (x, i) {
           return '<button class="pl-v3-recent" data-ridx="' + i + '">' + esc(x.u) + '</button>';
-        }).join('') + '</div>' : '');
+        }).join('') + '</div>' : '') +
+        '<div class="pl-v3-tip">长按下载条目可以播放、分享、导出或删除</div>';
       root.appendChild(box);
+      /* 页面滚动位置复位：上一页可能滚到中途，标题栏会被顶出屏幕 */
+      try {
+        root.scrollTop = 0;
+        var pv = document.getElementById('pageview');
+        if (pv) pv.scrollTop = 0;
+        window.scrollTo(0, 0);
+      } catch (e) { }
 
       const input = $('[id="plurl"]', box);
       $('[id="plgo"]', box).onclick = function () { play(input.value); };

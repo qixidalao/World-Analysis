@@ -1,5 +1,29 @@
 # 发布包
 
+## SourceVerse 0.3.45 / 57
+
+| 文件 | 用途 | SHA-256 |
+|---|---|---|
+| [SourceVerse-0.3.45-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.45/SourceVerse-0.3.45-arm64.apk) | 手机、arm64 设备，含 CPython 3.14 | `6E2D8357684BE0475174DD6DF14F1AB675A5C1B2D63AAE552F8611595DA0EA29` |
+| [SourceVerse-0.3.45-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.45/SourceVerse-0.3.45-x86_64.apk) | x86_64 模拟器/设备，含 Python | `28EA5FC0B6E82177FCDD5FFB5F67E9108440E4E48199C532E1B62CB7270BD071` |
+| [SourceVerse-0.3.45-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.3.45/SourceVerse-0.3.45-lean.apk) | 无 Python 运行时，体积小 | `605ED16783D82F9594938CE3436E309995BC6763FD5A6A91D0F39D50AB04500D` |
+
+模块商店：分收纳盒 + 杜绝水平滚动（用户反馈）。
+
+```text
+收纳盒
+- 「已安装」页拆成两个 <details>：模块（N 个）/ 依赖（N 个），点标题收起展开，
+  状态记在 localStorage(sv.mods.fold.*)。
+- 依赖条目不再重复打「依赖」标签（已经在依赖盒里）。
+
+水平滚动
+- 全页加 #pageview{overflow-x:hidden;max-width:100vw}，.row/.t 加 min-width:0，
+  .ms-seg 限宽：任何元素都不再把页面撑宽。
+- 长包名（chaquopy_libxml2 这类）改为可省略（text-overflow:ellipsis），标签不缩、不折行。
+- 实测（24090RA29C，375×747 CSS px）：官方/作者/第三方/已安装 四个标签页
+  document.scrollWidth 均为 375，溢出 0，无超宽元素。
+```
+
 ## SourceVerse 0.3.44 / 56
 
 | 文件 | 用途 | SHA-256 |

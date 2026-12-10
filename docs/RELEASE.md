@@ -1,5 +1,23 @@
 # 发布记录
 
+## SourceVerse 0.3.45 / 57
+
+模块商店：分收纳盒 + 杜绝水平滚动（用户反馈）。
+
+```text
+收纳盒
+- 「已安装」页拆成两个 <details>：模块（N 个）/ 依赖（N 个），点标题收起展开，
+  状态记在 localStorage(sv.mods.fold.*)。
+- 依赖条目不再重复打「依赖」标签（已经在依赖盒里）。
+
+水平滚动
+- 全页加 #pageview{overflow-x:hidden;max-width:100vw}，.row/.t 加 min-width:0，
+  .ms-seg 限宽：任何元素都不再把页面撑宽。
+- 长包名（chaquopy_libxml2 这类）改为可省略（text-overflow:ellipsis），标签不缩、不折行。
+- 实测（24090RA29C，375×747 CSS px）：官方/作者/第三方/已安装 四个标签页
+  document.scrollWidth 均为 375，溢出 0，无超宽元素。
+```
+
 ## SourceVerse 0.3.44 / 56
 
 模块商店排版收尾（用户：标签好像换行了；把"商店"改成分类名）。

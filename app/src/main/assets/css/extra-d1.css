@@ -347,3 +347,20 @@ html.ce-editing .ce-hl,html.ce-editing .ce-hl code{text-shadow:none !important;b
 .ms-seg b{flex:1 1 0;min-width:0;text-align:center;white-space:nowrap;padding:5px 4px;font-size:12.5px;overflow:hidden;text-overflow:ellipsis}
 .row.ms-mod .nm .tag{font-size:10px;padding:0 5px;line-height:1.6}
 .row.ms-mod .nm .tag-src{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+
+/* 已安装的「模块 / 依赖」收纳盒 */
+.ms-fold{margin:0 var(--pad) 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden}
+.ms-fold>summary{display:flex;align-items:center;gap:6px;padding:9px 12px;cursor:pointer;list-style:none;font:600 13px var(--font);color:var(--txt)}
+.ms-fold>summary::-webkit-details-marker{display:none}
+.ms-fold>summary::after{content:'›';margin-left:auto;color:var(--txt3);transform:rotate(90deg);transition:transform .15s}
+.ms-fold[open]>summary::after{transform:rotate(-90deg)}
+.ms-fold>summary em{font-style:normal;font-weight:400;font:var(--cap);color:var(--txt3)}
+.ms-fold-body{border-top:1px solid var(--line)}
+.ms-fold-body .row{margin:0;border-radius:0}
+/* 任何页面都别出现水平滚动：超宽元素自己收住 */
+#pageview{overflow-x:hidden;max-width:100vw}
+#pageview .row{min-width:0}
+#pageview .row .t{min-width:0;flex:1 1 auto}
+/* 长包名 + 来源标签也不能折行：包名可省略，标签不缩 */
+.row.ms-mod .nm{flex-wrap:nowrap}
+.row.ms-mod .nm .pkg{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

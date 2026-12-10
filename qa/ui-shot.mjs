@@ -157,7 +157,12 @@ async function main() {
     { name: 'settings', go: "'settings'" },
     { name: 'settings-dev', go: "'settings.dev'" },
     { name: 'dlTest', go: "'dlTest'" },
-    { name: 'logs', go: "'logs'" }
+    { name: 'logs', go: "'logs'" },
+    { name: 'newscript', go: "'newscript'" },
+    { name: 'scriptEdit', go: "'scriptEdit', { id: 's1' }" },
+    { name: 'terminal', go: "'terminal'" },
+    { name: 'module', go: "'module'" },
+    { name: 'apps', go: "'apps'" }
   ];
 
   const report = { at: new Date().toISOString(), viewports: [], errors: logs };

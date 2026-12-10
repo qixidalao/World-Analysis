@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.85",
-  "versionCode": 97,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.85/SourceVerse-0.3.85-arm64.apk",
-  "notes": "0.3.85：320×640 与 375×747 双视口快照均通过（10 个页面无横向滚动、下载行 292/375 宽均不溢出）；窄屏下播放器 URL 占位符不再被截断；新增 qa/reports/ui-snapshots.md 存档。",
+  "versionName": "0.3.86",
+  "versionCode": 98,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.86/SourceVerse-0.3.86-arm64.apk",
+  "notes": "0.3.86：横向滚动行加右缘渐隐提示（播放历史条、终端快捷键行）；快照覆盖扩到 15 个页面（新增新建脚本/脚本编辑/终端/模块/应用）。",
   "at": "2026-12-10"
 }

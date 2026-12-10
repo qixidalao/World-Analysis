@@ -522,3 +522,7 @@ body.pl-land .pl-v3-stop{position:fixed;top:8px;right:8px;z-index:calc(var(--z-m
 /* 空状态容器不要画出空边框（快照审查发现自检页多了个空盒子） */
 .dlt-report:empty{display:none}
 .dlt-summary:empty{display:none}
+
+/* 播放历史横向条：右缘渐隐，提示可以继续滑 */
+.pl-v3-strip{ -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 22px),transparent);
+  mask-image:linear-gradient(to right,#000 calc(100% - 22px),transparent) }

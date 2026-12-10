@@ -587,7 +587,20 @@
           }
           return 'pip 安装';
         }
-        h += '<div class="st-grp">已安装第三方模块（' + RT.installed.length + '）</div>';
+        var direct = RT.installed.filter(function (p) { return !dep[normId(p.pkg)]; });
+        var deps = RT.installed.filter(function (p) { return !!dep[normId(p.pkg)]; });
+        /* 用户要求：模块与依赖分成两个收纳盒，可收起展开（状态记住） */
+        function fold(key, title, count, list) {
+          var open = true;
+          try { open = localStorage.getItem('sv.mods.fold.' + key) !== '0'; } catch (e) { }
+          return '<details class="ms-fold" data-fold="' + key + '"' + (open ? ' open' : '') + '>' +
+            '<summary><b>' + title + '</b><em>' + count + '</em></summary>' +
+            '<div class="ms-fold-body">' +
+            (list.length ? list.filter(hit).map(instRow).join('') : '<div class="ms-empty">没有</div>') +
+            '</div></details>';
+        }
+        h += fold('direct', '模块', direct.length + ' 个', direct);
+        h += fold('deps', '依赖', deps.length + ' 个', deps);
         function instRow(p) {
           var loaded = window.__loaded && window.__loaded[normId(p.pkg)];
           var m = modFor(p.pkg);
@@ -597,12 +610,12 @@
              这里只显示 files/py/site/<目录>，完整路径放 title。 */
           var shortPath = String(p.path || '').replace(/^.*?(\/files\/)/, 'files/');
           /* 标签最多两个：来源 + 一个状态（依赖/会话中/可更新），再多就会挤到第二行 */
+          /* 依赖已经在「依赖」收纳盒里，不再重复打标签；只留来源 + 一个状态 */
           var tags = ['<span class="tag tag-src">' + esc(srcLabel(p)) + '</span>'];
-          if (isDep) tags.push('<span class="tag">依赖</span>');
-          else if (loaded) tags.push('<span class="tag">会话中</span>');
-          else if (up) tags.push('<span class="tag">可更新 ' + esc(m.version) + '</span>');
-          return '<div class="row ms-mod"><div class="t"><div class="nm">' + esc(p.pkg) +
-            ' ' + tags.join(' ') + '</div>' +
+          if (!isDep && loaded) tags.push('<span class="tag">会话中</span>');
+          else if (!isDep && up) tags.push('<span class="tag">可更新 ' + esc(m.version) + '</span>');
+          return '<div class="row ms-mod"><div class="t"><div class="nm">' +
+            '<span class="pkg">' + esc(p.pkg) + '</span>' + tags.join('') + '</div>' +
             '<div class="ds mono" title="' + esc(p.path || '') + '">' + esc(p.version || '版本未知') +
             ' · ' + esc(shortPath || '') + '</div></div>' +
             (up ? '<button class="btn pri" data-in="' + esc(m.id) + '">更新</button>' : '') +

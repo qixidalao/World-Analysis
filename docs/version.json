@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.44",
-  "versionCode": 56,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.44/SourceVerse-0.3.44-arm64.apk",
-  "notes": "0.3.44：模块商店标签栏单行、来源标签写清分类名（官方商店/作者商店/第三方商店）、路径单行省略、标签不再换行；修正 lxml 结论（作者商店可装）。",
+  "versionName": "0.3.45",
+  "versionCode": 57,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.45/SourceVerse-0.3.45-arm64.apk",
+  "notes": "0.3.45：已安装页分「模块 / 依赖」两个可折叠收纳盒；禁止页面水平滚动（超宽元素收住）；长包名省略不折行。",
   "at": "2026-12-10"
 }

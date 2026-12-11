@@ -194,6 +194,15 @@
           showGithub(JSON.parse(t2));
         });
       }
+/* 租户校验：只有指向本项目的版本文件才算数（旧版把别项目的 version.json 当成新版本） */
+function ownChannel(o) {
+  if (!o || typeof o !== "object") return false;
+  const u = String(o.url || "") + " " + String(o.download || "") + " " + String(o.homepage || "");
+  if (/qixidalao\/World-Analysis/i.test(u)) return true;
+  if (o.pkg && String(o.pkg) === "com.rou.parser") return true;
+  return false;
+  if (!ownChannel(o)) return false;
+}
       function showChannel(o, label) {
         var cur = Number((App.info && App.info.versionCode) || 0);
         var nxt = Number(o.versionCode || 0);
@@ -213,14 +222,10 @@
         if (!txt) throw new Error('空响应');
         return JSON.parse(txt);
       }
-      function checkCloud() {
-        return Promise.resolve(Net.request('GET', 'https://cloud.lenv.top/pub/jiexi/version.json')).then(function (r) {
-          var o = parseChannel(r);
-          if (!showChannel(o, '发布通道')) return checkGithub();
-        }).catch(function () {
-          return checkGithub();
-        });
-      }
+/* 旧「发布通道」cloud.lenv.top/pub/jiexi/version.json 属于别的项目（1.10.x），已停用。 */
+function checkCloud() {
+  return Promise.resolve(checkGithub());
+}
       function checkPages() {
         return Promise.resolve(Net.request('GET', 'https://qixidalao.github.io/World-Analysis/version.json')).then(function (r) {
           var o = parseChannel(r);

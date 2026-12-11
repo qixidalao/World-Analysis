@@ -1,5 +1,22 @@
 # 发布记录
 
+## SourceVerse 0.3.98 / 110
+
+检查更新误报「1.10.85 #141」的根因与修复。
+
+```text
+根因：检查更新有三条通道，其中最早一条是 cloud.lenv.top/pub/jiexi/version.json——
+那是原「海阔世界」解析服务的发布通道，现在属于别的项目（versionName 1.10.85 / versionCode 141）。
+我们的 versionCode 是 109，141 > 109 → 每次检查都报"发现新版本"。
+
+修复：
+1) 停用该通道（checkCloud 直接转 GitHub Releases API）；
+2) 任何通道的 version.json 先过 ownChannel()：url/download/homepage 必须指向
+   qixidalao/World-Analysis，或 pkg === com.rou.parser，否则整条源跳过；
+3) 顺序：GitHub Pages version.json → GitHub Releases API（latest）。
+   当前 Pages 上 version.json 返回 404，因此实际走 Releases API，取 tag 与 assets 选包。
+```
+
 ## SourceVerse 0.3.97 / 109
 
 真机（USB 已连）实测三处修复。

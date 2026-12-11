@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.99",
-  "versionCode": 111,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.99/SourceVerse-0.3.99-arm64.apk",
-  "notes": "0.3.99：删除下载记录后长按菜单不自动关闭——重建首页时统一收掉 sheet。",
+  "versionName": "0.4.0",
+  "versionCode": 112,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.4.0/SourceVerse-0.4.0-arm64.apk",
+  "notes": "0.4.0：缓存清理彻底重做——同时清 localStorage 缓存键、sv.docv1 文档正文、整个 IndexedDB sv-cache（deleteDatabase）、WebView HTTP 缓存；清理后 Toast 显示分项剩余（LS/索引库/文档）。",
   "at": "2026-12-11"
 }

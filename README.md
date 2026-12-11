@@ -80,6 +80,8 @@ APK 不打进 Git 工作树（`.gitignore` 排除 `*.apk`），文件在 **GitHu
 
 ### 开发
 
+- [Linux Runtime 技术规范](docs/LINUX-RUNTIME-SPEC.md)
+- [Linux Runtime 开发升级方案](docs/LINUX-RUNTIME-PLAN.md)
 - [脚本 API](docs/SCRIPT_API.md)
 - [通用 API](docs/API_REFERENCE.md)
 - [组件库](docs/COMPONENT_LIBRARY.md)

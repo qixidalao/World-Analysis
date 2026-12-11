@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.98",
-  "versionCode": 110,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.98/SourceVerse-0.3.98-arm64.apk",
-  "notes": "0.3.98：检查更新只认本项目版本源——停用 cloud.lenv.top/pub/jiexi（属别的项目，会误报 1.10.85 #141），并给每个源加租户校验。",
+  "versionName": "0.3.99",
+  "versionCode": 111,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.99/SourceVerse-0.3.99-arm64.apk",
+  "notes": "0.3.99：删除下载记录后长按菜单不自动关闭——重建首页时统一收掉 sheet。",
   "at": "2026-12-11"
 }

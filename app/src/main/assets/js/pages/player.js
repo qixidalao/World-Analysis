@@ -552,6 +552,7 @@
       }
     }
     function build() {
+    try { if (window.UI && UI.closeSheet) UI.closeSheet(); } catch (e) { }
       const dls = DB.downloads() || [];
       const run = [], done = [], fail = [];
       dls.forEach(function (r) { const g = groupOf(r); if (g === 'fail') fail.push(r); else if (g === 'run') run.push(r); else done.push(r); });

@@ -55,6 +55,9 @@
 
 ## 4. 架构
 
+- [Linux Runtime 技术规范](LINUX-RUNTIME-SPEC.md)：上游规范（PRoot、多发行版、PTY、权限边界）
+- [Linux Runtime 开发升级方案](LINUX-RUNTIME-PLAN.md)：落地到本仓库的基线盘点、里程碑与门禁
+
 | 文档 | 状态 | 用途 |
 |---|---|---|
 | [ARCHITECTURE_AUDIT](ARCHITECTURE_AUDIT.md) | canonical | 当前分层/交叉点/缺口 |

@@ -1,5 +1,26 @@
 # 发布包
 
+## SourceVerse 0.3.97 / 109
+
+真机（USB 已连）实测三处修复。
+
+```text
+一、页面穿透：实调用 App.go("settings") 后测量容器状态
+  修复前：tabview=block + pageview=block（两个都可见，透明处透出一级页）
+  修复后：tabview=none / pageview=block(.on)；返回后 tabview=block / pageview=none  ✔
+
+二、下载记录重复：根因是占位记录写相对路径 "files/downloads/x"、进度回调给绝对路径，
+  字符串比较永远不等 → 每个进度新建一条。新增同一文件判定（按 basename，含 .part）
+  与 DB.dedupeDownloads()（同名归并，优先保留 complete）作为兜底。
+  真机实测：带占位记录发起下载，完成后记录数 2 → 1，状态 complete、字节正确  ✔
+
+三、缓存清理：真机写入 8.2KB 测试缓存 → clearCache 返回 freed=8295、after=0  ✔
+  （IndexedDB 事务等 oncomplete；异常不再抛给界面；首页失败会兜底扫 localStorage）
+
+仍未在真机确认：HLS 合并产物可播（测试流较大，需持续下载数分钟）；
+续传提示、图片保存到相册同样待验。
+```
+
 ## SourceVerse 0.3.96 / 108
 
 缓存清理：从"抛异常就失败"改成"不会失败且说清原因"。

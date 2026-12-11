@@ -1,7 +1,7 @@
 {
-  "versionName": "0.3.96",
-  "versionCode": 108,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.96/SourceVerse-0.3.96-arm64.apk",
-  "notes": "0.3.96：缓存清理重做——clearCache 永不抛异常、IndexedDB 事务等提交完成再统计、首页失败时兜底直接扫 localStorage 并说出真实原因。",
+  "versionName": "0.3.97",
+  "versionCode": 109,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.3.97/SourceVerse-0.3.97-arm64.apk",
+  "notes": "0.3.97：真机验证并修完三处——页面穿透（tabview 未隐藏）、下载记录重复（路径相对/绝对不匹配，新增 DB.dedupeDownloads 兜底）、缓存清理（IndexedDB 等事务 + 不抛异常）。真机实测：穿透后 tab=none/pg=block；重复下载收敛为 1 条；缓存 8.3KB→0。",
   "at": "2026-12-11"
 }

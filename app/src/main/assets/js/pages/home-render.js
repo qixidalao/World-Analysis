@@ -358,42 +358,75 @@
   /* 缓存格：直接清理（docs/07 功能卡：点进对应页；缓存格直接清理并 Toast）
      注意顺序：CacheStore.clear() 与文档缓存都是异步/多步的，必须等全部完成再重算大小，
      否则会出现"提示已清理 100.9 KB，格子里还是 100.9 KB"的幽灵缓存。 */
-  function clearCache(tileNode) {
-    const before = cacheBytes();
-    const cnt = $('.cnt', tileNode);
-    if (cnt) cnt.textContent = '清理中…';
-    let p;
-    try {
-      p = (window.DB && DB.clearCache) ? DB.clearCache(['page']) : Promise.resolve();
-    } catch (e) {
-      Log.err('清理缓存失败: ' + e.message);
-      if (cnt) cnt.textContent = fmtSize(cacheBytes());
-      return UI.toast('清理缓存失败');
+function cacheBreakdown() {
+  const out = { ls: 0, store: 0, docs: 0, detail: [] };
+  try {
+    const pre = DB.NS + "cache.";
+    for (let i2 = 0; i2 < localStorage.length; i2++) {
+      const k = localStorage.key(i2); if (!k) continue;
+      const v = localStorage.getItem(k) || "";
+      if (k.indexOf(pre) === 0) out.ls += (k.length + v.length) * 2;
+      else if (k.indexOf("sv.docv1.") === 0 && k !== "sv.docv1.base" && k !== "sv.docv1.autoFollow") out.docs += (k.length + v.length) * 2;
     }
-    Promise.resolve(p).then(function () {
-      /* 远程文档缓存也属于"占地方的东西"，一起清（下次打开文档会重新下载） */
-      try { if (window.DocsRemote && DocsRemote.clear) DocsRemote.clear(); } catch (e) { }
-      return new Promise(function (r) { setTimeout(r, 60); });
-    }).then(function () {
-      const after = cacheBytes();
-      if (cnt) cnt.textContent = fmtSize(after);
-      if (before <= 0) { UI.toast('无可清理缓存'); return; }
-      if (after > 0) {
-        /* 还有没落盘完的部分：如实说，并再刷新一次 */
-        UI.toast('已清理 ' + fmtSize(before - after) + '，剩余 ' + fmtSize(after) + '（稍后自动刷新）');
-        setTimeout(function () {
-          const c2 = $('.cnt', tileNode);
-          if (c2) c2.textContent = fmtSize(cacheBytes());
-        }, 800);
-      } else {
-        UI.toast('已清理 ' + fmtSize(before));
+  } catch (e) { }
+  try { if (window.CacheStore && CacheStore.stats) out.store = CacheStore.stats().diskBytes || 0; } catch (e) { }
+  return out;
+}
+function fmtSize2(n) { try { return K.fmtSize(n); } catch (e) { return n + " B"; } }
+/* 彻底清缓存：localStorage 缓存键 + sv.docv1 文档正文 + IndexedDB sv-cache（含整库删除）+ WebView HTTP 缓存 */
+function clearCache(tileNode) {
+  const before = cacheBreakdown();
+  const cnt = $(".cnt", tileNode);
+  if (cnt) cnt.textContent = "清理中…";
+  const jobs = [];
+  /* 1) localStorage：DB 缓存键 + 文档正文键 */
+  jobs.push(Promise.resolve().then(function () {
+    let n = 0;
+    try {
+      const pre = DB.NS + "cache.";
+      const ks = [];
+      for (let i3 = 0; i3 < localStorage.length; i3++) {
+        const k = localStorage.key(i3); if (!k) continue;
+        if (k.indexOf(pre) === 0) ks.push(k);
+        else if (k.indexOf("sv.docv1.") === 0 && k !== "sv.docv1.base" && k !== "sv.docv1.autoFollow") ks.push(k);
       }
-    }).catch(function (e) {
-      Log.err('清理缓存失败: ' + ((e && e.message) || e));
-      if (cnt) cnt.textContent = fmtSize(cacheBytes());
-      UI.toast('清理缓存失败：' + ((e && e.message) || e));
-    });
-  }
+      ks.forEach(function (k) { try { localStorage.removeItem(k); n++; } catch (e) { } });
+    } catch (e) { }
+    return n;
+  }));
+  /* 2) DB.clearCache（内含 CacheStore.clear） */
+  jobs.push(Promise.resolve().then(function () { try { return (DB && DB.clearCache) ? DB.clearCache(["img", "video", "page"]) : null; } catch (e) { return null; } }));
+  /* 3) 把整个 IndexedDB sv-cache 删掉重建：清库比清 store 更彻底，避免残留元数据 */
+  jobs.push(new Promise(function (res) {
+    try {
+      if (!window.indexedDB) return res("no-idb");
+      const req = indexedDB.deleteDatabase("sv-cache");
+      req.onsuccess = function () { res("deleted"); };
+      req.onerror = function () { res("error"); };
+      req.onblocked = function () { res("blocked"); };
+      setTimeout(function () { res("timeout"); }, 2500);
+    } catch (e) { res("throw"); }
+  }));
+  /* 4) WebView 自身 HTTP 缓存 */
+  try { if (window.Native && Native.clearWebViewCache) Native.clearWebViewCache(); } catch (e) { }
+  try { if (window.App) App._covered = null; } catch (e) { }
+  Promise.all(jobs).then(function () {
+    return new Promise(function (r) { setTimeout(r, 400); });
+  }).then(function () {
+    const after = cacheBreakdown();
+    if (cnt) cnt.textContent = fmtSize2(after.ls + after.store + after.docs);
+    const freed = Math.max(0, (before.ls + before.store + before.docs) - (after.ls + after.store + after.docs));
+    let msg = "已清理 " + fmtSize2(freed);
+    if (after.ls + after.store + after.docs > 0) {
+      msg += " · 剩 LS " + fmtSize2(after.ls) + " / 索引库 " + fmtSize2(after.store) + " / 文档 " + fmtSize2(after.docs);
+    }
+    UI.toast(msg, 3600);
+    Log.ok("[清缓存] 前 " + (before.ls + before.store + before.docs) + "B → 后 " + (after.ls + after.store + after.docs) + "B（LS " + after.ls + " / 索引库 " + after.store + " / 文档 " + after.docs + "）");
+  }).catch(function (e) {
+    if (cnt) cnt.textContent = fmtSize2(cacheBytes());
+    UI.toast("清理失败：" + ((e && e.message) || e));
+  });
+}
 
   /* ---------------- 我的站点 ---------------- */
   function renderSites(body) {

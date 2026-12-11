@@ -5,7 +5,8 @@
      旧版 data.js（热修复错配）没有 clearCache 时宁可不清理，也不退回宽泛的 K.clearCats。 */
   function clearCache(cats) {
     try {
-      if (DB && typeof DB.clearCache === 'function') return DB.clearCache(cats);
+      try { if (window.Native && Native.clearWebViewCache) Native.clearWebViewCache(); } catch (e) { }
+    if (DB && typeof DB.clearCache === 'function') return DB.clearCache(cats);
     } catch (e) {
       try { Log.err('清理缓存失败: ' + (e.message || e)); } catch (x) { }
     }

@@ -1461,6 +1461,22 @@ public class JsBridge {
         }
     }
 
+    /** 清 WebView 自身的 HTTP 磁盘/内存缓存（图片、HTML、JS）。
+     *  应用内的 rouparser.cache.* 与 IndexedDB 缓存是另一套，清缓存时两边都要清，
+     *  否则清完再进站点会直接从 WebView 缓存"秒开"，看起来像没清掉。 */
+    @JavascriptInterface
+    public void clearWebViewCache() {
+        try {
+            if (web != null) {
+                web.post(new Runnable() {
+                    @Override public void run() {
+                        try { web.clearCache(true); } catch (Throwable ignored) { }
+                    }
+                });
+            }
+        } catch (Throwable ignored) { }
+    }
+
     /** 下载保活开关：有活跃下载任务时开，任务清空时关。 */
     @JavascriptInterface
     public String dlKeepAlive(String on) {

@@ -1,5 +1,22 @@
 # 发布记录
 
+## SourceVerse 0.4.0 / 112
+
+缓存清理：从"只清一部分"改成"全清 + 报账"。
+
+```text
+用户实测：手机上有 172.8K 始终清不掉，且清完再进站点仍秒开。
+排查出四处要清，之前只清了两处：
+  1) localStorage rouparser.cache.*        ← 之前清了
+  2) IndexedDB sv-cache（pages/meta）      ← 之前只 clear() store，残留库文件与元数据
+  3) localStorage sv.docv1.*（远程文档正文）← 首页缓存格清了，设置页没清
+  4) WebView 自身 HTTP 缓存                ← 之前完全没清（这就是"清完还秒开"的原因）
+
+现在：四处全清（新增 Native.clearWebViewCache() 与 indexedDB.deleteDatabase("sv-cache")），
+清理完成后 Toast 直接报账：已清理 X · 剩 LS a / 索引库 b / 文档 c，
+并在日志里写清前后字节数——若仍清不掉，一眼能看出是哪一类。
+```
+
 ## SourceVerse 0.3.99 / 111
 
 删除记录后菜单残留的问题。

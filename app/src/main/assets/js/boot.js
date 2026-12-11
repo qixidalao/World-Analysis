@@ -2,6 +2,15 @@
 (function () {
   /* 内置下载（OkHttp）的全局回调：原生侧永远往 window 上抛，不能只在播放器页里定义，
      否则从其它页面发起的下载既没有进度也不会落记录（真机实测：DB 里一条都没有）。 */
+/* 路径等价判断：占位记录可能是『files/downloads/x.mp4』（相对），进度回调给的是绝对路径，
+   直接字符串比较永远不等 → 用 basename 比对，.part 也算同一文件。 */
+function sameMediaPath(a, b) {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const ba = String(a).split(/[\\/]/).pop();
+  const bb = String(b).split(/[\\/]/).pop();
+  return ba === bb || ba === bb + '.part' || ba + '.part' === bb;
+}
   if (!window.__mediaProg) {
     window.__mediaProg = function (raw) {
       try {
@@ -9,7 +18,15 @@
         if (!r || !r.path) return;
         const list = (window.DB && DB.downloads()) || [];
         let rec = null;
-        for (let i = 0; i < list.length; i++) if (list[i] && list[i].path === r.path) { rec = list[i]; break; }
+        for (let i = 0; i < list.length; i++) if (list[i] && sameMediaPath(list[i].path, r.path)) { rec = list[i]; break; }
+        /* 占位记录（path 为空）按同名认领并回填 path，否则每个进度都会新建一条 */
+        if (!rec) {
+          for (let i = 0; i < list.length; i++) {
+            const x = list[i];
+            if (x && sameMediaPath(x.path, r.path) && x.id !== (rec && rec.id)) { if (!rec) { rec = x; break; } }
+          }
+          if (rec) { try { DB.updateDownload(rec.id, { path: r.path }); } catch (e) { } }
+        }
         if (!rec) {
           DB.addDownload({ id: "f" + Date.now().toString(36), name: r.name || "视频", path: r.path,
             kind: "internal", status: "downloading", at: Date.now(), bytes: 0, total: 0 });
@@ -19,6 +36,11 @@
         const next = { status: "downloading", bytes: +r.bytes || 0 };
         if (+r.total > 0) next.total = +r.total;
         DB.updateDownload(rec.id, next);
+        try {
+          (DB.downloads() || []).forEach(function (x) {
+            if (x && x.id !== rec.id && sameMediaPath(x.path, r.path)) { try { DB.removeDownload(x.id); } catch (e) { } }
+          });
+        } catch (e) { }
         /* 续传提示：第一条进度就带 from>0，说明这是接着上次的残片下的，别让用户以为是重下 */
         if (+r.from > 0) {
           if (!window.__dlResumeHint) window.__dlResumeHint = {};
@@ -28,6 +50,7 @@
             if (window.UI) UI.toast('从 ' + mb(+r.from) + ' 处继续下载');
           }
         }
+        try { if (DB.dedupeDownloads) DB.dedupeDownloads(); } catch (e) { }
         if (window.__dlKeepSync) window.__dlKeepSync();
       } catch (e) { }
     };
@@ -37,14 +60,24 @@
       try {
         const r = JSON.parse(raw || "{}");
         const list = (window.DB && DB.downloads()) || [];
-        const ex = list.filter(function (x) { return x && r.path && x.path === r.path; })[0];
+        const ex = list.filter(function (x) { return x && r.path && sameMediaPath(x.path, r.path); })[0];
         if (!r.ok) {
           if (ex) DB.updateDownload(ex.id, { status: "failed", err: r.error || "下载失败" });
           if (window.UI) UI.toast("下载失败：" + (r.error || "未知错误"));
           return;
         }
-        if (ex) DB.updateDownload(ex.id, { status: "complete", bytes: r.bytes || 0 });
+        if (ex) DB.updateDownload(ex.id, { status: "complete", bytes: r.bytes || 0, path: r.path });
         else DB.addDownload({ name: r.name || "视频", path: r.path || "", bytes: r.bytes || 0, kind: "internal", status: "complete", at: Date.now() });
+        /* 完成后把同文件的多余记录清掉（占位 + 进度 + 完成可能各留一条） */
+        try {
+          const keepId = ex ? ex.id : null;
+          if (keepId) {
+            (DB.downloads() || []).forEach(function (x) {
+              if (x && x.id !== keepId && sameMediaPath(x.path, r.path)) { try { DB.removeDownload(x.id); } catch (e) { } }
+            });
+          }
+        } catch (e) { }
+        try { if (DB.dedupeDownloads) DB.dedupeDownloads(); } catch (e) { }
         if (window.UI) UI.toast("下载完成：" + (r.name || "视频"));
         if (window.__dlKeepSync) window.__dlKeepSync();
       } catch (e) { }

@@ -692,6 +692,33 @@ const DB = {
   },
 
   /* 下载记录：最多 100 条，只存元数据，不存文件内容 */
+  /* 去掉重复的下载记录：真机上出现过同一文件 99 条。
+     规则：同名（basename）归为一组 → 优先保留 complete，其次 at 最新；其余删除。 */
+  dedupeDownloads() {
+    try {
+      const list = this.downloads();
+      const groups = {};
+      list.forEach(function (r) {
+        if (!r) return;
+        const base = String(r.path || r.name || "").split(/[\\/]/).pop().replace(/\.part$/, "");
+        if (!base) return;
+        (groups[base] = groups[base] || []).push(r);
+      });
+      let removed = 0;
+      const self = this;
+      Object.keys(groups).forEach(function (k) {
+        const g = groups[k];
+        if (g.length < 2) return;
+        g.sort(function (a, b) {
+          const ac = a.status === "complete" ? 1 : 0, bc = b.status === "complete" ? 1 : 0;
+          if (ac !== bc) return bc - ac;
+          return (+b.at || 0) - (+a.at || 0);
+        });
+        g.slice(1).forEach(function (x) { try { self.removeDownload(x.id); removed++; } catch (e) { } });
+      });
+      return removed;
+    } catch (e) { return 0; }
+  },
   downloads() {
     const list = this._get('downloads', []);
     return Array.isArray(list) ? list : [];

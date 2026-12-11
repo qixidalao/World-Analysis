@@ -444,6 +444,7 @@
 
     /* 已播放 = 历史 + 进度（站点里播过的也会进来） */
     function playedList() {
+    try { if (DB.dedupeDownloads) DB.dedupeDownloads(); } catch (e) { }
       const out = [];
       try {
         const hist = (DB.hist && DB.hist()) || [];
@@ -2136,18 +2137,27 @@
     trackEl.addEventListener('pointercancel', function () { dragging = false; pendingSeekUI = false; updateTime() });
 
     /* 内置下载的进度回调：按 path 找/建记录，实时写 bytes/total，播放器首页的进度条就能动 */
+/* 路径等价判断：占位记录可能是『files/downloads/x.mp4』（相对），进度回调给的是绝对路径，
+   直接字符串比较永远不等 → 用 basename 比对，.part 也算同一文件。 */
+function sameMediaPath(a, b) {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const ba = String(a).split(/[\\/]/).pop();
+  const bb = String(b).split(/[\\/]/).pop();
+  return ba === bb || ba === bb + '.part' || ba + '.part' === bb;
+}
   window.__mediaProg = function (raw) {
     try {
       const r = JSON.parse(raw || '{}');
       if (!r || !r.path) return;
       const list = DB.downloads() || [];
       let rec = null;
-      for (let i = 0; i < list.length; i++) { if (list[i] && list[i].path === r.path) { rec = list[i]; break; } }
+      for (let i = 0; i < list.length; i++) { if (list[i] && sameMediaPath(list[i].path, r.path)) { rec = list[i]; break; } }
       /* 分支：占位记录（path 还空着）按同名认领，避免每次进度都新建一条 */
       if (!rec) {
         for (let i = 0; i < list.length; i++) {
           const x = list[i];
-          if (x && (!x.path) && x.name === r.name && (x.status === 'downloading' || x.status === 'started')) { rec = x; break; }
+          if (x && x.name === r.name && (x.status === 'downloading' || x.status === 'started') && !x.path) { rec = x; break; }
         }
         if (rec) { try { DB.updateDownload(rec.id, { path: r.path }); } catch (e) { } }
       }
@@ -2162,7 +2172,7 @@
       /* 去重：同一个 path 只留一条（真机上曾出现 99 条同名「下载中」） */
       try {
         (DB.downloads() || []).forEach(function (x) {
-          if (x && x.id !== rec.id && r.path && x.path === r.path) { try { DB.removeDownload(x.id); } catch (e) { } }
+          if (x && x.id !== rec.id && sameMediaPath(x.path, r.path)) { try { DB.removeDownload(x.id); } catch (e) { } }
         });
       } catch (e) { }
     } catch (e) { }
@@ -2173,7 +2183,7 @@
         const r = JSON.parse(raw || '{}');
         if (!r.ok) { UI.toast('下载失败：' + (r.error || '未知错误')); return; }
         try {
-          const ex = (DB.downloads() || []).filter(function (x) { return x && r.path && x.path === r.path; })[0];
+          const ex = (DB.downloads() || []).filter(function (x) { return x && r.path && sameMediaPath(x.path, r.path); })[0];
     if (ex) DB.updateDownload(ex.id, { status: 'complete', bytes: r.bytes || 0 });
     else DB.addDownload({ name: r.name || '视频', path: r.path || '', bytes: r.bytes || 0, kind: 'fallback', status: 'complete', at: Date.now() });
         } catch (e) { }

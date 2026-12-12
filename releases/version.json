@@ -1,7 +1,7 @@
 {
-  "versionName": "0.4.0",
-  "versionCode": 112,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.4.0/SourceVerse-0.4.0-arm64.apk",
-  "notes": "0.4.0：缓存清理彻底重做——同时清 localStorage 缓存键、sv.docv1 文档正文、整个 IndexedDB sv-cache（deleteDatabase）、WebView HTTP 缓存；清理后 Toast 显示分项剩余（LS/索引库/文档）。",
-  "at": "2026-12-11"
+  "versionName": "0.4.1",
+  "versionCode": 113,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.4.1/SourceVerse-0.4.1-arm64.apk",
+  "notes": "0.4.1：新增「抓取诊断」（设置→开发设置）——用站点自己的 UA/Cookie 抓页面，判定风控页/站点改版/脚本选择器失效，并产出可复制报告。",
+  "at": "2026-12-12"
 }

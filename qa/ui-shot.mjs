@@ -163,6 +163,7 @@ async function main() {
     { name: 'terminal', go: "'terminal'" },
     { name: 'module', go: "'module'" },
     { name: 'apps', go: "'apps'" },
+    { name: 'fetchdiag', go: "'fetchdiag'" },
     { name: 'search', go: "'search'" },
     { name: 'fav', go: "'fav'" },
     { name: 'images', go: "'images'" },
@@ -212,6 +213,14 @@ async function main() {
           };
         });
         out.histCards = document.querySelectorAll('.pl-hcard, .pl-histcard, .pl-card').length;
+        var tv = document.getElementById('tabview'), pv = document.getElementById('pageview'), ap = document.getElementById('app');
+        out.layers = {
+          tabClass: tv ? tv.className : null, tabDisp: tv ? getComputedStyle(tv).display : null, tabZ: tv ? getComputedStyle(tv).zIndex : null,
+          pgClass: pv ? pv.className : null, pgDisp: pv ? getComputedStyle(pv).display : null, pgZ: pv ? getComputedStyle(pv).zIndex : null,
+          pgBg: pv ? getComputedStyle(pv).backgroundColor : null, pgPos: pv ? getComputedStyle(pv).position : null,
+          appBottom: ap ? getComputedStyle(ap).bottom : null,
+          pageBg: (document.querySelector('.page') ? getComputedStyle(document.querySelector('.page')).backgroundColor : null)
+        };
         return out;
       })()`);
       const shot = await send('Page.captureScreenshot', { format: 'png' });

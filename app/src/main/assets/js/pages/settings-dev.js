@@ -149,6 +149,12 @@
       }
     }));
     body.appendChild(Kit.row({
+      title: '抓取诊断（页面结构）',
+      desc: '用站点自己的 UA/Cookie 抓一次页面，判断是风控页、站点改版还是脚本选择器没命中',
+      right: '开始',
+      onClick: function () { App.go('fetchdiag'); }
+    }));
+    body.appendChild(Kit.row({
       title: '下载自检（HLS）',
       desc: '下载纯 TS 与 fMP4 各一个公开测试流，验证「合并产物可播」，并给出可复制报告',
       right: '开始',

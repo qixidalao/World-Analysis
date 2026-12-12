@@ -32,6 +32,60 @@
         '不写 devtools 时完全跟随这里的开关；脚本显式开启时默认悬浮，floating:false 可改为随正文滚动。'
     }));
 
+    body.appendChild(Kit.section('内置调试器（真断点）'));
+    var cdpOn = false;
+    try { cdpOn = !!(window.Native && Native.cdpEnabled && Native.cdpEnabled()); } catch (e) { }
+    var cdpRow = Kit.row({
+      title: '内置调试器（DevTools）',
+      desc: 'App 内断点/单步/变量/调用栈：JS 走 CDP，Python 走 sys.settrace；默认关闭',
+      right: cdpOn ? '已开启' : '关闭',
+      arrow: true
+    });
+    cdpRow.onClick = function () {
+      var on = false;
+      try { on = !!(window.Native && Native.cdpEnabled && Native.cdpEnabled()); } catch (e) { }
+      if (!on) {
+        UI.sheet('<div class="sheet-hd">开启内置调试器？</div>' +
+          '<div class="st-note"><b style="color:#FF7A5C">风险提示：</b>调试会话能读取/修改当前站点页面数据、localStorage、站点脚本与数据库内容；' +
+          'Python 调试会显著变慢。默认关闭，只在需要时临时开启，用完请关闭。</div>' +
+          '<div class="st-note">开启后：站点页右下角出现「调试」按钮；JS 站点用 CDP 真断点，Python 站点用 settrace 真断点。' +
+          '二者都需要当前安装包已启用 WebView 调试通道（debug 构建自动满足）。</div>' +
+          '<div class="btn-row"><button class="btn" data-dt-on>开启</button><button class="btn ghost" data-dt-cancel>取消</button></div>', {
+          onOpen: function (pb) {
+            var yes = pb.querySelector('[data-dt-on]'), no = pb.querySelector('[data-dt-cancel]');
+            if (no) no.onclick = function () { UI.closeSheet(); };
+            if (yes) yes.onclick = function () {
+              try {
+                var r = JSON.parse((Native.cdpSetEnabled && Native.cdpSetEnabled(true)) || '{}');
+                if (!r.ok) { UI.toast('开启失败：' + (r.error || r.err || '')); return; }
+                if (window.DevTools) DevTools.setEnabled(true, true);
+                cdpRow.querySelector('.v').textContent = '已开启';
+                UI.closeSheet();
+                UI.toast('内置调试器已开启（站点页右下角「调试」）');
+              } catch (e) { UI.toast('开启失败：' + (e.message || e)); }
+            };
+          }
+        });
+        return;
+      }
+      try {
+        if (window.DevTools) DevTools.setEnabled(false, true);
+        if (window.Native && Native.cdpSetEnabled) Native.cdpSetEnabled(false);
+        cdpRow.querySelector('.v').textContent = '关闭';
+        UI.toast('内置调试器已关闭（socket / trace 已销毁）');
+      } catch (e) { UI.toast('关闭失败：' + (e.message || e)); }
+    };
+    body.appendChild(cdpRow);
+    body.appendChild(Kit.row({
+      title: '打开调试面板',
+      desc: '也可以在站点页点右下角「调试」；面板最小化后连接保持，命中断点会自动弹出',
+      right: '打开',
+      onClick: function () {
+        if (window.DevTools && DevTools.enabled()) DevTools.open();
+        else UI.toast('先开启内置调试器');
+      }
+    }));
+
     body.appendChild(Kit.section('MCP 服务（外部 AI 调用）'));
     var mcpCfg = cfg.mcp || {};
     var mcpPort = Number(mcpCfg.port) || 8765;

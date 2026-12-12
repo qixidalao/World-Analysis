@@ -6,10 +6,12 @@ import com.chaquo.python.PyObject;
 import com.chaquo.python.Python;
 import com.chaquo.python.android.AndroidPlatform;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 
 /**
@@ -442,6 +444,107 @@ public final class PyBridge {
     public static String sysPathJson() {
         try {
             PyObject r = Python.getInstance().getModule("engine").callAttr("sys_path");
+            return r == null ? "{\"ok\":false}" : r.toString();
+        } catch (Throwable t) { return errJson(t).toString(); }
+    }
+
+    /* ================= 内置调试器：Python settrace 通道 =================
+     * Python 侧暂停时写 events.jsonl、轮询 cmd.jsonl；这里负责文件读写，
+     * 因为 Java/JS 与 Python 都只是文件系统上的生产者/消费者。
+     * 目录：<filesDir>/dbg（与 <filesDir>/py 同级）。
+     */
+    private static final Object DBG_LOCK = new Object();
+    private static long dbgEventOff = 0;
+
+    private static File dbgDir(Context any) {
+        Context app = (any == null ? appCtx : any.getApplicationContext());
+        if (app == null) return null;
+        File d = new File(app.getFilesDir(), "dbg");
+        if (!d.exists()) d.mkdirs();
+        return d;
+    }
+
+    /** 注册调试会话与断点（下一次 dispatch 生效）。 */
+    public static String dbgStartJson(String script, String breaksJson, Context any) {
+        if (!ensureStarted(any)) return notStarted().toString();
+        synchronized (DBG_LOCK) {
+            try {
+                File d = dbgDir(any);
+                if (d != null) {
+                    new FileOutputStream(new File(d, "events.jsonl")).close();
+                    new FileOutputStream(new File(d, "cmd.jsonl")).close();
+                }
+                dbgEventOff = 0;
+                PyObject r = Python.getInstance().getModule("engine")
+                        .callAttr("dbg_start", script == null ? "" : script,
+                                breaksJson == null ? "[]" : breaksJson);
+                return r == null ? "{\"ok\":false}" : r.toString();
+            } catch (Throwable t) { return errJson(t).toString(); }
+        }
+    }
+
+    /** JS -> Python 一条命令（一行 JSON）。 */
+    public static String dbgSendJson(String line, Context any) {
+        if (!ensureStarted(any)) return notStarted().toString();
+        synchronized (DBG_LOCK) {
+            try {
+                File d = dbgDir(any);
+                if (d == null) return "{\"ok\":false,\"err\":\"no-dir\"}";
+                String s = String.valueOf(line == null ? "" : line);
+                if (!s.endsWith("\n")) s += "\n";
+                FileOutputStream f = new FileOutputStream(new File(d, "cmd.jsonl"), true);
+                try { f.write(s.getBytes(StandardCharsets.UTF_8)); f.flush(); }
+                finally { f.close(); }
+                return "{\"ok\":true}";
+            } catch (Throwable t) { return errJson(t).toString(); }
+        }
+    }
+
+    /** 读取自上次以来的 events.jsonl 完整行，返回 JSON 字符串数组。 */
+    public static String dbgPollJson(Context any) {
+        synchronized (DBG_LOCK) {
+            JSONArray out = new JSONArray();
+            try {
+                File d = dbgDir(any);
+                if (d == null) return out.toString();
+                File f = new File(d, "events.jsonl");
+                if (!f.exists()) return out.toString();
+                long len = f.length();
+                if (len < dbgEventOff) dbgEventOff = 0;
+                if (len <= dbgEventOff) return out.toString();
+                int n = (int) Math.min(len - dbgEventOff, 2 * 1024 * 1024);
+                byte[] buf = new byte[n];
+                RandomAccessFile raf = new RandomAccessFile(f, "r");
+                try {
+                    raf.seek(dbgEventOff);
+                    raf.readFully(buf);
+                } finally { raf.close(); }
+                String all = new String(buf, StandardCharsets.UTF_8);
+                int last = all.lastIndexOf('\n');
+                if (last < 0) return out.toString();
+                String complete = all.substring(0, last);
+                for (String s : complete.split("\n")) {
+                    if (s != null && s.trim().length() > 0) out.put(s);
+                }
+                dbgEventOff += complete.getBytes(StandardCharsets.UTF_8).length + 1;
+                return out.toString();
+            } catch (Throwable t) { return "[]"; }
+        }
+    }
+
+    public static String dbgStopJson(Context any) {
+        try {
+            if (!ensureStarted(any)) return notStarted().toString();
+            PyObject r = Python.getInstance().getModule("engine").callAttr("dbg_stop");
+            synchronized (DBG_LOCK) { dbgEventOff = 0; }
+            return r == null ? "{\"ok\":true}" : r.toString();
+        } catch (Throwable t) { return errJson(t).toString(); }
+    }
+
+    public static String dbgStateJson(Context any) {
+        try {
+            if (!ensureStarted(any)) return notStarted().toString();
+            PyObject r = Python.getInstance().getModule("engine").callAttr("dbg_state");
             return r == null ? "{\"ok\":false}" : r.toString();
         } catch (Throwable t) { return errJson(t).toString(); }
     }

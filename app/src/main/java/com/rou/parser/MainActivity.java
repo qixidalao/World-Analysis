@@ -132,6 +132,8 @@ public class MainActivity extends Activity {
     private static final String PREFS_NATIVE = "rou_native";
     /** release 里显式打开 WebView 调试的唯一开关；debug 构建不看它，默认开。 */
     private static final String KEY_WEBVIEW_DEBUG = "webview_debug";
+    /** 内置 DevTools（LocalSocket -> WebView devtools）开关；默认关，只在开发者选项里打开。 */
+    private static final String KEY_CDP = "cdp_devtools";
     /** ApplicationInfo.FLAG_DEBUGGABLE 缓存（-1 = 还没读）。 */
     private int appDebugFlag = -1;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -1557,10 +1559,41 @@ public class MainActivity extends Activity {
                 WebView.setWebContentsDebuggingEnabled(eff);
             }
             Log.i(TAG, "WebView 调试开关 -> " + on + "（实际 " + eff + "）");
+            if (!eff) closeCdp();
         } catch (Throwable e) {
             Log.w(TAG, "WebView 调试开关失败: " + e);
         }
         return eff;
+    }
+
+    /** 内置 DevTools 是否允许开启（默认关；与 WebView 调试开关独立）。 */
+    boolean cdpEnabled() {
+        try { return settings().getBoolean(KEY_CDP, false); } catch (Throwable e) { return false; }
+    }
+
+    /**
+     * 内置 DevTools 开关。开启时顺带打开 WebView devtools socket（否则 LocalSocket 不存在），
+     * 关闭时断开已有的内部 CDP 会话。返回实际值。
+     */
+    boolean setCdpEnabled(boolean on) {
+        try {
+            settings().edit().putBoolean(KEY_CDP, on).apply();
+            if (on) {
+                if (!webViewDebugEnabled()) setWebViewDebug(true);
+            } else {
+                closeCdp();
+            }
+            Log.i(TAG, "内置 DevTools 开关 -> " + on);
+            return on;
+        } catch (Throwable e) {
+            Log.w(TAG, "内置 DevTools 开关失败: " + e);
+            return false;
+        }
+    }
+
+    /** 断开内部 CDP 会话（关闭调试通道/WebView 调试时调用）。 */
+    void closeCdp() {
+        try { if (bridge != null) bridge.cdpCloseInternal(); } catch (Throwable ignore) { }
     }
 
     /**

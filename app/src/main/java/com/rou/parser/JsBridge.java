@@ -77,6 +77,11 @@ public class JsBridge {
     private volatile WebView web;
     private final TermBridge term;
     private final PipBridge pip;
+    /** 内置 DevTools 的 CDP 连接（同一时间只允许一个）。 */
+    private volatile CdpClient cdp;
+    /** 由 Java 注入页面的事件用高段 id，避免和前端自己的 id 冲突。 */
+    private final java.util.concurrent.atomic.AtomicLong cdpInjectId =
+            new java.util.concurrent.atomic.AtomicLong(900000000L);
 
     JsBridge(MainActivity act, WebView web) {
         this.act = act;
@@ -88,6 +93,7 @@ public class JsBridge {
     /** Activity 销毁时断开，避免往已销毁的 WebView 回调。 */
     void detach() {
         web = null;
+        cdpCloseInternal();
         try {
             fetchRelease();
         } catch (Throwable e) {
@@ -848,6 +854,36 @@ public class JsBridge {
         return pyZero("listScriptsJson");
     }
 
+    /* ---- 内置调试器：Python settrace 通道（文件轮询） ---- */
+
+    /** 注册 Python 调试会话 + 断点行号数组；下一次 dispatch 生效。 */
+    @JavascriptInterface
+    public String pyDbgStart(String script, String breaksJson) {
+        return py2("dbgStartJson", script == null ? "" : script, breaksJson == null ? "[]" : breaksJson);
+    }
+
+    /** JS -> Python 一条命令（一行 JSON，Python 暂停时轮询）。 */
+    @JavascriptInterface
+    public String pyDbgSend(String line) {
+        return py1s("dbgSendJson", line == null ? "" : line);
+    }
+
+    /** 读取新的 Python 暂停/求值事件（JSON 字符串数组）。 */
+    @JavascriptInterface
+    public String pyDbgPoll() {
+        return pyZero("dbgPollJson");
+    }
+
+    @JavascriptInterface
+    public String pyDbgStop() {
+        return pyZero("dbgStopJson");
+    }
+
+    @JavascriptInterface
+    public String pyDbgState() {
+        return pyZero("dbgStateJson");
+    }
+
     /* ---- 终端用的交互解释器 / 脚本执行 ---- */
 
     /** 执行一次交互输入（终端 py> 模式）：{"more":true} / {"out","err"} / {"exit":true}。 */
@@ -1072,6 +1108,144 @@ public class JsBridge {
     @JavascriptInterface
     public boolean webDebugOn() {
         try { return act.webViewDebugOn(); } catch (Throwable e) { return false; }
+    }
+
+    /* ---------------- 内置 DevTools（LocalSocket -> WebView CDP） ---------------- */
+
+    /** 内置调试器开关（默认关；开启时顺带打开 WebView devtools socket）。 */
+    @JavascriptInterface
+    public String cdpSetEnabled(boolean on) {
+        try {
+            boolean eff = act.setCdpEnabled(on);
+            if (!on) cdpCloseInternal();
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("enabled", eff);
+            o.put("debuggable", act.isDebuggable());
+            return o.toString();
+        } catch (Throwable e) {
+            Log.w(TAG, "cdpSetEnabled: " + e);
+            return jsonFail("cdp-toggle", String.valueOf(e));
+        }
+    }
+
+    @JavascriptInterface
+    public boolean cdpEnabled() {
+        try { return act.cdpEnabled(); } catch (Throwable e) { return false; }
+    }
+
+    /** 列出当前 WebView devtools 目标（诊断用；不影响现有连接）。 */
+    @JavascriptInterface
+    public String cdpListTargets() {
+        try {
+            return CdpClient.listTargets().toString();
+        } catch (Throwable e) {
+            return jsonFail("cdp-targets", "读取 DevTools 目标失败：" + e);
+        }
+    }
+
+    /**
+     * 打开内置 CDP 通道。事件通过 Runtime.evaluate 注入页面 window.__cdp(json)：
+     * 页面被断点暂停时普通 evaluateJavascript 可能排队，但 CDP Runtime.evaluate 已实测可用。
+     */
+    @JavascriptInterface
+    public String cdpOpen() {
+        try {
+            if (!act.cdpEnabled()) {
+                return jsonFail("cdp-disabled", "内置调试器未开启：设置 → 开发者选项 → 内置调试器");
+            }
+            CdpClient cur = cdp;
+            if (cur != null && cur.isOpen()) return jsonFail("cdp-busy", "内置调试会话已存在");
+            if (cur != null) { cdp = null; try { cur.close(); } catch (Throwable ignore) { } }
+            CdpClient c = new CdpClient(new CdpClient.Listener() {
+                @Override public void onMessage(String text) {
+                    CdpClient x = cdp;
+                    if (x != null) cdpInject(x, text);
+                }
+                @Override public void onClosed(String reason) {
+                    CdpClient x = cdp;
+                    if (x != null) {
+                        cdpInject(x, "{\"__cdpClosed\":" + JSONObject.quote(String.valueOf(reason)) + "}");
+                    }
+                }
+            });
+            JSONObject r = c.open();
+            cdp = c;
+            r.put("enabled", true);
+            r.put("hint", "内置 CDP 已连接；WebView devtools 支持多客户端，电脑 Chrome 可同时调试");
+            Log.i(TAG, "cdpOpen ok target=" + r.optString("targetId") + " pid=" + android.os.Process.myPid());
+            return r.toString();
+        } catch (Throwable e) {
+            Log.w(TAG, "cdpOpen 失败: " + e);
+            cdpCloseInternal();
+            return jsonFail("cdp-open-fail",
+                    "连接 WebView 调试通道失败：" + e.getMessage()
+                            + "（确认开发者选项里已开启内置调试器；若电脑 Chrome 正在调试，可先断开再试）");
+        }
+    }
+
+    /** 发送一条 CDP JSON 文本（前端用）。 */
+    @JavascriptInterface
+    public String cdpSend(String text) {
+        CdpClient c = cdp;
+        if (c == null || !c.isOpen()) return jsonFail("cdp-closed", "调试通道未连接");
+        try {
+            c.send(text);
+            return "{\"ok\":true}";
+        } catch (Throwable e) {
+            return jsonFail("cdp-send", "发送失败：" + e.getMessage());
+        }
+    }
+
+    /** 关闭内置 CDP 通道并销毁 LocalSocket/读线程。 */
+    @JavascriptInterface
+    public String cdpClose() {
+        cdpCloseInternal();
+        return "{\"ok\":true}";
+    }
+
+    void cdpCloseInternal() {
+        CdpClient c = cdp;
+        cdp = null;
+        try { if (c != null) c.close(); } catch (Throwable ignore) { }
+    }
+
+    @JavascriptInterface
+    public String cdpState() {
+        try {
+            CdpClient c = cdp;
+            if (c == null) {
+                JSONObject o = new JSONObject();
+                o.put("ok", true);
+                o.put("open", false);
+                o.put("enabled", act.cdpEnabled());
+                return o.toString();
+            }
+            JSONObject o = c.info();
+            o.put("ok", true);
+            o.put("enabled", act.cdpEnabled());
+            return o.toString();
+        } catch (Throwable e) {
+            return jsonFail("cdp-state", String.valueOf(e));
+        }
+    }
+
+    /** 把 CDP 事件注入页面；用 Runtime.evaluate 而不是 WebView.evaluateJavascript。 */
+    private void cdpInject(CdpClient c, String text) {
+        if (c == null || !c.isOpen()) return;
+        try {
+            JSONObject cmd = new JSONObject();
+            cmd.put("id", cdpInjectId.incrementAndGet());
+            cmd.put("method", "Runtime.evaluate");
+            JSONObject p = new JSONObject();
+            p.put("expression", "window.__cdp&&window.__cdp(" + JSONObject.quote(text) + ")");
+            p.put("silent", true);
+            p.put("returnByValue", true);
+            cmd.put("params", p);
+            c.send(cmd.toString());
+        } catch (Throwable e) {
+            Log.w(TAG, "cdp 注入失败: " + e);
+        }
     }
 
     @JavascriptInterface

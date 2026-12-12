@@ -511,6 +511,234 @@ def _with_stdout(r, out, limit=12000):
     return r
 
 
+# =====================================================================
+# 内置调试器：Python 后端（sys.settrace / pdb 级）
+#   JS 面板 -> Java PyBridge.pyDbg* -> 本模块 dbg_start/dbg_send/dbg_poll
+#   暂停事件写 events.jsonl；命令从 cmd.jsonl 逐行读，30ms 轮询。
+#   默认关闭；只有 dbg_start 后、且脚本文件匹配时才 settrace。
+# =====================================================================
+import time as _dbg_time
+import threading as _dbg_threading
+
+_DBG = {
+    'enabled': False, 'script': '', 'file': '', 'breaks': set(),
+    'mode': 'continue', 'depth': 0, 'cmd_off': 0, 'seq': 0,
+    'trace_active': False,
+}
+
+def _dbg_dir():
+    if not USER_DIR:
+        return ''
+    try:
+        d = os.path.join(os.path.dirname(os.path.abspath(USER_DIR.rstrip('/'))), 'dbg')
+        os.makedirs(d, exist_ok=True)
+        return d
+    except Exception:
+        return ''
+
+def _dbg_write(obj):
+    d = _dbg_dir()
+    if not d:
+        return
+    try:
+        line = json.dumps(obj, ensure_ascii=False, default=str)
+        with open(os.path.join(d, 'events.jsonl'), 'a', encoding='utf-8') as f:
+            f.write(line + '\n')
+            f.flush()
+            os.fsync(f.fileno())
+    except Exception:
+        pass
+
+def _dbg_read_cmd():
+    d = _dbg_dir()
+    if not d:
+        return None
+    p = os.path.join(d, 'cmd.jsonl')
+    try:
+        size = os.path.getsize(p)
+    except Exception:
+        return None
+    off = _DBG['cmd_off']
+    if size < off:
+        off = 0
+    if size <= off:
+        return None
+    try:
+        with open(p, 'r', encoding='utf-8') as f:
+            f.seek(off)
+            line = f.readline()
+            _DBG['cmd_off'] = f.tell()
+        line = line.strip()
+        if not line:
+            return None
+        return json.loads(line)
+    except Exception:
+        return None
+
+def _dbg_depth(frame):
+    d = 0
+    f = frame
+    while f is not None:
+        d += 1
+        f = f.f_back
+    return d
+
+def _dbg_repr(v):
+    try:
+        r = repr(v)
+    except Exception:
+        r = '<repr failed>'
+    return r[:120]
+
+def _dbg_locals(frame, limit=60):
+    out = {}
+    try:
+        items = list(frame.f_locals.items())[:limit]
+    except Exception:
+        items = []
+    for k, v in items:
+        try:
+            out[str(k)] = {'type': type(v).__name__, 'value': _dbg_repr(v)}
+        except Exception:
+            pass
+    return out
+
+def _dbg_snapshot(frame):
+    stack = []
+    f = frame
+    while f is not None and len(stack) < 20:
+        try:
+            stack.append({'file': os.path.basename(f.f_code.co_filename),
+                          'line': f.f_lineno, 'func': f.f_code.co_name,
+                          'locals': _dbg_locals(f, 40)})
+        except Exception:
+            pass
+        f = f.f_back
+    return {
+        'event': 'paused',
+        'file': os.path.basename(frame.f_code.co_filename),
+        'path': frame.f_code.co_filename,
+        'line': frame.f_lineno,
+        'func': frame.f_code.co_name,
+        'locals': _dbg_locals(frame),
+        'stack': stack,
+    }
+
+def _dbg_pause(frame):
+    snap = _dbg_snapshot(frame)
+    _DBG['seq'] += 1
+    snap['seq'] = _DBG['seq']
+    _DBG['depth'] = _dbg_depth(frame)
+    _DBG['mode'] = 'continue'
+    _dbg_write(snap)
+    while _DBG['enabled']:
+        cmd = _dbg_read_cmd()
+        if cmd:
+            c = cmd.get('cmd')
+            if c == 'resume':
+                _DBG['mode'] = 'continue'
+                return
+            if c == 'step':
+                _DBG['mode'] = cmd.get('kind', 'over')
+                return
+            if c == 'break':
+                try:
+                    ln = int(cmd.get('line'))
+                    if cmd.get('on'):
+                        _DBG['breaks'].add(ln)
+                    else:
+                        _DBG['breaks'].discard(ln)
+                    _dbg_write({'event': 'log', 'message': 'breaks=' + str(sorted(_DBG['breaks']))})
+                except Exception:
+                    pass
+                continue
+            if c == 'eval':
+                try:
+                    val = eval(str(cmd.get('expr') or ''), frame.f_globals, frame.f_locals)
+                    _dbg_write({'event': 'eval', 'value': _dbg_repr(val)})
+                except Exception as e:
+                    _dbg_write({'event': 'eval', 'value': '<error> ' + str(e)})
+                continue
+            if c == 'stop':
+                _DBG['enabled'] = False
+                return
+        _dbg_time.sleep(0.03)
+
+def _dbg_trace(frame, event, arg):
+    if not _DBG['enabled']:
+        return None
+    if event == 'call':
+        try:
+            return _dbg_trace if frame.f_code.co_filename == _DBG['file'] else None
+        except Exception:
+            return None
+    if event != 'line':
+        return _dbg_trace
+    try:
+        if frame.f_code.co_filename != _DBG['file']:
+            return _dbg_trace
+    except Exception:
+        return _dbg_trace
+    line = frame.f_lineno
+    if line in _DBG['breaks']:
+        _dbg_pause(frame)
+        return _dbg_trace
+    mode = _DBG['mode']
+    if mode == 'into':
+        _dbg_pause(frame)
+        return _dbg_trace
+    if mode == 'over' and _dbg_depth(frame) <= _DBG['depth']:
+        _dbg_pause(frame)
+        return _dbg_trace
+    if mode == 'out' and _dbg_depth(frame) < _DBG['depth']:
+        _dbg_pause(frame)
+        return _dbg_trace
+    return _dbg_trace
+
+def dbg_start(script, breaks_json='[]'):
+    """配置并允许下一次 dispatch 装 settrace；返回文件/断点信息。"""
+    global _DBG
+    _DBG['script'] = str(script or '')
+    _DBG['file'] = _user_path(_DBG['script'])
+    _DBG['enabled'] = bool(_DBG['file'])
+    try:
+        arr = json.loads(breaks_json or '[]')
+        _DBG['breaks'] = set(int(x) for x in arr)
+    except Exception:
+        _DBG['breaks'] = set()
+    _DBG['mode'] = 'continue'
+    _DBG['depth'] = 0
+    _DBG['cmd_off'] = 0
+    _DBG['seq'] = 0
+    _DBG['trace_active'] = False
+    d = _dbg_dir()
+    if d:
+        for name in ('events.jsonl', 'cmd.jsonl'):
+            try:
+                open(os.path.join(d, name), 'w', encoding='utf-8').close()
+            except Exception:
+                pass
+    return json.dumps({'ok': bool(_DBG['file']), 'file': _DBG['file'],
+                       'breaks': sorted(_DBG['breaks'])}, ensure_ascii=False)
+
+def dbg_stop():
+    _DBG['enabled'] = False
+    _DBG['mode'] = 'continue'
+    try:
+        sys.settrace(None)
+        _dbg_threading.settrace(None)
+    except Exception:
+        pass
+    _DBG['trace_active'] = False
+    return json.dumps({'ok': True, 'trace': sys.gettrace() is None}, ensure_ascii=False)
+
+def dbg_state():
+    return json.dumps({
+        'ok': True, 'enabled': _DBG['enabled'], 'trace_active': _DBG['trace_active'],
+        'trace_this_thread': sys.gettrace() is not None,
+        'file': _DBG['file'], 'breaks': sorted(_DBG['breaks']),
+    }, ensure_ascii=False)
+
 def dispatch(script, url, html=''):
     """统一入口：html 为空则自己抓；期间 print/stdout/stderr 一并回传（out）"""
     def _run():
@@ -518,8 +746,30 @@ def dispatch(script, url, html=''):
             return fetch_and_parse(script, url)
         return parse(script, url, html)
 
-    r, out = _capture_output(_run)
+    use_dbg = bool(_DBG['enabled'] and _DBG['file'] and str(script) == _DBG['script'])
+    if use_dbg:
+        try:
+            sys.settrace(_dbg_trace)
+            _dbg_threading.settrace(_dbg_trace)
+            _DBG['trace_active'] = True
+            _dbg_write({'event': 'log', 'message': 'trace started file=' + _DBG['file']})
+        except Exception as e:
+            _DBG['trace_active'] = False
+            _dbg_write({'event': 'error', 'error': 'settrace: ' + str(e)})
+    try:
+        r, out = _capture_output(_run)
+    finally:
+        if use_dbg:
+            try:
+                sys.settrace(None)
+                _dbg_threading.settrace(None)
+            except Exception:
+                pass
+            _DBG['trace_active'] = False
+            _dbg_write({'event': 'done'})
     return _with_stdout(r, out)
+
+
 
 
 # =====================================================================

@@ -114,6 +114,12 @@ const Engine = {
     let obj;
     try {
       s += '\n;if(!__rouDefault)__rouDefault={};if(!__rouDefault.config&&typeof CONFIG!==\'undefined\')__rouDefault.config=CONFIG;return __rouDefault;';
+      /* 给编译后的用户脚本一个稳定 URL：DevTools / Debugger.setBreakpointByUrl
+         能按 sv-user-<siteId>.js 定位，Sources 里也能直接看到这个文件。 */
+      try {
+        var _safeId = String(id == null ? '' : id).replace(/[^\w.-]/g, '_');
+        s += '\n//# sourceURL=sv-user-' + _safeId + '.js';
+      } catch (e) { }
       var reqHelp = 'const require = function (name) { throw new Error("单文件脚本不支持 require（模块 " + name + "）；请拆成多文件脚本"); };\n';
       obj = (new Function('"use strict";\n' + reqHelp + s + '\n'))();
     } catch (e) {

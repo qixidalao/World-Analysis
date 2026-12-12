@@ -1285,6 +1285,17 @@
   function refreshFab() {
     if (!DT.enabled) { if (DT.fab) DT.fab.classList.remove('on'); return; }
     var show = isSitePage();
+    /* leaveSiteHide：面板只允许在站点页可见。
+       离开站点页（主页/设置/编辑器/日志页）时直接收起面板，回到站点页再按原状态恢复。 */
+    if (!show && DT.open) {
+      try { if (DT.el) DT.el.classList.remove('on'); } catch (e) { }
+      DT.open = false;
+      DT._restoreOnSite = true;
+    } else if (show && DT._restoreOnSite) {
+      DT._restoreOnSite = false;
+      try { if (DT.el) DT.el.classList.add('on'); } catch (e) { }
+      DT.open = true;
+    }
     if (DT.fab) DT.fab.classList.toggle('on', show && !DT.open);
   }
 

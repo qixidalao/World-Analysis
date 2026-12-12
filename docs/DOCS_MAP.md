@@ -55,6 +55,7 @@
 
 ## 4. 架构
 
+- [脚本注释规范](SCRIPT-STYLE.md)：函数/变量/代码块/语句四层中文注释要求
 - [Linux Runtime 技术规范](LINUX-RUNTIME-SPEC.md)：上游规范（PRoot、多发行版、PTY、权限边界）
 - [Linux Runtime 开发升级方案](LINUX-RUNTIME-PLAN.md)：落地到本仓库的基线盘点、里程碑与门禁
 

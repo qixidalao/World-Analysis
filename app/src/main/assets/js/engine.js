@@ -439,9 +439,31 @@ const Engine = {
     const wantIntent = opts.intent || '';
     let reqMethod = 'GET';   /* 脚本 net.method 可覆盖（下方 try 块里赋值） */
     const fetchHtml = async function () {
-      const r = await engineTimeout(Net.request(reqMethod, target, netOpt), timeoutMs, '网络请求超时（' + target + '）', target);
-      Log.info(reqMethod + ' ' + target.slice(0, 90) + ' → ' + r.status + ' ' + ((r.txt || '').length) + 'B ' + (Date.now() - t0) + 'ms');
-      return r;
+      try {
+        const r = await engineTimeout(Net.request(reqMethod, target, netOpt), timeoutMs, '网络请求超时（' + target + '）', target);
+        Log.info(reqMethod + ' ' + target.slice(0, 90) + ' → ' + r.status + ' ' + ((r.txt || '').length) + 'B ' + (Date.now() - t0) + 'ms');
+        return r;
+      } catch (e) {
+        /* DoH 兜底：站点自定义 DoH（如 223.5.5.5）会把某些站点解析到连不上的 IP，
+           表现为 ERR_CONNECTION_CLOSED / TIMED_OUT。关掉 DoH 直连再试一次。 */
+        const cfg0 = (Net.cfg ? Net.cfg() : {}) || {};
+        const msg0 = String((e && e.message) || e);
+        const dohRetry = !!cfg0.doh && /CONNECTION|TIMED_OUT|SSL|ECONNRESET|unable|refused|Failed/i.test(msg0);
+        if (!dohRetry) throw e;
+        Log.info('DoH 疑似解析问题，关闭 DoH 重试：' + target.slice(0, 90));
+        const saved0 = cfg0.doh;
+        Net.config({ doh: '' });
+        try {
+          const r2 = await engineTimeout(Net.request(reqMethod, target, netOpt), timeoutMs, '网络请求超时（' + target + '）', target);
+          Log.info('DoH 重试成功 → ' + r2.status + ' ' + ((r2.txt || '').length) + 'B');
+          return r2;
+        } catch (e2) {
+          Log.err('DoH 重试仍失败：' + String((e2 && e2.message) || e2));
+          throw e2;
+        } finally {
+          Net.config({ doh: saved0 });
+        }
+      }
     };
     /* 语言自动识别：导入的 Python 脚本即使被存成 js 站点，也按 Python 执行 */
     const _src = String((site && site.script) || '');

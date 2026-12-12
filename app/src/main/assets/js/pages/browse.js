@@ -803,6 +803,13 @@ App.tabs['browse'] = function (root) {
    老写法 {type:"list", cards:[...]} 仍然兼容，走内置模板（仅作兜底）。
    ============================================================ */
 function renderScriptView(d, url, html) {
+/* html / blocks 模式：脚本没给 render 时走各自的既有渲染器。
+   以前这里无条件调 d.render(ctx)，纯 html 脚本（Python 视图层返回 {html,css}）
+   会抛 "d.render is not a function"，页面只剩错误框。 */
+if (typeof d.render !== "function") {
+  if (d.html) { renderCustomHtml(d); return true; }
+  if (Array.isArray(d.blocks) && d.blocks.length) { renderBlocks(d); return true; }
+}
   /* 站点样式：先清掉上一次注入的，再注脚本给的 */
   try { if (UI.injectStyles) { UI.clearStyles("site-" + siteId); UI.injectStyles(d.styles, "site-" + siteId); } } catch (e) { }
   const oldCss = document.getElementById("site-layout-css");

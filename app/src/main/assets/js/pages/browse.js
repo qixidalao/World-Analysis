@@ -110,6 +110,8 @@ App.tabs['browse'] = function (root) {
   /* ---------------- 渲染 ---------------- */
   let heroTimer = null;
   /* 当前浏览地址：切分类时原地刷新；离开 Tab 再回来沿用上次分类 */
+  /* 最近一次抓取到的页面 HTML：render(ctx).html 用它（引擎不回传时为空串） */
+  let lastFetchedHtml = '';
   let curUrl = App._browseUrl || DB._get('browse.last.' + siteId, '') || homeUrl();
 
   function homeUrl() {
@@ -790,7 +792,63 @@ App.tabs['browse'] = function (root) {
        data-cb="back"                → 返回
      没有 data-cb 的 a[href]：站外→系统浏览器，站内→详情（老行为不变）。
      脚本 actions 里可以用 ctx.load/go/detail/toast/rerender，也可以直接改 DOM。 */
-  function renderCustomHtml(d) {
+  /* ============================================================
+   视图模式：脚本完全接管页面渲染
+   ------------------------------------------------------------
+   parse() 可以返回三种视图之一（优先级从上到下）：
+     1) { render(ctx) }   —— 脚本自己往 ctx.root 里画，能绑事件、能异步、能重绘
+     2) { html, css }     —— 脚本给完整 HTML 字符串，引擎只注入并绑事件
+     3) { blocks: [...] } —— 脚本给组件树，引擎用 UI.blocks 渲染
+   返回 1/2/3 时引擎不做任何默认布局（不出分类行、不加卡片模板、不跑导航启发式）。
+   老写法 {type:"list", cards:[...]} 仍然兼容，走内置模板（仅作兜底）。
+   ============================================================ */
+function renderScriptView(d, url, html) {
+  /* 站点样式：先清掉上一次注入的，再注脚本给的 */
+  try { if (UI.injectStyles) { UI.clearStyles("site-" + siteId); UI.injectStyles(d.styles, "site-" + siteId); } } catch (e) { }
+  const oldCss = document.getElementById("site-layout-css");
+  if (oldCss) oldCss.remove();
+  if (d.css) {
+    const st = document.createElement("style");
+    st.id = "site-layout-css";
+    st.textContent = String(d.css);
+    document.head.appendChild(st);
+  }
+  /* ctx：脚本需要的一切都在这里，引擎不预设任何结构 */
+  const ctx = {
+    root: body,
+    url: url || curUrl || "",
+    html: html || "",
+    site: site || null,
+    siteId: siteId,
+    data: d,
+    UI: UI, W: window.W, Net: window.Net, App: window.App, DB: window.DB,
+    esc: esc,
+    open: function (u) { if (u) App.go("detail", { url: u, site: siteId }); },
+    go: function (u) { if (u) App.go("detail", { url: u, site: siteId }); },
+    page: function (u) { if (u) loadUrl(u); },
+    refetch: function (u) { loadUrl(u || (url || curUrl), true); }
+  };
+  try {
+    const r = d.render(ctx);
+    if (r && typeof r.catch === "function") r.catch(function (e) {
+      try { Log.err("render: " + ((e && e.message) || e)); } catch (x) { }
+      UI.state(body, "error", { msg: "脚本渲染失败：" + ((e && e.message) || e) });
+    });
+  } catch (e) {
+    try { Log.err("render: " + ((e && e.message) || e)); } catch (x) { }
+    UI.state(body, "error", { msg: "脚本渲染失败：" + ((e && e.message) || e) });
+  }
+  return true;
+}
+/* 是否属于「脚本自己画」：判断顺序即契约优先级 */
+function wantScriptView(d) {
+  if (!d) return false;
+  if (typeof d.render === "function") return true;
+  if (d.html) return true;
+  if (Array.isArray(d.blocks) && d.blocks.length) return true;
+  return false;
+}
+function renderCustomHtml(d) {
     if (UI.injectStyles) { try { UI.clearStyles('site-' + siteId); UI.injectStyles(d.styles, 'site-' + siteId); } catch (e) { } }
     const old = document.getElementById('site-layout-css');
     if (old) old.remove();
@@ -1121,6 +1179,8 @@ App.tabs['browse'] = function (root) {
     }
   }
   function renderData(d, url) {
+    /* 视图模式优先：脚本给了 render 就整页交给脚本，引擎不做任何默认布局 */
+    if (d && typeof d.render === 'function') return renderScriptView(d, url, lastFetchedHtml);
     /* 脚本返回 html/blocks 时整页交给脚本（list 也一样），不再走内置列表渲染 */
     if (d && d.html) return renderCustomHtml(d);
     if (d && Array.isArray(d.blocks) && d.blocks.length) return renderBlocks(d);

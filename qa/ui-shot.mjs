@@ -149,6 +149,7 @@ async function main() {
 
   const pages = [
     { name: 'home', go: "'home'" },
+  { name: 'browse-demo', go: "'home'", pre: "try{DB.saveSite({id:'demo_site',name:'示例站点',site:'https://example.com',icon:'🌐',group:'示例',type:'js',enabled:true,script:''})}catch(e){}; App.siteId='demo_site'; try{DB._set('lastSite','demo_site')}catch(e){}; App.setTab('browse')" },
     { name: 'player', go: "'player'" },
     { name: 'detail', go: "'detail', { site: 'demo', url: 'https://demo.example.com/item/1', title: '演示详情页' }" },
     { name: 'downloads', go: "'downloads'" },
@@ -183,6 +184,7 @@ async function main() {
     const row = { vp, pages: {} };
     const seedRes = await evalJs(SEED);
     for (const p of pages) {
+      if (p.pre) { await evalJs('(function(){ try { ' + p.pre + '; return "pre-ok" } catch(e) { return "PRE-ERR:" + (e && e.message) } })()'); await wait(1200); }
       const r = await evalJs('(function(){ try { App.go(' + p.go + '); return "ok" } catch(e) { return "ERR:" + (e && e.message) } })()');
       await wait(700);
       const info = await evalJs(`(function(){

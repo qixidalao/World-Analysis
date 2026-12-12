@@ -428,32 +428,182 @@ export default {
   parse_chapter(url, html) {
     /* 复用详情页的正文提取逻辑。 */
     return articleHtml(html);
-  }
+  },
+  /* ------------------------------------------------------------
+     前端：视图模式（脚本自己排版）
+     ------------------------------------------------------------
+     引擎只把容器 ctx.root 交出来；列表长什么样、要不要分类行、卡片多大，
+     全部由下面这段决定。数据解析仍然复用上面的 parse()（后端不动）。
+     ------------------------------------------------------------ */
+  render(ctx) {
+    const self = this;
+    const root = ctx.root;
+    const ui = ctx.UI || {};
+    root.innerHTML = '<div class="rb-wrap"><div class="rb-head"><div class="rb-h1" data-title>菜鸟教程</div>' +
+      '<div class="rb-sub" data-sub>加载中…</div></div><div class="rb-grid" data-grid></div>' +
+      '<div class="rb-more" data-more hidden><button type="button" class="rb-btn" data-load>加载更多</button></div></div>';
+    const grid = root.querySelector('[data-grid]');
+    const sub = root.querySelector('[data-sub]');
+    const titleEl = root.querySelector('[data-title]');
+
+    function paint(d) {
+      const cards = (d && d.cards) || [];
+      if (d && d.title) titleEl.textContent = d.title;
+      sub.textContent = cards.length ? ('共 ' + cards.length + ' 条 · 由脚本排版') : '没有解析到条目';
+      grid.innerHTML = cards.map(function (c) {
+        return '<a class="rb-card" href="#" data-u="' + String(c.url || '').replace(/"/g, '&quot;') + '">' +
+          '<span class="rb-dot"></span><span class="rb-t">' + String(c.title || '').replace(/</g, '&lt;') + '</span>' +
+          '</a>';
+      }).join('') || '<div class="rb-empty">这个页面没有可用条目</div>';
+      Array.prototype.forEach.call(grid.querySelectorAll('[data-u]'), function (a) {
+        a.onclick = function (e) {
+          e.preventDefault();
+          const u = a.getAttribute('data-u');
+          if (u) ctx.open(u);
+        };
+      });
+    }
+
+    (async function () {
+      try {
+        let html = ctx.html || '';
+        if (!html) {
+          const r = await ctx.Net.request('GET', ctx.url, { site: ctx.siteId, headers: ctx.Net.headersFor(ctx.siteId) });
+          html = (r && (r.txt || r.text)) || '';
+        }
+        paint(self.parse(ctx.url, html));
+      } catch (e) {
+        sub.textContent = '抓取失败：' + ((e && e.message) || e);
+        if (ui.toast) ui.toast('示例站点抓取失败，可直接看源码学习结构');
+      }
+    })();
+  },
+
+  /* 脚本自带样式：类名前缀 rb-，不依赖 App 的设计令牌 */
+  css: [
+    '.rb-wrap{padding:12px}',
+    '.rb-head{padding:14px 14px 10px;border-radius:14px;background:linear-gradient(135deg,#132033,#0d1826);border:1px solid #1e2c40}',
+    '.rb-h1{font:700 16px/1.3 system-ui,sans-serif;color:#e8f0fb}',
+    '.rb-sub{margin-top:4px;font:400 12px/1.4 system-ui,sans-serif;color:#8fa3bd}',
+    '.rb-grid{display:flex;flex-direction:column;gap:6px;margin-top:12px}',
+    '.rb-card{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:10px;background:#111a28;border:1px solid #1d2937;text-decoration:none}',
+    '.rb-dot{width:6px;height:6px;border-radius:50%;background:#38bdf8;flex:0 0 auto}',
+    '.rb-t{font:400 13px/1.35 system-ui,sans-serif;color:#dbe6f5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.rb-empty{padding:24px;text-align:center;color:#7f8ea6;font:400 12px system-ui,sans-serif}'
+  ].join('\n')
 };
 
 </script>
 
 <script type="text/plain" data-script="demo_site" id="src-demo_site">
-/* 示例站点 · 内置解析脚本（JS 后端） */
-const SITE = 'https://example.com';
-function T(s) { return String(s || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() }
-function abs(u, base) { if (!u) return ''; if (/^https?:/.test(u)) return u; if (u.startsWith('//')) return 'https:' + u; return base + (u[0] === '/' ? u : '/' + u) }
+/* ============================================================
+   示例站点 · 前后端分离示范（前端完全由脚本决定）
+   ------------------------------------------------------------
+   这是给站点脚本作者看的范本：
+     · 后端（fetch/parse）：只负责「取数据」
+     · 前端（render）     ：自己画页面、自己写样式、自己绑事件
+   App 引擎在这里只做三件事：注入 d.css、把容器 ctx.root 交出来、
+   解析完成后调用 render(ctx)。它不套用任何卡片模板，也不跑分类启发式。
+   ============================================================ */
+const ITEMS = [
+  { title: '卡片示例 A', tag: '演示', desc: '标题、标签、描述都由脚本排版', hue: 12 },
+  { title: '卡片示例 B', tag: '布局', desc: '网格列数、间距、圆角你说了算', hue: 200 },
+  { title: '卡片示例 C', tag: '样式', desc: '颜色写在 d.css 里，跟 App 主题无关', hue: 140 },
+  { title: '卡片示例 D', tag: '交互', desc: '点击、筛选、重绘都在脚本里完成', hue: 280 }
+];
+
 export default {
-  name: '示例站点', icon: '🌐', site: SITE, group: '示例',
-  home() { return SITE + '/'; },
-  search(kw) { return SITE + '/search?q=' + encodeURIComponent(kw); },
+  name: '示例站点',
+  site: 'https://example.com',
+
+  /* 后端：首页地址 */
+  home() { return 'https://example.com'; },
+
+  /* 后端：没有网络请求，直接产出数据（换真实站点时这里改成解析 HTML） */
   parse(url, html) {
-    const base = (String(url).match(/^https?:\/\/[^\/]+/) || [SITE])[0];
-    const links = [];
-    const re = /<a[^>]+href="([^"]+)"[^>]*>([\s\S]{0,300}?)<\/a>/g;
-    let m;
-    while ((m = re.exec(html)) && links.length < 12) {
-      const u = abs(m[1], base), t = T(m[2]);
-      if (u && t) links.push({ title: t, pic: '', desc: '', url: u });
+    return { type: 'home', items: ITEMS.slice(), tags: ['全部', '演示', '布局', '样式', '交互'], url: url };
+  },
+
+  /* 前端：整页布局由这里决定（引擎不提供任何默认结构） */
+  render(ctx) {
+    const root = ctx.root;
+    const data = ctx.data || {};
+    const tags = (data.tags || []).slice();
+    const items = (data.items || []).slice();
+    let active = '全部';
+
+    /* 一次性给出页面骨架：脚本自己的 class 名，不与 App 组件库冲突 */
+    root.innerHTML = [
+      '<div class="dm-wrap">',
+      '  <header class="dm-hero">',
+      '    <div class="dm-hero-t">示例站点 · 前端由脚本绘制</div>',
+      '    <div class="dm-hero-s">引擎只提供 render(ctx) 与容器；布局、样式、交互都在本脚本内</div>',
+      '  </header>',
+      '  <div class="dm-tags" data-tags></div>',
+      '  <div class="dm-grid" data-grid></div>',
+      '  <div class="dm-foot">共 <b data-count>0</b> 张卡片 · 点标签筛选</div>',
+      '</div>'
+    ].join('');
+
+    const tagsBox = root.querySelector('[data-tags]');
+    const gridBox = root.querySelector('[data-grid]');
+    const countEl = root.querySelector('[data-count]');
+
+    function paintTags() {
+      tagsBox.innerHTML = tags.map(function (t) {
+        return '<button type="button" class="dm-chip' + (t === active ? ' on' : '') + '" data-tag="' + t + '">' + t + '</button>';
+      }).join('');
+      Array.prototype.forEach.call(tagsBox.querySelectorAll('[data-tag]'), function (b) {
+        b.onclick = function () { active = b.getAttribute('data-tag'); paintTags(); paintGrid(); };
+      });
     }
-    return { type: 'home', heroes: [], cats: [], sections: [{ title: '示例内容', cards: links }] };
-  }
-}
+
+    function paintGrid() {
+      const list = active === '全部' ? items : items.filter(function (x) { return x.tag === active; });
+      gridBox.innerHTML = list.map(function (x, i) {
+        return '<article class="dm-card" data-i="' + i + '" style="--h:' + x.hue + '">' +
+          '<div class="dm-thumb"></div>' +
+          '<div class="dm-body">' +
+            '<div class="dm-title">' + x.title + '</div>' +
+            '<div class="dm-desc">' + x.desc + '</div>' +
+            '<span class="dm-tag">' + x.tag + '</span>' +
+          '</div>' +
+        '</article>';
+      }).join('') || '<div class="dm-empty">这个标签下没有卡片</div>';
+      countEl.textContent = String(list.length);
+      Array.prototype.forEach.call(gridBox.querySelectorAll('.dm-card'), function (el) {
+        el.onclick = function () {
+          const x = list[+el.getAttribute('data-i')];
+          if (x && ctx.UI) ctx.UI.toast('脚本自己处理点击：' + x.title);
+        };
+      });
+    }
+
+    paintTags();
+    paintGrid();
+  },
+
+  /* 脚本自带样式：只作用于本站点（引擎会先清掉上一次注入的同站样式） */
+  css: [
+    '.dm-wrap{padding:14px 12px 28px}',
+    '.dm-hero{padding:18px 16px;border-radius:16px;background:linear-gradient(135deg,#1b2440,#0f1728);border:1px solid #24304d}',
+    '.dm-hero-t{font:700 17px/1.35 system-ui,sans-serif;color:#eef3ff}',
+    '.dm-hero-s{margin-top:6px;font:400 12.5px/1.5 system-ui,sans-serif;color:#93a3c4}',
+    '.dm-tags{display:flex;gap:8px;overflow-x:auto;padding:14px 2px 6px;scrollbar-width:none}',
+    '.dm-tags::-webkit-scrollbar{display:none}',
+    '.dm-chip{flex:0 0 auto;padding:7px 14px;border-radius:999px;border:1px solid #2a3550;background:#141c2e;color:#a9b6d1;font:600 12.5px system-ui,sans-serif}',
+    '.dm-chip.on{background:#3b82f6;border-color:#3b82f6;color:#fff}',
+    '.dm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}',
+    '.dm-card{border-radius:14px;overflow:hidden;background:#111a2b;border:1px solid #1f2a42}',
+    '.dm-thumb{height:86px;background:linear-gradient(135deg,hsl(var(--h) 70% 55%),hsl(calc(var(--h) + 40) 70% 35%))}',
+    '.dm-body{padding:9px 10px 11px}',
+    '.dm-title{font:700 13px/1.35 system-ui,sans-serif;color:#e8eefc}',
+    '.dm-desc{margin-top:3px;font:400 11.5px/1.45 system-ui,sans-serif;color:#8e9cba}',
+    '.dm-tag{display:inline-block;margin-top:7px;padding:2px 8px;border-radius:999px;background:#1c2740;color:#7fa6ff;font:600 10.5px system-ui,sans-serif}',
+    '.dm-foot{margin-top:16px;text-align:center;font:400 11.5px system-ui,sans-serif;color:#7c8aa8}',
+    '.dm-empty{grid-column:1/-1;padding:26px;text-align:center;color:#8090ad;font:400 12px system-ui,sans-serif}'
+  ].join('\n')
+};
 </script>
 
 <script src="hls.min.js"></script>

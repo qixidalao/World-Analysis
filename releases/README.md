@@ -1,5 +1,23 @@
 # 发布包
 
+## SourceVerse 0.4.5 / 117
+
+前端交还给脚本：视图接口 + 前后端分离示例。
+
+```text
+引擎改动只有一处：新增视图入口。
+  parse() 返回 { render(ctx) } → 整页交给脚本，引擎只注入 css、给容器、调用 render；
+  兼容 { html, css } 与 { blocks }；老的 { type:"list", cards } 仍可用但降级为兜底模板。
+  ctx = { root, url, html, site, siteId, data, UI, W, Net, App, DB, open, page, refetch, esc }
+
+三个内置示例改为前后端分离写法：
+  · 示例站点：render(ctx) 自绘 hero + 标签筛选 + 卡片网格（自带 CSS，离线可看）；
+  · 菜鸟教程：真实抓取 + 脚本自己的列表排版（不再用引擎卡片模板）；
+  · 俄罗斯方块示例：html 模式，整页 HTML 交给脚本。
+
+新增 docs/VIEW-API.md：三种视图形态、ctx 字段、事件/样式约定、迁移四步。
+```
+
 ## SourceVerse 0.4.4 / 116
 
 站点脚本支持批量导入了。

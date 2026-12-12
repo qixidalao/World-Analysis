@@ -30,6 +30,8 @@ import java.util.Set;
 public class UpdateService extends Service {
     private static final String TAG = "UpdateService";
     private static final String CHANNEL = "sourceverse_update";
+    /* 安装提醒单独一个渠道：IMPORTANCE_HIGH 才能在锁屏/后台时提示出来 */
+    private static final String CHANNEL_READY = "sourceverse_update_ready";
     private static final int NOTIF_ID = 0x5702;
     private static final String PREFS = "sourceverse_update";
     public static final String EXTRA_URL = "url";
@@ -119,12 +121,17 @@ public class UpdateService extends Service {
     }
 
     private Notification notification(String text, int pct) {
+        return notification(text, pct, null);
+    }
+
+    /** 带自定义点击行为的通知：pi != null 时点通知直接走该 PendingIntent。 */
+    private Notification notification(String text, int pct, PendingIntent custom) {
         Intent open = new Intent(this, MainActivity.class);
         open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         int flags = Build.VERSION.SDK_INT >= 23
             ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             : PendingIntent.FLAG_UPDATE_CURRENT;
-        PendingIntent pi = PendingIntent.getActivity(this, NOTIF_ID, open, flags);
+        PendingIntent pi = custom != null ? custom : PendingIntent.getActivity(this, NOTIF_ID, open, flags);
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null && Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
             NotificationChannel ch = new NotificationChannel(CHANNEL, "应用更新", NotificationManager.IMPORTANCE_LOW);
@@ -142,6 +149,64 @@ public class UpdateService extends Service {
             .setOngoing(!"完成".equals(text))
             .setProgress(100, Math.max(0, Math.min(100, pct)), false);
         return b.build();
+    }
+
+    /** 下载完成后单独发一条"可安装"通知：点击 = 打开系统安装器。 */
+    private void notifyReadyToInstall(File apk) {
+        try {
+            Intent view = new Intent(Intent.ACTION_VIEW);
+            view.setDataAndType(ApkFileProvider.uriFor(this, apk), "application/vnd.android.package-archive");
+            view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            int flags = Build.VERSION.SDK_INT >= 23
+                ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                : PendingIntent.FLAG_UPDATE_CURRENT;
+            PendingIntent pi = PendingIntent.getActivity(this, NOTIF_ID + 1, view, flags);
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            if (Build.VERSION.SDK_INT >= 26) {
+                NotificationChannel ch = new NotificationChannel(CHANNEL_READY, "更新安装提醒", NotificationManager.IMPORTANCE_HIGH);
+                ch.setDescription("更新包下载完成后提示安装");
+                nm.createNotificationChannel(ch);   /* 已存在则忽略（渠道重要级别创建后不可改） */
+            }
+            Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(this, CHANNEL_READY) : new Notification.Builder(this);
+            b.setSmallIcon(android.R.drawable.stat_sys_download_done)
+                .setContentTitle("更新已下载")
+                .setContentText("点击安装新版本")
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .setOngoing(false)
+                .setPriority(Notification.PRIORITY_HIGH);
+            /* 用独立 id：前台服务通知在 stopSelf 时会被系统移除，同 id 会把"可安装"一起带走 */
+            nm.notify(NOTIF_ID + 1, b.build());
+        } catch (Throwable ignored) { }
+    }
+
+    /** 供 JsBridge 查询：当前更新状态 JSON。 */
+    public static String stateJson(Context ctx) {
+        SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("state", p.getString("state", ""));
+            o.put("bytes", p.getLong("bytes", 0));
+            o.put("total", p.getLong("total", 0));
+            o.put("err", p.getString("err", ""));
+            o.put("path", p.getString("path", ""));
+            o.put("pending", p.getBoolean("pending", false));
+            return o.toString();
+        } catch (Throwable e) {
+            return "{}";
+        }
+    }
+
+    /** 取走 pending 标记（回到 App 弹过一次就不再重复弹）。 */
+    public static boolean takePending(Context ctx) {
+        try {
+            SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            boolean was = p.getBoolean("pending", false);
+            if (was) p.edit().putBoolean("pending", false).apply();
+            return was;
+        } catch (Throwable e) { return false; }
     }
 
     private void progress(String text, int pct) {
@@ -223,11 +288,18 @@ public class UpdateService extends Service {
             if (out.exists() && !out.delete()) throw new Exception("无法替换旧安装包");
             if (!part.renameTo(out)) throw new Exception("保存安装包失败");
             setState("done", total > 0 ? total : got, total, "", out.getAbsolutePath());
-            progress("下载完成，正在打开安装器", 100);
-            Intent view = new Intent(Intent.ACTION_VIEW);
-            view.setDataAndType(ApkFileProvider.uriFor(this, out), "application/vnd.android.package-archive");
-            view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(view);
+            /* 先落 pending 标记：即使下面的 startActivity 被系统拦掉，回到 App 也能弹安装框 */
+            try { prefs().edit().putBoolean("pending", true).apply(); } catch (Throwable ignored) { }
+            /* 通知栏给一个「点此安装」的入口：后台 service 无法直接拉起安装器（Android 10+ 限制），
+               但通知的 PendingIntent 由系统代发，不受该限制。 */
+            notifyReadyToInstall(out);
+            /* 前台时顺手直接拉起安装器；后台会抛/被忽略，走通知。 */
+            try {
+                Intent view = new Intent(Intent.ACTION_VIEW);
+                view.setDataAndType(ApkFileProvider.uriFor(this, out), "application/vnd.android.package-archive");
+                view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(view);
+            } catch (Throwable ignored) { }
         } catch (Throwable e) {
             setState("failed", 0, 0, String.valueOf(e.getMessage()), "");
             progress("下载失败：" + e.getMessage(), 0);

@@ -1413,6 +1413,12 @@ public class JsBridge {
         return null;
     }
 
+    /** 更新服务状态：{state,bytes,total,err,path,pending}。前端启动时可据此补弹安装。 */
+    @JavascriptInterface
+    public String updateStateJson() {
+        return UpdateService.stateJson(act);
+    }
+
     /** 把网络图片存进相册（P-21 图片查看器的「保存」）。
      *  Android 10+ 走 MediaStore.Images + RELATIVE_PATH；老系统落到 Pictures/SourceVerse 再通知扫描。
      *  返回 {"ok":true,"uri":"..."} 或 {"ok":false,"error":"..."}。 */

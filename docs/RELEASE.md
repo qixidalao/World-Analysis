@@ -1,5 +1,26 @@
 # 发布记录
 
+## SourceVerse 0.4.3 / 115
+
+更新包下完没有安装提示：补两条入口。
+
+```text
+根因：更新包由前台服务在后台下载，下载完成时调用 startActivity 拉起安装器，
+而 Android 10+ 禁止后台启动 Activity → 什么都没弹；原通知又是 IMPORTANCE_LOW 且与前台服务同 id，
+服务 stopSelf 时会被一起移除。
+
+修复：
+1) 新增独立渠道 sourceverse_update_ready（IMPORTANCE_HIGH）+ 独立通知 id，
+   通知标题「更新已下载」正文「点击安装新版本」，点击 PendingIntent 直达安装器；
+   前台时仍尝试直接拉起安装器（失败也不影响通知这条路径）。
+2) 下载完成后写 pending 标记；MainActivity.onResume 取走标记并调用 JS __updateReady(path)，
+   弹「更新已下载 / 立即安装 · 稍后」；即使 App 被杀，重开后 boot 也会补查 updateStateJson()。
+
+真机验证（0.4.3 前置构建）：updateApk 下载 1.4MB → state=done、pending=true；
+dumpsys notification 显示 android.title=更新已下载 / android.text=点击安装新版本；
+HOME 后再回前台，对话框出现「更新已下载 安装包已就绪：SourceVerse-update.apk。现在安装？」。
+```
+
 ## SourceVerse 0.4.2 / 114
 
 脚本模板重写：新建脚本自带中文注释。

@@ -1,7 +1,7 @@
 {
-  "versionName": "0.4.2",
-  "versionCode": 114,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.4.2/SourceVerse-0.4.2-arm64.apk",
-  "notes": "0.4.2：新建脚本模板（JS/Py/规则）全面重写并加四层中文注释；新增 docs/SCRIPT-STYLE.md 注释规范与 docs/examples/commented.parser.js/.py 全文注释参考实现。",
+  "versionName": "0.4.3",
+  "versionCode": 115,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.4.3/SourceVerse-0.4.3-arm64.apk",
+  "notes": "0.4.3：更新包后台下载完成后补安装提示——高优先级通知「更新已下载·点击安装」（独立渠道/独立 id）+ 回到 App 自动弹「立即安装/稍后」。",
   "at": "2026-12-12"
 }

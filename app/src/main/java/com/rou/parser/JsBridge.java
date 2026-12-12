@@ -1180,7 +1180,8 @@ public class JsBridge {
             cdpCloseInternal();
             return jsonFail("cdp-open-fail",
                     "连接 WebView 调试通道失败：" + e.getMessage()
-                            + "（确认开发者选项里已开启内置调试器；若电脑 Chrome 正在调试，可先断开再试）");
+                            + "（确认开发者选项里已开启内置调试器；若刚开启 WebView 调试，请重启 App 后重试；"
+                            + "若电脑 Chrome 正在调试，可先断开再试）");
         }
     }
 
@@ -1230,9 +1231,14 @@ public class JsBridge {
         }
     }
 
-    /** 把 CDP 事件注入页面；用 Runtime.evaluate 而不是 WebView.evaluateJavascript。 */
+    /** 把 CDP 事件注入页面；用 Runtime.evaluate 而不是 WebView.evaluateJavascript。
+     *  必须过滤匿名脚本的 scriptParsed：每次 Runtime.evaluate 注入本身也会编译一个
+     *  url 为空的脚本并触发 scriptParsed，若不过滤会形成「注入→scriptParsed→注入」死循环。 */
     private void cdpInject(CdpClient c, String text) {
         if (c == null || !c.isOpen()) return;
+        if (text != null && text.indexOf("Debugger.scriptParsed") >= 0 && text.indexOf("\"url\":\"\"") >= 0) {
+            return;
+        }
         try {
             JSONObject cmd = new JSONObject();
             cmd.put("id", cdpInjectId.incrementAndGet());

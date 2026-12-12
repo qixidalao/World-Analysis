@@ -1,53 +1,44 @@
 # 发布记录
 
-## SourceVerse 0.5.4 / 126
+## SourceVerse 0.6.0 / 128
 
-悬浮控制台作用域/自动弹出修正 + 编辑器零执行 + ✎ 编辑入口 + 阶段调试器（自动断点/时间线/位置行/近似行号）。
+内置站点调试器（DevTools）：JS 站点 true 断点（CDP），Python 站点 sys.settrace 级断点。
 
 ```text
-修复（用户报障）：
-  1) 面板只在站点页面显示：browse Tab 根 / list / detail / search / doc / player / book / images / audio；
-     离开站点页立即 display:none 收起。主页/设置/脚本管理/日志/编辑器不出现。
-  2) 默认不自动弹：Log.add / console.* / Python print 只入库；只有显式 SV.console()/ctx.console()/UI.console()
-     或用户钉住（pin）后回站点页才恢复。编辑器里 SV.console 被忽略并 toast。
-  3) 编辑器输入不再执行脚本：根因是 editor-shell 自动保存（默认「自动」开）→ script-edit save()
-     → Engine.compile 的 new Function(...)() 真的跑模块体，且保存校验+元数据各跑一次。
-     0.5.3 debug 实测：只输入不保存 → Engine.compile=2、Function-RUN=2、脚本标记执行 2 次；
-     调用链 editor-shell.js:117 → script-edit.js:554 → :1713/:1741 → :1705 → engine.js:110。
-     修：保存/语法检查改用 Engine.validate / 新增 Engine.validateBundle（只编译不执行）；
-     元数据改 Engine.metaFromSource 静态提取；编辑器诊断不再回退 Engine.compile。
-     修后同场景：Engine.compile=0、Engine.run=0、Function-RUN=0、标记未执行。
-  4) ✎ 面板标题栏按钮 → App.go('scriptEdit',{id:当前站点})；无站点/无脚本置灰并 toast；
-     返回站点页恢复浮层原状态。
-  5) 阶段调试器：fetch 前 / 响应到达 / parse 前 / parse 后 / render 前 / render 后（JS+Python）；
-     自动断点（Promise 门闩，30s 超时自动继续并 warn）、暂停/继续、上一步/下一步时间线、清空。
-     上一步/下一步只回看已记录快照，不重放。
-  6) 位置行：阶段 + 当前用户函数（new Error().stack 第一帧用户脚本）+ SV.mark/ctx.mark + 可选 ≈ 行号；
-     行号追踪只对单文件 JS 做保守插桩（顶层语句行首/函数体首行/函数体 return 前），
-     不在 if/else/for/while/三元/箭头内插桩；插桩不增行，显示原行号；失败自动放弃并 toast。
-  7) 文档：docs/VIEW-API.md §7.6–7.10（显示范围/✎/阶段调试器/位置精度/能做与不能做）。
+新增：
+  1) js/devtools.js：App 内全屏调试面板（设置→开发者选项→内置调试器；站点页右下角「调试」）。
+     源码+行号、点行号设/消断点、继续/步过/步入/步出/暂停、调用栈、作用域变量（对象展开一层）、
+     暂停帧内求值、断点按站点持久化（localStorage）。
+  2) JS 后端：Java CdpClient 用 LocalSocket 连本进程 webview_devtools_remote_<pid>，
+     自实现最小 HTTP /json/list + RFC6455 WebSocket（掩码、64KB 分片、ping/pong）。
+     事件用 CDP Runtime.evaluate 注入 window.__cdp（页面被断点暂停时实测仍可刷新 UI）。
+     Engine.compile 给用户脚本追加 //# sourceURL=sv-user-<站点id>.js，Sources 可见、可按下断点。
+  3) Python 后端：engine.py sys.settrace/threading.settrace；命中写 filesDir/dbg/events.jsonl，
+     命令读 cmd.jsonl；支持断点/步过/步入/步出/f_locals/调用栈/帧内 eval；
+     dispatch 结束 finally 清 trace，dbg_state().trace_active 可验。
+  4) 默认关闭，只在「开发者选项」开启并有风险二次确认；关闭销毁 socket/WS 与 trace。
+     release 包首次开启 WebView 调试后建议重启 App；debug 构建恒开。
+  5) 文档：docs/DEVTOOLS.md（能力/操作/限制/与桌面 F12 差距）。
+  6) 版本 0.6.0 / 128；8 处版本镜像同步；audit-info.ps1 保持 UTF-8 BOM。
 
-真机验收（ibkva6c6uchaskkz，debug 包 + CDP）：
-  · 主页/设置/脚本管理/日志：面板 display:none；browse 呼出后离开立即收起；
-  · 详情页保持显示且日志继续（rows 14→15）；返回主页消失；pin=false 再进不弹，pin=true 再进恢复；
-  · ✎ → scriptEdit(id=rou)，返回后浮层仍开（rows 16→17）；
-  · 自动断点 rou 列表：停 fetch 前→响应到达→parse 前→parse 后→render 前→render 后，最终 26 张卡片
-    （parse 后 data.cards=26，render 后 DOM .sv-card=26）；
-  · 位置行：parse 后 · listTitle · ≈ 第 265 行（脚本第 265 行即 listTitle 的 return 语句，误差 0）；
-    行号关：只显示阶段+函数+mark；单行脚本插桩失败 toast 且原脚本继续；
-  · 超时（临时 1.2s）：fetch/response 自动放行并写 warn；测完恢复 30s；
-  · 性能：同一份 85197B HTML，parse 级 3 次平均 off 23.3ms / on 20.7ms（无退化）；
-  · Python 站点（临时 OFFLINE py）：response→parse(dispatch)→parse-after 全阶段 py=true，cards=1；
-  · 编辑器回归：只输入不保存 → Engine.compile=0、Engine.run=0、Function-RUN=0、标记未执行、面板不弹；
-  · 截图 qa/tmp/scope-1..6.png（PIL 缩宽 520）。
+离线验证：
+  · node --check devtools.js / engine.js / settings-dev.js / settings-about.js
+  · python -m py_compile engine.py
+  · scripts/qa-all.ps1 全部 PASS
+  · release.ps1 三包构建通过（javac 含 CdpClient + PyBridge）
+  · Python settrace 离线单测：断点 6/9 → 暂停 5 次，步过/步入 _sv_render/步出回 parse/
+    f_locals/调用栈/trace 关闭全部断言通过（qa/tmp/pytrace-test.py）
+
+限制：JS 无 DOM/Network 面板、无 source map/条件断点；Python 多文件站点不追踪。
+真机验收：由发布负责人按交接单复验（本轮开发环境不允许 adb）。
 ```
 
-SHA-256（delivery/SourceVerse-0.5.4/）：
+SHA-256（delivery/SourceVerse-0.6.0/）：
 
 ```text
-63A7A6A7605F8A8866B4A449BC8CA5FCE618755F07D1A2C75EA47EEC6F773FD3  SourceVerse-0.5.4-arm64.apk
-421EFC1C235C98261CB0B303E3C75DCB2BFBC0683264DF4C1EA431B1CDB93C26  SourceVerse-0.5.4-x86_64.apk
-5C1C29715EE528DA6E21465DA67A49D6D90680AEBBFDB68CBE66836C3FF9580A  SourceVerse-0.5.4-lean.apk
+CED12E4E76393BAEFD3B2100E3DA21FB7E2B4B820AFEB697165D05D41F610236  SourceVerse-0.6.0-arm64.apk
+AACE6C5A3AEA9E54CA0EE00ED1AAA9E351D0E38088FD75C6165818EAB393E16C  SourceVerse-0.6.0-x86_64.apk
+7BF9C10DE5E9BF147066C70C6DC228205F697FC6ACE9443799AE1DDEA5FB102D  SourceVerse-0.6.0-lean.apk
 ```
 
 ## SourceVerse 0.5.3 / 125

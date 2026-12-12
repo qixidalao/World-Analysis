@@ -699,13 +699,18 @@ def dbg_start(script, breaks_json='[]'):
     """配置并允许下一次 dispatch 装 settrace；返回文件/断点信息。"""
     global _DBG
     _DBG['script'] = str(script or '')
-    _DBG['file'] = _user_path(_DBG['script'])
-    _DBG['enabled'] = bool(_DBG['file'])
+    p = _user_path(_DBG['script'])
+    if not p and USER_DIR and _DBG['script']:
+        p = os.path.join(USER_DIR, _DBG['script'] + '.py')
+    _DBG['file'] = p
+    _DBG['enabled'] = False
     try:
         arr = json.loads(breaks_json or '[]')
         _DBG['breaks'] = set(int(x) for x in arr)
     except Exception:
         _DBG['breaks'] = set()
+    # 没有断点就不开 trace：避免调试面板开着但未下断点时给每次 parse 增加开销
+    _DBG['enabled'] = bool(_DBG['file']) and bool(_DBG['breaks'])
     _DBG['mode'] = 'continue'
     _DBG['depth'] = 0
     _DBG['cmd_off'] = 0

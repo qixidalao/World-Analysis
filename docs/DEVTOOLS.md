@@ -1,0 +1,70 @@
+# 内置站点调试器（DevTools）
+
+> 0.6.0 新增。App 内自带调试面板，不需要电脑。
+> 默认关闭；只通过「设置 → 开发者选项 → 内置调试器」开启，开启前有风险二次确认。
+
+## 1. 能力
+
+| 能力 | JS 站点 | Python 站点 |
+| --- | --- | --- |
+| 行断点 | ✅ `Debugger.setBreakpointByUrl` | ✅ `sys.settrace` 行号匹配 |
+| 暂停 / 继续 | ✅ | ✅ |
+| 步过 / 步入 / 步出 | ✅ | ✅ |
+| 作用域变量 | ✅ Scope + 对象展开一层 | ✅ `f_locals` 浅层快照 |
+| 调用栈 | ✅ | ✅ `frame.f_back` 链 |
+| 帧内求值 | ✅ | ✅ `eval(expr, globals, locals)` |
+| 关闭后销毁 | ✅ socket/WS | ✅ `sys.settrace(None)` |
+
+## 2. 开启与风险
+
+1. 设置 → 开发者选项 → 内置调试器 → 开启（二次确认）。
+2. 站点页右下角出现「调试」按钮；点开面板。
+3. **风险**：调试会话能读写页面数据、localStorage、站点脚本与数据库；Python 调试会明显变慢。
+   默认关闭，用完在开发者选项里关闭（会销毁 socket/WS、关闭 trace）。
+4. release 包第一次开启时，WebView 调试通道可能在重启后才生效；若面板提示连接失败，
+   重启 App 一次再开面板。debug 构建恒开。
+
+## 3. JS 站点（CDP）
+
+- 链路：`LocalSocket` → 本进程 `webview_devtools_remote_<pid>` → `GET /json/list`
+  → 最小 RFC6455 WebSocket → CDP。
+- 用户脚本被 `Engine.compile` 加了 `//# sourceURL=sv-user-<站点id>.js`；
+  面板源码里第 1–2 行是引擎包装（`"use strict"` / `require` 保护），之后才是脚本原文。
+- 操作：
+  1. 打开站点页/列表页，面板会自动选中 `sv-user-*.js`；
+  2. 点行号下断点（红点）；
+  3. 触发一次页面加载/点击卡片；
+  4. 命中后面板高亮当前行，「变量」显示 Scope，「调用栈」显示帧；
+  5. 继续 / 步过 / 步入 / 步出；「求值」在暂停帧里执行表达式。
+- rou 列表示例：在源码里 `var u = String(url` 那行（约第 538 行）下断点；
+  命中后 Scope 有 `url/html`；步过两次约 538 → 539 → 545；继续后出 26 张卡片。
+- 限制：面板与页面在同一个 WebView；依赖 WebView 的 CDP 允许多客户端
+  （电脑 chrome://inspect 同时连也不冲突，已实测）。被暂停的页面无法自行继续之外的操作，
+  但面板更新走 `Runtime.evaluate`，暂停时仍可刷新。
+
+## 4. Python 站点（sys.settrace）
+
+- 链路：`engine.py` 在 `dispatch()` 里临时 `sys.settrace` / `threading.settrace`；
+  命中时把 `{file,line,func,locals,stack}` 写入 `filesDir/dbg/events.jsonl`，
+  然后每 30ms 读 `cmd.jsonl` 等待 `resume / step / eval / break`。
+  JS 面板每 120ms 用 `Native.pyDbgPoll()` 取新事件；命令用 `Native.pyDbgSend()` 写回。
+- 只追踪当前站点脚本文件（`filesDir/py/<id>.py`），不进入 engine/三方库。
+- 命令：`resume`、`step over|into|out`、`eval`、`break`；结束后 `finally: sys.settrace(None)`。
+- badnews_req（单文件）示例：
+  - `parse` 在 1164 行起；`data = _parse_data(url, h)` 在 1178 行，
+    `return _sv_render(data)` 在 1187 行；`_sv_render` 在 1109 行起。
+  - 断点 1187 → 命中后 `f_locals` 有 `url/html/data`（≥3 个变量）；
+    步过到 1188/1189；在 1187 步过/继续到下一行；在 1187 步**入** → `_sv_render` 1111；
+    在 1111 步**出** → 回到 1187/1188。
+  - 继续后应正常出 25 张卡片。
+- 限制：多文件 Python 站点暂不追踪（文件名是 `<id>/index.py`，当前只匹配 `<id>.py`）；
+  `sys.settrace` 只在调试会话期间开启，关闭后 `dbg_state().trace_active=False`。
+
+## 5. 与桌面 F12 的差距
+
+- 不是浏览器原生 DevTools：DOM/Elements/Network/Performance 面板没有，只有 Sources 的
+  断点/单步/变量/调用栈/求值子集。
+- JS 没有 source map、没有条件断点、没有 XHR/fetch 断点；Python 没有 pdb 的断点条件、
+  没有多线程同步暂停。
+- 面板 UI 是自绘的，功能密度和快捷键不如桌面 DevTools；但断点命中是 V8/CPython
+  真实暂停，不是插桩近似。

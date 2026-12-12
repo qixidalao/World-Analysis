@@ -95,8 +95,12 @@ public final class CdpClient {
         for (int i = 0; i < list.length(); i++) {
             JSONObject o = list.optJSONObject(i);
             if (o == null) continue;
+            String u = o.optString("url", "");
+            String title = o.optString("title", "");
             if ("page".equals(o.optString("type"))
-                    && o.optString("url", "").startsWith("file:///android_asset/index.html")) {
+                    && (u.startsWith("file:///android_asset/index.html")
+                        || u.contains("appassets.local/index.html")
+                        || title.contains("\u6e90\u754c"))) {
                 page = o;
                 break;
             }
@@ -104,7 +108,11 @@ public final class CdpClient {
         if (page == null) {
             for (int i = 0; i < list.length(); i++) {
                 JSONObject o = list.optJSONObject(i);
-                if (o != null && "page".equals(o.optString("type"))) { page = o; break; }
+                if (o == null) continue;
+                if ("page".equals(o.optString("type")) && !"about:blank".equals(o.optString("url", ""))) {
+                    page = o;
+                    break;
+                }
             }
         }
         if (page == null) throw new IOException("没有可调试的 WebView 页面目标");

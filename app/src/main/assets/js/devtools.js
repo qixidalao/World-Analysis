@@ -221,6 +221,7 @@
     DT.siteName = (rec.site && rec.site.name) || rec.id || '';
     DT.backend = looksPy(rec.site, rec.site && rec.site.script) ? 'py' : 'js';
     setBadge();
+    loadBreaks();
     DT.el.classList.add('on');
     DT.open = true;
     DT.minimized = false;
@@ -236,21 +237,27 @@
   }
 
   function closeSession(toastIt) {
+    var wasPaused = (DT.backend === 'js' && DT.paused) || (DT.backend === 'py' && DT.py.paused);
     try { if (DT.backend === 'js' && DT.paused) cdpSend('Debugger.resume', {}); } catch (e) { }
     try { if (DT.backend === 'py' && DT.py.paused) pySend({ cmd: 'resume' }); } catch (e) { }
-    if (DT.backend === 'js') {
-      try { if (native() && Native.cdpClose) Native.cdpClose(); } catch (e) { }
-    } else {
-      try { if (native() && Native.pyDbgStop) Native.pyDbgStop(); } catch (e) { }
-      stopPyPoll();
+    function doClose() {
+      if (DT.backend === 'js') {
+        try { if (native() && Native.cdpClose) Native.cdpClose(); } catch (e) { }
+      } else {
+        try { if (native() && Native.pyDbgStop) Native.pyDbgStop(); } catch (e) { }
+        stopPyPoll();
+      }
+      DT.connected = false;
+      DT.debuggerEnabled = false;
+      DT.paused = null;
+      DT.py.paused = false;
+      DT.open = false;
+      DT.minimized = false;
+      if (DT.el) DT.el.classList.remove('on');
+      if (toastIt) toast('调试会话已关闭（socket / trace 已销毁）');
     }
-    DT.connected = false;
-    DT.paused = null;
-    DT.py.paused = false;
-    DT.open = false;
-    DT.minimized = false;
-    if (DT.el) DT.el.classList.remove('on');
-    if (toastIt) toast('调试会话已关闭（socket / trace 已销毁）');
+    /* 先发 resume，给被暂停的页面 200ms 恢复执行，再销毁连接 */
+    if (wasPaused) setTimeout(doClose, 200); else doClose();
   }
 
   function ensureFab() {
@@ -261,8 +268,8 @@
   /* ---------------- JS 后端（CDP） ---------------- */
   function openJs(rec) {
     setStatus('连接本机 WebView…');
-    if (!rec.site) { setStatus('当前没有选中站点'); return; }
     if (!native() || !Native.cdpOpen) { setStatus('当前安装包没有内置调试通道'); return; }
+    if (!rec.site) setStatus('当前没有选中站点；可先连接，进入站点页后再载入源码');
     if (DT.connected) { setStatus('已连接'); return; }
     DT.connecting = true;
     var r = json(Native.cdpOpen());
@@ -279,8 +286,11 @@
     setStatus('已连接 pid=' + r.pid + ' · ' + r.targetUrl);
     logPath('cdpOpen ok: pid=' + r.pid + ' ws=' + r.wsPath + ' targets=' + r.targets);
     cdpSend('Runtime.enable', {}, function (m) { logPath('Runtime.enable resp ' + JSON.stringify(m.error || 'ok')); });
-    cdpSend('Debugger.enable', { maxScriptsCacheSize: 20000000 }, function (m) { logPath('Debugger.enable resp ' + JSON.stringify(m.error || 'ok')); });
-    cdpSend('Debugger.setPauseOnExceptions', { state: 'none' });
+    if (!DT.debuggerEnabled) {
+      DT.debuggerEnabled = true;
+      cdpSend('Debugger.enable', { maxScriptsCacheSize: 20000000 }, function (m) { logPath('Debugger.enable resp ' + JSON.stringify(m.error || 'ok')); });
+      cdpSend('Debugger.setPauseOnExceptions', { state: 'none' });
+    }
     setStatus('已连接 · 等待脚本（在站点页触发一次加载/点击）');
   }
 
@@ -301,6 +311,7 @@
     try { m = JSON.parse(text); } catch (e) { return; }
     if (m && m.__cdpClosed) {
       DT.connected = false;
+      DT.debuggerEnabled = false;
       setStatus('调试通道已断开：' + m.__cdpClosed);
       logPath('closed: ' + m.__cdpClosed);
       return;
@@ -792,7 +803,10 @@
       } catch (e) { logPath('listTargets fail ' + e); }
       if (!DT.connected) openJs(siteRec());
       cdpCall('Runtime.enable', {}, function (m) { logPath('selftest Runtime.enable ok=' + !m.error); });
-      cdpCall('Debugger.enable', {}, function (m) { logPath('selftest Debugger.enable ok=' + !m.error); });
+      if (!DT.debuggerEnabled) {
+        DT.debuggerEnabled = true;
+        cdpCall('Debugger.enable', {}, function (m) { logPath('selftest Debugger.enable ok=' + !m.error); });
+      }
       setTimeout(function () {
         logPath('scripts ' + DT.scripts.length + ':');
         DT.scripts.slice(-40).forEach(function (s) { logPath('  ' + s.url); });

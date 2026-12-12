@@ -59,7 +59,8 @@
                 var r = JSON.parse((Native.cdpSetEnabled && Native.cdpSetEnabled(true)) || '{}');
                 if (!r.ok) { UI.toast('开启失败：' + (r.error || r.err || '')); return; }
                 if (window.DevTools) DevTools.setEnabled(true, true);
-                cdpRow.querySelector('.v').textContent = '已开启';
+                var vEl1 = cdpRow.querySelector('.v');
+                if (vEl1) vEl1.textContent = '已开启';
                 UI.closeSheet();
                 UI.toast('内置调试器已开启（站点页右下角「调试」）');
               } catch (e) { UI.toast('开启失败：' + (e.message || e)); }
@@ -71,7 +72,8 @@
       try {
         if (window.DevTools) DevTools.setEnabled(false, true);
         if (window.Native && Native.cdpSetEnabled) Native.cdpSetEnabled(false);
-        cdpRow.querySelector('.v').textContent = '关闭';
+        var vEl2 = cdpRow.querySelector('.v');
+        if (vEl2) vEl2.textContent = '关闭';
         UI.toast('内置调试器已关闭（socket / trace 已销毁）');
       } catch (e) { UI.toast('关闭失败：' + (e.message || e)); }
     };

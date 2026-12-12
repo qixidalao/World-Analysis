@@ -551,6 +551,21 @@ public class MainActivity extends Activity {
         if (pipRequested && !isReallyInPip()) pipRequested = false;
         resumeWebView("onResume");
         notifyStorageChanged();
+        /* 更新包已下载好（可能在后台下完）：回到 App 就弹安装确认，别让用户自己找文件。 */
+        try {
+            final WebView w = web;
+            if (w != null && UpdateService.takePending(this)) {
+                String st = UpdateService.stateJson(this);
+                String path = "";
+                try { path = new org.json.JSONObject(st).optString("path", ""); } catch (Throwable ignored) { }
+                if (path != null && path.length() > 0) {
+                    final String js = "window.__updateReady&&window.__updateReady(" + org.json.JSONObject.quote(path) + ")";
+                    w.post(new Runnable() { @Override public void run() {
+                        try { w.evaluateJavascript(js, null); } catch (Throwable ignored) { }
+                    } });
+                }
+            }
+        } catch (Throwable ignored) { }
     }
 
     /** 恢复 WebView 渲染（幂等）：onResume + 失效 + 在下一帧再通知页面重算视口。 */

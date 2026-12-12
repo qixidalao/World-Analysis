@@ -86,6 +86,38 @@ function sameMediaPath(a, b) {
 
   Engine.init();
 
+  /* 更新包下载完成 → 弹安装确认。
+     原生后台下完时可能拉不起安装器（Android 10+ 限制），所以这里由「回到 App」这一时机补弹；
+     通知栏另有一条「更新已下载 · 点击安装」作为后台唯一可靠入口。 */
+  if (!window.__updateReady) {
+    window.__updateReady = function (path) {
+      try {
+        if (!path) return;
+        var name = String(path).split(/[\\/]/).pop();
+        UI.dialog({
+          title: "更新已下载",
+          msg: "安装包已就绪：" + name + "。现在安装？",
+          okText: "立即安装",
+          cancelText: "稍后",
+          onOk: function () {
+            try {
+              var r = JSON.parse(Native.installApk(String(path)) || "{}");
+              if (r && r.ok === false) UI.toast("打开安装器失败：" + (r.error || r.err || "未知错误"));
+            } catch (e) { UI.toast("打开安装器失败"); }
+          }
+        });
+      } catch (e) { Log.err("__updateReady: " + ((e && e.message) || e)); }
+    };
+  }
+  /* 启动补查：万一 App 在下载完成时被系统杀掉，重开后也能提示（pending 由原生 takePending 置位） */
+  setTimeout(function () {
+    try {
+      if (!window.Native || typeof Native.updateStateJson !== "function") return;
+      var st = JSON.parse(Native.updateStateJson() || "{}");
+      if (st && st.state === "done" && st.pending && st.path) window.__updateReady(st.path);
+    } catch (e) { }
+  }, 2500);
+
   /* 一次性清理重复下载记录：真机上曾因旧逻辑堆出 99 条同名「下载中」。
      规则：同 path 只留最新（at 最大）；path 为空的同名记录只留最新一条。 */
   try {

@@ -1,7 +1,7 @@
 {
-  "versionName": "0.4.9",
-  "versionCode": 121,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.4.9/SourceVerse-0.4.9-arm64.apk",
-  "notes": "0.4.9：超时优先级（站点 net.timeout 生效）+ 导入包支持 net/ua + Python 分支补 UA/超时；站点视图接口继续完善。",
+  "versionName": "0.5.0",
+  "versionCode": 122,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.5.0/SourceVerse-0.5.0-arm64.apk",
+  "notes": "0.5.0：修复 Python 站点视图（{html,css}）在浏览页被误判为失败、只剩「未知错误」；浏览地址恢复校验站点归属；错误提示 message 为空时回退 stack/类型。真机验证 rou/badnews/badnews_py/badnews_req 四站点。",
   "at": "2026-12-12"
 }

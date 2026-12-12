@@ -1,5 +1,25 @@
 # 发布记录
 
+## SourceVerse 0.5.0 / 122
+
+修复 Python 站点脚本在浏览页渲染不出来（「未知错误」）。
+
+```text
+1) 真因：浏览页 loadUrl 的成功判定写死 res.data.type；Python 视图层返回 {html, css} 没有 type，
+   被当成失败掉进错误态；又因 res.ok=true 没有 error 字段，文案落到兜底「未知错误」。
+   现在成功判定改为 data.type || wantScriptView(data)（render/html/blocks 三种视图都算成功），
+   renderData 统一收敛到 wantScriptView，不再有「能拿到数据但渲染不了」的分叉。
+2) 次因：curUrl 恢复时直接信任 App._browseUrl（跨站点共享）与 browse.last.<id>，
+   切站点后会把上一个站点的地址带给新站点（实测 badnews_py 加载的是示例站地址）。
+   现在恢复前校验 URL origin 属于当前站点，否则回首页。
+3) 错误提示兜底：新增 UI.errText()，message 为空时依次回退 stack 首行 → name → 类型；
+   UI.state 错误态与 Net.errObj 都走它，避免再出现没有任何线索的「未知错误」。
+
+实测（真机 ibkva6c6uchaskkz + Clash VPN，debug 包 CDP 验证）：
+  rou.video 116 张卡片 / bad.news(JS) 25 张 / bad.news(标准库 Python) 25 张 /
+  bad.news(requests+lxml Python) 25 张，四站点均无错误框。
+```
+
 ## SourceVerse 0.4.9 / 121
 
 网络与导入参数完善（站点脚本侧）。

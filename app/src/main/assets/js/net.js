@@ -74,7 +74,10 @@ const Net = {
   /* 任意异常 → {ok:false, error, code, trace?, status?, url?, ms?} */
   errObj(e, extra) {
     const out = { ok: false };
-    out.error = (e && (e.message || e.err)) ? String(e.message || e.err) : String(e == null ? '未知错误' : e);
+    /* 空 message 的异常不能直接 String(e)（会变成 "Error"）或落成「未知错误」：
+       优先用 UI.errText 回退到 stack 首行 / 异常类型，排查时才看得到线索。 */
+    const brief = (typeof UI !== 'undefined' && UI && typeof UI.errText === 'function') ? UI.errText(e) : '';
+    out.error = brief || ((e && (e.message || e.err)) ? String(e.message || e.err) : String(e == null ? '未知错误' : e));
     out.code = this.classify(e);
     if (out.code === 'tls' && !String(this._cfg.proxy || '')) out.error += '（TLS 被重置：多为网络阻断；请在 设置→网络 用「代理」并确认代理可用）';
     if (e && e.status != null) out.status = e.status;

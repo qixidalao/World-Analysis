@@ -112,11 +112,27 @@ App.tabs['browse'] = function (root) {
   /* 当前浏览地址：切分类时原地刷新；离开 Tab 再回来沿用上次分类 */
   /* 最近一次抓取到的页面 HTML：render(ctx).html 用它（引擎不回传时为空串） */
   let lastFetchedHtml = '';
-  let curUrl = App._browseUrl || DB._get('browse.last.' + siteId, '') || homeUrl();
-
+  /* 恢复上次浏览的地址时必须校验「这个 URL 属于当前站点」。
+     App._browseUrl 是跨站点共享的进程级变量，browse.last.<id> 也可能残留导入测试时的地址；
+     直接信任会把上一个站点的地址（如示例站点的 example.*）带给新站点加载，
+     抓回来的是错误页，页面只剩「未知错误」。 */
   function homeUrl() {
     return Engine.homeUrl(siteId) || (site && site.site) || '';
   }
+  function sameOriginAsSite(u) {
+    if (!u) return false;
+    const h = homeUrl();
+    if (!h) return true;                 /* 站点没配地址：不做限制，保持原行为 */
+    try { return new URL(String(u), h).origin === new URL(h).origin; }
+    catch (e) { return false; }
+  }
+  let curUrl = (function () {
+    const cands = [App._browseUrl, DB._get('browse.last.' + siteId, '')];
+    for (let i = 0; i < cands.length; i++) {
+      if (cands[i] && sameOriginAsSite(cands[i])) return String(cands[i]);
+    }
+    return homeUrl();
+  })();
   function pathKey(u) {
     try {
       const x = new URL(String(u || ''), homeUrl() || location.href);
@@ -1095,7 +1111,7 @@ function renderCustomHtml(d) {
         if (killed || url !== curUrl) return;
         /* 用户已经用标签筛选过：后台刷新只更新缓存，不能把筛选结果覆盖掉 */
         if (tagSel.length) { if (r && r.ok && r.data) cachePut(url, r.data); return; }
-        if (r && r.ok && r.data && r.data.type) {
+        if (r && r.ok && r.data && (r.data.type || wantScriptView(r.data))) {
           const old = await cacheGet(url);
           const changed = !old || quickSig(old.d) !== quickSig(r.data);
           cachePut(url, r.data);
@@ -1147,21 +1163,27 @@ function renderCustomHtml(d) {
 
     let res;
     try { res = await Engine.run(siteId, curUrl, { intent: isHome ? 'home' : 'list' }); }
-    catch (e) { res = { ok: false, error: String((e && e.message) || e) }; }
+    catch (e) {
+      /* 空 message 的异常也要带出可排查的信息：errText 会回退到 stack 首行/类型 */
+      const txt = (window.UI && UI.errText) ? UI.errText(e) : String((e && e.message) || e);
+      res = { ok: false, error: txt, code: (e && e.code) || '', trace: (e && e.stack) || '' };
+    }
     if (killed) return stopLoading();
     /* 令牌复核：用户可能在请求飞行期间又切了分类，这个响应属于旧分类，
        既不能渲染（会把旧内容盖到新分类下），也不能写缓存（会写进新 URL 的键）。 */
     if (mySeq !== loadSeq) return;
     setLoading(false);
 
-    if (res && res.ok && res.data && res.data.type) {
+    /* 成功判定不能只认 res.data.type：视图模式（{render}/{html,css}/{blocks}）
+       本来就没有 type 字段，以前这类结果被当成失败，直接掉到下面的错误态。 */
+    if (res && res.ok && res.data && (res.data.type || wantScriptView(res.data))) {
       renderData(res.data, curUrl);
       /* 缓存写入放到空闲时：先渲染，再落盘，别和点击手感抢主线程 */
       whenIdle(function () { cachePut(curUrl, res.data) });
       return;
     }
 
-    const msg = (res && res.error) || '未知错误';
+    const msg = (res && (res.error || (res.trace && String(res.trace).split('\n')[0]))) || '未知错误';
     const diag = [res && res.code ? ('code=' + res.code) : '', res && res.url ? ('url=' + res.url) : ''].filter(Boolean).join(' · ');
     const msgFull = diag ? msg + '\n' + diag : msg;
 
@@ -1186,11 +1208,9 @@ function renderCustomHtml(d) {
     }
   }
   function renderData(d, url) {
-    /* 视图模式优先：脚本给了 render 就整页交给脚本，引擎不做任何默认布局 */
-    if (d && typeof d.render === 'function') return renderScriptView(d, url, lastFetchedHtml);
-    /* 脚本返回 html/blocks 时整页交给脚本（list 也一样），不再走内置列表渲染 */
-    if (d && d.html) return renderCustomHtml(d);
-    if (d && Array.isArray(d.blocks) && d.blocks.length) return renderBlocks(d);
+    /* 视图模式优先：render / html / blocks 都是脚本自己的页面，引擎不做任何默认布局。
+       判断收敛到 wantScriptView 一处，避免「能过成功判定但渲染不了」的分叉。 */
+    if (d && wantScriptView(d)) return renderScriptView(d, url, lastFetchedHtml);
     if (d && d.type === 'list') return renderList(d, url);
     return renderHome(d);
   }
@@ -1288,7 +1308,7 @@ function renderCustomHtml(d) {
     if (killed) return;
     /* 翻页期间用户切了分类/站点：这条响应既不能追加到新列表，也不能写进旧缓存 */
     if (listPage !== page || seq !== loadSeq) return;
-    const d2 = (r && r.ok && r.data && r.data.type) ? r.data : null;
+    const d2 = (r && r.ok && r.data && Array.isArray(r.data.cards)) ? r.data : null;
     if (!d2) {
       renderListFoot();
       try { UI.toast('下一页加载失败：' + ((r && r.error) || '未知错误')); } catch (e) { }

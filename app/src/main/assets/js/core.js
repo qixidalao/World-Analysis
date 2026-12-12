@@ -558,12 +558,30 @@ const UI = {
     if (kind === 'rows') return `<div class="pad" style="padding-top:12px">${'<div class="sk line" style="height:52px"></div>'.repeat(5)}</div>`;
     return `<div class="pad" style="padding-top:16px"><div class="sk line" style="width:46%"></div>${'<div class="sk card-sk" style="margin-bottom:12px"></div>'.repeat(3)}</div>`;
   },
+  /* 异常 → 可读文本。message 为空时依次回退：stack 首行 → name → 类型。
+     老实现只取 (e && e.message)，空 message 的异常全部显示成「未知错误」，
+     排查时拿不到任何线索（Python 视图/桥返回空错误最常见）。 */
+  errText(e) {
+    if (e == null) return '';
+    if (typeof e === 'string') return e.trim();
+    if (typeof e === 'object' && e.message != null && String(e.message).trim()) return String(e.message).trim();
+    if (typeof e === 'object' && e.err != null && String(e.err).trim()) return String(e.err).trim();
+    const st = (e && typeof e === 'object') ? String(e.stack || '').trim() : '';
+    if (st) {
+      const first = st.split('\n').map(function (s) { return s.trim(); }).filter(Boolean)[0] || '';
+      if (first) return (e.name && e.name !== 'Error' ? e.name + ': ' : '') + first.replace(/^at\s+/, '@ ');
+    }
+    if (e && e.name && e.name !== 'Error') return String(e.name);
+    const tag = Object.prototype.toString.call(e).replace(/^\[object\s+|\]$/g, '');
+    return tag ? ('未命名异常（' + tag + '）') : '';
+  },
   /* 7 态渲染（返回 HTML 字符串） */
   stateHTML(kind, o = {}) {
     if (kind === 'loading') return this.skeleton(o.kind);
+    const traceHead = o.trace ? String(o.trace).split('\n')[0] : '';
     const map = {
       empty: { ico: '🗂', tt: '什么都没有', ds: o.msg || '这里还没有内容', btn: o.btn || '刷新' },
-      error: { ico: '⚠️', tt: '出错了', ds: o.msg || '未知错误', btn: '重试' },
+      error: { ico: '⚠️', tt: '出错了', ds: o.msg || this.errText(o.err) || traceHead || '未知错误', btn: '重试' },
       offline: { ico: '📵', tt: '网络不可用', ds: '检查 Wi-Fi / 移动数据，或去设置网络', btn: '去设置网络' },
       invalid: { ico: '🔌', tt: '该站点脚本已失效', ds: o.msg || '脚本被删除或禁用', btn: '去脚本管理' }
     };
@@ -1859,7 +1877,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '0.4.9', versionCode: 121, packageName: 'com.rou.parser' };
+App.info = { version: '0.5.0', versionCode: 122, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

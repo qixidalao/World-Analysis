@@ -1,7 +1,7 @@
 {
-  "versionName": "0.5.1",
-  "versionCode": 123,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.5.1/SourceVerse-0.5.1-arm64.apk",
-  "notes": "0.5.1：新增 App.dataChanged(kinds) —— 数据变了 → 界面自动刷新的统一入口。修复批量导入站点后主页「我的站点」/计数不更新（_covered 与 stack.top.node 两层 DOM 缓存都不失效的根因）；同批接入站点增删改/启停/排序、脚本导入改名、收藏/历史、下载记录、设置（代理/主题/扩展）、清缓存、模块装卸；rAF 合并单帧只重绘一次，浏览页不再因下载进度整页重建。真机 CDP 验证：导入 4 站点主页 3→7 张卡、删站点 7→6、停用站点卡片/浏览页即时变化、清缓存 117.5KB→0B。",
+  "versionName": "0.5.2",
+  "versionCode": 124,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.5.2/SourceVerse-0.5.2-arm64.apk",
+  "notes": "0.5.2：修站点二级页（详情页）解析异常。rou.video 的剧集页 /s/<id> 以前被当列表解析 —— 详情页只剩标题，封面/简介/标签/选集全空、按钮显示「暂无播放源」；现在按详情返回（选集 + 首集播放源），分类 chip 也改回在浏览页原地加载。bad.news 的 Python 版把详情页也包成「共 0 条」的列表视图，界面显示「未命名 / 暂无播放源」；现在详情透传原结构，并按 /t/<id> 精确取本页卡片（以前取到同页推广卡，标题/播放源串台）。详情页通用修：字符串标签不再渲染成空「#」、支持 eps 字段、换集不再沿用第 1 集的播放源。交付站点精简为 2 个（rou + bad.news requests+lxml）。真机实测 4 个详情页：标题与列表卡片一致、封面/正文/标签非空、播放源 m3u8/mp4 就绪、无错误框。",
   "at": "2026-12-12"
 }

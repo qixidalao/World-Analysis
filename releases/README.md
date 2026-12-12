@@ -1,5 +1,52 @@
 # 发布包
 
+## SourceVerse 0.5.2 / 124
+
+站点二级页（详情页）解析修复；交付站点精简为 2 个（rou + bad.news requests+lxml）。
+
+```text
+现象（真机 + CDP 实测，0.5.1/123）：
+  rou.video 列表卡片点进去：
+    · /v/<id> 正常（Engine.run ok 1515ms，title/pic/play m3u8/desc 55/tags 14）；
+    · /s/<id>（剧集）Engine.run 返回 type=list 10 张卡片 → 详情页只有标题，
+      封面/简介/标签/选集全空、按钮「暂无播放源」；
+    · 点首页分类 chip（視頻庫/劇集庫…）走的是详情页 →「未命名 / 暂无播放源」。
+  bad.news（requests+lxml）列表点进去：
+    Engine.run ok 但 data={html,css}，html 是「共 0 条 · 这个页面没有解析到条目」
+    的列表空态 → 详情页「未命名 / 暂无播放源」；脚本底层 _parse_data 其实解析出了
+    title/pic/mp4/tags，只是被视图层包掉了。另外取「第一张 .twi[data-tid]」会拿到
+    同页推广卡（data-id 2935951），标题/播放源串成别人的。
+
+修（脚本优先，无站点特判）：
+  1) rou.js：新增 seriesDetailPage()，/s/<id> 按详情解析（标题/封面/简介/标签 +
+     选集 + 首集 play=/api/hls/<id>）；分类 chip 改走 ctx.page() 原地加载列表。
+  2) badnews_requests.py：视图包装 parse() 遇 type=detail 直接透传；chip 加
+     data-cb="load"；详情 scope 按 URL 的 /t/<id> 精确匹配 data-tid。
+  3) detail.js（通用，非站点特判）：tags 支持字符串（契约就是 tags:['标签']，
+     以前渲染成空「#」）、支持 eps 字段名、换集不再沿用第 1 集 play
+     （以前点「第 2 集」播第 1 集）。
+
+真机验证（ibkva6c6uchaskkz，debug 包 + CDP 点击）：
+  rou /s/cmx4xso1b… 慾望支付APP：标题=卡片、封面/简介/4 标签/4 选集、立即播放可用；
+  rou /v/clgooq3v…：标题=卡片、封面、meta「時長44分29秒·807079次觀看·2023-04-20」、3 标签；
+  bad.news /t/6648060、/t/6647794：标题=卡片、封面、正文行、标签 porn、立即播放可用；
+  四页均无错误框。剧集点「第 2 集」→ 播放器 URL=第 2 集页、play 留空由该集解析
+  （Engine.run 该集 hls=…/cmx9gnjyl…，与第 1 集 …/cmx4xsxsg… 不同）。
+  截图：qa/tmp/detail-rou-1.png、detail-rou-2.png、detail-badnews-1.png、detail-badnews-2.png
+
+交付站点（http://lenv.top:8080/pub/sites/sites-pack.json）只保留 2 个：
+rou(js) 与 badnews_req(py, net.timeout=45000 + 移动 UA)；
+badnews.js / badnews.py 从公开目录移除（本地私有目录保留，不入交付）。
+```
+
+SHA-256（delivery/SourceVerse-0.5.2/）：
+  745BC8DBC7100A1C855B21AA582008F123C419DB772319FBDCBFA5EDCA5F1B19  SourceVerse-0.5.2-arm64.apk
+  88884AD22297C8287710836070A01C82B3BA6314581F1668CBA2B3F5584E5D24  SourceVerse-0.5.2-x86_64.apk
+  4CD655EE7724B246DCE1AFFF7BA039FDAB1128849A5246CAC5B08E2AA5932F86  SourceVerse-0.5.2-lean.apk
+
+安装 release 包（arm64，无 CDP，纯手点）复验：rou 详情页标题/封面/meta/立即播放/14 标签正常；
+bad.news 详情页标题/封面/正文行/立即播放/标签 porn 正常。
+
 ## SourceVerse 0.5.1 / 123
 
 「数据变了 → 界面自动刷新」统一入口 `App.dataChanged(kinds)`；修复批量导入站点后主页不更新。

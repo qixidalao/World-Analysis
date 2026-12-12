@@ -79,11 +79,13 @@ App.pages['detail'] = function (root, params) {
   if (st) st.cleanup = () => { killed = true };
 
   function openPlayer(d, epIndex) {
-    const eps = d.episodes || [];
+    /* 取集：脚本给的字段名历史上两种都有（episodes / eps），都认。 */
+    const eps = d.episodes || d.eps || [];
     const ep = epIndex || 0;
     const target = eps[ep] || null;
-    const play = d.play || (target && target.url) || '';
-    if (!play && target) { /* 选集是详情页地址时，进详情再播 */ }
+    /* 只有第 1 集才带 d.play。换集时如果还沿用 d.play，播放器就会播第 1 集的片子，
+       选集点了「第 2 集」却放第 1 集（实测 rou 剧集）。其余集交给播放器按该集 URL 解析。 */
+    const play = (!target || ep === 0) ? (d.play || '') : '';
     App.go('player', {
       site: siteId, url: target ? target.url : url, detailUrl: url, id: (d.id || idOfUrl(url) || url),
       ep: ep, play: play, title: d.title || '', series: d.series || '',
@@ -97,7 +99,12 @@ App.pages['detail'] = function (root, params) {
   }
 
   function render(d) {
-    const eps = d.episodes || [], tags = d.tags || [], related = d.related || [];
+    const eps = d.episodes || d.eps || [], related = d.related || [];
+    /* 标签契约允许字符串数组（docs/SCRIPT_API 里就是 tags: ['标签']）。
+       以前只认 {title,url}，字符串标签会渲染成空心「#」（实测 rou / bad.news）。 */
+    const tags = (d.tags || []).map(function (t) {
+      return (t && typeof t === 'object') ? t : { title: String(t == null ? '' : t) };
+    }).filter(function (t) { return t && t.title; });
     /* 进度/历史的键必须和播放器写的一致：openPlayer 用的是 d.id || idOfUrl(url) || url，
        这里以前只取 idOfUrl(url) || url，脚本给了 d.id 时就永远读不到自己的进度。 */
     const pid = d.id || idOfUrl(url) || url;

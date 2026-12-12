@@ -1,5 +1,53 @@
 # 发布包
 
+## SourceVerse 0.5.3 / 125
+
+脚本可随时呼出的悬浮控制台（当前站点日志浮层）。
+
+```text
+需求：想看一眼站点日志，得从主页长按卡片 / 设置-开发者 / 日志页绕进「站点控制台」整页。
+现在：站点脚本里一行调用就地弹出当前站点日志浮层，不跳页面。
+
+新增：
+  1) js/devconsole.js（index.html 注册）：
+     右下角半透明深色浮层；拖动标题栏移动并记住位置（localStorage devconsole.pos）；
+     点标题栏折叠成小按钮，再点展开；× 关闭；清空/复制全部/钉住按钮；
+     标题显示「站点名 · 条数」；info/warn/err/py/ok 分色；
+     没有全屏遮罩，面板自身 pointer-events:auto —— 页面滚动、点卡片不受影响。
+  2) 三个入口语义一致（默认浮层，不是旧的整页跳转）：
+     · 视图脚本 render(ctx)：ctx.console() / ctx.console.open() / ctx.console.toggle()
+     · 任意 JS 站点脚本：SV.console(...)
+     · 别名：UI.console(...)
+     参数 { site, level, lines, pin }：不传 site 跟随当前站点；显式传 site = 手动指定
+     （切站不抢显示）；level 过滤级别；lines 限制行数；pin 钉住打开时的站点。
+  3) 输出捕获：
+     · JS：钩住 console.log/info/warn/error → Log.add(..., {site: 当前站点})，
+       带重入保护（Log.add 自己的 console 输出不会二次入库），原控制台行为保留；
+     · Python：engine.dispatch 用 Tee 截获一次 dispatch 期间的 stdout/stderr 并随 JSON
+       回传 out，pyr.js 逐行 Log.add('py', line, {site})；编辑器「测试运行」同样捕获；
+     · 两路都经过 Log.redact，token/cookie 不落日志。
+  4) 文档：docs/VIEW-API.md §7「调试：悬浮控制台」（三入口/参数/边界/示例），
+     docs/DOCS_MAP.md 建索引。
+
+真机验证（ibkva6c6uchaskkz，debug 包 + CDP + adb 真实触摸，8 项全过）：
+  · rou 脚本 render 里 ctx.console() → 浮层出现，标题 "rou.video · N"；
+  · 浮层打开时 console.log('hello-1') → 104ms 内出现，级别 info、站点 rou；
+  · badnews_req（Python requests+lxml）parse 里 print('py-hello') → 浮层出现 py-hello（橙色 py）；
+  · 拖动 → pos 改变并写入 localStorage；location.reload() 后重开浮层位置一致；
+  · 折叠/展开/关闭/清空/复制 各点一次均正确（清空后 Log.bySite=0；复制 toast「已复制 2 行」）；
+  · 浮层打开时页面正常滚动（#tabview.scrollTop 0→229→457.8），点卡片进详情（stack=1，标题同卡片）；
+  · rou / badnews_req 来回切：两边只见本站日志（bn-only 不出现在 rou，py-hello 不出现在 rou）；
+  · 截图 qa/tmp/console-1.png … console-6.png（PIL 缩到宽 520）。
+```
+
+SHA-256（delivery/SourceVerse-0.5.3/）：
+
+```text
+82C9F052DE7CEB32EADBEBC21AC89625FE6A89CB742EC7205403B3DDB2AF2BC4  SourceVerse-0.5.3-arm64.apk
+D529F195A2027FD63851276E140ECF97D592968F821800F3CC551941BDBDF24D  SourceVerse-0.5.3-x86_64.apk
+487CF55D284FE5C60A87573BEDA79FBF5FDB73B100671861E90DB17FE0814D3D  SourceVerse-0.5.3-lean.apk
+```
+
 ## SourceVerse 0.5.2 / 124
 
 站点二级页（详情页）解析修复；交付站点精简为 2 个（rou + bad.news requests+lxml）。

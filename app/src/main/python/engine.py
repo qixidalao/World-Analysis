@@ -412,19 +412,23 @@ def check(src):
 
 
 def run_source(src, url, html):
-    """直接跑一段脚本源码（编辑器「测试运行」，不必先保存）"""
-    try:
-        g = {'__name__': 'jxb_inline', '__file__': '<inline>'}
-        exec(compile(src or '', '<inline>', 'exec'), g)
-        fn = g.get('parse')
-        if not callable(fn):
-            return json.dumps({'ok': False, 'error': '脚本缺少 parse(url, html) 函数'},
-                              ensure_ascii=False)
-        d = fn(url, html)
-        return json.dumps({'ok': True, 'data': d}, ensure_ascii=False)
-    except Exception as e:
-        return json.dumps({'ok': False, 'error': str(e),
-                           'trace': traceback.format_exc()}, ensure_ascii=False)
+    """直接跑一段脚本源码（编辑器「测试运行」，不必先保存；print 输出一并回传）"""
+    def _run():
+        try:
+            g = {'__name__': 'jxb_inline', '__file__': '<inline>'}
+            exec(compile(src or '', '<inline>', 'exec'), g)
+            fn = g.get('parse')
+            if not callable(fn):
+                return json.dumps({'ok': False, 'error': '脚本缺少 parse(url, html) 函数'},
+                                  ensure_ascii=False)
+            d = fn(url, html)
+            return json.dumps({'ok': True, 'data': d}, ensure_ascii=False)
+        except Exception as e:
+            return json.dumps({'ok': False, 'error': str(e),
+                               'trace': traceback.format_exc()}, ensure_ascii=False)
+
+    r, out = _capture_output(_run)
+    return _with_stdout(r, out)
 
 
 def unwrap_b64(b64):
@@ -444,11 +448,78 @@ def unwrap_b64(b64):
         return json.dumps({'ok': False, 'error': str(e)})
 
 
+def _capture_output(fn):
+    """跑 fn()，把期间的 stdout/stderr 旁路进缓冲（同时照常写原 stdout，logcat 仍有）。
+
+    返回 (fn 的返回值, 捕获到的文本)。视图脚本里的 print() 就是靠这个进「悬浮控制台」的：
+    Java PyBridge.dispatchJson 只回传 dispatch() 的 JSON，所以必须在结果里带上 out。
+    """
+    import io as _io
+
+    buf = _io.StringIO()
+
+    class _Tee(object):
+        encoding = 'utf-8'
+        errors = 'replace'
+
+        def __init__(self, real):
+            self.real = real
+
+        def write(self, s):
+            try:
+                self.real.write(s)
+            except Exception:
+                pass
+            try:
+                buf.write(s)
+            except Exception:
+                pass
+            return len(s or '')
+
+        def flush(self):
+            try:
+                self.real.flush()
+            except Exception:
+                pass
+
+        def isatty(self):
+            return False
+
+        def fileno(self):
+            raise OSError('captured stream has no fileno')
+
+    old_out, old_err = sys.stdout, sys.stderr
+    try:
+        sys.stdout, sys.stderr = _Tee(old_out), _Tee(old_err)
+        r = fn()
+    finally:
+        sys.stdout, sys.stderr = old_out, old_err
+    return r, buf.getvalue()
+
+
+def _with_stdout(r, out, limit=12000):
+    """把捕获到的输出塞进 JSON 结果（键 out）；解析失败时原样返回。"""
+    if not out:
+        return r
+    try:
+        j = json.loads(r)
+        if isinstance(j, dict):
+            j['out'] = out[-limit:]
+            return json.dumps(j, ensure_ascii=False)
+    except Exception:
+        pass
+    return r
+
+
 def dispatch(script, url, html=''):
-    """统一入口：html 为空则自己抓"""
-    if not html:
-        return fetch_and_parse(script, url)
-    return parse(script, url, html)
+    """统一入口：html 为空则自己抓；期间 print/stdout/stderr 一并回传（out）"""
+    def _run():
+        if not html:
+            return fetch_and_parse(script, url)
+        return parse(script, url, html)
+
+    r, out = _capture_output(_run)
+    return _with_stdout(r, out)
 
 
 # =====================================================================

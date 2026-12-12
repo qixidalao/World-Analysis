@@ -132,11 +132,24 @@ const Py = {
     return Promise.resolve(j);
   },
 
+  /* Python 侧 print/stdout：engine.dispatch 把输出回传在 out 里，
+     这里逐行 Log.add('py', line, {site}) → 「悬浮控制台」按站点、按级别显示。
+     只负责搬运，脱敏仍由 Log.redact 统一处理。 */
+  _emitOut(site, out) {
+    if (!out) return;
+    const s = String(site == null || site === '' ? ((window.App && App.siteId) || '') : site);
+    String(out).split(/\r?\n/).forEach((line) => {
+      if (!line) return;
+      try { Log.add('py', line, { site: s }); } catch (e) { }
+    });
+  },
+
   run(src, url, html) {
     return this._async('run', [String(src == null ? '' : src), String(url || ''), String(html == null ? '' : html)])
       .then((j) => {
         if (!j.ok) return { ok: false, err: j.err };
         const box = j.data || {};
+        this._emitOut((window.App && App.siteId) || '', box.out);
         if (box.ok === false) return { ok: false, err: box.error || '脚本返回失败', trace: box.trace };
         return { ok: true, data: box.data };
       });
@@ -170,6 +183,8 @@ const Py = {
       .then((j) => {
         if (!j.ok) return { ok: false, err: j.err };
         const box = j.data || {};
+        /* Python 脚本的 print 输出：逐行进「悬浮控制台」（即使解析失败也要显示） */
+        this._emitOut(String(site), box.out);
         if (box.ok === false) return { ok: false, err: box.error || '解析失败', trace: box.trace };
         return { ok: true, data: box.data };
       });

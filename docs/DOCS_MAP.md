@@ -41,6 +41,7 @@
 | [PYTHON_API](PYTHON_API.md) | reference | Python 运行时 |
 | [COMPONENT_LIBRARY](COMPONENT_LIBRARY.md) | canonical | UI.C 组件 |
 | [CUSTOM_LAYOUT](CUSTOM_LAYOUT.md) | canonical | 浏览页自定义 HTML/blocks |
+| [VIEW-API](VIEW-API.md) | canonical | 视图脚本 render(ctx) 契约；§7「调试：悬浮控制台」（ctx.console / SV.console / UI.console） |
 | [UI](UI.md) | reference | 页面/导航 |
 
 ## 3.1 全量清单与同步

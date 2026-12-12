@@ -849,7 +849,12 @@ if (typeof d.render !== "function") {
     open: function (u) { if (u) App.go("detail", { url: u, site: siteId }); },
     go: function (u) { if (u) App.go("detail", { url: u, site: siteId }); },
     page: function (u) { if (u) loadUrl(u); },
-    refetch: function (u) { loadUrl(u || (url || curUrl), true); }
+    refetch: function (u) { loadUrl(u || (url || curUrl), true); },
+    /* 调试浮层：ctx.console() / ctx.console.open() / ctx.console.toggle()
+       默认显示当前站点日志，不跳页面（implementation: js/devconsole.js） */
+    console: (window.DevConsole && typeof window.DevConsole.api === 'function')
+      ? window.DevConsole.api(siteId)
+      : function () { }
   };
   try {
     const r = d.render(ctx);

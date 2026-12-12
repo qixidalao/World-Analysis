@@ -1,7 +1,7 @@
 {
-  "versionName": "0.5.2",
-  "versionCode": 124,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.5.2/SourceVerse-0.5.2-arm64.apk",
-  "notes": "0.5.2：修站点二级页（详情页）解析异常。rou.video 的剧集页 /s/<id> 以前被当列表解析 —— 详情页只剩标题，封面/简介/标签/选集全空、按钮显示「暂无播放源」；现在按详情返回（选集 + 首集播放源），分类 chip 也改回在浏览页原地加载。bad.news 的 Python 版把详情页也包成「共 0 条」的列表视图，界面显示「未命名 / 暂无播放源」；现在详情透传原结构，并按 /t/<id> 精确取本页卡片（以前取到同页推广卡，标题/播放源串台）。详情页通用修：字符串标签不再渲染成空「#」、支持 eps 字段、换集不再沿用第 1 集的播放源。交付站点精简为 2 个（rou + bad.news requests+lxml）。真机实测 4 个详情页：标题与列表卡片一致、封面/正文/标签非空、播放源 m3u8/mp4 就绪、无错误框。",
-  "at": "2026-12-12"
+  "versionName": "0.5.3",
+  "versionCode": 125,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.5.3/SourceVerse-0.5.3-arm64.apk",
+  "notes": "0.5.3：脚本可随时呼出的悬浮控制台。站点脚本里一行 ctx.console() / SV.console() / UI.console() 就地弹出当前站点日志浮层（不跳页面）：可拖动并记住位置、折叠成小按钮、清空/复制、按级别分色；console.log/warn/error 与 Python print 自动进浮层，按站点隔离不串站。旧的「站点控制台」整页入口保留。真机 8 项实测通过。",
+  "at": "2026-12-13"
 }

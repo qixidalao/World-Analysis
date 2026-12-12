@@ -80,12 +80,16 @@
     body.appendChild(cdpRow);
     body.appendChild(Kit.row({
       title: '打开调试面板',
-      desc: '也可以在站点页点右下角「调试」；面板最小化后连接保持，命中断点会自动弹出',
+      desc: '站点页右下角「调试」；脚本里 ctx.debugger({tab:"log"}) / SV.debugger() 也能直接打开。最小化后连接保持，命中断点会自动弹出',
       right: '打开',
       onClick: function () {
         if (window.DevTools && DevTools.enabled()) DevTools.open();
         else UI.toast('先开启内置调试器');
       }
+    }));
+    body.appendChild(Kit.el('div', 'st-note', {
+      text: '面板含「日志」tab：站点 JS console.log/warn/error 与 Python print 都在这里看（按 info/warn/err/py 分色，' +
+        '可清空/复制/自动滚动）。旧 SV.console()/ctx.console()/UI.console() 保留为兼容别名，等价于打开日志 tab。'
     }));
 
     body.appendChild(Kit.section('MCP 服务（外部 AI 调用）'));

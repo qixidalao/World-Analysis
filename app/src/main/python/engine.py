@@ -451,7 +451,7 @@ def unwrap_b64(b64):
 def _capture_output(fn):
     """跑 fn()，把期间的 stdout/stderr 旁路进缓冲（同时照常写原 stdout，logcat 仍有）。
 
-    返回 (fn 的返回值, 捕获到的文本)。视图脚本里的 print() 就是靠这个进「悬浮控制台」的：
+    返回 (fn 的返回值, 捕获到的文本)。视图脚本里的 print() 就是靠这个进内置调试面板「日志」tab 的：
     Java PyBridge.dispatchJson 只回传 dispatch() 的 JSON，所以必须在结果里带上 out。
     """
     import io as _io

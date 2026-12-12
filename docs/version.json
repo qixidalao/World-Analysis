@@ -1,7 +1,7 @@
 {
-  "versionName": "0.6.1",
-  "versionCode": 127,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.6.1/SourceVerse-0.6.1-arm64.apk",
-  "notes": "0.6.1：内置站点调试器（DevTools）修复版。JS 站点 CDP 真断点；Python 站点 sys.settrace 修复：dispatch 失败/早退无条件复位 trace、异常写 events、断点按 basename 宽容匹配、新增 Native.pyDbgSelfTest()/DevTools.pySelfTest() 离线自测、pyDbgPoll 直接返回事件对象数组。统一面板支持行断点/继续/步过/步入/步出/变量/调用栈/帧内求值；默认关闭，开发者选项开启。",
+  "versionName": "0.6.2",
+  "versionCode": 128,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.6.2/SourceVerse-0.6.2-arm64.apk",
+  "notes": "0.6.2：悬浮日志面板并入内置调试面板。新增「日志」tab：JS console.log/warn/error 与 Python print 实时显示，info/warn/err/py 分色，支持清空（内存+落盘）/复制/自动滚动/级别过滤。新增脚本 API ctx.debugger(opts) / SV.debugger(opts)：opts={tab,breakpoint,line,backend,site}；旧 ctx.console()/SV.console()/UI.console() 保留为兼容别名（=打开日志 tab，不再有独立浮层）；非站点页调用拒绝并 toast「调试面板只在站点页面可用」，默认不自动弹；面板状态按站点记忆（tab/折叠/滚动位置/自动滚动/级别）。",
   "at": "2026-12-13"
 }

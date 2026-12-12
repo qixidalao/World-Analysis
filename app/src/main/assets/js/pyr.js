@@ -133,7 +133,7 @@ const Py = {
   },
 
   /* Python 侧 print/stdout：engine.dispatch 把输出回传在 out 里，
-     这里逐行 Log.add('py', line, {site}) → 「悬浮控制台」按站点、按级别显示。
+     这里逐行 Log.add('py', line, {site}) → 内置调试面板「日志」tab 按站点、按级别显示。
      只负责搬运，脱敏仍由 Log.redact 统一处理。 */
   _emitOut(site, out) {
     if (!out) return;
@@ -183,7 +183,7 @@ const Py = {
       .then((j) => {
         if (!j.ok) return { ok: false, err: j.err };
         const box = j.data || {};
-        /* Python 脚本的 print 输出：逐行进「悬浮控制台」（即使解析失败也要显示） */
+        /* Python 脚本的 print 输出：逐行进内置调试面板的「日志」tab（即使解析失败也要显示） */
         this._emitOut(String(site), box.out);
         if (box.ok === false) return { ok: false, err: box.error || '解析失败', trace: box.trace };
         return { ok: true, data: box.data };

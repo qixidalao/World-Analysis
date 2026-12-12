@@ -53,7 +53,7 @@ def parse(url, html):
 
 ### 调试输出 print
 
-`parse()` 执行期间的 `print()` / stdout / stderr 会被 App 截获，逐行显示在「悬浮控制台」（级别 `py`，橙色）和站点日志里，不影响返回值。调试时直接 `print('x =', x)` 即可。入口/参数见 [VIEW-API 第 7 节](VIEW-API.md)。
+`parse()` 执行期间的 `print()` / stdout / stderr 会被 App 截获，逐行显示在内置调试面板的「日志」tab（级别 `py`，橙色）和站点日志里，不影响返回值。调试时直接 `print('x =', x)` 即可。打开方式：站点页 FAB「调试」，或脚本里 `SV.debugger({tab:'log'})` / `ctx.debugger()`。入口/参数见 [VIEW-API 第 7 节](VIEW-API.md)。
 
 ## 参数
 

@@ -42,7 +42,15 @@
     py: { started: false, paused: false, info: null, timer: 0, source: '', site: '', shell: null },
     fab: null,
     el: null,
-    lastOpen: 0
+    lastOpen: 0,
+    /* 0.6.2：原悬浮日志面板并入本面板的「日志」tab */
+    activeTab: 'log',
+    logFilter: '',        /* '' = 全部；info / warn / err / py */
+    logAuto: true,        /* 自动滚动 */
+    logUnread: 0,
+    uiState: null,        /* 当前站点的面板状态（tab / 折叠 / 滚动位置） */
+    pendingBreak: 0,      /* 脚本 API 传入、等源码就绪后落的断点行 */
+    saveTimer: 0
   };
 
   var native = function () { return window.Native || null; };
@@ -58,8 +66,15 @@
     } catch (e) { return { id: '', site: null }; }
   }
 
+  /* 脚本 API 可显式指定站点（ctx.siteId），与当前 App.siteId 解耦。 */
+  function siteRecord(id) {
+    try { return { id: String(id), site: DB.site(String(id)) || null }; }
+    catch (e) { return { id: String(id), site: null }; }
+  }
+
+  /* 站点页判定统一由 debug-hooks.js 提供（与 FAB、脚本 API 共用同一口径）。 */
   function isSitePage() {
-    try { if (window.DevConsole && DevConsole.scope) return !!DevConsole.scope().sitePage; } catch (e) { }
+    try { if (window.DebugHooks && DebugHooks.isSitePage) return !!DebugHooks.isSitePage(); } catch (e) { }
     try { return App.tab === 'browse'; } catch (e) { return false; }
   }
 
@@ -128,6 +143,29 @@
       '#dt .out{white-space:pre-wrap;word-break:break-all;color:#9FB3C8;padding-top:3px;font:10px ui-monospace,monospace}' +
       '#dt .note{color:#FFB300;font-size:10px;padding:3px 0;line-height:1.5}' +
       '#dt .diag{font:9.5px ui-monospace,monospace;color:#8FA3B8;white-space:pre-wrap;word-break:break-all;max-height:100%;overflow:auto}' +
+      /* 日志 tab（0.6.2：原悬浮日志面板并入；info/warn/err/py 分色） */
+      '#dt .pane.on#dt-log{display:flex;flex-direction:column;height:100%}' +
+      '#dt .logwrap{display:flex;flex-direction:column;height:100%;min-height:0}' +
+      '#dt .logbar{display:flex;gap:5px;align-items:center;flex:none;padding:0 0 5px;flex-wrap:wrap}' +
+      '#dt .logbar button{height:26px;padding:0 8px;font-size:10.5px}' +
+      '#dt .logbar button.on{border-color:#FF5A3C;color:#FF8A7A}' +
+      '#dt .logbar select{height:26px;background:#101a24;color:#C7D2DD;border:1px solid rgba(255,255,255,.16);border-radius:6px;font-size:10.5px}' +
+      '#dt .logbar .lnote{margin-left:auto;font-size:9.5px;color:#7C8B99;white-space:nowrap}' +
+      '#dt .loglist{flex:1;overflow:auto;min-height:0;font:10.5px/1.5 ui-monospace,Menlo,Consolas,monospace}' +
+      '#dt .logrow{display:flex;gap:6px;padding:2px;border-bottom:1px solid rgba(255,255,255,.04);word-break:break-all;white-space:pre-wrap}' +
+      '#dt .logrow .lt{flex:none;color:#5d6b7a}' +
+      '#dt .logrow .ll{flex:none;width:30px;text-align:center;border-radius:4px;font-size:9px;line-height:15px;margin-top:1px;background:rgba(255,255,255,.07)}' +
+      '#dt .logrow .lm{flex:1;min-width:0;color:#C7D2DD;user-select:text;-webkit-user-select:text}' +
+      '#dt .logrow.lv-info .lm{color:#7DD3FC}' +
+      '#dt .logrow.lv-warn .lm{color:#FFB300}' +
+      '#dt .logrow.lv-err .lm{color:#FF5252}' +
+      '#dt .logrow.lv-py .lm{color:#FF9E64}' +
+      '#dt .logrow.lv-ok .lm{color:#4CAF50}' +
+      '#dt .logrow.lv-err .ll{background:#3a1717;color:#FF8A7A}' +
+      '#dt .logrow.lv-warn .ll,#dt .logrow.lv-py .ll{background:#3a2d12;color:#FFC66D}' +
+      '#dt .logempty{padding:10px 2px;color:#7C8B99;font-size:10.5px}' +
+      '#dt .tabs button .cnt{color:#FF8A7A;font-size:9px;margin-left:2px}' +
+      '#dt .fab b{color:#FF8A7A;font-weight:700}' +
       '#dt .fab{position:fixed;right:14px;bottom:80px;z-index:99980;display:none;align-items:center;gap:5px;height:38px;padding:0 13px;border-radius:19px;background:rgba(11,16,22,.94);border:1px solid rgba(255,90,60,.55);color:#FF8A7A;font:700 11.5px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.5)}' +
       '#dt .fab.on{display:flex}' +
       '#dt .fab .d{width:7px;height:7px;border-radius:50%;background:#FF5A3C}';
@@ -156,9 +194,16 @@
       '<div class="body">' +
       '<div class="src" id="dt-src"></div>' +
       '<div class="low">' +
-      '<div class="tabs"><button data-tab="stack" class="on">调用栈</button><button data-tab="scope">变量</button><button data-tab="eval">求值</button><button data-tab="diag">诊断</button></div>' +
+      '<div class="tabs"><button data-tab="log" class="on">日志<span class="cnt" id="dt-logcnt"></span></button><button data-tab="stack">调用栈</button><button data-tab="scope">变量</button><button data-tab="eval">求值</button><button data-tab="diag">诊断</button></div>' +
       '<div class="panes">' +
-      '<div class="pane on" id="dt-stack"></div>' +
+      '<div class="pane on" id="dt-log"><div class="logwrap"><div class="logbar">' +
+      '<button id="dt-logclear" title="清空当前站点日志（含落盘副本）">清空</button>' +
+      '<button id="dt-logcopy" title="复制当前站点日志">复制</button>' +
+      '<button id="dt-logauto" class="on" title="新日志到达时自动滚到底部">自动滚动</button>' +
+      '<select id="dt-loglevel" title="按级别过滤"><option value="">全部</option><option value="info">info</option><option value="warn">warn</option><option value="err">err</option><option value="py">py</option></select>' +
+      '<span class="lnote" id="dt-logcount">0 条</span>' +
+      '</div><div class="loglist" id="dt-loglist"></div></div></div>' +
+      '<div class="pane" id="dt-stack"></div>' +
       '<div class="pane" id="dt-scope"></div>' +
       '<div class="pane" id="dt-eval"><div class="eval"><input id="dt-expr" placeholder="在暂停帧内求值，如 url"><button id="dt-evalbtn">执行</button></div><div class="out" id="dt-evalout"></div></div>' +
       '<div class="pane" id="dt-diag"><div class="diag" id="dt-diagout"></div></div>' +
@@ -170,6 +215,11 @@
     fab.innerHTML = '<span class="d"></span><span>调试</span>';
     document.body.appendChild(fab);
     DT.fab = fab;
+    /* 源码/日志滚动位置按站点记忆（防抖写 localStorage） */
+    var srcBox = document.getElementById('dt-src');
+    if (srcBox) srcBox.addEventListener('scroll', scheduleSave, { passive: true });
+    var logBox = document.getElementById('dt-loglist');
+    if (logBox) logBox.addEventListener('scroll', scheduleSave, { passive: true });
 
     root.addEventListener('click', function (e) {
       var t = e.target;
@@ -184,16 +234,21 @@
       if (id === 'dt-pause') { doPause(); return; }
       if (id === 'dt-selftest') { selfTest(); return; }
       if (id === 'dt-evalbtn') { doEval(); return; }
+      if (id === 'dt-logclear') { clearLog(); return; }
+      if (id === 'dt-logcopy') { copyLog(); return; }
+      if (id === 'dt-logauto') { setLogAuto(!DT.logAuto); return; }
     }, true);
     root.addEventListener('click', function (e) {
       var b = e.target && e.target.closest ? e.target.closest('[data-tab]') : null;
       if (!b) return;
-      var tab = b.getAttribute('data-tab');
-      Array.prototype.forEach.call(root.querySelectorAll('.tabs button'), function (x) { x.classList.toggle('on', x === b); });
-      Array.prototype.forEach.call(root.querySelectorAll('.pane'), function (x) { x.classList.remove('on'); });
-      var p = document.getElementById('dt-' + tab);
-      if (p) p.classList.add('on');
+      setActiveTab(b.getAttribute('data-tab'), true);
     }, true);
+    var lvSel = document.getElementById('dt-loglevel');
+    if (lvSel) lvSel.addEventListener('change', function () {
+      DT.logFilter = String(this.value || '');
+      renderLog();
+      saveUiState();
+    });
     document.getElementById('dt-scripts').addEventListener('change', function () {
       var opt = this.options[this.selectedIndex];
       if (opt && opt.value) loadScript(opt.value, opt.getAttribute('data-url') || '');
@@ -214,26 +269,50 @@
   }
 
   /* ---------------- 打开 / 关闭 / 最小化 ---------------- */
-  function openPanel() {
+  function openPanel(opts) {
+    opts = opts || {};
     buildPanel();
-    var rec = siteRec();
+    /* 显式传入 site 时以它为准（脚本 API 带 ctx.siteId）；否则跟随当前站点。 */
+    var rec = opts.site != null ? siteRecord(String(opts.site)) : siteRec();
     DT.siteId = rec.id;
     DT.siteName = (rec.site && rec.site.name) || rec.id || '';
     DT.backend = looksPy(rec.site, rec.site && rec.site.script) ? 'py' : 'js';
+    if (opts.backend === 'js' || opts.backend === 'py') {
+      /* 显式后端只在与站点脚本类型一致时才覆盖，避免把 JS 脚本当 Python 展示 */
+      var forced = opts.backend;
+      if ((forced === 'py') === (DT.backend === 'py')) DT.backend = forced;
+      else toast(forced === 'py' ? '该站点不是 Python 脚本，已按 JS 调试' : '该站点是 Python 脚本，已按 Python 调试');
+    }
+    if (opts.tab != null) DT.activeTab = normTab(opts.tab);
     setBadge();
+    loadUiState();
+    if (opts.tab != null) DT.activeTab = normTab(opts.tab);
+    /* 旧 console({level}) 兼容：单级别时作为日志过滤；多级别/其它值忽略（面板显示全部） */
+    if (opts.level != null) {
+      var lvOnly = String(opts.level || '');
+      if (['info', 'warn', 'err', 'py', 'ok'].indexOf(lvOnly) >= 0) DT.logFilter = lvOnly;
+      var lvSel = document.getElementById('dt-loglevel');
+      if (lvSel) lvSel.value = DT.logFilter;
+    }
     loadBreaks();
     DT.el.classList.add('on');
     DT.open = true;
     DT.minimized = false;
     DT.lastOpen = Date.now();
+    DT.pendingBreak = Number(opts.breakpoint || opts.line || 0) || 0;
     if (DT.backend === 'py') openPython(rec);
     else openJs(rec);
+    setActiveTab(DT.activeTab || 'log', false);
+    renderLog();
+    restoreScroll();
+    flushPendingBreak();
   }
 
   function minimize() {
     if (DT.el) DT.el.classList.remove('on');
     DT.open = false;
     DT.minimized = true;
+    saveUiState();
   }
 
   /* 命中/暂停时只把已有面板显示出来，不重新初始化（避免 Python 重置事件文件） */
@@ -262,6 +341,7 @@
       DT.open = false;
       DT.minimized = false;
       if (DT.el) DT.el.classList.remove('on');
+      saveUiState();
       if (toastIt) toast('调试会话已关闭（socket / trace 已销毁）');
     }
     /* 先发 resume，给被暂停的页面 200ms 恢复执行，再销毁连接 */
@@ -352,6 +432,7 @@
         DT.scriptUrl = u; DT.scriptId = p.scriptId;
         loadScript(p.scriptId, u);
         applyBreaksFor(u);
+        if (DT.pendingBreak) flushPendingBreak();
       }
     } else if (m.method === 'Debugger.globalObjectCleared') {
       DT.scripts = [];
@@ -422,6 +503,7 @@
     DT.source = String(src || '');
     DT.srcLines = DT.source.split('\n');
     renderSource();
+    restoreScroll();
   }
 
   function renderSource() {
@@ -796,6 +878,228 @@
     try { Native.pyDbgSend(JSON.stringify(obj)); } catch (e) { logPath('pySend fail ' + e); }
   }
 
+  /* ---------------- 日志 tab（0.6.2：原悬浮日志面板并入） ----------------
+     数据源是 Log.bySite(当前站点)：JS 的 console.* 由 debug-hooks.js 钩进 Log.add，
+     Python 的 print 由 pyr.js 逐行 Log.add('py', …)，两路都在这里按级别分色显示。
+     默认不因日志打开面板：只有脚本显式调用或用户点站点页 FAB 才打开。 */
+  var LOG_MAX = 500;
+
+  function normTab(tab) {
+    tab = String(tab || '');
+    if (tab === 'console') return 'log';      /* 旧接口语义：console → 日志 tab */
+    if (tab === 'vars') return 'scope';
+    if (tab === 'log' || tab === 'stack' || tab === 'scope' || tab === 'eval' || tab === 'diag') return tab;
+    return 'log';
+  }
+
+  function setActiveTab(tab, save) {
+    tab = normTab(tab);
+    DT.activeTab = tab;
+    if (DT.el) {
+      Array.prototype.forEach.call(DT.el.querySelectorAll('.tabs button'), function (x) {
+        x.classList.toggle('on', x.getAttribute('data-tab') === tab);
+      });
+      Array.prototype.forEach.call(DT.el.querySelectorAll('.panes .pane'), function (x) {
+        x.classList.toggle('on', x.id === 'dt-' + tab);
+      });
+    }
+    if (tab === 'log') {
+      DT.logUnread = 0;
+      renderLog();
+    }
+    updateLogBadge();
+    if (save) saveUiState();
+    return tab;
+  }
+
+  function currentTab() { return normTab(DT.activeTab || 'log'); }
+
+  function logLevelClass(lv) {
+    lv = String(lv || 'info');
+    return (lv === 'warn' || lv === 'err' || lv === 'py' || lv === 'ok') ? lv : 'info';
+  }
+
+  function levelLabel(lv) {
+    return ({ info: 'I', warn: 'W', err: 'E', py: 'PY', ok: 'OK' })[String(lv || 'info')] || 'I';
+  }
+
+  function logTime(t) {
+    var d = new Date(t || Date.now());
+    var p = function (n) { return n < 10 ? '0' + n : String(n); };
+    return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+
+  function logRow(rec) {
+    var lv = logLevelClass(rec && rec.lv);
+    var row = mk('div', 'logrow lv-' + lv);
+    row.appendChild(mk('span', 'lt', logTime(rec && rec.t)));
+    row.appendChild(mk('span', 'll', levelLabel(lv)));
+    row.appendChild(mk('span', 'lm', String((rec && rec.msg) == null ? '' : rec.msg)));
+    return row;
+  }
+
+  function logRows() {
+    var all = [];
+    try { all = Log.bySite(DT.siteId) || []; } catch (e) { }
+    if (DT.logFilter) all = all.filter(function (r) { return String(r.lv || 'info') === DT.logFilter; });
+    return all.slice(-LOG_MAX);
+  }
+
+  function updateLogBadge() {
+    var c = document.getElementById('dt-logcnt');
+    if (c) c.textContent = DT.logUnread ? String(DT.logUnread) : '';
+    if (DT.fab) {
+      DT.fab.innerHTML = '<span class="d"></span><span>调试' + (DT.logUnread ? ' <b>' + DT.logUnread + '</b>' : '') + '</span>';
+    }
+  }
+
+  function renderLog() {
+    var box = document.getElementById('dt-loglist');
+    if (!box) return;
+    var rows = logRows();
+    box.textContent = '';
+    if (!rows.length) {
+      box.appendChild(mk('div', 'logempty', DT.siteId ? '这个站点还没有日志' : '未选择站点'));
+    } else {
+      var frag = document.createDocumentFragment();
+      rows.forEach(function (r) { frag.appendChild(logRow(r)); });
+      box.appendChild(frag);
+    }
+    var cnt = document.getElementById('dt-logcount');
+    if (cnt) cnt.textContent = rows.length + ' 条';
+    DT.logUnread = 0;
+    updateLogBadge();
+    if (DT.logAuto) box.scrollTop = box.scrollHeight;
+  }
+
+  function appendLogRow(rec) {
+    var box = document.getElementById('dt-loglist');
+    if (!box || !rec) return;
+    if (String(rec.site || '') !== String(DT.siteId || '')) return;
+    if (DT.logFilter && String(rec.lv || 'info') !== DT.logFilter) return;
+    var empty = box.querySelector('.logempty');
+    if (empty) empty.remove();
+    var nearBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 40;
+    box.appendChild(logRow(rec));
+    while (box.children.length > LOG_MAX) box.removeChild(box.firstChild);
+    var cnt = document.getElementById('dt-logcount');
+    if (cnt) cnt.textContent = box.children.length + ' 条';
+    if (DT.logAuto && nearBottom) box.scrollTop = box.scrollHeight;
+  }
+
+  /* Log.add 的订阅回调：日志 tab 打开时实时追加，否则只累计未读数；
+     绝不因为日志自动打开面板。 */
+  function onLogRecord(rec) {
+    if (!rec || !DT.el) return;
+    if (String(rec.site || '') !== String(DT.siteId || '')) return;
+    if (DT.open && currentTab() === 'log') {
+      appendLogRow(rec);
+      DT.logUnread = 0;
+    } else {
+      DT.logUnread++;
+    }
+    updateLogBadge();
+  }
+
+  function setLogAuto(on) {
+    DT.logAuto = !!on;
+    var b = document.getElementById('dt-logauto');
+    if (b) b.classList.toggle('on', DT.logAuto);
+    if (DT.logAuto) {
+      var box = document.getElementById('dt-loglist');
+      if (box) box.scrollTop = box.scrollHeight;
+    }
+    saveUiState();
+  }
+
+  function clearLog() {
+    try {
+      Log.clear(DT.siteId);
+      /* 磁盘副本一起清，否则下次进页面又被合并回来（与站点控制台同行为） */
+      if (DB && typeof DB.logs === 'function' && typeof DB._set === 'function') {
+        var keep = (DB.logs() || []).filter(function (r) { return String(r.site || '') !== String(DT.siteId || ''); });
+        DB._set('logs', keep);
+      }
+    } catch (e) { }
+    renderLog();
+    toast('已清空 ' + (DT.siteName || DT.siteId || '当前站点') + ' 的日志');
+  }
+
+  function copyLog() {
+    var rows = logRows();
+    if (!rows.length) { toast('没有可复制的日志'); return; }
+    var text = rows.map(function (r) { return logTime(r.t) + ' [' + (r.lv || 'info') + '] ' + r.msg; }).join('\n');
+    try {
+      if (UI && typeof UI.copyText === 'function') UI.copyText(text, '已复制 ' + rows.length + ' 行');
+      else if (navigator.clipboard) navigator.clipboard.writeText(text);
+    } catch (e) { }
+  }
+
+  /* ---------------- 按站点的面板状态 ----------------
+     tab / 折叠(minimized) / 自动滚动 / 级别筛选 / 源码与日志滚动位置，按站点分别存
+     localStorage：sv.devtools.ui.<siteId>。面板是全屏的，没有自由窗口坐标；
+     「位置」记忆为源码与日志两个视图的滚动位置。 */
+  function uiStateKey() { return 'sv.devtools.ui.' + String(DT.siteId || ''); }
+
+  function loadUiState() {
+    var d = { tab: 'log', minimized: false, autoScroll: true, logFilter: '', srcTop: 0, logTop: 0 };
+    try {
+      var raw = localStorage.getItem(uiStateKey());
+      if (raw) {
+        var j = JSON.parse(raw) || {};
+        if (j.tab) d.tab = normTab(j.tab);
+        d.minimized = !!j.minimized;
+        if (j.autoScroll != null) d.autoScroll = !!j.autoScroll;
+        if (j.logFilter != null) d.logFilter = String(j.logFilter || '');
+        d.srcTop = Number(j.srcTop) || 0;
+        d.logTop = Number(j.logTop) || 0;
+      }
+    } catch (e) { }
+    DT.uiState = d;
+    DT.activeTab = d.tab;
+    DT.logAuto = d.autoScroll;
+    DT.logFilter = d.logFilter;
+    var btn = document.getElementById('dt-logauto');
+    if (btn) btn.classList.toggle('on', DT.logAuto);
+    var sel = document.getElementById('dt-loglevel');
+    if (sel) sel.value = DT.logFilter;
+    return d;
+  }
+
+  function saveUiState() {
+    var prev = DT.uiState || {};
+    var src = document.getElementById('dt-src');
+    var log = document.getElementById('dt-loglist');
+    var s = {
+      tab: DT.activeTab || 'log',
+      minimized: !!DT.minimized,
+      autoScroll: !!DT.logAuto,
+      logFilter: String(DT.logFilter || ''),
+      srcTop: src ? src.scrollTop : (prev.srcTop || 0),
+      logTop: log ? log.scrollTop : (prev.logTop || 0),
+      at: Date.now()
+    };
+    DT.uiState = s;
+    try { localStorage.setItem(uiStateKey(), JSON.stringify(s)); } catch (e) { }
+  }
+
+  function restoreScroll() {
+    var s = DT.uiState || {};
+    var src = document.getElementById('dt-src');
+    if (src && s.srcTop) src.scrollTop = s.srcTop;
+    var log = document.getElementById('dt-loglist');
+    if (log && s.logTop && !DT.logAuto) log.scrollTop = s.logTop;
+  }
+
+  function scheduleSave() {
+    if (DT.saveTimer) return;
+    DT.saveTimer = setTimeout(function () {
+      DT.saveTimer = 0;
+      saveUiState();
+    }, 250);
+  }
+
+
   /* ---------------- 诊断 / 自检 ---------------- */
   function renderDiag() {
     var box = document.getElementById('dt-diagout');
@@ -832,6 +1136,151 @@
     if (tab) tab.click();
   }
 
+  /* ---------------- 脚本侧 API（0.6.2） ----------------
+     ctx.debugger(opts) / SV.debugger(opts)
+       opts = {
+         tab: 'log' | 'console' | 'vars' | 'stack' | 'eval' | 'diag',
+         breakpoint: <行号>, line: <行号>,   // 行号=面板源码行号（JS 含引擎包装 2 行）
+         backend: 'js' | 'py',               // 可选；与站点脚本类型不符时保持自动判定
+         site: <站点id>                       // 不传 = 当前站点
+       }
+     非站点页（主页/设置/编辑器/日志页…）调用：toast「调试面板只在站点页面可用」，
+     不打开面板。未开启内置调试器时，脚本显式调用会尝试自动开启（并 toast 说明）。
+     旧 ctx.console() / SV.console() / UI.console() 保留为兼容别名：
+     语义 = debugger({ tab:'log', ...opts })，不再有独立浮层。 */
+  var lastScopeWarn = 0;
+
+  function warnScope() {
+    var now = Date.now();
+    if (now - lastScopeWarn < 1500) return;   /* 脚本循环里调用时避免刷屏 toast */
+    lastScopeWarn = now;
+    toast('调试面板只在站点页面可用');
+  }
+
+  function ensureEnabled() {
+    if (DT.enabled) return true;
+    try {
+      if (window.Native && Native.cdpSetEnabled) {
+        var r = json(Native.cdpSetEnabled(true));
+        if (r && r.ok) {
+          setEnabled(true, true);
+          toast('已为脚本调用开启内置调试器');
+          return true;
+        }
+      }
+    } catch (e) { }
+    return false;
+  }
+
+  function callDebugger(opts, siteId) {
+    opts = opts || {};
+    if (!isSitePage()) { warnScope(); return false; }
+    var o = {};
+    for (var k in opts) if (Object.prototype.hasOwnProperty.call(opts, k)) o[k] = opts[k];
+    if (siteId != null && o.site == null) o.site = siteId;
+    if (!ensureEnabled()) {
+      /* 没有 CDP 通道（lean 包 / 未开启）也要能看日志：面板照开，只是连不上调试通道 */
+      toast('内置调试器未开启：当前仅日志可用（设置 → 开发者选项 可开启）');
+    }
+    openPanel(o);
+    return true;
+  }
+
+  /* ctx.debugger(opts) / SV.debugger(opts)：返回 true=已打开，false=被作用域门禁拒绝。 */
+  function scriptApi(siteId) {
+    function call(opts) { return callDebugger(opts, siteId); }
+    call.open = function (opts) { return callDebugger(opts, siteId); };
+    call.close = function () { minimize(); return call; };
+    call.isOpen = function () { return !!DT.open; };
+    call.tab = function (name) { return callDebugger({ tab: name }, siteId); };
+    call.state = function () {
+      return {
+        open: !!DT.open, site: DT.siteId, backend: DT.backend, tab: currentTab(),
+        logAuto: !!DT.logAuto, logFilter: DT.logFilter || '', logUnread: DT.logUnread
+      };
+    };
+    return call;
+  }
+
+  /* 旧接口兼容：调用即打开日志 tab；额外保留 .open/.toggle/.close/.add/.isOpen 等方法。 */
+  function consoleApi(siteId) {
+    function call(a, b) {
+      /* 旧签名 console('msg', {level})：先记一条日志，再打开日志 tab */
+      if (typeof a === 'string') {
+        /* 非站点页调用一律无效：不记日志、不开面板，只 toast（与 debugger 同一门禁） */
+        if (!isSitePage()) { warnScope(); return call; }
+        var lo = (b && typeof b === 'object') ? b : {};
+        var ls = lo.site != null ? lo.site : (siteId != null ? siteId : ((window.App && App.siteId) || ''));
+        try { Log.add(String(lo.level || 'info'), a, { site: ls }); } catch (e) { }
+        callDebugger({ tab: 'log' }, siteId);
+        return call;
+      }
+      var opts = (a && typeof a === 'object') ? a : {};
+      var o = {};
+      for (var k in opts) if (Object.prototype.hasOwnProperty.call(opts, k)) o[k] = opts[k];
+      o.tab = 'log';
+      callDebugger(o, siteId);
+      return call;
+    }
+    call.open = function (opts) { return call(opts || {}); };
+    call.toggle = function (opts) {
+      if (DT.open && !DT.minimized) { minimize(); return call; }
+      return call(opts || {});
+    };
+    call.close = function () { minimize(); return call; };
+    call.add = function (level, msg, o) {
+      var opt = o || {};
+      var s = opt.site != null ? opt.site : (siteId != null ? siteId : ((window.App && App.siteId) || ''));
+      try { return Log.add(String(level || 'info'), msg, { site: s }); }
+      catch (e) { return null; }
+    };
+    /* 旧浮层参数 / 方法：面板统一后无独立「钉住 / 指定站点」，保留为空操作以兼容旧脚本 */
+    call.pin = function () { return call; };
+    call.site = function () { return call; };
+    call.mark = function (name) {
+      try { return (window.DebugHooks && DebugHooks.mark) ? DebugHooks.mark(String(name)) : null; }
+      catch (e) { return null; }
+    };
+    call.isOpen = function () { return !!DT.open; };
+    return call;
+  }
+
+  /* 脚本 API 传入的断点：Python 直接下发；JS 若源码未到先登记，scriptParsed 后补落。 */
+  function flushPendingBreak() {
+    var line = Number(DT.pendingBreak || 0);
+    if (!line) return;
+    if (DT.backend === 'py') {
+      DT.pendingBreak = 0;
+      var bs = getBreaks();
+      bs[line] = { on: true };
+      markBreaks();
+      saveBreaks();
+      if (DT.py.started && !DT.py.paused) pyStart(true);
+      if (DT.py.paused) pySend({ cmd: 'break', line: line, on: true });
+      if (!DT.py.started) pyStart(true);
+      setStatus('Python 断点 ' + line + ' 已设置（脚本 API）');
+      return;
+    }
+    if (!DT.scriptUrl) {
+      /* 等 Debugger.scriptParsed 选到 sv-user-*.js 后再落 */
+      setStatus('断点 ' + line + ' 已登记，等站点脚本出现后生效');
+      return;
+    }
+    DT.pendingBreak = 0;
+    var jbs = getBreaks();
+    jbs[line] = { on: true };
+    markBreaks();
+    saveBreaks();
+    cdpCall('Debugger.setBreakpointByUrl', { url: DT.scriptUrl, lineNumber: line - 1, columnNumber: 0 }, function (m) {
+      if (m.error) { toast('断点设置失败'); logPath('script break err ' + JSON.stringify(m.error)); }
+      else {
+        jbs[line].id = m.result && m.result.breakpointId;
+        setStatus('断点 ' + line + ' 已设置（脚本 API）');
+        saveBreaks();
+      }
+    });
+  }
+
   /* ---------------- 开关（开发者选项） ---------------- */
   function refreshFab() {
     if (!DT.enabled) { if (DT.fab) DT.fab.classList.remove('on'); return; }
@@ -853,6 +1302,10 @@
       if (on) setEnabled(true, true);
       else buildPanel();
     } catch (e) { }
+    /* 日志采集订阅：debug-hooks.js 在 Log.add 后广播，面板据此实时追加日志行 */
+    try {
+      if (window.DebugHooks && DebugHooks.subscribe) DebugHooks.subscribe(onLogRecord);
+    } catch (e) { }
     setInterval(refreshFab, 1000);
     logPath('devtools boot');
   }
@@ -863,6 +1316,14 @@
     close: function () { closeSession(true); },
     setEnabled: setEnabled,
     enabled: function () { return !!DT.enabled; },
+    /* 脚本侧 API：browse.js 的 ctx.debugger / ctx.console 与 SV.* 都从这里取 */
+    scriptApi: scriptApi,
+    consoleApi: consoleApi,
+    /* 自测/自动化辅助：当前站点的日志行文本、当前 tab */
+    logs: function () {
+      return logRows().map(function (r) { return logTime(r.t) + ' [' + (r.lv || 'info') + '] ' + r.msg; });
+    },
+    tab: function () { return currentTab(); },
     /* Python settrace 通道自测（不依赖网络）：返回 {ok,paused:{line,fn,locals},steps} */
     pySelfTest: function () {
       var r;
@@ -885,6 +1346,7 @@
       }
       return {
         enabled: DT.enabled, open: DT.open, backend: DT.backend, connected: DT.connected,
+        tab: currentTab(), logAuto: !!DT.logAuto, logFilter: DT.logFilter || '', logUnread: DT.logUnread,
         target: DT.target, scripts: DT.scripts.map(function (s) { return s.url; }),
         scriptEvents: DT.scriptEvents || 0,
         scriptUrl: DT.scriptUrl, sourceLines: DT.srcLines.length,
@@ -898,6 +1360,14 @@
       };
     }
   };
+
+  /* 任意 JS 站点脚本可用：SV.debugger(opts)（调试面板）；SV.console(opts) 为旧接口兼容别名。 */
+  try {
+    window.SV = window.SV || {};
+    window.SV.debugger = scriptApi(null);
+    window.SV.console = consoleApi(null);
+  } catch (e) { }
+  try { if (window.UI) window.UI.console = window.SV.console; } catch (e) { }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();

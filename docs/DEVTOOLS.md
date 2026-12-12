@@ -1,6 +1,7 @@
 # 内置站点调试器（DevTools）
 
 > 0.6.0 新增。App 内自带调试面板，不需要电脑。
+> 0.6.2 起原「悬浮日志面板」并入本面板的「日志」tab；脚本可用 `SV.debugger()` / `ctx.debugger()` 打开。
 > 默认关闭；只通过「设置 → 开发者选项 → 内置调试器」开启，开启前有风险二次确认。
 
 ## 1. 能力
@@ -13,16 +14,24 @@
 | 作用域变量 | ✅ Scope + 对象展开一层 | ✅ `f_locals` 浅层快照 |
 | 调用栈 | ✅ | ✅ `frame.f_back` 链 |
 | 帧内求值 | ✅ | ✅ `eval(expr, globals, locals)` |
+| 日志 tab | ✅ `console.log/info/warn/error` | ✅ `print()` / stderr |
 | 关闭后销毁 | ✅ socket/WS | ✅ `sys.settrace(None)` |
 
 ## 2. 开启与风险
 
 1. 设置 → 开发者选项 → 内置调试器 → 开启（二次确认）。
-2. 站点页右下角出现「调试」按钮；点开面板。
-3. **风险**：调试会话能读写页面数据、localStorage、站点脚本与数据库；Python 调试会明显变慢。
+2. 站点页右下角出现「调试」按钮；点开面板。脚本里也可以 `SV.debugger({tab:'log'})` /
+   `ctx.debugger({tab:'stack', breakpoint:538})` 打开；旧 `SV.console()` 等价于打开日志 tab。
+3. 面板底部 tab：**日志** / 调用栈 / 变量 / 求值 / 诊断。
+   - 日志：当前站点 `Log.bySite(site)` 实时刷新，info 蓝 / warn 黄 / err 红 / py 橙 / ok 绿；
+     清空（内存 + 落盘副本）、复制、自动滚动、级别过滤；面板关着时 FAB 显示未读数。
+   - tab / 折叠 / 自动滚动 / 级别过滤 / 源码与日志滚动位置按站点记忆（`sv.devtools.ui.<id>`）。
+4. **风险**：调试会话能读写页面数据、localStorage、站点脚本与数据库；Python 调试会明显变慢。
    默认关闭，用完在开发者选项里关闭（会销毁 socket/WS、关闭 trace）。
-4. release 包第一次开启时，WebView 调试通道可能在重启后才生效；若面板提示连接失败，
+5. release 包第一次开启时，WebView 调试通道可能在重启后才生效；若面板提示连接失败，
    重启 App 一次再开面板。debug 构建恒开。
+6. 非站点页（主页/设置/编辑器/日志页…）调用脚本 API 会被拒绝：只 toast「调试面板只在站点页面可用」，
+   不打开面板；日志写入本身也不会打开面板。
 
 ## 3. JS 站点（CDP）
 

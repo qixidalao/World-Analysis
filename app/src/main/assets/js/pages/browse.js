@@ -850,14 +850,21 @@ if (typeof d.render !== "function") {
     go: function (u) { if (u) App.go("detail", { url: u, site: siteId }); },
     page: function (u) { if (u) loadUrl(u); },
     refetch: function (u) { loadUrl(u || (url || curUrl), true); },
-    /* 调试浮层：ctx.console() / ctx.console.open() / ctx.console.toggle()
-       默认显示当前站点日志，不跳页面（implementation: js/devconsole.js） */
-    console: (window.DevConsole && typeof window.DevConsole.api === 'function')
-      ? window.DevConsole.api(siteId)
+    /* 调试面板（0.6.2）：ctx.debugger(opts) 打开内置调试面板。
+       opts.tab = 'log'|'console'|'vars'|'stack'；opts.breakpoint / line = 行号；
+       opts.backend = 'js'|'py'；不传站点 = 当前站点。
+       非站点页调用被拒绝并 toast，不会自动弹出。 */
+    debugger: (window.DevTools && typeof window.DevTools.scriptApi === 'function')
+      ? window.DevTools.scriptApi(siteId)
+      : function () { return false; },
+    /* 兼容别名：ctx.console() 现在=打开调试面板的日志 tab（不再有独立浮层）；
+       .open() / .toggle() / .close() / .add() 等旧方法保留。 */
+    console: (window.DevTools && typeof window.DevTools.consoleApi === 'function')
+      ? window.DevTools.consoleApi(siteId)
       : function () { },
-    /* 调试标记：脚本里 ctx.mark('A') 在悬浮控制台「位置」行显示最近标记 */
+    /* 调试标记：ctx.mark('A') 记一条 ★ mark 日志，在调试面板的日志 tab 可见 */
     mark: function (name) {
-      try { return (window.DevDebug && typeof DevDebug.mark === 'function') ? DevDebug.mark(String(name)) : null; }
+      try { return (window.DebugHooks && typeof DebugHooks.mark === 'function') ? DebugHooks.mark(String(name)) : null; }
       catch (e) { return null; }
     }
   };

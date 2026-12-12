@@ -11,15 +11,17 @@ Engine.run(siteId, url)
 
 失败返回 `{ ok:false, error, trace }`。
 
-## 0. 调试：悬浮控制台
+## 0. 调试：内置调试面板（含日志 tab）
 
-脚本里随时呼出当前站点日志浮层（**不跳页面**）：
+0.6.2 起原悬浮日志面板已并入内置调试面板；脚本一行调用打开面板（**不跳页面**）：
 
-- 任意 JS 站点脚本：`SV.console(...)`，别名 `UI.console(...)`；
-- 视图脚本 `render(ctx)`：`ctx.console()` / `ctx.console.open()` / `ctx.console.toggle()`；
-- 参数 `{ site, level, lines, pin }`；`console.log/warn/error` 与 Python `print()` 会自动进浮层。
+- 任意 JS 站点脚本：`SV.debugger(opts)`，`opts = { tab, breakpoint, line, backend, site }`；
+- 视图脚本 `render(ctx)`：`ctx.debugger(opts)`；
+- 旧接口兼容别名：`SV.console(...)` / `UI.console(...)` / `ctx.console(...)` = 打开日志 tab（不再有独立浮层）；
+- `console.log/warn/error` 与 Python `print()` 都进日志 tab（info/warn/err/py 分色）；
+- 非站点页调用被拒绝并 toast「调试面板只在站点页面可用」；日志写入不会自动弹面板。
 
-详见 [VIEW-API 第 7 节](VIEW-API.md)。
+详见 [VIEW-API 第 7 节](VIEW-API.md)；双后端断点用法见 [DEBUGGER.md](DEBUGGER.md)。
 
 ## 1. 返回结构
 

@@ -1,5 +1,48 @@
 # 发布记录
 
+## SourceVerse 0.6.2 / 128
+
+合并两个面板：把「悬浮日志面板」并入「内置调试面板」，并给脚本加呼出调试面板的 API。
+
+```text
+需求：悬浮日志面板本身只为调试断点存在，没有独立价值；脚本里也没有呼出调试面板的 API。
+现在：日志面板并入内置调试面板的「日志」tab；脚本里 ctx.debugger()/SV.debugger() 一行打开面板。
+
+新增 / 改动：
+  1) 删除独立悬浮日志面板：js/devconsole.js → js/debug-hooks.js（不再渲染任何浮层/不占屏幕/不吞触摸）；
+     保留日志采集钩子 console.log/info/warn/error → Log.add({site})，并包装 Log.add 向面板广播；
+     旧 DevDebug / SV.mark 保留兼容桩，mark 改为写一条 ★ mark 日志。
+  2) 内置调试面板（js/devtools.js）新增「日志」tab：Log.bySite(当前站点) 实时刷新，
+     info/warn/err/py 分色；清空（内存+落盘副本）/复制/自动滚动/级别过滤；未读数显示在 tab 与 FAB。
+  3) 脚本 API（0.6.2 新增）：
+     · ctx.debugger(opts) / SV.debugger(opts)：opts={tab,breakpoint,line,backend,site}；
+     · 旧 ctx.console()/SV.console()/UI.console() 保留为兼容别名 = 打开日志 tab，不再有独立浮层；
+     · 非站点页调用一律无效：toast「调试面板只在站点页面可用」，且不自动弹出；
+     · 内置调试器未开启时脚本调用自动开启并提示；没有 CDP 通道时面板仍打开、日志可用。
+  4) 默认不自动弹：只有脚本显式调用 / 站点页 FAB / 断点命中才打开；面板状态按站点记忆
+     （tab、折叠、自动滚动、级别过滤、源码与日志滚动位置）。
+  5) 文档：VIEW-API §7 改写为「内置调试面板（含日志 tab）+ 脚本 API」；DEBUGGER/DEVTOOLS/
+     DOCS_MAP/SCRIPT_API/PYTHON_API 同步；删除悬浮面板/阶段调试器的独立描述。
+  6) 版本 0.6.2 / 128；8 处版本镜像同步；audit-info.ps1 保持 UTF-8 BOM。
+
+离线验证：
+  · node --check debug-hooks.js / devtools.js / pages/browse.js / pages/settings-dev.js
+  · scripts/qa-all.ps1 PASS；check-docs.py / audit-encoding.py PASS
+  · headless Edge 冒烟（本机 qa/tmp/devtools-merge-test.mjs，27 项；不入仓库）：日志 tab py/js 分色、console 别名、
+    非站点拒绝+toast、无 #devconsole、tab/自动滚动按站点记忆、JS/Py 断点参数全部通过
+  · release.ps1 三包构建通过（不装机）
+
+限制：真机验收由发布负责人按交接单复验（本轮不碰设备）。
+```
+
+SHA-256（delivery/SourceVerse-0.6.2/）：
+
+```text
+DC919E25CE5DB4924E9F031F7E63FCAD940673A6DCA890F7EE8373ABF646541D  SourceVerse-0.6.2-arm64.apk
+14EDB65A7B0FD3AE04D1DC0DF831CEB995FECACDA3E40A28CC89378B18EC9AF7  SourceVerse-0.6.2-x86_64.apk
+266BCCFEF252A5B44EF6DD08035B0E6D7065AB80771E24E4B8A22D0D666BEF26  SourceVerse-0.6.2-lean.apk
+```
+
 ## SourceVerse 0.6.1 / 127
 
 0.6.1 修复（Python settrace）：

@@ -1,5 +1,46 @@
 # 发布记录
 
+## SourceVerse 0.6.4 / 130
+
+修复：调试面板里**点源码行设不了断点**，并且出现「点行号把日志清空」。
+
+真因（file:line）：
+  1) 断点事件绑在**每一行** `.ln` 的 click 上（0.6.3 devtools.js:580），但 `.ln` 行高只有 16px、
+     行号列 `.g` 只有 38px；真机手指微动会被源码滚动容器判成 scroll，click 不产生 → 点行号/文本都「没反应」。
+  2) 取消断点时 `bs[line] = {on:false}` 先把对象覆盖，再读 `bs[line].id` 必然 undefined，
+     CDP `Debugger.removeBreakpoint` 永远不发 → 红点虽然没了，页面里的断点其实还在。
+  3) 清空日志的唯一入口是日志栏「清空」按钮（`#dt-logclear` → `clearLog`）；0.6.3 没有确认，
+     小目标/滑动手势误触就会静默清空。点源码行的代码路径本身不碰日志。
+
+修复：
+  1) 源码区改成**整行大目标**：`#dt-src` 容器级 `pointerdown/pointerup`，位移 > 8px 或按住 > 700ms
+     视为滚动/长按，不设断点；`.g/.c { pointer-events:none }` 让 tap 目标恒为整行；
+     另保留 click 兜底（老 WebView 无 PointerEvent），600ms 内已处理则跳过，避免双触发；
+  2) 行号列 `min-width:44px`、`padding:0 9px 0 4px`、行高 22px、`touch-action:manipulation`；断点行加底色；
+  3) 设/消断点**即时**反馈：红点 + 状态栏「断点 N 已设置/已取消」+ toast；断点立即写
+     `sv.devtools.breaks.<站点>`；取消时用原本保存的 breakpointId 真正 `removeBreakpoint`；
+  4) 清空日志加二次确认（只用日志栏「清空」按钮），并在 headless 断言「点行/点行内文本后日志行数不变」；
+  5) 版本 0.6.4 / 130；8 处版本镜像同步；audit-info.ps1 保持 UTF-8 BOM。
+
+离线验证（qa/tmp/bp-repro.mjs，加载真实 index.html + Native CDP 桩）：
+  · phone(476px) 与 desktop(900px) 两套视口，18 项断言全 PASS：
+    点行号→红点+「断点 5 已设置」；点行内文本→红点+「断点 6 已设置」；两次都不改变日志行数；
+    再点取消→红点消失+「断点 5 已取消」+ 真发 removeBreakpoint；断点写入 localStorage；
+    关面板重开→红点仍在、日志仍未被清；清空按钮先弹确认、确认后才清；click 兜底可设点；
+    位移 30px 的滚动手势不设断点。
+  · node --check devtools.js PASS；scripts/qa-all.ps1 PASS；check-docs.py / audit-encoding.py PASS
+  · scripts/release.ps1 三包构建通过（不装机）
+
+限制：真机验收由发布负责人按 qa/HANDOFF-0.6.4.md 复验（本轮不碰设备）。
+
+SHA-256（delivery/SourceVerse-0.6.4/）：
+
+```text
+5C427BCC5FACFB21AC699C6F76579E739949B909918BC384D5E77989195237A8  SourceVerse-0.6.4-arm64.apk
+0AA311B7FB3BFC4249500CBE776BCFAB48BDF782DA31C938469AF5A2EE00DF9A  SourceVerse-0.6.4-x86_64.apk
+E4EE55632FED1BA19D5AD6859F4DAFCF8884DAD8420CB16AE768CCC3979F2A74  SourceVerse-0.6.4-lean.apk
+```
+
 ## SourceVerse 0.6.3 / 129
 
 修复：release 包开启「内置调试器」后，站点页右下角不出现「调试」FAB。

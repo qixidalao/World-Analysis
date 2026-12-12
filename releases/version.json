@@ -1,7 +1,7 @@
 {
-  "versionName": "0.6.3",
-  "versionCode": 129,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.6.3/SourceVerse-0.6.3-arm64.apk",
-  "notes": "0.6.3：修复 release 包开启「内置调试器」后站点页右下角不出现「调试」FAB。真因是 FAB 样式写成后代选择器 #dt .fab，而 FAB 是 #dt 的兄弟节点（append 到 body），一条规则都不匹配 → 元素停在 static 布局被 .screen/#tabbar 盖住，className 却仍是 \"fab on\"，所以 CDP 断言看起来通过。修复：样式改 #dt-fab（fixed/右下角/z-index），FAB 只在「开关已开启 + 当前是站点页」时显示，与 devtools socket 状态解耦；开关在 boot 后补同步；点 FAB 用 Native.cdpListTargets() 只读探活，未就绪时提示「调试通道未就绪，请重启 App」并给一键重启引导（复用现有 UI.dialog）；release 首次开启探活失败提示「已开启，重启 App 后生效」。debug 与 release 的 web assets 字节一致，行为一致。",
+  "versionName": "0.6.4",
+  "versionCode": 130,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.6.4/SourceVerse-0.6.4-arm64.apk",
+  "notes": "0.6.4：修复调试面板「点源码行设不了断点、日志被误清空」。真因：断点点击绑在每行 .ln 的 click 上，但行高只有 16px、行号列只有 38px，真机手指微动会被滚动容器判成 scroll，tap 经常不产生 click；取消断点时先把 bs[line] 覆盖成 {on:false} 再读 id，CDP removeBreakpoint 永远拿不到句柄。修复：源码区改为整行大目标 pointerdown/up（位移>8px 或长按>700ms 视为滚动/长按，不设点；行号列/文本 pointer-events:none，事件目标恒为整行；click 兜底防老 WebView），行号列 min-width:44px、行高 22px、touch-action:manipulation；设/消断点即时红点 + 状态栏「断点 N 已设置/已取消」+ toast；断点立即写入 sv.devtools.breaks.<站点>，关面板重开仍在；取消时按保存的 breakpointId 真正 remove。清空日志只允许日志栏「清空」按钮，且新增二次确认；点源码行只 toggle 断点，绝不清日志。",
   "at": "2026-12-13"
 }

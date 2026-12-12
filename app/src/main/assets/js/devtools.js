@@ -118,11 +118,12 @@
       '#dt .status{font-size:10px;color:#8FA3B8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:30vw}' +
       '#dt .body{flex:1;display:flex;flex-direction:column;min-height:0}' +
       '#dt .src{flex:1;overflow:auto;font:10.5px/1.55 ui-monospace,Menlo,Consolas,monospace;background:#0b1016;min-height:0}' +
-      '#dt .ln{display:flex;min-height:16px;cursor:pointer}' +
-      '#dt .ln .g{flex:none;width:38px;text-align:right;padding-right:7px;color:#5d6b7a;background:#0a0f15;border-right:1px solid rgba(255,255,255,.06);user-select:none}' +
-      '#dt .ln .c{flex:1;white-space:pre;padding-left:8px;color:#C7D2DD;overflow:hidden}' +
+      '#dt .ln{display:flex;min-height:22px;cursor:pointer;touch-action:manipulation}' +
+      '#dt .ln .g{flex:none;min-width:44px;text-align:right;padding:0 9px 0 4px;color:#5d6b7a;background:#0a0f15;border-right:1px solid rgba(255,255,255,.06);user-select:none;-webkit-user-select:none;touch-action:manipulation;pointer-events:none}' +
+      '#dt .ln .c{flex:1;white-space:pre;padding-left:10px;color:#C7D2DD;overflow:hidden;touch-action:manipulation;pointer-events:none}' +
+      '#dt .ln.bp{background:rgba(255,90,60,.10)}' +
       '#dt .ln.bp .g{color:#FF7A5C}' +
-      '#dt .ln.bp .g:before{content:"●";font-size:8px;margin-right:3px;color:#FF5A3C}' +
+      '#dt .ln.bp .g:before{content:"●";font-size:10px;margin-right:4px;color:#FF5A3C}' +
       '#dt .ln.cur{background:rgba(255,179,0,.16)}' +
       '#dt .ln.cur .c{color:#FFE0A3}' +
       '#dt .low{flex:none;height:40%;min-height:150px;display:flex;flex-direction:column;border-top:1px solid rgba(255,255,255,.1);background:#0c131b}' +
@@ -574,24 +575,64 @@
     for (var i = 0; i < DT.srcLines.length; i++) {
       var ln = mk('div', 'ln');
       ln.setAttribute('data-line', String(i + 1));
+      ln.title = '点这一行设/消断点（第 ' + (i + 1) + ' 行）';
       var g = mk('span', 'g', String(i + 1));
       var c = mk('span', 'c', DT.srcLines[i]);
       ln.appendChild(g); ln.appendChild(c);
-      ln.addEventListener('click', onLineClick, true);
       frag.appendChild(ln);
       DT.rows.push(ln);
     }
     box.appendChild(frag);
+    bindSourceTap(box);
     markBreaks();
   }
 
-  function onLineClick(e) {
-    var ln = e.target && e.target.closest ? e.target.closest('.ln') : null;
-    if (!ln) return;
-    var line = parseInt(ln.getAttribute('data-line'), 10);
-    if (!line) return;
-    e.preventDefault(); e.stopPropagation();
-    toggleBreak(line);
+  /* 源码行点击：整行都是断点开关的大目标。
+   * 背景（0.6.3 真机）：16px 行高 + 38px 行号列，手指点行号/文本经常被当作滚动或点空，
+   * 表现为「没红点、状态栏不动」；这里改成容器级 pointerdown/up：
+   *   - 位移 > 8px 或按住 > 700ms 视为滚动/长按，不设断点；
+   *   - 行号列/.c 文本 pointer-events:none，事件目标恒为整行，tap 不会落到文字里丢掉；
+   *   - click 兜底（老 WebView 无 PointerEvent 时），600ms 内已由 pointerup 处理就跳过，避免双触发。
+   * 只做 toggleBreak，绝不碰日志（清空只允许「清空」按钮）。 */
+  var srcTap = null, srcTapHandledAt = 0;
+
+  function lineOfEl(el) {
+    var ln = el && el.closest ? el.closest('.ln') : null;
+    if (!ln || !ln.getAttribute) return 0;
+    var n = parseInt(ln.getAttribute('data-line'), 10);
+    return n > 0 ? n : 0;
+  }
+
+  function bindSourceTap(box) {
+    if (!box || box.__dtTapBound) return;
+    box.__dtTapBound = true;
+    box.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) { srcTap = null; return; }
+      var line = lineOfEl(e.target);
+      srcTap = line ? { line: line, x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId } : null;
+    }, true);
+    box.addEventListener('pointermove', function (e) {
+      if (!srcTap || e.pointerId !== srcTap.id) return;
+      if (Math.abs(e.clientX - srcTap.x) > 8 || Math.abs(e.clientY - srcTap.y) > 8) srcTap = null;
+    }, { passive: true, capture: true });
+    box.addEventListener('pointerup', function (e) {
+      var t = srcTap; srcTap = null;
+      if (!t || e.pointerId !== t.id) return;
+      if (Math.abs(e.clientX - t.x) > 8 || Math.abs(e.clientY - t.y) > 8) return;  /* 滚动 */
+      if (Date.now() - t.t > 700) return;                                          /* 长按 */
+      srcTapHandledAt = Date.now();
+      try { e.preventDefault(); } catch (x) { }
+      toggleBreak(t.line);
+    }, true);
+    box.addEventListener('pointercancel', function () { srcTap = null; }, true);
+    /* 兜底：无 PointerEvent 的 WebView / 键盘/无障碍生成的 click */
+    box.addEventListener('click', function (e) {
+      if (Date.now() - srcTapHandledAt < 600) return;   /* 同一次 tap 已处理 */
+      var line = lineOfEl(e.target);
+      if (!line) return;
+      e.preventDefault(); e.stopPropagation();
+      toggleBreak(line);
+    }, true);
   }
 
   function breakKey() { return DT.backend === 'py' ? ('py:' + DT.siteId) : (DT.scriptUrl || '(anon)'); }
@@ -604,15 +645,28 @@
 
   function toggleBreak(line) {
     var bs = getBreaks();
-    var on = !(bs[line] && bs[line].on);
+    var prev = bs[line] || null;
+    var on = !(prev && prev.on);
+    var oldId = prev && prev.id;
+    /* on 只表示本地开关；id 是 CDP 断点句柄，取消时必须保留下来才能 removeBreakpoint */
     bs[line] = { on: on };
-    markBreaks();
+    markBreaks();                       /* 先给红点：反馈不等 CDP 往返 */
+    setStatus('断点 ' + line + (on ? ' 已设置' : ' 已取消'));
+    toast('断点 ' + line + (on ? ' 已设置' : ' 已取消'));
     if (DT.backend === 'js') {
-      if (!DT.scriptUrl) { toast('先等站点脚本出现再下断点'); return; }
+      if (!DT.scriptUrl) {
+        toast('先等站点脚本出现再下断点');
+        saveBreaks();
+        return;
+      }
       if (on) {
+        saveBreaks();                   /* 先持久化：即使 CDP 回包慢/失败，重开面板也能看到 */
         cdpCall('Debugger.setBreakpointByUrl', { url: DT.scriptUrl, lineNumber: line - 1, columnNumber: 0 }, function (m) {
-          if (m.error) { toast('断点设置失败'); logPath('setBreakpointByUrl err ' + JSON.stringify(m.error)); }
-          else {
+          if (m.error) {
+            toast('断点设置失败');
+            setStatus('断点 ' + line + ' 设置失败');
+            logPath('setBreakpointByUrl err ' + JSON.stringify(m.error));
+          } else {
             bs[line].id = m.result && m.result.breakpointId;
             bs[line].locations = m.result && m.result.locations;
             logPath('breakpoint ' + DT.scriptUrl + ':' + line + ' -> ' + JSON.stringify(m.result));
@@ -621,9 +675,9 @@
           }
         });
       } else {
-        var id = bs[line].id;
-        if (id) cdpCall('Debugger.removeBreakpoint', { breakpointId: id });
+        if (oldId) cdpCall('Debugger.removeBreakpoint', { breakpointId: oldId });
         logPath('breakpoint removed ' + line);
+        setStatus('断点 ' + line + ' 已取消');
         saveBreaks();
       }
     } else {
@@ -1071,7 +1125,24 @@
     saveUiState();
   }
 
+  /* 清空是破坏性操作：只允许用户明确点「清空」按钮后，再经一次确认。
+     0.6.3 真机上出现过「点源码行号，日志却被清空」——行点击路径绝不碰日志，
+     这里再加一道确认，保证误触/滑动手势不会静默清数据。 */
   function clearLog() {
+    var name = DT.siteName || DT.siteId || '这个站点';
+    try {
+      UI.dialog({
+        title: '清空站点日志？',
+        msg: '只会清空「' + name + '」的内存日志与落盘副本，其他站点不受影响；清空后不可恢复。',
+        danger: true,
+        okText: '清空',
+        onOk: doClearLog
+      });
+    } catch (e) { doClearLog(); }
+  }
+
+  function doClearLog() {
+    var name = DT.siteName || DT.siteId || '这个站点';
     try {
       Log.clear(DT.siteId);
       /* 磁盘副本一起清，否则下次进页面又被合并回来（与站点控制台同行为） */
@@ -1081,7 +1152,8 @@
       }
     } catch (e) { }
     renderLog();
-    toast('已清空 ' + (DT.siteName || DT.siteId || '当前站点') + ' 的日志');
+    logPath('logs cleared site=' + DT.siteId);
+    toast('已清空 ' + name + ' 的日志');
   }
 
   function copyLog() {

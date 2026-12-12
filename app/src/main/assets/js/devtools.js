@@ -763,8 +763,9 @@
     var arr;
     try { arr = JSON.parse(Native.pyDbgPoll() || '[]'); } catch (e) { return; }
     if (!Array.isArray(arr)) return;
-    arr.forEach(function (line) {
-      var e; try { e = JSON.parse(line); } catch (x) { return; }
+    arr.forEach(function (e) {
+      if (typeof e === 'string') { try { e = JSON.parse(e); } catch (x) { return; } }
+      if (!e || typeof e !== 'object') return;
       if (e.event === 'paused') {
         DT.py.paused = true;
         DT.py.info = e;
@@ -821,7 +822,10 @@
         DT.scripts.slice(-40).forEach(function (s) { logPath('  ' + s.url); });
       }, 700);
     } else {
-      logPath('py trace: ' + JSON.stringify(json(Native.pyDbgState ? Native.pyDbgState() : '{}')));
+      try {
+        var pst = Native.pyDbgSelfTest ? Native.pyDbgSelfTest() : 'no-pyDbgSelfTest';
+        logPath('py selftest: ' + String(pst).slice(0, 1200));
+      } catch (e) { logPath('py selftest fail: ' + e); }
       pyStart(false);
     }
     var tab = document.querySelector('#dt [data-tab=diag]');
@@ -859,6 +863,18 @@
     close: function () { closeSession(true); },
     setEnabled: setEnabled,
     enabled: function () { return !!DT.enabled; },
+    /* Python settrace 通道自测（不依赖网络）：返回 {ok,paused:{line,fn,locals},steps} */
+    pySelfTest: function () {
+      var r;
+      try { r = json(Native.pyDbgSelfTest ? Native.pyDbgSelfTest() : '{"ok":false,"error":"no-pyDbgSelfTest"}'); }
+      catch (e) { r = { ok: false, error: String(e) }; }
+      logPath('pySelfTest ' + JSON.stringify(r).slice(0, 1600));
+      var tab = document.querySelector('#dt [data-tab=diag]');
+      if (tab) tab.click();
+      return r;
+    },
+    /* 给自测发 resume/step（等价 Native.pyDbgSend） */
+    pySend: function (obj) { pySend(obj || {}); return true; },
     state: function () {
       var line = 0, fn = '';
       if (DT.backend === 'py' && DT.py.info) { line = DT.py.info.line || 0; fn = DT.py.info.func || ''; }

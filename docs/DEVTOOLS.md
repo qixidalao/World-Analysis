@@ -50,6 +50,14 @@
   JS 面板每 120ms 用 `Native.pyDbgPoll()` 取新事件；命令用 `Native.pyDbgSend()` 写回。
 - 只追踪当前站点脚本文件（`filesDir/py/<id>.py`），不进入 engine/三方库。
 - 命令：`resume`、`step over|into|out`、`eval`、`break`；结束后 `finally: sys.settrace(None)`。
+- 自测入口：`Native.pyDbgSelfTest()` 不依赖网络，跑 8 行样例（第 4 行断点），最多等 2.5s
+  返回 `{ok, paused:{line:4, func:"selftest_run", locals:{url,total,i}}}`；
+  用 `Native.pyDbgSend('{"cmd":"resume"}')` 结束，`pyDbgState().selftest_active` 会回到 false。
+- 失败可见：`dispatch()` 异常或解析器返回 `ok:false` 时，向 `events.jsonl` 写
+  `{"event":"error","type":"error","stage":"dispatch|parse","err":"<class>: <msg>","tb_tail":"<最后3行>"}`；
+  `finally` 无条件 `sys.settrace(None)` 并置 `trace_active=false`（失败/早退也不会残留 true）。
+- 文件名匹配：完整路径、`f_code.co_filename` 的 basename、帧 `__file__` 的 basename 都认；
+  事件里带实际 `co_filename` 便于排查。多文件站点仍只匹配 `<id>.py`。
 - badnews_req（单文件）示例：
   - `parse` 在 1164 行起；`data = _parse_data(url, h)` 在 1178 行，
     `return _sv_render(data)` 在 1187 行；`_sv_render` 在 1109 行起。

@@ -523,8 +523,9 @@ import threading as _dbg_threading
 _DBG = {
     'enabled': False, 'script': '', 'file': '', 'breaks': set(),
     'mode': 'continue', 'depth': 0, 'cmd_off': 0, 'seq': 0,
-    'trace_active': False,
+    'trace_active': False, 'base': '',
 }
+_DBG_ST = {'active': False, 'done': 0, 'last': None}
 
 def _dbg_dir():
     if not USER_DIR:
@@ -616,10 +617,13 @@ def _dbg_snapshot(frame):
         f = f.f_back
     return {
         'event': 'paused',
-        'file': os.path.basename(frame.f_code.co_filename),
+        'file': frame.f_code.co_filename,
+        'fileBase': os.path.basename(frame.f_code.co_filename),
         'path': frame.f_code.co_filename,
+        'co_filename': frame.f_code.co_filename,
         'line': frame.f_lineno,
         'func': frame.f_code.co_name,
+        'fn': frame.f_code.co_name,
         'locals': _dbg_locals(frame),
         'stack': stack,
     }
@@ -664,18 +668,42 @@ def _dbg_pause(frame):
                 return
         _dbg_time.sleep(0.03)
 
+def _dbg_is_user(frame):
+    """文件匹配尽量宽容：完整路径、basename、frame 的 __file__ basename 都算。
+
+    有些加载方式会把用户脚本 compile 成 <string>/<tmp> 等名字；只要帧里
+    __file__ 指向 badnews_req.py 也认。
+    """
+    try:
+        fn = str(frame.f_code.co_filename or '')
+    except Exception:
+        fn = ''
+    target = _DBG.get('file') or ''
+    if fn and target and fn == target:
+        return True
+    base = _DBG.get('base') or (os.path.basename(target) if target else '')
+    if base and fn and os.path.basename(fn) == base:
+        return True
+    try:
+        gf = str(frame.f_globals.get('__file__') or '')
+        if base and gf and os.path.basename(gf) == base:
+            return True
+    except Exception:
+        pass
+    return False
+
 def _dbg_trace(frame, event, arg):
     if not _DBG['enabled']:
         return None
     if event == 'call':
         try:
-            return _dbg_trace if frame.f_code.co_filename == _DBG['file'] else None
+            return _dbg_trace if _dbg_is_user(frame) else None
         except Exception:
             return None
     if event != 'line':
         return _dbg_trace
     try:
-        if frame.f_code.co_filename != _DBG['file']:
+        if not _dbg_is_user(frame):
             return _dbg_trace
     except Exception:
         return _dbg_trace
@@ -703,6 +731,7 @@ def dbg_start(script, breaks_json='[]'):
     if not p and USER_DIR and _DBG['script']:
         p = os.path.join(USER_DIR, _DBG['script'] + '.py')
     _DBG['file'] = p
+    _DBG['base'] = os.path.basename(p) if p else ''
     _DBG['enabled'] = False
     try:
         arr = json.loads(breaks_json or '[]')
@@ -729,6 +758,7 @@ def dbg_start(script, breaks_json='[]'):
 def dbg_stop():
     _DBG['enabled'] = False
     _DBG['mode'] = 'continue'
+    _DBG_ST['stop'] = True
     try:
         sys.settrace(None)
         _dbg_threading.settrace(None)
@@ -741,15 +771,61 @@ def dbg_state():
     return json.dumps({
         'ok': True, 'enabled': _DBG['enabled'], 'trace_active': _DBG['trace_active'],
         'trace_this_thread': sys.gettrace() is not None,
-        'file': _DBG['file'], 'breaks': sorted(_DBG['breaks']),
+        'selftest_active': bool(_DBG_ST.get('active')),
+        'file': _DBG['file'], 'base': _DBG.get('base') or '',
+        'breaks': sorted(_DBG['breaks']),
     }, ensure_ascii=False)
+
+def _dbg_write_dispatch_error(exc, stage='dispatch'):
+    if not (_DBG['enabled'] or _DBG['trace_active']):
+        return
+    try:
+        tb = traceback.format_exc().splitlines()
+    except Exception:
+        tb = []
+    try:
+        _dbg_write({
+            'event': 'error', 'type': 'error', 'stage': stage,
+            'err': '%s: %s' % (type(exc).__name__, exc),
+            'tb_tail': '\n'.join(tb[-3:]),
+            'script': _DBG.get('script') or '',
+            'file': _DBG.get('file') or '',
+            'base': _DBG.get('base') or '',
+            'trace_active': bool(_DBG.get('trace_active')),
+        })
+    except Exception:
+        pass
+
+def _dbg_write_parse_error(j):
+    if not (_DBG['enabled'] or _DBG['trace_active']):
+        return
+    try:
+        tb = str(j.get('trace') or '')
+        lines = tb.strip().splitlines()
+        msg = str(j.get('error') or j.get('err') or 'parse failed')
+        err = lines[-1] if lines else ('RuntimeError: ' + msg)
+        _dbg_write({
+            'event': 'error', 'type': 'error', 'stage': 'parse',
+            'err': err,
+            'tb_tail': '\n'.join(lines[-3:]),
+            'script': _DBG.get('script') or '',
+            'file': _DBG.get('file') or '',
+            'base': _DBG.get('base') or '',
+            'trace_active': bool(_DBG.get('trace_active')),
+        })
+    except Exception:
+        pass
 
 def dispatch(script, url, html=''):
     """统一入口：html 为空则自己抓；期间 print/stdout/stderr 一并回传（out）"""
     def _run():
-        if not html:
-            return fetch_and_parse(script, url)
-        return parse(script, url, html)
+        try:
+            if not html:
+                return fetch_and_parse(script, url)
+            return parse(script, url, html)
+        except BaseException as e:
+            _dbg_write_dispatch_error(e, 'dispatch')
+            raise
 
     use_dbg = bool(_DBG['enabled'] and _DBG['file'] and str(script) == _DBG['script'])
     if use_dbg:
@@ -757,22 +833,195 @@ def dispatch(script, url, html=''):
             sys.settrace(_dbg_trace)
             _dbg_threading.settrace(_dbg_trace)
             _DBG['trace_active'] = True
-            _dbg_write({'event': 'log', 'message': 'trace started file=' + _DBG['file']})
+            _dbg_write({'event': 'log', 'message': 'trace started file=' + _DBG['file'],
+                        'base': _DBG.get('base') or '', 'breaks': sorted(_DBG['breaks'])})
         except Exception as e:
             _DBG['trace_active'] = False
             _dbg_write({'event': 'error', 'error': 'settrace: ' + str(e)})
     try:
         r, out = _capture_output(_run)
     finally:
+        # 无论成功/异常/早退都必须复位，避免 trace_active 卡在 true
+        try:
+            sys.settrace(None)
+        except Exception:
+            pass
+        try:
+            _dbg_threading.settrace(None)
+        except Exception:
+            pass
+        _DBG['trace_active'] = False
         if use_dbg:
             try:
-                sys.settrace(None)
-                _dbg_threading.settrace(None)
+                # 解析器把异常吞成 {"ok": false} 时也记下来，便于定位为什么没到断点
+                j = json.loads(r) if isinstance(r, str) and r else None
+                if isinstance(j, dict) and j.get('ok') is False:
+                    _dbg_write_parse_error(j)
             except Exception:
                 pass
-            _DBG['trace_active'] = False
-            _dbg_write({'event': 'done'})
+            try:
+                _dbg_write({'event': 'done', 'script': _DBG.get('script') or '',
+                            'trace_active': False})
+            except Exception:
+                pass
     return _with_stdout(r, out)
+
+# ---------------- settrace 通道自测（不依赖网络/站点） ----------------
+_DBG_SELFTEST_SRC = '''def selftest_run(url):
+    total = 0
+    for i in range(3):
+        total = total + i
+    msg = url + ":" + str(total)
+    return {"msg": msg, "total": total}
+selftest_run("selftest://site")
+'''
+
+def dbg_selftest():
+    """后台跑一段 8 行样例，第 4 行断点；事件写 events.jsonl，命令照旧读 cmd.jsonl。
+
+    立即返回；Java 侧可等待第一个 paused 事件（PyBridge.dbgSelfTestJson），
+    也可以用 pyDbgPoll 轮询。这样能把「settrace 通道」与「站点网络/解析」分开。
+    """
+    if _DBG_ST.get('active'):
+        return json.dumps({'ok': False, 'error': 'selftest-already-running'}, ensure_ascii=False)
+    _DBG_ST['active'] = True
+    _DBG_ST['stop'] = False
+    _DBG_ST['done'] = 0
+    _DBG_ST['last'] = None
+
+    def _thread():
+        path = '<selftest>'
+        breaks = {4}
+        st = {'mode': 'continue', 'depth': 0, 'cmd_off': 0, 'steps': []}
+        d = _dbg_dir()
+        cmd_path = os.path.join(d, 'cmd.jsonl') if d else ''
+        try:
+            st['cmd_off'] = os.path.getsize(cmd_path) if cmd_path else 0
+        except Exception:
+            st['cmd_off'] = 0
+
+        def _depth(frame):
+            n = 0
+            while frame is not None:
+                n += 1
+                frame = frame.f_back
+            return n
+
+        def _read_cmd():
+            if not cmd_path:
+                return None
+            try:
+                size = os.path.getsize(cmd_path)
+            except Exception:
+                return None
+            off = st['cmd_off']
+            if size < off:
+                off = 0
+            if size <= off:
+                return None
+            try:
+                f = open(cmd_path, 'r', encoding='utf-8')
+                try:
+                    f.seek(off)
+                    line = f.readline()
+                    st['cmd_off'] = f.tell()
+                finally:
+                    f.close()
+                line = line.strip()
+                return json.loads(line) if line else None
+            except Exception:
+                return None
+
+        def _pause(frame):
+            snap = {
+                'event': 'paused', 'selftest': True,
+                'file': path, 'fileBase': 'selftest', 'path': path,
+                'co_filename': frame.f_code.co_filename,
+                'line': frame.f_lineno, 'func': frame.f_code.co_name,
+                'fn': frame.f_code.co_name,
+                'locals': _dbg_locals(frame),
+                'steps': list(st['steps']),
+                'stack': [{'file': path, 'line': frame.f_lineno,
+                           'func': frame.f_code.co_name, 'locals': _dbg_locals(frame)}],
+                'trace_active': True,
+            }
+            _DBG_ST['last'] = snap
+            _dbg_write(snap)
+            st['depth'] = _depth(frame)
+            st['mode'] = 'continue'
+            deadline = _dbg_time.time() + 30
+            while not _DBG_ST.get('stop'):
+                cmd = _read_cmd()
+                if cmd:
+                    c = cmd.get('cmd')
+                    if c == 'resume':
+                        st['mode'] = 'continue'
+                        return
+                    if c == 'step':
+                        st['mode'] = cmd.get('kind', 'over')
+                        return
+                if _dbg_time.time() > deadline:
+                    _dbg_write({'event': 'log', 'selftest': True,
+                                'message': 'selftest pause timeout (30s), auto resume'})
+                    return
+                _dbg_time.sleep(0.03)
+
+        def _trace(frame, event, arg):
+            if event == 'call':
+                return _trace if frame.f_code.co_filename == path else None
+            if event != 'line':
+                return _trace
+            if frame.f_code.co_filename != path:
+                return _trace
+            line = frame.f_lineno
+            try:
+                if len(st['steps']) < 200:
+                    st['steps'].append({'line': line, 'func': frame.f_code.co_name})
+            except Exception:
+                pass
+            if line in breaks:
+                # 自测断点只命中一次：resume 后能跑到 done，而不是每次循环都停
+                breaks.discard(line)
+                _pause(frame)
+                return _trace
+            if st['mode'] == 'into':
+                _pause(frame)
+                return _trace
+            if st['mode'] == 'over' and _depth(frame) <= st['depth']:
+                _pause(frame)
+                return _trace
+            if st['mode'] == 'out' and _depth(frame) < st['depth']:
+                _pause(frame)
+                return _trace
+            return _trace
+
+        try:
+            sys.settrace(_trace)
+            _dbg_write({'event': 'log', 'selftest': True, 'message': 'selftest started',
+                        'file': path, 'breaks': sorted(breaks)})
+            g = {'__name__': 'sv_selftest', '__file__': path}
+            exec(compile(_DBG_SELFTEST_SRC, path, 'exec'), g)
+        except BaseException as e:
+            _dbg_write({'event': 'error', 'selftest': True, 'stage': 'selftest',
+                        'err': '%s: %s' % (type(e).__name__, e),
+                        'tb_tail': '\n'.join(traceback.format_exc().splitlines()[-3:])})
+        finally:
+            try:
+                sys.settrace(None)
+            except Exception:
+                pass
+            _DBG_ST['active'] = False
+            _DBG_ST['done'] = _DBG_ST.get('done', 0) + 1
+            _dbg_write({'event': 'done', 'selftest': True, 'trace_active': False})
+
+    t = _dbg_threading.Thread(target=_thread, name='sv-selftest')
+    t.daemon = True
+    t.start()
+    return json.dumps({'ok': True, 'async': True, 'breaks': [4],
+                       'lines': len(_DBG_SELFTEST_SRC.splitlines()),
+                       'note': 'poll pyDbgPoll or PyBridge.dbgSelfTestJson; send {cmd:resume} to finish'},
+                      ensure_ascii=False)
+
 
 
 

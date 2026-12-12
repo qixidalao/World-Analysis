@@ -1,6 +1,13 @@
 # 发布包
 
-## SourceVerse 0.6.0 / 128
+## SourceVerse 0.6.1 / 127
+
+0.6.1 修复（Python settrace）：
+  · dispatch finally 无条件 sys.settrace(None)/threading.settrace(None)，trace_active=false；
+  · dispatch/parse 失败写 events.jsonl：{"event":"error","type":"error","stage":"...","err":"<Class>: <msg>","tb_tail":"..."}；
+  · 断点文件按 co_filename basename 宽容匹配；paused.file 写实际 co_filename；
+  · 新增 Native.pyDbgSelfTest() / DevTools.pySelfTest()：8 行样例、第 4 行断点，返回 {ok,paused,steps}；
+  · pyDbgPoll 直接返回 JSON 对象数组（不再双重编码）。
 
 内置站点调试器（DevTools）：JS 站点 true 断点（CDP），Python 站点 sys.settrace 级断点。
 
@@ -33,12 +40,12 @@
 真机验收：由发布负责人按交接单复验（本轮开发环境不允许 adb）。
 ```
 
-SHA-256（delivery/SourceVerse-0.6.0/）：
+SHA-256（delivery/SourceVerse-0.6.1/）：
 
 ```text
-D5E4FA40C0F4BB093A692D36556A957DA0C3DD20F945BF8C22418F624AACC1C0  SourceVerse-0.6.0-arm64.apk
-51E2A54F83686170E66BFF10C99D5799EAA9494E673F35D333894CD04FD8468C  SourceVerse-0.6.0-x86_64.apk
-E4063BB1D8BAD0553A045A5A096162B5D50F917715ECA1279572471A1C27754B  SourceVerse-0.6.0-lean.apk
+8692633896342BBBC2FF4A591D49E8E7BBAB2731492B08ADB1265A72753A6030  SourceVerse-0.6.1-arm64.apk
+66DD5E62093EFF4CA9F24079FE33CF96933438D545149C3A45DB099461D164E7  SourceVerse-0.6.1-x86_64.apk
+7EF96D769B34144A4EBDA9DE91366DFEE3143C8D801E09727BB2AF1F14BBBC8E  SourceVerse-0.6.1-lean.apk
 ```
 
 ## SourceVerse 0.5.3 / 125

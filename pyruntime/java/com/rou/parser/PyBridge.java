@@ -524,7 +524,13 @@ public final class PyBridge {
                 if (last < 0) return out.toString();
                 String complete = all.substring(0, last);
                 for (String s : complete.split("\n")) {
-                    if (s != null && s.trim().length() > 0) out.put(s);
+                    if (s == null || s.trim().length() == 0) continue;
+                    try {
+                        // 直接放 JSON 对象，前端 JSON.parse 一次即可拿到事件数组（不再字符串包字符串）
+                        out.put(new JSONObject(s));
+                    } catch (Throwable ignore) {
+                        out.put(s);
+                    }
                 }
                 dbgEventOff += complete.getBytes(StandardCharsets.UTF_8).length + 1;
                 return out.toString();
@@ -547,6 +553,67 @@ public final class PyBridge {
             PyObject r = Python.getInstance().getModule("engine").callAttr("dbg_state");
             return r == null ? "{\"ok\":false}" : r.toString();
         } catch (Throwable t) { return errJson(t).toString(); }
+    }
+
+    /** settrace 通道自测：不依赖网络/站点。返回第一个 paused 事件（含 f_locals）。 */
+    public static String dbgSelfTestJson(Context any) {
+        if (!ensureStarted(any)) return notStarted().toString();
+        try {
+            File f = new File(dbgDir(any), "events.jsonl");
+            long startLen = f.exists() ? f.length() : 0;
+            PyObject r = Python.getInstance().getModule("engine").callAttr("dbg_selftest");
+            JSONObject out = new JSONObject(r == null ? "{}" : r.toString());
+            JSONObject paused = null;
+            long t0 = System.currentTimeMillis();
+            while (System.currentTimeMillis() - t0 < 2500) {
+                if (f.exists()) {
+                    byte[] buf = readFrom(f, startLen, 2 * 1024 * 1024);
+                    String all = new String(buf, StandardCharsets.UTF_8);
+                    String[] lines = all.split("\n");
+                    for (int i = lines.length - 1; i >= 0; i--) {
+                        String s = lines[i].trim();
+                        if (s.isEmpty()) continue;
+                        try {
+                            JSONObject o = new JSONObject(s);
+                            if (o.optBoolean("selftest") && "paused".equals(o.optString("event"))) {
+                                paused = o;
+                                break;
+                            }
+                        } catch (Throwable ignore) { }
+                    }
+                }
+                if (paused != null) break;
+                Thread.sleep(50);
+            }
+            out.put("ok", true);
+            if (paused != null) {
+                out.put("paused", paused);
+                out.put("steps", paused.optJSONArray("steps") == null ? new JSONArray() : paused.optJSONArray("steps"));
+            } else {
+                out.put("paused", JSONObject.NULL);
+                out.put("steps", new JSONArray());
+            }
+            out.put("note", paused != null
+                    ? "send {\"cmd\":\"resume\"} via pyDbgSend to finish selftest"
+                    : "no paused event in 2.5s; use pyDbgPoll / check events.jsonl");
+            return out.toString();
+        } catch (Throwable t) { return errJson(t).toString(); }
+    }
+
+    private static byte[] readFrom(File f, long start, int max) {
+        try {
+            RandomAccessFile raf = new RandomAccessFile(f, "r");
+            try {
+                long len = raf.length();
+                if (start < 0 || start > len) start = 0;
+                int n = (int) Math.min(len - start, max);
+                if (n <= 0) return new byte[0];
+                byte[] buf = new byte[n];
+                raf.seek(start);
+                raf.readFully(buf);
+                return buf;
+            } finally { raf.close(); }
+        } catch (Throwable t) { return new byte[0]; }
     }
 
 }

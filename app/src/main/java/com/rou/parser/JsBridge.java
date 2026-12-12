@@ -884,6 +884,12 @@ public class JsBridge {
         return pyZero("dbgStateJson");
     }
 
+    /** settrace 通道自测：不依赖网络，返回第一个 paused 事件与 f_locals。 */
+    @JavascriptInterface
+    public String pyDbgSelfTest() {
+        return pyZero("dbgSelfTestJson");
+    }
+
     /* ---- 终端用的交互解释器 / 脚本执行 ---- */
 
     /** 执行一次交互输入（终端 py> 模式）：{"more":true} / {"out","err"} / {"exit":true}。 */

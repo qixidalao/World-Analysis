@@ -697,28 +697,43 @@ def _dbg_trace(frame, event, arg):
         return None
     if event == 'call':
         try:
+            # 步出期间需要观察引擎/包装帧的深度变化，否则 parse 返回后没有线程帧可停
+            if _DBG['mode'] == 'out':
+                return _dbg_trace
             return _dbg_trace if _dbg_is_user(frame) else None
         except Exception:
             return None
+    if event == 'return' and _DBG['mode'] == 'out':
+        # 调用者帧通常早于 settrace 建立，没有 line 事件；在 return 时停到调用方
+        try:
+            fb = frame.f_back
+            if fb is not None and _dbg_depth(fb) < _DBG['depth']:
+                _dbg_pause(fb)
+        except Exception:
+            pass
+        return _dbg_trace
     if event != 'line':
         return _dbg_trace
-    try:
-        if not _dbg_is_user(frame):
-            return _dbg_trace
-    except Exception:
-        return _dbg_trace
     line = frame.f_lineno
+    mode = _DBG['mode']
+    try:
+        is_user = _dbg_is_user(frame)
+    except Exception:
+        is_user = False
+    # 「步出」：等调用深度变浅，此时帧往往已经回到引擎/包装层（非用户帧），
+    # 所以 out 的深度判断不能只在用户帧里做，否则 parse 返回后永远不停。
+    if mode == 'out' and _dbg_depth(frame) < _DBG['depth']:
+        _dbg_pause(frame)
+        return _dbg_trace
+    if not is_user:
+        return _dbg_trace
     if line in _DBG['breaks']:
         _dbg_pause(frame)
         return _dbg_trace
-    mode = _DBG['mode']
     if mode == 'into':
         _dbg_pause(frame)
         return _dbg_trace
     if mode == 'over' and _dbg_depth(frame) <= _DBG['depth']:
-        _dbg_pause(frame)
-        return _dbg_trace
-    if mode == 'out' and _dbg_depth(frame) < _DBG['depth']:
         _dbg_pause(frame)
         return _dbg_trace
     return _dbg_trace

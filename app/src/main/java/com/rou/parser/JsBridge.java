@@ -856,9 +856,13 @@ public class JsBridge {
 
     /* ---- 内置调试器：Python settrace 通道（文件轮询） ---- */
 
+    /** 调试会话进行中：暂停等待期间不能按 15s 看门狗放弃。 */
+    private static volatile boolean PY_DBG_ON = false;
+
     /** 注册 Python 调试会话 + 断点行号数组；下一次 dispatch 生效。 */
     @JavascriptInterface
     public String pyDbgStart(String script, String breaksJson) {
+        PY_DBG_ON = true;
         return py2("dbgStartJson", script == null ? "" : script, breaksJson == null ? "[]" : breaksJson);
     }
 
@@ -876,6 +880,7 @@ public class JsBridge {
 
     @JavascriptInterface
     public String pyDbgStop() {
+        PY_DBG_ON = false;
         return pyZero("dbgStopJson");
     }
 
@@ -996,10 +1001,11 @@ public class JsBridge {
     private String pyTimed(java.util.concurrent.Callable<String> c, String label) {
         java.util.concurrent.Future<String> f = PY_TIMEOUT_POOL.submit(c);
         try {
-            return f.get(15, java.util.concurrent.TimeUnit.SECONDS);
+            long waitSec = PY_DBG_ON ? 600L : 15L;
+            return f.get(waitSec, java.util.concurrent.TimeUnit.SECONDS);
         } catch (java.util.concurrent.TimeoutException te) {
             f.cancel(true);
-            return "{\"ok\":false,\"err\":\"Python " + label + " 超过 15 秒，已放弃等待\"}";
+            return "{\"ok\":false,\"err\":\"Python " + label + " 超过 " + (PY_DBG_ON ? 600 : 15) + " 秒，已放弃等待\"}";
         } catch (Throwable e) {
             return "{\"ok\":false,\"err\":\"Python " + label + " 失败: " + String.valueOf(e.getMessage()).replace("\\", "\\\\").replace("\"", "\\\"") + "\"}";
         }

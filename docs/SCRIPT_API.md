@@ -11,6 +11,16 @@ Engine.run(siteId, url)
 
 失败返回 `{ ok:false, error, trace }`。
 
+## 0. 调试：悬浮控制台
+
+脚本里随时呼出当前站点日志浮层（**不跳页面**）：
+
+- 任意 JS 站点脚本：`SV.console(...)`，别名 `UI.console(...)`；
+- 视图脚本 `render(ctx)`：`ctx.console()` / `ctx.console.open()` / `ctx.console.toggle()`；
+- 参数 `{ site, level, lines, pin }`；`console.log/warn/error` 与 Python `print()` 会自动进浮层。
+
+详见 [VIEW-API 第 7 节](VIEW-API.md)。
+
 ## 1. 返回结构
 
 ### 首页

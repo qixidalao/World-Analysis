@@ -51,6 +51,10 @@ def parse(url, html):
     }
 ```
 
+### 调试输出 print
+
+`parse()` 执行期间的 `print()` / stdout / stderr 会被 App 截获，逐行显示在「悬浮控制台」（级别 `py`，橙色）和站点日志里，不影响返回值。调试时直接 `print('x =', x)` 即可。入口/参数见 [VIEW-API 第 7 节](VIEW-API.md)。
+
 ## 参数
 
 ```python

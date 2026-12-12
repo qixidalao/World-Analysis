@@ -1,7 +1,7 @@
 # 0.6.0 / 128 交接单（内置站点调试器）
 
 - 分支：`release/0.6.0`（基于 `366d03c` 0.5.4/126 rebase）
-- 提交：`b874df0`（HEAD；功能 `45a844e` + 暂停/设置页修复 `715f286`；WIP `d47b855`）
+- 提交：`release/0.6.0` 最新提交（功能 `b874df0`；交接单与离线测试随后提交）
 - 状态：已提交、**未 push main、未发 Release**。设备已停止操作（按新规）。
 - 版本：0.6.0 / 128（8 处镜像 + docs/RELEASE.md / releases/README.md / audit-info.ps1；BOM 已核对）
 

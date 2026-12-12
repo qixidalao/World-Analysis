@@ -587,14 +587,15 @@ const Engine = {
       if (html == null) html = '';
       window.CFG = (site && site.config) || {};
   const isEmptyData = function (d) {
-    if (!d || !d.type) return true;
-    /* 视图模式（render / html / blocks）：脚本自己渲染页面，不算"空内容"，
-       引擎不替脚本判断有没有内容（否则 render 还没跑就被判空抛错）。 */
+    if (!d) return true;
+    /* 视图模式优先：render / html / blocks 都是脚本自己的页面，
+       即使没有 type 字段也算"有内容"（Python 脚本就是直接返回 {html, css}）。 */
     if (typeof d.render === "function") return false;
     if (d.html && String(d.html).trim()) return false;
     if (Array.isArray(d.blocks) && d.blocks.length) return false;
-    if (d.type === "home") return !(d.sections || []).some(function (s) { return s && s.cards && s.cards.length; }) && !(d.blocks || []).length;
-    if (d.type === "list") return !(d.cards || []).length && !(d.cats || []).length && !(d.tags || []).length && !(d.blocks || []).length;
+    if (!d.type) return true;
+    if (d.type === "home") return !(d.sections || []).some(function (s) { return s && s.cards && s.cards.length; });
+    if (d.type === "list") return !(d.cards || []).length && !(d.cats || []).length && !(d.tags || []).length;
     if (d.type === "detail") return !(d.detail && (d.detail.play || (d.detail.blocks || []).length));
     return false;
   };

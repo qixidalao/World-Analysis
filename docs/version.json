@@ -1,7 +1,7 @@
 {
-  "versionName": "0.4.7",
-  "versionCode": 119,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.4.7/SourceVerse-0.4.7-arm64.apk",
-  "notes": "0.4.7：把脚本挂载的 render/css/html/blocks 搬进 parse 返回值（attachView），视图模式真机可用。",
+  "versionName": "0.4.8",
+  "versionCode": 120,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.4.8/SourceVerse-0.4.8-arm64.apk",
+  "notes": "0.4.8：Python 脚本也能走视图模式（返回 {html, css} 即可，不再要求 type 字段）；isEmptyData 视图判断提前。",
   "at": "2026-12-12"
 }

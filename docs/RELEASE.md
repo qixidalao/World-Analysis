@@ -1,5 +1,20 @@
 # 发布记录
 
+## SourceVerse 0.4.8 / 120
+
+Python 脚本也能走视图模式。
+
+```text
+之前视图判断要求在 parse 结果里有 type；Python 脚本直接返回 {html, css}（没有 type），
+会被 isEmptyData 判成空内容。现在把视图判断提到 type 之前：
+  render 函数 / 非空 html / 非空 blocks 一律算有内容，引擎不再替脚本判断。
+
+私有站点脚本（本机，不入库）已按新契约改造：
+  rou.js、badnews.js        → 加 render(ctx) + css，自绘 hero/标签/卡片网格；
+  badnews.py、badnews_requests.py → 末尾加视图层，parse 返回 {html, css}。
+```
+
+
 ## SourceVerse 0.4.7 / 119
 
 视图模式接通：render 真正被调用。

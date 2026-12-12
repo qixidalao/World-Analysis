@@ -1,7 +1,7 @@
 {
-  "versionName": "0.4.3",
-  "versionCode": 115,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.4.3/SourceVerse-0.4.3-arm64.apk",
-  "notes": "0.4.3：更新包后台下载完成后补安装提示——高优先级通知「更新已下载·点击安装」（独立渠道/独立 id）+ 回到 App 自动弹「立即安装/稍后」。",
+  "versionName": "0.4.4",
+  "versionCode": 116,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.4.4/SourceVerse-0.4.4-arm64.apk",
+  "notes": "0.4.4：新增站点包批量导入（sourceverse-sites/1）——一个 URL 一次导入全部站点，同名自动跳过、语法先校验。",
   "at": "2026-12-12"
 }

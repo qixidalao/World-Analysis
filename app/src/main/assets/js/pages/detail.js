@@ -235,14 +235,26 @@ App.pages['detail'] = function (root, params) {
     if (kind === 'audio') return App.replace('audio', { detail: d, site: siteId });
     if (kind === 'novel' || kind === 'book') return App.replace('book', { detail: d, site: siteId, url: url });
 
-    try {
-      render(d);
-    } catch (e) {
-      /* 数据形状异常时给错误态，不要停在骨架屏 */
-      dtLogErr('详情渲染失败 ' + url, { error: (e && e.message) || String(e || ''), trace: (e && e.stack) || '' });
-      body.innerHTML = '';
-      errTitle();
-    UI.state(body, 'error', { msg: '详情渲染失败：' + dtClipMsg((e && e.message) || '未知错误', 80), retry: load });
+    var doRender = function () {
+      try {
+        render(d);
+      } catch (e) {
+        /* 数据形状异常时给错误态，不要停在骨架屏 */
+        dtLogErr('详情渲染失败 ' + url, { error: (e && e.message) || String(e || ''), trace: (e && e.stack) || '' });
+        body.innerHTML = '';
+        errTitle();
+      UI.state(body, 'error', { msg: '详情渲染失败：' + dtClipMsg((e && e.message) || '未知错误', 80), retry: load });
+      }
+    };
+    /* 阶段调试：详情页同样在 render 前/后暂停；关闭时同步直渲染 */
+    var DD = window.DevDebug;
+    if (DD && typeof DD.active === 'function' && DD.active()) {
+      DD.stage('render', { page: 'detail', title: d.title || '', kind: kind, fn: 'render' }).then(function () {
+        doRender();
+        try { return DD.stage('render-after', { page: 'detail', kind: kind, fn: 'render' }); } catch (e) { }
+      }).catch(function () { doRender(); });
+    } else {
+      doRender();
     }
   }
 

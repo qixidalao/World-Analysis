@@ -99,8 +99,16 @@ const Engine = {
 
   /* 编译：去掉 export default，包进 IIFE，返回脚本对象 */
   compile(src, id) {
-    let s = String(src || '').trim();
-    if (!s) throw this._tag(new Error('脚本为空'), 'script');
+    const raw = String(src == null ? '' : src);
+    if (!raw.trim()) throw this._tag(new Error('脚本为空'), 'script');
+    /* 行号追踪开启时做保守插桩（行内前缀、不增行，行号与原脚本一致）。
+       未开启时保持原来的 trim 行为，零额外开销。 */
+    let s = raw;
+    if (window.DevDebug && DevDebug.instrumenting && DevDebug.instrumenting()) {
+      s = DevDebug.instrumentSource(raw, id) || raw;
+    } else {
+      s = raw.trim();
+    }
     s = s.replace(/(^|;)\s*export\s+default\s+/m, '$1var __rouDefault = ');
     s = s.replace(/(^|;)\s*export\s+(?=(?:async\s+)?function|const|let|var|class)/gm, '$1');
     let obj;
@@ -116,12 +124,17 @@ const Engine = {
     return obj;
   },
 
-  /* 多文件 JS：轻量打包（相对 import / export default / 命名导出） */
-  compileBundle(files, entry, noValidate) {
+  /* 多文件 JS：轻量打包（相对 import / export default / 命名导出）
+     只生成打包后的源码，不执行；compileBundle/validateBundle 共用。 */
+  bundleCode(files, entry) {
     files = files || {};
     const names = Object.keys(files);
     if (!names.length) throw new Error('没有文件');
     entry = entry && files[entry] ? entry : names[0];
+    /* 多文件打包会重排行号，行号追踪只对单文件脚本承诺；这里明确提示一次 */
+    if (window.DevDebug && DevDebug.instrumenting && DevDebug.instrumenting() && DevDebug.lineUnsupported) {
+      DevDebug.lineUnsupported('多文件脚本暂不支持精确行号追踪（仍可看阶段/函数/mark）');
+    }
     const transformed = {};
     for (const name of names) {
       let src = String(files[name] == null ? '' : files[name]);
@@ -215,6 +228,23 @@ const Engine = {
       '}\n' +
       'var __entry = __load(' + JSON.stringify(entry) + ');\n' +
       'return __entry && (__entry.default || __entry);';
+    return code;
+  },
+
+  /* 多文件脚本：只做语法检查，不执行任何模块体（编辑器自动保存/语法检查专用）。 */
+  validateBundle(files, entry) {
+    const code = this.bundleCode(files, entry);
+    try {
+      /* 只编译，不加末尾调用括号：模块体不会被执行 */
+      new Function(code);
+    } catch (e) {
+      throw new Error('脚本语法错误: ' + e.message);
+    }
+    return true;
+  },
+
+  compileBundle(files, entry, noValidate) {
+    const code = this.bundleCode(files, entry);
     let obj;
     try { obj = (new Function(code))(); } catch (e) { throw new Error('脚本语法错误: ' + e.message) }
     if (!noValidate && (!obj || typeof obj.parse !== 'function')) throw new Error('入口文件缺少 parse(url, html)');
@@ -242,6 +272,133 @@ const Engine = {
       else mod = this.compile(src);
       return { ok: true, config: (mod && mod.config) || [] };
     } catch (e) { return { ok: false, err: e.message }; }
+  },
+
+  /* 静态元数据提取：只读源码字符串，不执行、不 new Function 执行用户代码。
+     覆盖 export default { name: 'x', icon: 'y', site: 'z', group: 'g' } 的字符串字面量写法；
+     动态值/非字面量一律返回缺省（保留站点原有值），绝不为了读元数据运行脚本。 */
+  metaFromSource(src) {
+    const out = {};
+    /* 先去掉注释再找 export default：脚本头部注释里常写 “export default { name, site, … }”
+       的契约说明，直接正则会把注释里的例子当成真对象。 */
+    const s = this._stripComments(String(src == null ? '' : src));
+    const m = /\bexport\s+default\s*/.exec(s);
+    if (!m) return out;
+    let i = m.index + m[0].length;
+    while (i < s.length && /\s/.test(s.charAt(i))) i++;
+    if (s.charAt(i) !== '{') return out;
+    const end = this._matchBrace(s, i);
+    if (end < 0) return out;
+    const want = { name: 1, icon: 1, site: 1, group: 1 };
+    const parts = this._splitTop(s.slice(i + 1, end));
+    for (let k = 0; k < parts.length; k++) {
+      const pm = /^\s*([A-Za-z_$][\w$]*)\s*:\s*(['"`])([\s\S]*)\2\s*$/.exec(parts[k]);
+      if (!pm || !want[pm[1]]) continue;
+      out[pm[1]] = this._unescape(pm[3]);
+    }
+    return out;
+  },
+
+  /* 注释替换成等长空白（保留换行与偏移）：只用于静态元数据扫描。 */
+  _stripComments(src) {
+    const s = String(src == null ? '' : src);
+    const out = s.split('');
+    let i = 0, q = '', esc = false;
+    while (i < s.length) {
+      const c = s.charAt(i), n = s.charAt(i + 1);
+      if (q) {
+        if (esc) { esc = false; i++; continue; }
+        if (c === '\\') { esc = true; i++; continue; }
+        if (c === q) q = '';
+        i++;
+        continue;
+      }
+      if (c === '"' || c === "'" || c === '`') { q = c; i++; continue; }
+      if (c === '/' && n === '/') {
+        let j = i + 2;
+        while (j < s.length && s.charAt(j) !== '\n') { out[j] = ' '; j++; }
+        i = j;
+        continue;
+      }
+      if (c === '/' && n === '*') {
+        let j = i + 2;
+        out[i] = ' '; out[i + 1] = ' ';
+        while (j < s.length && !(s.charAt(j) === '*' && s.charAt(j + 1) === '/')) {
+          if (s.charAt(j) !== '\n') out[j] = ' ';
+          j++;
+        }
+        if (j < s.length) { out[j] = ' '; out[j + 1] = ' '; }
+        i = j + 2;
+        continue;
+      }
+      i++;
+    }
+    return out.join('');
+  },
+
+  /* 从 start 处的 { 找到匹配的 }，跳过字符串/模板/注释。 */
+  _matchBrace(s, start) {
+    let depth = 0, q = '', esc = false, line = false, block = false;
+    for (let i = start; i < s.length; i++) {
+      const c = s.charAt(i), n = s.charAt(i + 1);
+      if (line) { if (c === '\n') line = false; continue; }
+      if (block) { if (c === '*' && n === '/') { block = false; i++; } continue; }
+      if (q) {
+        if (esc) { esc = false; continue; }
+        if (c === '\\') { esc = true; continue; }
+        if (c === q) q = '';
+        continue;
+      }
+      if (c === '/' && n === '/') { line = true; i++; continue; }
+      if (c === '/' && n === '*') { block = true; i++; continue; }
+      if (c === '"' || c === "'" || c === '`') { q = c; continue; }
+      if (c === '{') depth++;
+      else if (c === '}') { depth--; if (!depth) return i; }
+    }
+    return -1;
+  },
+
+  /* 顶层逗号切分（括号/字符串/注释内的逗号不切）。 */
+  _splitTop(body) {
+    const out = [];
+    let start = 0, depth = 0, q = '', esc = false, line = false, block = false;
+    for (let i = 0; i < body.length; i++) {
+      const c = body.charAt(i), n = body.charAt(i + 1);
+      if (line) { if (c === '\n') line = false; continue; }
+      if (block) { if (c === '*' && n === '/') { block = false; i++; } continue; }
+      if (q) {
+        if (esc) { esc = false; continue; }
+        if (c === '\\') { esc = true; continue; }
+        if (c === q) q = '';
+        continue;
+      }
+      if (c === '/' && n === '/') { line = true; i++; continue; }
+      if (c === '/' && n === '*') { block = true; i++; continue; }
+      if (c === '"' || c === "'" || c === '`') { q = c; continue; }
+      if (c === '{' || c === '[' || c === '(') depth++;
+      else if (c === '}' || c === ']' || c === ')') depth = Math.max(0, depth - 1);
+      else if (c === ',' && depth === 0) { out.push(body.slice(start, i)); start = i + 1; }
+    }
+    out.push(body.slice(start));
+    return out;
+  },
+
+  _unescape(s) {
+    return String(s).replace(/\\(u\{[0-9a-fA-F]+\}|u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|[\s\S])/g, function (m, g) {
+      if (g.charAt(0) === 'u') {
+        const h = g.replace(/[u{}]/g, '');
+        const n = parseInt(h, 16);
+        try { return String.fromCodePoint(n); } catch (e) { return ''; }
+      }
+      if (g.charAt(0) === 'x') return String.fromCharCode(parseInt(g.slice(1), 16) || 0);
+      switch (g) {
+        case 'n': return '\n'; case 'r': return '\r'; case 't': return '\t';
+        case 'b': return '\b'; case 'f': return '\f'; case 'v': return '\v';
+        case '0': return '\0'; case '\\': return '\\'; case "'": return "'";
+        case '"': return '"'; case '`': return '`'; case '\n': return '';
+        default: return g;
+      }
+    });
   },
 
   /* blocks 按钮/交互回调：JS 脚本调 mod.actions[name](args, ctx)，Python 脚本调 action_<name>(args)。
@@ -409,6 +566,18 @@ const Engine = {
      py 站点：优先走 Java 的 Native.pyDispatch（APK 内置 Chaquopy 时才有），否则退回 JS 脚本 */
   async run(id, url, opts = {}) {
     const t0 = Date.now();
+    const self = this;
+    /* 行号追踪开启时强制重新编译：避免拿到调试开启前缓存的未插桩模块。
+       关闭时完全跳过（零开销）。 */
+    if (window.DevDebug && DevDebug.instrumenting && DevDebug.instrumenting()) {
+      try { this.invalidate(id); } catch (e) { }
+    }
+    /* 阶段调试：只有 DevDebug 开启时 this._dbg 才存在；关闭时这里只是一次属性判断 */
+    const dbg = function (name, info) { return self._dbg ? self._dbg(name, info) : Promise.resolve('pass'); };
+    const dbgSum = function (d) {
+      try { return (window.DevDebug && DevDebug.summarize) ? DevDebug.summarize(d) : {}; }
+      catch (e) { return {}; }
+    };
     const site = DB.site(id);
     /* 超时优先级：调用方 opts.timeout > 站点 net.timeout > 脚本 net.timeout > 默认 12s。
        以前只认 opts.timeout：站点里配了 net.timeout=45s，Net 层放开了，
@@ -439,6 +608,7 @@ const Engine = {
     const wantIntent = opts.intent || '';
     let reqMethod = 'GET';   /* 脚本 net.method 可覆盖（下方 try 块里赋值） */
     const fetchHtml = async function () {
+      if (self._dbg) await dbg('fetch', { url: target, method: reqMethod, fn: 'fetch' });
       try {
         const r = await engineTimeout(Net.request(reqMethod, target, netOpt), timeoutMs, '网络请求超时（' + target + '）', target);
         Log.info(reqMethod + ' ' + target.slice(0, 90) + ' → ' + r.status + ' ' + ((r.txt || '').length) + 'B ' + (Date.now() - t0) + 'ms');
@@ -522,15 +692,19 @@ const Engine = {
           }
         }
         if (html == null) html = pyOffline ? ' ' : '';
+        if (self._dbg) await dbg('response', { url: finalUrl, htmlLen: String(html || '').length, py: true, via: 'native', fn: 'response' });
         try { window.Py.info(true); } catch (e) { }
         if (site && site.files && window.Py.putFiles) {
           try { await window.Py.putFiles(id, site.files, site.entry); } catch (e) { }
         }
         try { await window.Py.setConfig(id, (site && site.config) || {}); } catch (e) { }
+        if (self._dbg) await dbg('parse', { url: finalUrl, htmlLen: String(html || '').length, py: true, fn: 'dispatch' });
         const res = await window.Py.dispatch(id, finalUrl, html || (pyOffline ? ' ' : ''));
         if (!res || !res.ok) throw this._tag(new Error((res && res.err) || 'Python 执行失败'), 'py');
+        if (self._dbg) { const _ps2 = dbgSum(res.data); _ps2.fn = 'dispatch'; _ps2.py = true; await dbg('parse-after', _ps2); }
         return { ok: true, data: res.data, ms: Date.now() - t0, py: true };
       } catch (e) {
+        if (self._dbg) { try { await dbg('error', { message: String((e && e.message) || e).slice(0, 200), py: true, fn: 'error' }); } catch (_) { } }
         Log.err('Python 解析失败 ' + id + ': ' + ((e && e.message) || e));
         return this.errObj(e, { ms: Date.now() - t0, py: true });
       }
@@ -625,6 +799,7 @@ const Engine = {
         }
       }
       if (html == null) html = '';
+      if (self._dbg) await dbg('response', { url: finalUrl, htmlLen: String(html || '').length, via: usedWeb ? 'webview' : 'native', fn: 'response' });
       window.CFG = (site && site.config) || {};
   const isEmptyData = function (d) {
     if (!d) return true;
@@ -677,6 +852,7 @@ const Engine = {
         }
         return null;
       };
+      if (self._dbg) await dbg('parse', { url: finalUrl, htmlLen: String(html || '').length, fn: 'parse' });
       let data;
       try {
         data = await parseHtml(html, finalUrl);
@@ -699,6 +875,7 @@ const Engine = {
           try { data = await parseHtml(wr.txt, wr.url || target); } catch (e) { }
         }
       }
+      if (self._dbg) { const _ps = dbgSum(data); _ps.fn = 'parse'; await dbg('parse-after', _ps); }
       /* 列表页的子分类：从当前页导航提取，渲染在列表上方。 */
       if (data && data.type === 'list' && !offline) {
         try {
@@ -759,6 +936,7 @@ const Engine = {
       }
       return { ok: true, data, ms: Date.now() - t0, mod, webview: usedWeb };
     } catch (e) {
+      if (self._dbg) { try { await dbg('error', { message: String((e && e.message) || e).slice(0, 200), fn: 'error' }); } catch (_) { } }
       Log.err('解析失败 ' + (id || '') + ': ' + ((e && e.message) || e));
       return this.errObj(e, { ms: Date.now() - t0 });
     }

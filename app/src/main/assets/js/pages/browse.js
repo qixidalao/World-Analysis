@@ -854,7 +854,12 @@ if (typeof d.render !== "function") {
        默认显示当前站点日志，不跳页面（implementation: js/devconsole.js） */
     console: (window.DevConsole && typeof window.DevConsole.api === 'function')
       ? window.DevConsole.api(siteId)
-      : function () { }
+      : function () { },
+    /* 调试标记：脚本里 ctx.mark('A') 在悬浮控制台「位置」行显示最近标记 */
+    mark: function (name) {
+      try { return (window.DevDebug && typeof DevDebug.mark === 'function') ? DevDebug.mark(String(name)) : null; }
+      catch (e) { return null; }
+    }
   };
   try {
     const r = d.render(ctx);
@@ -1213,6 +1218,18 @@ function renderCustomHtml(d) {
     }
   }
   function renderData(d, url) {
+    /* 阶段调试开启时：render 前暂停 → 渲染 → render 后暂停。
+       关闭时完全走原同步路径，没有额外 Promise/计时。 */
+    var DD = window.DevDebug;
+    if (!DD || typeof DD.active !== 'function' || !DD.active()) return renderDataNow(d, url);
+    var info = (typeof DD.summarize === 'function') ? DD.summarize(d) : {};
+    info.fn = 'render';
+    DD.stage('render', info).then(function () {
+      renderDataNow(d, url);
+      try { var after = (typeof DD.summarize === 'function') ? DD.summarize(d) : {}; after.fn = 'render'; return DD.stage('render-after', after); } catch (e) { }
+    }).catch(function () { try { renderDataNow(d, url); } catch (e) { } });
+  }
+  function renderDataNow(d, url) {
     /* 视图模式优先：render / html / blocks 都是脚本自己的页面，引擎不做任何默认布局。
        判断收敛到 wantScriptView 一处，避免「能过成功判定但渲染不了」的分叉。 */
     if (d && wantScriptView(d)) return renderScriptView(d, url, lastFetchedHtml);

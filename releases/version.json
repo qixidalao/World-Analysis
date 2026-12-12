@@ -1,7 +1,7 @@
 {
-  "versionName": "0.5.3",
-  "versionCode": 125,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.5.3/SourceVerse-0.5.3-arm64.apk",
-  "notes": "0.5.3：脚本可随时呼出的悬浮控制台。站点脚本里一行 ctx.console() / SV.console() / UI.console() 就地弹出当前站点日志浮层（不跳页面）：可拖动并记住位置、折叠成小按钮、清空/复制、按级别分色；console.log/warn/error 与 Python print 自动进浮层，按站点隔离不串站。旧的「站点控制台」整页入口保留。真机 8 项实测通过。",
+  "versionName": "0.5.4",
+  "versionCode": 126,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.5.4/SourceVerse-0.5.4-arm64.apk",
+  "notes": "0.5.4：悬浮控制台只在站点页面显示、默认不自动弹、编辑器不再执行脚本；新增 ✎ 直接进当前站点编辑器、阶段自动断点（fetch/响应/parse/render 前后）与时间线快照、位置行（阶段+函数+SV.mark）、可选近似行号追踪；Python 站点接入同一阶段边界。修复编辑时自动保存会执行用户脚本两次的严重问题。真机验收通过。",
   "at": "2026-12-13"
 }

@@ -1683,7 +1683,7 @@ const RULE_FORM = [
         return;
       }
       try {
-        compileCurrent();
+        validateCurrent();
         showErr('');
         UI.toast('语法通过');
       } catch (e) {
@@ -1704,13 +1704,27 @@ const RULE_FORM = [
       if (files && Object.keys(files).length > 1) return Engine.compileBundle(files, entry);
       return Engine.compile(files[entry] || src);
     }
+    /* 语法检查/自动保存专用：只编译，不执行用户脚本。
+       旧实现用 Engine.compile（内部 new Function(...)() 会真的跑模块体），
+       等于编辑时自动保存一次就跑用户脚本两次（保存校验 + 元数据），必须禁止。 */
+    function validateCurrent() {
+      syncActive();
+      if (type !== 'js') return true;
+      if (files && Object.keys(files).length > 1) {
+        if (typeof Engine.validateBundle !== 'function') return true;  /* 宁可不校验，也不执行 */
+        return Engine.validateBundle(files, entry);
+      }
+      if (typeof Engine.validate !== 'function') return true;
+      return Engine.validate(files[entry] || src, 'editor-check');
+    }
     function save(silent) {
       syncActive();
       let text = (type === 'rule') ? src : (files[entry] || '');
       if (type === 'rule' && mode === 'form') text = JSON.stringify(buildRuleJSON(), null, 2);
       if (!String(text || '').trim()) { showErr('脚本为空，无法保存'); return false }
       if (type === 'js') {
-        try { compileCurrent(); } catch (e) { showErr('保存失败：' + e.message); return false }
+        /* 保存只做静态语法校验，绝不执行用户脚本（自动保存也会走这里）。 */
+        try { validateCurrent(); } catch (e) { showErr('保存失败：' + e.message); return false }
       }
       if (type === 'py' && !/def\s+parse\s*\(/.test(text)) {
         showErr('保存失败：入口文件缺少 parse(url, html) 函数');
@@ -1737,14 +1751,16 @@ const RULE_FORM = [
         metaPatch[k] = v;
       }
       if (type === 'js') {
+        /* 元数据改成静态提取（只读字符串，不执行脚本）：
+           以前这里再 compile 一次取 mod.name/icon/site/group，等于保存时又跑一遍用户代码。 */
         try {
-          const mod = compileCurrent();
-          if (mod) {
-            if (Object.prototype.hasOwnProperty.call(mod, 'name')) metaField('name', mod.name, false);
-            if (Object.prototype.hasOwnProperty.call(mod, 'icon')) metaField('icon', mod.icon, true);
-            if (Object.prototype.hasOwnProperty.call(mod, 'site')) metaField('site', mod.site, true);
-            if (Object.prototype.hasOwnProperty.call(mod, 'group')) metaField('group', mod.group, true);
-          }
+          const meta = (window.Engine && typeof Engine.metaFromSource === 'function')
+            ? (Engine.metaFromSource(files[entry] || src) || {})
+            : {};
+          if (Object.prototype.hasOwnProperty.call(meta, 'name')) metaField('name', meta.name, false);
+          if (Object.prototype.hasOwnProperty.call(meta, 'icon')) metaField('icon', meta.icon, true);
+          if (Object.prototype.hasOwnProperty.call(meta, 'site')) metaField('site', meta.site, true);
+          if (Object.prototype.hasOwnProperty.call(meta, 'group')) metaField('group', meta.group, true);
         } catch (e) { }
       } else if (type === 'py') {
         /* Python 元数据直接读入口源码：比启动解释器再 import 更稳，

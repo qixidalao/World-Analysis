@@ -708,10 +708,12 @@ function toggleComment() {
         return;
       }
       try {
-        /* 用 validate 而不是 compile：compile 会真的执行脚本体，
-           等于每次语法检查都把用户的网络请求/副作用跑一遍。 */
-        if (window.Engine) (Engine.validate ? Engine.validate(ta ? ta.value : '', 'editor-check')
-          : Engine.compile(ta ? ta.value : '', 'editor-check'));
+        /* 硬约束：编辑器里的实时诊断只能用静态分析（validate 只编译不执行）。
+           没有 validate 时宁可不检查，也绝不回退到 compile（它会执行脚本体，
+           等于用户每敲一次代码就把网络请求/副作用/死循环跑一遍）。 */
+        if (window.Engine && typeof Engine.validate === 'function') {
+          Engine.validate(ta ? ta.value : '', 'editor-check');
+        }
         finish([]);
       } catch (e) {
         finish([{ message: (e && e.message) || '语法错误', line: 1 }]);

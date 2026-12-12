@@ -1067,7 +1067,10 @@ function importSitePack(text) {
       script = String(script == null ? "" : script);
       if (!script.trim()) throw new Error("缺少 script");
       if (type === "js") {
-        try { Engine.compile(script); } catch (e) { throw new Error("JS 语法错误：" + e.message); }
+        /* 导入包时只做静态语法检查：不在导入阶段执行包里的脚本。 */
+        try {
+          if (window.Engine && typeof Engine.validate === 'function') Engine.validate(script, 'import-pack');
+        } catch (e) { throw new Error("JS 语法错误：" + e.message); }
       } else if (type === "py") {
         if (!/def\s+parse\s*\(/.test(script)) throw new Error("Python 脚本缺少 def parse(url, html)");
       } else {
@@ -1443,7 +1446,8 @@ try { window.__importSitePack = importSitePack; } catch (e) { }
       } else {
         script = W.code || Engine.template('js');
         try {
-          Engine.compile(script);
+          /* 保存向导只做静态语法检查，不执行脚本。 */
+          if (window.Engine && typeof Engine.validate === 'function') Engine.validate(script, 'wizard-save');
         } catch (e) {
           W.step = 3;
           render();

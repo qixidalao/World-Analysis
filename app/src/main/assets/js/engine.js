@@ -1114,55 +1114,184 @@ const Engine = {
   }
 };
 
-const JS_TEMPLATE = `/* 新建脚本模板 · JavaScript
-   契约：export default { name, site, home(), parse(url, html) }
-   parse 返回：{type:'home',heroes,cats,sections} | {type:'list',title,cards} | {type:'detail',detail} */
-const SITE = 'https://example.com';
+const JS_TEMPLATE = `/* ============================================================
+   新建站点脚本模板 · JavaScript
+   ------------------------------------------------------------
+   契约（App 只认这几项）：
+     export default {
+       name, site,            // 站点名与主域名（相对地址按 site 补全）
+       home(),                // 返回首页 URL 字符串
+       search(kw),            // 可选：返回搜索 URL 字符串
+       parse(url, html)       // 必须：把 HTML 解析成下面四种结构之一
+     }
 
-function T(s) { return String(s || '').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim() }
-function abs(u, base) { if (!u) return ''; if (/^https?:/.test(u)) return u; if (u.startsWith('//')) return 'https:' + u; return base + (u[0] === '/' ? u : '/' + u) }
+   parse 返回（任选其一）：
+     { type: "home",   heroes: [], cats: [], sections: [] }
+     { type: "list",   title: "",  cards: [] }
+     { type: "detail", detail: { title, pic, desc, play, eps, tags, blocks, content, chapters } }
+     { type: "player", play: "https://…/a.m3u8" }
+
+   卡片字段：{ title, pic, desc, url }（url 用绝对地址，或能被 base 补全的相对地址）
+   更多能力：detail.blocks 组件、tryit 尝试一下、Net.request 自定义请求，见 docs/SCRIPT_API.md
+   ============================================================ */
+
+/* SITE：站点根地址。所有相对链接都基于它补全，换站点只改这一行。 */
+const SITE = "https://example.com";
+
+/* T()：把 HTML 片段转成纯文本。
+   做法：去掉所有标签 → 连续空白压成一个空格 → 去首尾空格。
+   用途：标题、简介这类"只要文字"的字段，避免把 <span> 之类带进 UI。 */
+function T(s) {
+  return String(s || "")
+    .replace(/<[^>]+>/g, " ")              /* 去掉所有 <...> 标签 */
+    .replace(/[ \t\r\n]+/g, " ")          /* 连续空白压成一个空格 */
+    .trim();                                /* 去掉首尾空格 */
+}
+
+/* abs()：把相对链接补成绝对链接。
+   规则：已是 http(s) 原样返回；// 开头补 https:；/ 开头接站点根；其余按 base 拼。 */
+function abs(u, base) {
+  if (!u) return "";                                    /* 空链接直接返回空串 */
+  if (/^https?:/i.test(u)) return u;                    /* 已是绝对地址 */
+  if (u.slice(0, 2) === "//") return "https:" + u;      /* 协议相对地址 */
+  return base + (u[0] === "/" ? u : "/" + u);           /* 其余按 base 拼接 */
+}
 
 export default {
-  name: '新站点',
+  /* name：站点显示名（站点列表、首页标题会用）。 */
+  name: "新站点",
+
+  /* site：主域名。home()/search() 里可直接用 this.site。 */
   site: SITE,
 
-  home() { return SITE + '/' },
+  /* home()：返回首页地址。打开站点时先请求它，再交给 parse()。 */
+  home() {
+    return this.site + "/";
+  },
 
+  /* search(kw)：返回搜索地址。kw 是用户原始输入，必须 encode。 */
+  search(kw) {
+    return this.site + "/search?q=" + encodeURIComponent(String(kw || ""));
+  },
+
+  /* parse(url, html)：唯一入口，必须返回四种结构之一。
+     url  = 本次请求的最终地址（可能被重定向过）
+     html = 服务端返回的完整 HTML 文本 */
   parse(url, html) {
-    const base = (url.match(/^https?:\\/\\/[^\\/]+/) || [SITE])[0];
-    // 详情页
-    if (/\\/v\\/|\\/video\\//.test(url)) {
-      const t = (html.match(/<h1[^>]*>([\\s\\S]*?)<\\/h1>/) || [])[1];
-      const og = (html.match(/<meta property="og:image" content="([^"]+)"/) || [])[1];
-      return { type: 'detail', detail: { title: T(t), pic: og || '', desc: '', play: '' } };
-    }
-    // 列表页
-    if (/[?&](page|p)=|\\/list\\//.test(url)) {
-      const cards = [...html.matchAll(/<a[^>]+href="([^"]+)"[^>]*>([\\s\\S]{0,500}?)<\\/a>/g)].slice(0, 20)
-        .map(m => ({ title: T(m[2]), pic: '', url: abs(m[1], base) }));
-      return { type: 'list', title: '列表', cards };
-    }
-    // 首页
-    return { type: 'home', heroes: [], cats: [], sections: [] };
-  }
-}`;
+    /* base：取出 "https://域名" 部分，供 abs() 补全相对链接。 */
+    const m = String(url || "").match(/^https?:\/\/[^\/]+/);
+    const base = m ? m[0] : SITE;
 
-const PY_TEMPLATE = `# 新建脚本模板 · Python（内置 CPython，可执行）
-NAME = '新站点'
-SITE = 'https://example.com'
+    /* ---------- 分支 1：详情页 ---------- */
+    if (/\/v\/|\/video\/|\/detail\//.test(url)) {
+      const t = (html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/) || [])[1];                      /* 标题 HTML */
+      const og = (html.match(/<meta property="og:image" content="([^"]+)"/) || [])[1];      /* 封面地址 */
+      return {
+        type: "detail",
+        detail: {
+          title: T(t),                    /* 纯文本标题 */
+          pic: og ? abs(og, base) : "",   /* 封面绝对地址 */
+          desc: "",                       /* 简介，没有就留空 */
+          play: "",                       /* 直接播放地址；没有则用 eps */
+          eps: [],                        /* 剧集/分P：[{ title, url }] */
+          blocks: []                      /* 需要图文混排时填组件数组 */
+        }
+      };
+    }
+
+    /* ---------- 分支 2：列表页 ---------- */
+    if (/[?&](page|p)=|\/list\/|\/page\//.test(url)) {
+      const cards = [];
+      /* 一次扫出所有 <a href="…">…</a>：m[1] 是链接，m[2] 是标签内 HTML（标题常在里面）。 */
+      const re = /<a[^>]+href="([^"]+)"[^>]*>([\s\S]{0,500}?)<\/a>/g;
+      let mm;
+      while ((mm = re.exec(html)) && cards.length < 20) {
+        const title = T(mm[2]);
+        if (!title) continue;             /* 没有文字的链接不是卡片，跳过 */
+        cards.push({
+          title: title,
+          pic: "",                        /* 有封面就在附近再抓一个 <img src> */
+          desc: "",
+          url: abs(mm[1], base)
+        });
+      }
+      return { type: "list", title: "列表", cards: cards };
+    }
+
+    /* ---------- 分支 3：首页（兜底） ---------- */
+    return { type: "home", heroes: [], cats: [], sections: [] };
+  }
+};`;
+
+const PY_TEMPLATE = `# ============================================================
+#   新建站点脚本模板 · Python（内置 CPython，可执行）
+#   ------------------------------------------------------------
+#   契约（App 只认这几项）：
+#     NAME / SITE      站点名与主域名
+#     CONFIG           可选：参数声明，App 自动生成设置表单
+#     home()           返回首页 URL
+#     search(kw)       可选：返回搜索 URL
+#     parse(url, html) 必须：返回 home / list / detail / player 之一
+#   ============================================================
+
+# NAME：站点显示名。
+NAME = "新站点"
+
+# SITE：站点根地址，所有相对链接基于它。
+SITE = "https://example.com"
+
+# CONFIG：参数声明列表；留空表示没有可配置项。
+# 例：CONFIG = [{"key": "ua", "label": "自定义 UA", "default": ""}]
+CONFIG = []
+
 
 def home():
-    return SITE + '/'
+    """返回首页地址。"""
+    return SITE + "/"
+
+
+def search(kw):
+    """返回搜索地址；kw 需要 URL 编码。"""
+    from urllib.parse import quote          # 局部导入，避免无搜索需求时多加载模块
+    return SITE + "/search?q=" + quote(str(kw or ""))
+
 
 def parse(url, html):
-    return {'type': 'home', 'heroes': [], 'cats': [], 'sections': []}`;
+    """入口函数：按 url 判断页面类型并返回对应结构。
+
+    url  = 本次请求的最终地址
+    html = 服务端返回的完整 HTML
+    """
+    # 首页兜底：真实脚本应在这里判断列表页/详情页并解析条目。
+    return {"type": "home", "heroes": [], "cats": [], "sections": []}`;
 
 const RULE_TEMPLATE = `{
+  "_说明": "规则脚本：不写代码，只填选择器；字段留空表示不使用该规则。",
   "name": "新站点",
   "id": "new_site",
   "site": "https://example.com",
-  "list": { "container": "", "item": "", "title": "", "pic": "", "url": "" },
-  "detail": { "title": "", "pic": "", "playRe": "", "playFrom": "html" },
-  "search": { "template": "https://example.com/search?q=**" },
-  "page": { "param": "page", "start": 1 }
+  "list": {
+    "_说明": "列表页：container 是每条卡片的容器选择器，其余字段相对容器取。",
+    "container": "",
+    "item": "",
+    "title": "",
+    "pic": "",
+    "url": ""
+  },
+  "detail": {
+    "_说明": "详情页：title/pic 取元素；playRe 是从 HTML 抠播放地址的正则。",
+    "title": "",
+    "pic": "",
+    "playRe": "",
+    "playFrom": "html"
+  },
+  "search": {
+    "_说明": "搜索地址模板，** 会被替换成关键词。",
+    "template": "https://example.com/search?q=**"
+  },
+  "page": {
+    "_说明": "分页：参数名与起始页。",
+    "param": "page",
+    "start": 1
+  }
 }`;

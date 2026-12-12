@@ -1,7 +1,7 @@
 {
-  "versionName": "0.4.5",
-  "versionCode": 117,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.4.5/SourceVerse-0.4.5-arm64.apk",
-  "notes": "0.4.5：视图接口——脚本可用 render(ctx) 完全接管页面（引擎不再提供默认布局）；示例站点与菜鸟教程改为前后端分离示范；新增 docs/VIEW-API.md。",
+  "versionName": "0.4.7",
+  "versionCode": 119,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.4.7/SourceVerse-0.4.7-arm64.apk",
+  "notes": "0.4.7：把脚本挂载的 render/css/html/blocks 搬进 parse 返回值（attachView），视图模式真机可用。",
   "at": "2026-12-12"
 }

@@ -586,14 +586,34 @@ const Engine = {
       }
       if (html == null) html = '';
       window.CFG = (site && site.config) || {};
-      const isEmptyData = function (d) {
-        if (!d || !d.type) return true;
-        if (d.type === 'home') return !(d.sections || []).some(function (s) { return s && s.cards && s.cards.length; }) && !(d.blocks || []).length;
-        if (d.type === 'list') return !(d.cards || []).length && !(d.cats || []).length && !(d.tags || []).length && !(d.blocks || []).length;
-        if (d.type === 'detail') return !(d.detail && (d.detail.play || (d.detail.blocks || []).length));
-        return false;
-      };
-      const parseHtml = function (h, u) { return Promise.resolve(mod.parse(u, h, window.CFG)); };
+  const isEmptyData = function (d) {
+    if (!d || !d.type) return true;
+    /* 视图模式（render / html / blocks）：脚本自己渲染页面，不算"空内容"，
+       引擎不替脚本判断有没有内容（否则 render 还没跑就被判空抛错）。 */
+    if (typeof d.render === "function") return false;
+    if (d.html && String(d.html).trim()) return false;
+    if (Array.isArray(d.blocks) && d.blocks.length) return false;
+    if (d.type === "home") return !(d.sections || []).some(function (s) { return s && s.cards && s.cards.length; }) && !(d.blocks || []).length;
+    if (d.type === "list") return !(d.cards || []).length && !(d.cats || []).length && !(d.tags || []).length && !(d.blocks || []).length;
+    if (d.type === "detail") return !(d.detail && (d.detail.play || (d.detail.blocks || []).length));
+    return false;
+  };
+      /* 视图模式搬运：脚本把 render/css/html/blocks 挂在 export default 上，
+     引擎把这几项搬到 parse() 的返回值上，browse 侧只认 data.render 即可。
+     这样脚本不用改写法，引擎也不用给任何站点写特判。 */
+  const attachView = function (data) {
+    try {
+      if (!data || !mod) return data;
+      if (typeof mod.render === 'function' && typeof data.render !== 'function') data.render = mod.render.bind(mod);
+      if (mod.css && !data.css) data.css = mod.css;
+      if (mod.html && !data.html) data.html = mod.html;
+      if (mod.styles && !data.styles) data.styles = mod.styles;
+    } catch (e) { }
+    return data;
+  };
+  const parseHtml = function (h, u) {
+    return Promise.resolve(mod.parse(u, h, window.CFG)).then(function (d) { return attachView(d); });
+  };
       let manualTried = false;
       const manualFetch = async function () {
         if (manualTried || offline || !Net.webOpen) return null;

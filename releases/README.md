@@ -1,5 +1,30 @@
 # 发布包
 
+## SourceVerse 0.4.7 / 119
+
+视图模式接通：render 真正被调用。
+
+```text
+上一版只改了 isEmptyData，但脚本把 render/css 挂在 export default 上，
+而引擎判断和渲染看的都是 parse() 的返回值 → 依旧判空、render 从未被调用。
+
+本版加 attachView()：parse 返回后，把 mod.render / mod.css / mod.html / mod.blocks
+搬到 data 上；browse 的 renderData 于是走到 renderScriptView，整页交给脚本。
+```
+
+## SourceVerse 0.4.6 / 118
+
+真机复现并修掉：视图模式被引擎当成"空内容"。
+
+```text
+现象：示例站点（视图模式）进「浏览」报错——
+  「页面已抓取但未识别到内容（HTML 577 字节）」，调用栈 engine.js:697。
+原因：engine.isEmptyData() 只认 cards/sections/tags，脚本返回 { render } 时被判空，
+      在 render 之前就抛错，所以永远画不出来。
+修复：isEmptyData 先判断视图 —— render 函数 / 非空 html / 非空 blocks 一律"非空"，
+      引擎不再替脚本判断有没有内容。
+```
+
 ## SourceVerse 0.4.5 / 117
 
 前端交还给脚本：视图接口 + 前后端分离示例。

@@ -1,7 +1,7 @@
 {
-  "versionName": "0.4.8",
-  "versionCode": 120,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.4.8/SourceVerse-0.4.8-arm64.apk",
-  "notes": "0.4.8：Python 脚本也能走视图模式（返回 {html, css} 即可，不再要求 type 字段）；isEmptyData 视图判断提前。",
+  "versionName": "0.4.9",
+  "versionCode": 121,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.4.9/SourceVerse-0.4.9-arm64.apk",
+  "notes": "0.4.9：超时优先级（站点 net.timeout 生效）+ 导入包支持 net/ua + Python 分支补 UA/超时；站点视图接口继续完善。",
   "at": "2026-12-12"
 }

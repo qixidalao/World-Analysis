@@ -1,5 +1,20 @@
 # 发布记录
 
+## SourceVerse 0.4.9 / 121
+
+网络与导入参数完善（站点脚本侧）。
+
+```text
+1) 超时优先级修正：opts.timeout > 站点 net.timeout > 脚本 net.timeout > 12s。
+   以前只认 opts.timeout，站点里配 45s 也会被 12s 取消，Python 站点首包慢就报"未知错误"。
+2) 批量导入包支持 net{timeout,ua,headers}，导入时写入站点记录。
+3) Python 分支抓取前应用站点 UA / 超时 / headers（网站按 UA 拒绝时会 ERR_CONNECTION_CLOSED）。
+4) 私有站点脚本：rou/badnews 视图渲染修正（rou 首页卡片在 sections 里；badnews 过滤"更多→"）。
+
+实测（真机 + Clash VPN）：rou.video 116 张卡片、bad.news(JS) 25 张卡片渲染正常；
+badnews 的两个 Python 变体仍报错，未在本版解决，不宣称可用。
+```
+
 ## SourceVerse 0.4.8 / 120
 
 Python 脚本也能走视图模式。

@@ -410,7 +410,17 @@ const Engine = {
   async run(id, url, opts = {}) {
     const t0 = Date.now();
     const site = DB.site(id);
-    const timeoutMs = Number(opts.timeout) > 0 ? Number(opts.timeout) : 12000;
+    /* 超时优先级：调用方 opts.timeout > 站点 net.timeout > 脚本 net.timeout > 默认 12s。
+       以前只认 opts.timeout：站点里配了 net.timeout=45s，Net 层放开了，
+       但这里的 engineTimeout 仍按 12s 取消 → Python 站点首包慢就必然报"未知错误"。 */
+    const _siteNet = (site && site.net) || {};
+    let _mod0 = null;
+  try { _mod0 = this.get(id); } catch (e) { }
+  const _scriptNet0 = (_mod0 && (_mod0.net || (_mod0.meta && _mod0.meta.net))) || {};
+    const _cfgTimeout = Number(_siteNet.timeout || _scriptNet0.timeout || 0);
+    const timeoutMs = Number(opts.timeout) > 0
+      ? Number(opts.timeout)
+      : (_cfgTimeout > 0 ? _cfgTimeout + 5000 : 12000);
     if (opts.signal && opts.signal.aborted) {
       return this.errObj({ code: 'cancel', message: '请求已取消（页面已离开）' }, { ms: 0 });
     }
@@ -460,6 +470,14 @@ const Engine = {
         let pySource = String(site.script || '');
         if (site.files) Object.keys(site.files).forEach(function (k) { pySource += '\n' + String(site.files[k] || '') });
         const pyOffline = /^\s*OFFLINE\s*=\s*True\b/m.test(pySource);
+        /* Python 分支之前不认站点的 UA / 超时：bad.news 这类站点会按 UA 拒请求，
+           表现为 net::ERR_CONNECTION_CLOSED 或空错误。这里在抓取前补上。 */
+        try {
+          if (site && site.ua) netOpt.headers["User-Agent"] = String(site.ua);
+          const _pn = (site && site.net) || {};
+          if (Number(_pn.timeout) > 0) netOpt.timeout = Number(_pn.timeout);
+          if (_pn.headers && typeof _pn.headers === "object") Object.assign(netOpt.headers, _pn.headers);
+        } catch (e) { }
         if (html == null && !pyOffline) {
           try {
             const r = await fetchHtml();

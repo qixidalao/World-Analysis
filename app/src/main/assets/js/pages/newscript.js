@@ -1089,6 +1089,8 @@ function importSitePack(text) {
         encoding: String(it.encoding || "utf-8")
       };
       if (it.ua) rec.ua = String(it.ua);
+      /* 站点级网络参数（超时/UA/headers）：Python 站点首包较慢，包里可单独放宽 */
+      if (it.net && typeof it.net === 'object') rec.net = it.net;
       if (it.referer) rec.referer = String(it.referer);
       try { DB.saveSite(rec); } catch (e) {
         if (e && e.code === "DUPLICATE_NAME") { out.skipped++; return; }  /* 同名站点：跳过而不是整包失败 */

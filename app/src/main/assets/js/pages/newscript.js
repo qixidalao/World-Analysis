@@ -1103,6 +1103,9 @@ function importSitePack(text) {
     }
   });
   out.ok = out.added > 0 || out.skipped > 0;
+  /* 写入点显式接入统一刷新入口（DB._set 也会自动上报，这里声明意图）：
+     一次导入 N 个站点，rAF 合并后主页/脚本列表只重绘一次。 */
+  if (out.added > 0) { try { if (window.App && App.dataChanged) App.dataChanged('sites'); } catch (e) { } }
   return out;
 }
 try { window.__importSitePack = importSitePack; } catch (e) { }

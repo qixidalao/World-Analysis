@@ -338,6 +338,8 @@ window.__dlKeepSync = function () {
   App.renderTab();
   App.renderPage();
   App.syncDepth();
+  /* 首屏已就绪：之后的数据写入才会触发 App.dataChanged 的补重绘 */
+  App._uiReady = true;
 
   /* 调试路由：index.html#go=module / #go=detail&url=...（桌面联调与 adb extras 复用） */
   try {

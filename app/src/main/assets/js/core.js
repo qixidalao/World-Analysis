@@ -83,6 +83,11 @@ const App = {
   _seq: 0,
   _covered: null,     // 压栈时暂存的 Tab 根节点（返回时原样放回，不重渲染）
   _homeDirty: false,
+  /* 数据变更通知（App.dataChanged）：同一帧内的多次写入合并成一次重绘 */
+  _dirtyKinds: null,
+  _flushQueued: false,
+  _dataGen: 0,
+  _uiReady: false,    // 首屏渲染完成后置 true；之前的数据写入不需要补重绘
   /* 状态树：所有跨页面状态都从这里派生；改站点只走 afterSiteChange */
   stateTree: {
     sites: {
@@ -210,7 +215,8 @@ const App = {
     if (!ds || ds.enabled === false) DB._set('defaultSite', this.siteId || '');
     this._lastSiteChange = { reason: reason || '', at: Date.now() };
     try { Log.info('站点状态变更 ' + (reason || '') + ' → ' + (this.siteId || '(none)')); } catch (e) { }
-    if (this.tab === 'home' && !this.stacks.home.length) this.renderTab();
+    /* 统一走数据变更通道：合并到一帧内重绘，主页/浏览页/脚本列表一起失效 */
+    this.dataChanged('sites');
   },
   siteSetEnabled(id, on) {
     DB.saveSite({ id: id, enabled: !!on });
@@ -334,8 +340,9 @@ const App = {
     } catch (e) { }
   },
 
-  /* 启停/删除站点后：重选当前站点并刷新主页、浏览页顶栏 */
+  /* 启停/删除站点后：重选当前站点；重绘交给 dataChanged 合并处理 */
   refreshSites(preferId) {
+    const before = this.siteId;
     const prefer = preferId ? DB.site(preferId) : null;
     if (prefer && prefer.enabled !== false) {
       this.siteId = prefer.id;
@@ -347,16 +354,190 @@ const App = {
       }
     }
     DB._set('lastSite', this.siteId || '');
-    this.stacks.browse = [];
+    /* 当前站点换了：浏览页里属于旧站点的栈（列表/详情/播放器）必须回根，
+       否则残留的是上一站点的地址。浏览页自己的「URL 必须属于当前站点」校验保持不变。 */
+    if (before !== this.siteId) this._resetStacks('browse');
     this.invalidateHome();
-    if (this.tab === 'browse' && !this.stacks.browse.length) this.renderTab();
   },
 
   /* 站点启停/删除/改名后，主页缓存必须失效 */
   invalidateHome() {
     this._homeDirty = true;
-    if (this._covered && this._covered.tab === 'home') this._covered = null;
-    if (this.tab === 'home' && !this.stacks.home.length) this.renderTab();
+    if (this._covered && (this._covered.tab === 'home' || this._covered.tab === 'browse')) this._covered = null;
+  },
+
+  /* ---------------- 数据变更 → 界面刷新（唯一入口） ----------------
+     任何「改了数据但页面不会自己更新」的地方都调这里（DB._set 也会自动上报）：
+     1) 立刻让相关缓存失效：主页 dirty、Tab 覆盖层 DOM、栈顶以下的二级页 DOM、
+        浏览页分类索引；
+     2) 合并到同一帧只重绘一次（rAF + 宏任务，连点也只画一次）；
+     3) 只重绘看得见的层：Tab 根 + 白名单里的只读列表页；
+        编辑器/播放器/终端在栈顶时绝不自动重绘，避免打断输入和播放。
+     kinds: sites / scripts / downloads / history / fav / settings / cache / all */
+  _DATA_KINDS: ['sites', 'scripts', 'downloads', 'history', 'fav', 'settings', 'cache', 'modules'],
+  /* 每个 Tab 根读取哪些数据 */
+  _TAB_KINDS: {
+    home: ['sites', 'scripts', 'downloads', 'history', 'fav', 'settings', 'cache', 'modules'],
+    /* 浏览页只依赖站点集合：下载/历史/收藏/设置变化不能让它整页重建（否则每秒重跑 Engine.run） */
+    browse: ['sites'],
+    fav: ['fav', 'history', 'settings'],
+    mine: ['settings']
+  },
+  /* 二级页读取哪些数据（命中才标记 DOM 过期，回到该页时重新取数） */
+  _PAGE_KINDS: {
+    scripts: ['sites', 'scripts'],
+    newscript: ['sites'],
+    scriptDetail: ['sites', 'scripts'],
+    scriptEdit: ['sites', 'scripts'],
+    apps: ['sites'],
+    appRun: ['sites'],
+    list: ['sites'],
+    detail: ['sites', 'fav', 'history'],
+    downloads: ['downloads'],
+    dlTest: ['downloads'],
+    packdocs: ['sites'],
+    'site-console': ['sites'],
+    tryit: ['sites'],
+    search: ['sites'],
+    player: ['downloads'],
+    /* 设置类页面：根页显示站点数/下载数/存储/扩展包数，子页各自回读配置 */
+    settings: ['sites', 'settings', 'downloads', 'cache', 'modules'],
+    'settings.site': ['sites', 'settings', 'cache'],
+    'settings.storage': ['cache', 'settings', 'downloads'],
+    'settings.net': ['settings', 'sites'],
+    'settings.ui': ['settings'],
+    'settings.play': ['settings'],
+    'settings.editor': ['settings'],
+    'settings.py': ['settings', 'modules'],
+    'settings.packs': ['settings', 'modules'],
+    'settings.about': ['settings'],
+    'settings.dev': ['settings'],
+    'settings.logs': ['settings'],
+    'settings.site.tabs': ['sites'],
+    module: ['modules']
+  },
+  /* 栈顶页面里允许自动重绘的（只读列表，重绘不丢输入） */
+  _LIVE_PAGES: { downloads: 1, scripts: 1, list: 1, packdocs: 1, 'site-console': 1 },
+
+  _normalizeKinds(k) {
+    const all = this._DATA_KINDS;
+    const src = Array.isArray(k) ? k : (k == null ? ['all'] : [k]);
+    const out = [];
+    src.forEach(function (x) {
+      const s = String(x == null ? '' : x).trim().toLowerCase();
+      if (!s) return;
+      if (s === 'all') { all.forEach(function (a) { if (out.indexOf(a) < 0) out.push(a) }); return }
+      if (all.indexOf(s) >= 0 && out.indexOf(s) < 0) out.push(s);
+    });
+    return out;
+  },
+
+  /* 数据变了 → 失效缓存 + 合并重绘。可安全重复调用（同一帧只画一次）。 */
+  dataChanged(kinds) {
+    const list = this._normalizeKinds(kinds);
+    if (!list.length) return false;
+    const self = this;
+    this._dirtyKinds = this._dirtyKinds || [];
+    list.forEach(function (k) { if (self._dirtyKinds.indexOf(k) < 0) self._dirtyKinds.push(k) });
+    /* 缓存失效必须同步做：调用方紧接着读到的必须是新数据 */
+    this._invalidateDataCaches(list);
+    this._scheduleDataFlush();
+    return true;
+  },
+
+  _invalidateDataCaches(list) {
+    const has = function (k) { return list.indexOf(k) >= 0 };
+    const anyOf = function (arr) { return arr.some(function (k) { return has(k) }) };
+    /* 主页每个区块都从这个数据源派生：站点卡/计数/缓存大小/历史/收藏 */
+    if (anyOf(this._TAB_KINDS.home)) this._homeDirty = true;
+    /* 进入二级页时暂存的 Tab 根 DOM：数据变了就丢掉，返回时重建。
+       这正是「导入站点后回主页还是旧列表」的根因。 */
+    if (this._covered) {
+      const need = this._TAB_KINDS[this._covered.tab];
+      if (need && anyOf(need)) this._covered = null;
+    }
+    /* 二级页 DOM 缓存：命中的页面只标记过期，回到该页时由 renderPage 重建。
+       不在这里直接摘节点/跑 cleanup —— 栈里的页可能还活着（编辑器定时保存、播放器），
+       强行销毁会丢未保存状态。 */
+    const st = this.stacks[this.tab] || [];
+    for (let i = 0; i < st.length; i++) {
+      const p = st[i];
+      const need = this._PAGE_KINDS[p.name];
+      if (need && anyOf(need)) p.stale = true;
+    }
+  },
+
+  /* 让一个二级页的 DOM 缓存作废：先跑它的清理，再摘掉节点 */
+  _dropPageNode(p) {
+    if (!p || !p.node) return;
+    try { if (window.Kernel) Kernel.runCleanup(p); } catch (e) { }
+    try { if (typeof p.cleanup === 'function') p.cleanup(); } catch (e) { }
+    p.cleanup = null;
+    p.node = null;
+  },
+
+  /* 清空某个 Tab 的页面栈（做清理，不留定时器） */
+  _resetStacks(tab) {
+    const st = this.stacks[tab];
+    if (!st || !st.length) { this.stacks[tab] = []; return; }
+    for (let i = 0; i < st.length; i++) this._dropPageNode(st[i]);
+    this.stacks[tab] = [];
+    if (this._covered && this._covered.tab === tab) this._covered = null;
+  },
+
+  _scheduleDataFlush() {
+    if (this._flushQueued) return;
+    this._flushQueued = true;
+    const self = this;
+    const run = function () {
+      if (!self._flushQueued) return;
+      self._flushQueued = false;
+      try { self._flushDataChanged() } catch (e) { try { Log.err('dataChanged: ' + e.message) } catch (_) { } }
+    };
+    try {
+      if (typeof requestAnimationFrame === 'function') {
+        /* rAF 里同步重绘会挤掉本帧绘制；挪到下一轮宏任务，本帧内的多次写入只画一次 */
+        requestAnimationFrame(function () { setTimeout(run, 0) });
+        return;
+      }
+    } catch (e) { }
+    setTimeout(run, 16);
+  },
+
+  _flushDataChanged() {
+    const kinds = this._dirtyKinds || [];
+    this._dirtyKinds = null;
+    if (!kinds.length) return;
+    /* 首屏之前（boot 种子写入）不需要补重绘：boot.js 紧接着会渲染首屏 */
+    if (!this._uiReady) return;
+    this._dataGen = (this._dataGen || 0) + 1;
+    const has = function (k) { return kinds.indexOf(k) >= 0 };
+    /* 站点集合变了：当前站点可能被删/停用 → 重新选（浏览页 URL 校验在页内保留） */
+    let siteChanged = false;
+    if (has('sites')) {
+      const before = this.siteId;
+      this.ensureActiveSite();
+      siteChanged = before !== this.siteId;
+      if (siteChanged) this._resetStacks('browse');
+    }
+    try { if (window.Kernel) Kernel.emit('data:changed', { kinds: kinds.slice(), tab: this.tab, at: Date.now() }) } catch (e) { }
+    /* 只重绘「看得见且依赖这些 kinds」的那一层：
+       浏览页根不因下载进度/收藏变化整页重建（否则每秒重跑 Engine.run）。 */
+    const need = this._TAB_KINDS[this.tab] || [];
+    const relevant = kinds.some(function (k) { return need.indexOf(k) >= 0 });
+    const st = this.stacks[this.tab] || [];
+    if (!st.length) {
+      if (relevant) this.renderTab();
+      return;
+    }
+    if (siteChanged && this.tab === 'browse') { this.renderTab(); return; }
+    const top = st[st.length - 1];
+    /* 只对白名单只读页自动重绘；其它页（编辑器/播放器/终端）保留 stale 标记，
+       等下次 renderPage 回到该页时再重建，避免打断正在进行的操作。 */
+    if (top && top.stale && this._LIVE_PAGES[top.name] && relevant) {
+      top.stale = false;
+      this.refresh();
+    }
   },
 
   /* 应用库：站点即应用工程；app 只是能力声明，不是 APK 安装。 */
@@ -477,6 +658,8 @@ const App = {
        只有文档页真正被弹出/清栈后才清理。 */
     const hasDocPage = st.some(function (p) { return p && p.name === 'doc' });
     if (!hasDocPage) { try { if (window.__docDockCleanup) window.__docDockCleanup(); } catch (e) { } }
+    /* 数据变更时标记过期的页面：这里重建，保证返回时看到的是新数据 */
+    if (top.node && top.stale) { top.stale = false; this._dropPageNode(top); }
     /* 已有缓存的页面 DOM：直接放回，不再执行页面函数（避免返回时重复请求/重建） */
     if (top.node) {
       box.replaceChildren(top.node);
@@ -490,6 +673,7 @@ const App = {
     box.innerHTML = '<div class="page fade-in"></div>';
     const root = box.firstElementChild;
     top.node = root;
+    top.stale = false;      // 正在重建：过期标记达成目的
     const def = (window.Kernel && Kernel.page(top.name)) || this.pages[top.name];
     if (!def) { UI.state(box, 'error', { msg: '页面不存在: ' + top.name, retry: () => App.back() }); return }
     let r;
@@ -1877,7 +2061,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '0.5.0', versionCode: 122, packageName: 'com.rou.parser' };
+App.info = { version: '0.5.1', versionCode: 123, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

@@ -360,6 +360,16 @@ const DB = {
   },
 
   /* ---------------- 写入 ---------------- */
+  /* key → 界面数据类别：写完后通知 App.dataChanged，页面/缓存自动失效。
+     只登记「界面会显示、且写入不频繁」的 key；progress/logs 这类高频键不触发重绘。 */
+  _uiKinds(k) {
+    if (k === 'sites' || k === 'bak.deletedSites') return ['sites'];
+    if (k === 'cfg') return ['settings'];
+    if (k === 'fav') return ['fav'];
+    if (k === 'hist') return ['history'];
+    if (k === 'downloads') return ['downloads'];
+    return null;
+  },
   _set(k, v) {
     this._boot();
     let json;
@@ -374,6 +384,12 @@ const DB = {
       this._warn('单 key 过大 ' + k + ' ≈ ' + Math.round(json.length / 1024) + 'KB，可能无法保存', '数据过大，可能无法保存');
     }
     if (this._writeRaw(k, json)) delete this._corrupt[k];
+    /* 数据层是唯一写入口：写入后通知界面刷新（core.js 的 App.dataChanged 合并重绘）。
+       启动早期 App 还没首屏时静默跳过；导入/增删改/启停/收藏/下载/设置都靠这一条自动接上。 */
+    try {
+      const kinds = this._uiKinds(k);
+      if (kinds && window.App && window.App.dataChanged) window.App.dataChanged(kinds);
+    } catch (e) { }
     return v;
   },
   flush() {
@@ -1005,7 +1021,11 @@ const DB = {
   clearCache(cats) {
     const want = Array.isArray(cats) && cats.length ? cats : ['img', 'video', 'page'];
     try {
-      return this._clearCacheInner(want);
+      return this._clearCacheInner(want).then(function (r) {
+        /* 缓存大小是界面数据：清完立即通知主页「缓存」卡与设置页重算 */
+        try { if (window.App && window.App.dataChanged) window.App.dataChanged('cache') } catch (e) { }
+        return r;
+      });
     } catch (e) {
       /* 绝不把异常抛给界面：清缓存失败也要能说清是哪一步 */
       try { console.warn('[DB] clearCache 异常: ' + (e && e.message)); } catch (_) { }

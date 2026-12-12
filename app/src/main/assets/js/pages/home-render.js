@@ -422,6 +422,8 @@ function clearCache(tileNode) {
     }
     UI.toast(msg, 3600);
     Log.ok("[清缓存] 前 " + (before.ls + before.store + before.docs) + "B → 后 " + (after.ls + after.store + after.docs) + "B（LS " + after.ls + " / 索引库 " + after.store + " / 文档 " + after.docs + "）");
+    /* 统一刷新入口：主页缓存数字/统计卡立即归零（只重绘一次） */
+    try { if (window.App && App.dataChanged) App.dataChanged('cache'); } catch (e) { }
   }).catch(function (e) {
     if (cnt) cnt.textContent = fmtSize2(cacheBytes());
     UI.toast("清理失败：" + ((e && e.message) || e));

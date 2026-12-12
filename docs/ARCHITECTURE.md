@@ -38,7 +38,8 @@ Python (可选)
 - 当前站点：DB `lastSite` / `defaultSite`
 - 启用站点：`sites[].enabled !== false`
 - 主页缓存：`browseCache`
-- 缓存失效：`App.invalidateHome`
+- 缓存失效：`App.invalidateHome`（旧入口，只清 home/browse 覆盖层）
+- 数据变更刷新：`App.dataChanged(kinds)`，唯一入口；契约见 [DATA-REFRESH-CONTRACT](DATA-REFRESH-CONTRACT.md)
 
 ## 网络
 

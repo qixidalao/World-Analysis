@@ -1,5 +1,37 @@
 # 发布记录
 
+## SourceVerse 0.5.1 / 123
+
+「数据变了 → 界面自动刷新」统一入口 `App.dataChanged(kinds)`；修复批量导入站点后主页不更新。
+
+```text
+1) 真因：两层 DOM 缓存从不失效 —— Tab 根缓存在 App._covered（返回时原样塞回），
+   二级页缓存在 stack.top.node（返回时原样塞回）；而 DB.saveSite 走的是纯 localStorage
+   写入，没有任何「数据变了」的通知。导入成功只 toast，主页自然还是旧列表。
+2) 新入口：core.js App.dataChanged(kinds)（sites/scripts/downloads/history/fav/settings/
+   cache/modules/all）。同步失效两层缓存（_homeDirty / _covered / 页面 stale），
+   再用 rAF + 宏任务把同一帧内的多次写入合并成一次重绘；只重绘「看得见且依赖该 kinds」
+   的那一层：Tab 根命中 _TAB_KINDS 才重绘，栈顶只有只读列表页白名单自动 refresh，
+   编辑器/播放器/终端只标 stale、下次 renderPage 再重建。浏览页只依赖 sites，
+   下载进度/收藏/设置变化不再让它整页重建（不再每秒重跑 Engine.run）。
+3) 写入点收起：DB._set 自动映射 sites/cfg/fav/hist/downloads（所有 DB 写入、MCP、原生回调
+   一处覆盖）；站点增删改/启停/排序、脚本导入改名、下载记录、收藏/历史、代理/主题、
+   清缓存（主页格/设置-存储/设置-站点三条路径）、模块装卸、扩展开关都已接上。
+
+真机验证（ibkva6c6uchaskkz，debug 包 CDP 读 DOM）：
+  批量导入 4 站点：主页卡 3 → 7（不重启、不切页），脚本格 2 → 6；
+  删除站点：7 → 6；停用当前站点：卡片变「已停用」，浏览页顶栏立刻切到新的启用站点；
+  清缓存：主页「缓存」格 117.5 KB → 0 B；浏览页在下载/设置写入下 renderTab 调用 0 次。
+  截图：qa/tmp/refresh-import.png、refresh-import-sites.png、refresh-delete.png、
+        refresh-toggle-home.png、refresh-browse-toggle.png、refresh-cache.png
+  证据对照见 docs/DATA-REFRESH-CONTRACT.md。
+
+SHA-256（delivery/SourceVerse-0.5.1/）：
+  FE5C0C481FA53500C03116F889B8B7453A212F99608DFF6D6A9B97A92400C8A2  SourceVerse-0.5.1-arm64.apk
+  5CC98DEE03003F5D6A0907828C4A441992A98F8AA7C44A07D3840C13F64954ED  SourceVerse-0.5.1-x86_64.apk
+  58E3FFE8A479B057DA3D1F26D06BE7B86D249BAD2E4686A9401C4FB89CB1642C  SourceVerse-0.5.1-lean.apk
+```
+
 ## SourceVerse 0.5.0 / 122
 
 修复 Python 站点脚本在浏览页渲染不出来（「未知错误」）。

@@ -143,6 +143,8 @@
       var keys = Object.keys(localStorage).filter(function (k) { return k.indexOf(pre) === 0; });
       keys.forEach(function (k) { localStorage.removeItem(k); });
       UI.toast(keys.length ? '已清 ' + keys.length + ' 项缓存' : '该站点暂无缓存');
+      /* 主页「缓存」格读的是实际占用：清完必须通知刷新 */
+      try { if (window.App && App.dataChanged) App.dataChanged('cache'); } catch (e) { }
     }
   }
 

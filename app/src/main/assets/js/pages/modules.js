@@ -70,6 +70,8 @@
     var r = call('pipList');
     RT.installed = (r && Array.isArray(r.packages)) ? r.packages : [];
     notify();
+    /* 安装/卸载都会经过这里：主页「模块」计数等界面数据统一失效并合并重绘 */
+    try { if (window.App && App.dataChanged) App.dataChanged('modules'); } catch (e) { }
   }
   function installedOf(id) {
     var k = normId(id);

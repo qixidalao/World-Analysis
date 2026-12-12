@@ -62,6 +62,7 @@
 | 文档 | 状态 | 用途 |
 |---|---|---|
 | [ARCHITECTURE_AUDIT](ARCHITECTURE_AUDIT.md) | canonical | 当前分层/交叉点/缺口 |
+| [DATA-REFRESH-CONTRACT](DATA-REFRESH-CONTRACT.md) | canonical | 数据变更 → 界面刷新契约：kinds、缓存失效、合并重绘、16 条迁移现状 |
 | [CODE_MODULES](CODE_MODULES.md) | canonical | 模块/API/桥清单 |
 | [APP_TREE](APP_TREE.md) | reference | 页面树 |
 | [STATE](STATE.md) | reference | 启动/状态 |

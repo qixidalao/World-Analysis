@@ -45,7 +45,12 @@
     } catch (e) { return {}; }
   }
   function save(v) {
-    try { DB._set(KEY, v); return true; } catch (e) { return false; }
+    try {
+      DB._set(KEY, v);
+      /* 扩展开关/安装影响主页与设置页的计数：统一走数据变更入口 */
+      try { if (window.App && App.dataChanged) App.dataChanged('settings'); } catch (e) { }
+      return true;
+    } catch (e) { return false; }
   }
 
   function parseVer(v) {

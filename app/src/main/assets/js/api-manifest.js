@@ -1151,10 +1151,20 @@
           {
             name: 'invalidateHome',
             sig: 'App.invalidateHome()',
-            doc: '标记主页缓存失效（站点增删改后调用）',
+            doc: '标记主页缓存失效（站点增删改后调用）；重绘交给 App.dataChanged 合并',
             params: [],
             ret: 'void',
             example: 'App.invalidateHome()'
+          },
+          {
+            name: 'dataChanged',
+            sig: 'App.dataChanged(kinds)',
+            doc: '数据变更 → 界面刷新的统一入口：让相关页面缓存失效并在下一帧合并重绘一次。' +
+              'DB._set 写入 sites/cfg/fav/hist/downloads 时会自动调用，自定义数据源可手动调用。' +
+              'kinds 支持 sites/scripts/downloads/history/fav/settings/cache/all。',
+            params: [{ name: 'kinds', type: 'string|string[]', doc: '变化的数据类别（all = 全部）' }],
+            ret: 'boolean',
+            example: "App.dataChanged('sites')"
           },
           {
             name: 'refreshSites',

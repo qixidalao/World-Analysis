@@ -3,6 +3,8 @@
 > 先看这里，再决定看哪篇。  
 > 状态：`canonical` 当前维护；`reference` 查阅；`history` 只做记录；`internal` 开发过程资料。
 
+| [DEBUGGER.md](DEBUGGER.md) | 内置调试器：JS(CDP)/Python(settrace) 断点、步进、变量、限制 |
+
 ## 1. 入门
 
 | 文档 | 状态 | 用途 |

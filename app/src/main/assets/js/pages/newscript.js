@@ -1031,7 +1031,81 @@
       } else r.page = { param: 'page', start: 1 };
       return r;
     }
-    /* 返回 {ok} / {ok:false, error}；成功后由调用方 finishImport */
+    /* ============================================================
+   站点包批量导入（sourceverse-sites/1）
+   ------------------------------------------------------------
+   包格式：
+     { "kind": "sourceverse-sites/1",
+       "sites": [ { "id": "demo", "name": "示例站点", "site": "https://example.com",
+                    "type": "js", "script": "…脚本全文…", "icon": "🌐", "group": "示例" } ] }
+   type 支持 js / py / rule（rule 的 script 可给对象，会自动序列化）。
+   同名/同 id 默认跳过；条目标记 "replace": true 才覆盖。
+   返回：{ ok, added, skipped, errors: [{ name, error }] }
+   ============================================================ */
+function importSitePack(text) {
+  const out = { ok: false, added: 0, skipped: 0, errors: [] };
+  let pack;
+  try { pack = JSON.parse(String(text || "")); } catch (e) {
+    out.errors.push({ name: "(包)", error: "JSON 解析失败：" + e.message });
+    return out;
+  }
+  const list = Array.isArray(pack) ? pack : (pack && Array.isArray(pack.sites) ? pack.sites : null);
+  if (!list) { out.errors.push({ name: "(包)", error: "格式不对：需要 sourceverse-sites/1 的 sites 数组或直接数组" }); return out; }
+  if (!list.length) { out.errors.push({ name: "(包)", error: "包里没有站点" }); return out; }
+
+  list.forEach(function (it, idx) {
+    const label = (it && (it.name || it.id)) || ("第 " + (idx + 1) + " 项");
+    try {
+      if (!it || typeof it !== "object") throw new Error("不是对象");
+      const name = String(it.name || "").trim();
+      const siteUrl = String(it.site || "").trim();
+      if (!name) throw new Error("缺少 name");
+      const type = String(it.type || "js").toLowerCase();
+      if (["js", "py", "rule"].indexOf(type) < 0) throw new Error("type 只能是 js/py/rule");
+      let script = it.script;
+      if (type === "rule" && script && typeof script === "object") script = JSON.stringify(script, null, 2);
+      script = String(script == null ? "" : script);
+      if (!script.trim()) throw new Error("缺少 script");
+      if (type === "js") {
+        try { Engine.compile(script); } catch (e) { throw new Error("JS 语法错误：" + e.message); }
+      } else if (type === "py") {
+        if (!/def\s+parse\s*\(/.test(script)) throw new Error("Python 脚本缺少 def parse(url, html)");
+      } else {
+        const r = JSON.parse(script);
+        if (!r || !r.name || !r.site) throw new Error("规则缺少 name/site");
+      }
+      const id = String(it.id || name).replace(/[^A-Za-z0-9_\u4e00-\u9fa5-]+/g, "_").slice(0, 48) || ("site_" + idx);
+      const existed = DB.site(id);
+      if (existed && !it.replace) { out.skipped++; return; }
+      const rec = {
+        id: existed ? existed.id : id,
+        name: name,
+        site: siteUrl,
+        icon: it.icon || (type === "py" ? "🐍" : (type === "rule" ? "📋" : "🌐")),
+        group: String(it.group || "").trim(),
+        type: type,
+        enabled: it.enabled !== false,
+        script: script,
+        encoding: String(it.encoding || "utf-8")
+      };
+      if (it.ua) rec.ua = String(it.ua);
+      if (it.referer) rec.referer = String(it.referer);
+      try { DB.saveSite(rec); } catch (e) {
+        if (e && e.code === "DUPLICATE_NAME") { out.skipped++; return; }  /* 同名站点：跳过而不是整包失败 */
+        throw e;
+      }
+      try { Engine.invalidate(rec.id); } catch (e) { }
+      out.added++;
+    } catch (e) {
+      out.errors.push({ name: label, error: String((e && e.message) || e) });
+    }
+  });
+  out.ok = out.added > 0 || out.skipped > 0;
+  return out;
+}
+try { window.__importSitePack = importSitePack; } catch (e) { }
+
+/* 返回 {ok} / {ok:false, error}；成功后由调用方 finishImport */
     function applyImport(text) {
       const raw = String(text == null ? '' : text).trim();
       if (!raw) return { ok: false, error: '内容为空' };
@@ -1044,7 +1118,18 @@
             (Array.isArray(obj.rules) && Array.isArray(obj.nodes)))) {
           return { ok: false, error: '这是源界项目配置（project-compass.json / CONTEXT-MAP.json），不是站点脚本。它属于开发配置，应放在 .dsh/ 或 docs/，不要导入脚本库；导入规则请使用含 name、site、list 的站点 JSON。' };
         }
-        const rule = mapRule(obj);
+        /* 站点包：一次导入多个站点（sourceverse-sites/1 或直接给 sites 数组/数组） */
+    if (obj && ((obj.kind && String(obj.kind).indexOf("sourceverse-sites") === 0) || Array.isArray(obj.sites) || Array.isArray(obj))) {
+      const res = importSitePack(raw);
+      let msg = "批量导入：成功 " + res.added + (res.skipped ? ("，跳过 " + res.skipped + "（同名已存在）") : "");
+      if (res.errors.length) msg += "，失败 " + res.errors.length;
+      UI.toast(msg, 3600);
+      try { Log.ok("[站点包] " + msg + (res.errors.length ? (" · " + res.errors.map(function (x) { return x.name + ":" + x.error; }).join("; ")) : "")); } catch (e) { }
+      closeAllSheets();
+      try { if (App.refresh) App.refresh(); } catch (e) { }
+      return { ok: res.ok, pack: true, result: res };
+    }
+    const rule = mapRule(obj);
         if (!rule) return { ok: false, error: 'JSON 里没有 name / site / list 字段；这里只接受站点规则/脚本，不接受项目配置。' };
         W.type = 'rule';
         W.rule = rule;

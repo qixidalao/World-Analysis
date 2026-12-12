@@ -1,5 +1,26 @@
 # 发布包
 
+## SourceVerse 0.4.4 / 116
+
+站点脚本支持批量导入了。
+
+```text
+以前「导入现成脚本」只能导一个：一个 URL 一个脚本，7 个站点要点 7 次。
+
+现在支持站点包（sourceverse-sites/1）：
+  { "kind": "sourceverse-sites/1",
+    "sites": [ { "id": "rou", "name": "example.com", "site": "https://example.com",
+                 "type": "js", "script": "…脚本全文…" } ] }
+
+入口不变：添加站点 → 导入现成脚本 → URL / 剪贴板 / 文件，粘包地址即可。
+  · 逐条校验：JS 先 Engine.compile，Python 必须有 def parse，规则必须有 name/site；
+  · 同名/同 id 默认跳过并计数（条目标记 "replace": true 才覆盖）；
+  · 结果 Toast：「批量导入：成功 N，跳过 M（同名已存在），失败 K」；
+  · 失败项写进日志（站点名 + 原因），不会因为一条坏数据整包失败。
+
+随包提供 qa/sites/sites-pack.json（7 个站点：rou/tpd/example/example/site JS + 2 个 Python 版本）。
+```
+
 ## SourceVerse 0.4.3 / 115
 
 更新包下完没有安装提示：补两条入口。

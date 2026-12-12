@@ -1,7 +1,7 @@
 {
-  "versionName": "0.6.2",
-  "versionCode": 128,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.6.2/SourceVerse-0.6.2-arm64.apk",
-  "notes": "0.6.2：悬浮日志面板并入内置调试面板。新增「日志」tab：JS console.log/warn/error 与 Python print 实时显示，info/warn/err/py 分色，支持清空（内存+落盘）/复制/自动滚动/级别过滤。新增脚本 API ctx.debugger(opts) / SV.debugger(opts)：opts={tab,breakpoint,line,backend,site}；旧 ctx.console()/SV.console()/UI.console() 保留为兼容别名（=打开日志 tab，不再有独立浮层）；非站点页调用拒绝并 toast「调试面板只在站点页面可用」，默认不自动弹；面板状态按站点记忆（tab/折叠/滚动位置/自动滚动/级别）。",
+  "versionName": "0.6.3",
+  "versionCode": 129,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.6.3/SourceVerse-0.6.3-arm64.apk",
+  "notes": "0.6.3：修复 release 包开启「内置调试器」后站点页右下角不出现「调试」FAB。真因是 FAB 样式写成后代选择器 #dt .fab，而 FAB 是 #dt 的兄弟节点（append 到 body），一条规则都不匹配 → 元素停在 static 布局被 .screen/#tabbar 盖住，className 却仍是 \"fab on\"，所以 CDP 断言看起来通过。修复：样式改 #dt-fab（fixed/右下角/z-index），FAB 只在「开关已开启 + 当前是站点页」时显示，与 devtools socket 状态解耦；开关在 boot 后补同步；点 FAB 用 Native.cdpListTargets() 只读探活，未就绪时提示「调试通道未就绪，请重启 App」并给一键重启引导（复用现有 UI.dialog）；release 首次开启探活失败提示「已开启，重启 App 后生效」。debug 与 release 的 web assets 字节一致，行为一致。",
   "at": "2026-12-13"
 }

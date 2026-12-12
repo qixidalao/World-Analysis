@@ -43,6 +43,9 @@
     fab: null,
     el: null,
     lastOpen: 0,
+    /* 0.6.3：FAB 只依赖开关+站点页；channelReady/listTargets 仅在点 FAB 时探活 */
+    channelReady: null,
+    listTargets: 0,
     /* 0.6.2：原悬浮日志面板并入本面板的「日志」tab */
     activeTab: 'log',
     logFilter: '',        /* '' = 全部；info / warn / err / py */
@@ -165,10 +168,13 @@
       '#dt .logrow.lv-warn .ll,#dt .logrow.lv-py .ll{background:#3a2d12;color:#FFC66D}' +
       '#dt .logempty{padding:10px 2px;color:#7C8B99;font-size:10.5px}' +
       '#dt .tabs button .cnt{color:#FF8A7A;font-size:9px;margin-left:2px}' +
-      '#dt .fab b{color:#FF8A7A;font-weight:700}' +
-      '#dt .fab{position:fixed;right:14px;bottom:80px;z-index:99980;display:none;align-items:center;gap:5px;height:38px;padding:0 13px;border-radius:19px;background:rgba(11,16,22,.94);border:1px solid rgba(255,90,60,.55);color:#FF8A7A;font:700 11.5px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.5)}' +
-      '#dt .fab.on{display:flex}' +
-      '#dt .fab .d{width:7px;height:7px;border-radius:50%;background:#FF5A3C}';
+      /* FAB 是 #dt 的兄弟节点（appendChild 到 body），不能写成 `#dt .fab`：
+         那样一条规则都匹配不上，元素只剩默认 static 布局，被 .screen/#tabbar 盖住，
+         类名虽然还是 "fab on"（CDP 断言能过），但人眼永远看不到。 */
+      '#dt-fab{position:fixed;right:14px;bottom:calc(80px + env(safe-area-inset-bottom,0px));z-index:99980;display:none;align-items:center;gap:5px;height:38px;padding:0 13px;border-radius:19px;background:rgba(11,16,22,.94);border:1px solid rgba(255,90,60,.55);color:#FF8A7A;font:700 11.5px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.5);-webkit-tap-highlight-color:transparent}' +
+      '#dt-fab.on{display:flex}' +
+      '#dt-fab .d{width:7px;height:7px;border-radius:50%;background:#FF5A3C}' +
+      '#dt-fab b{color:#FF8A7A;font-weight:700}';
     document.head.appendChild(st);
   }
 
@@ -256,7 +262,10 @@
     document.getElementById('dt-expr').addEventListener('keydown', function (e) {
       if (e.key === 'Enter') doEval();
     });
-    fab.addEventListener('click', function () { openPanel(); }, true);
+    fab.addEventListener('click', function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      onFabClick();
+    }, true);
     logPath('panel built');
   }
 
@@ -300,7 +309,10 @@
     DT.minimized = false;
     DT.lastOpen = Date.now();
     DT.pendingBreak = Number(opts.breakpoint || opts.line || 0) || 0;
-    if (DT.backend === 'py') openPython(rec);
+    if (opts.noConnect) {
+      /* 通道未就绪时也允许打开面板看日志，但不发起 CDP 连接（避免再弹一次连接失败）。 */
+      setStatus(DT.backend === 'py' ? 'Python 调试准备中' : '调试通道未就绪：请重启 App 后重试');
+    } else if (DT.backend === 'py') openPython(rec);
     else openJs(rec);
     setActiveTab(DT.activeTab || 'log', false);
     renderLog();
@@ -351,6 +363,53 @@
   function ensureFab() {
     buildPanel();
     if (DT.fab) DT.fab.classList.toggle('on', !!DT.enabled);
+  }
+
+  /* ---------------- 通道就绪探活 ----------------
+   * FAB 的显示只认「开关 + 站点页」，与 socket 无关；只有用户真的点 FAB 时才探活。
+   * cdpListTargets() 是现有只读接口：列 /json/list，不建会话，不抢 CDP 连接。 */
+  function probeChannel() {
+    if (!native() || !Native.cdpListTargets) return { ready: false, reason: 'no-api' };
+    try {
+      var arr = JSON.parse(Native.cdpListTargets() || '[]');
+      var n = Array.isArray(arr) ? arr.length : 0;
+      DT.listTargets = n;
+      return { ready: n > 0, count: n };
+    } catch (e) {
+      return { ready: false, reason: String(e) };
+    }
+  }
+
+  /* socket 未就绪时：明确提示 + 一键重启引导（复用现有 UI.dialog，不新增原生 API）。 */
+  function channelNotReady(pr){
+    DT.channelReady = false;
+    toast('调试通道未就绪，请重启 App');
+    try {
+      UI.dialog({
+        title: '调试通道未就绪',
+        msg: '内置调试器已经开启，但 WebView 调试通道还没建立（release 包首次开启后需要重启 App 才会出现）。\n\n请完全退出 App（按两次返回键退出，或在系统设置里强制停止）后重新打开，再点右下角「调试」即可。\n\n本次仍可打开面板查看已采集的日志。',
+        cancel: false,
+        okText: '知道了'
+      });
+    } catch (e) { }
+    logPath('channel not ready: ' + JSON.stringify(pr || {}));
+  }
+
+  function onFabClick() {
+    if (!DT.enabled) { toast('先在设置 → 开发者选项 →「内置调试器」里开启'); return; }
+    if (!isSitePage()) return;
+    /* Python 走 settrace，不依赖 WebView 调试 socket，不做 socket 探活 */
+    var rec = siteRec();
+    if (!looksPy(rec.site, rec.site && rec.site.script)) {
+      var pr = probeChannel();
+      if (!pr.ready) {
+        channelNotReady(pr);
+        openPanel({ noConnect: true });
+        return;
+      }
+      DT.channelReady = true;
+    }
+    openPanel();
   }
 
   /* ---------------- JS 后端（CDP） ---------------- */
@@ -1283,6 +1342,9 @@
 
   /* ---------------- 开关（开发者选项） ---------------- */
   function refreshFab() {
+    /* 卡片可能还没建（boot 早期 / DOM 未就绪）：有开关无 FAB 一律补建。
+       FAB 显示条件只有两条：开关已开启 && 当前是站点页。不探测 socket、不看 CDP 连接状态。 */
+    if (!DT.fab && DT.enabled) { try { ensureFab(); } catch (e) { } }
     if (!DT.enabled) { if (DT.fab) DT.fab.classList.remove('on'); return; }
     var show = isSitePage();
     /* leaveSiteHide：面板只允许在站点页可见。
@@ -1307,17 +1369,40 @@
     if (!quiet) toast(on ? '内置调试器已开启：站点页右下角出现「调试」' : '内置调试器已关闭');
   }
 
+  /* 从原生偏好同步开关：boot 时 Native/App 可能还没就绪，之后每次刷新都补一次（低频）。
+     开关只影响 FAB 显示；CDP 是否连得上由点击 FAB 时的探活决定，二者解耦。 */
+  function syncEnabledFromNative() {
+    try {
+      if (!window.Native || !Native.cdpEnabled) return false;
+      var on = !!Native.cdpEnabled();
+      if (on !== DT.enabled) setEnabled(on, true);
+      if (!DT.enabled && !DT.el) buildPanel();
+      return true;
+    } catch (e) { return false; }
+  }
+
   function boot() {
     try {
-      var on = !!(window.Native && Native.cdpEnabled && Native.cdpEnabled());
-      if (on) setEnabled(true, true);
-      else buildPanel();
+      var synced = syncEnabledFromNative();
+      if (!synced) {
+        /* 原生桥注入晚于 DOMContentLoaded：稍后重试一次，避免开关状态一直为 false。 */
+        setTimeout(syncEnabledFromNative, 500);
+        setTimeout(syncEnabledFromNative, 2000);
+      }
+      if (!DT.enabled) buildPanel();
     } catch (e) { }
     /* 日志采集订阅：debug-hooks.js 在 Log.add 后广播，面板据此实时追加日志行 */
     try {
       if (window.DebugHooks && DebugHooks.subscribe) DebugHooks.subscribe(onLogRecord);
     } catch (e) { }
     setInterval(refreshFab, 1000);
+    /* 开关可能在其他页面/其他会话里被改：回到前台时同步一次（每 3s 一次，且只在关闭态才查） */
+    try {
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) syncEnabledFromNative();
+      });
+    } catch (e) { }
+    setInterval(function () { if (!DT.enabled) syncEnabledFromNative(); }, 3000);
     logPath('devtools boot');
   }
 
@@ -1327,6 +1412,21 @@
     close: function () { closeSession(true); },
     setEnabled: setEnabled,
     enabled: function () { return !!DT.enabled; },
+    /* 开关与原生偏好对齐（脚本/自动化可主动调一次） */
+    sync: syncEnabledFromNative,
+    /* socket 探活：{ready,count}；FAB 显示不依赖它，只在点击时用 */
+    channelReady: probeChannel,
+    /* 自动化断言用：FAB 是否真的可点（在视口内、fixed 定位、未被遮挡） */
+    fabVisible: function () {
+      var f = DT.fab;
+      if (!f || !DT.enabled || DT.open || !isSitePage()) return false;
+      var cs = getComputedStyle(f);
+      if (cs.display === 'none' || cs.position !== 'fixed') return false;
+      var r = f.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0 || r.bottom <= 0 || r.top >= innerHeight) return false;
+      var hit = document.elementFromPoint(Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2));
+      return !!(hit && (hit === f || f.contains(hit)));
+    },
     /* 脚本侧 API：browse.js 的 ctx.debugger / ctx.console 与 SV.* 都从这里取 */
     scriptApi: scriptApi,
     consoleApi: consoleApi,
@@ -1358,6 +1458,8 @@
       return {
         enabled: DT.enabled, open: DT.open, backend: DT.backend, connected: DT.connected,
         tab: currentTab(), logAuto: !!DT.logAuto, logFilter: DT.logFilter || '', logUnread: DT.logUnread,
+        fab: (function () { try { return DevTools.fabVisible(); } catch (e) { return false; } })(),
+        channelReady: DT.channelReady, listTargets: DT.listTargets,
         target: DT.target, scripts: DT.scripts.map(function (s) { return s.url; }),
         scriptEvents: DT.scriptEvents || 0,
         scriptUrl: DT.scriptUrl, sourceLines: DT.srcLines.length,

@@ -49,7 +49,7 @@
           '<div class="st-note"><b style="color:#FF7A5C">风险提示：</b>调试会话能读取/修改当前站点页面数据、localStorage、站点脚本与数据库内容；' +
           'Python 调试会显著变慢。默认关闭，只在需要时临时开启，用完请关闭。</div>' +
           '<div class="st-note">开启后：站点页右下角出现「调试」按钮；JS 站点用 CDP 真断点，Python 站点用 settrace 真断点。' +
-          '二者都需要当前安装包已启用 WebView 调试通道（debug 构建自动满足）。</div>' +
+          'FAB 只跟开关和页面类型有关；release 包首次开启后若提示「调试通道未就绪」，重启 App 一次再点即可（debug 构建立即可用）。</div>' +
           '<div class="btn-row"><button class="btn" data-dt-on>开启</button><button class="btn ghost" data-dt-cancel>取消</button></div>', {
           onOpen: function (pb) {
             var yes = pb.querySelector('[data-dt-on]'), no = pb.querySelector('[data-dt-cancel]');
@@ -62,7 +62,12 @@
                 var vEl1 = cdpRow.querySelector('.v');
                 if (vEl1) vEl1.textContent = '已开启';
                 UI.closeSheet();
-                UI.toast('内置调试器已开启（站点页右下角「调试」）');
+                /* release 首次开启：WebView 调试 socket 可能要重启 App 才建立（debug 恒开、立即可用）。
+                   探活失败就明确提示重启；探活成功则直接可用。 */
+                var ready = false;
+                try { ready = !!(window.DevTools && DevTools.channelReady && DevTools.channelReady().ready); } catch (e) { }
+                if (r.debuggable === true || ready) UI.toast('已开启：站点页右下角出现「调试」');
+                else UI.toast('已开启，重启 App 后生效（完全退出后重新打开）');
               } catch (e) { UI.toast('开启失败：' + (e.message || e)); }
             };
           }

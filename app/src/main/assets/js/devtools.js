@@ -236,6 +236,14 @@
     DT.minimized = true;
   }
 
+  /* 命中/暂停时只把已有面板显示出来，不重新初始化（避免 Python 重置事件文件） */
+  function revealPanel() {
+    if (!DT.el) { openPanel(); return; }
+    DT.el.classList.add('on');
+    DT.open = true;
+    DT.minimized = false;
+  }
+
   function closeSession(toastIt) {
     var wasPaused = (DT.backend === 'js' && DT.paused) || (DT.backend === 'py' && DT.py.paused);
     try { if (DT.backend === 'js' && DT.paused) cdpSend('Debugger.resume', {}); } catch (e) { }
@@ -355,7 +363,7 @@
       DT.frames = DT.paused.callFrames || [];
       DT.frameIdx = 0;
       DT.scope = [];
-      if (!DT.open) openPanel();
+      if (!DT.open) revealPanel();
       renderPaused();
     } else if (m.method === 'Debugger.resumed') {
       DT.paused = null;
@@ -478,8 +486,9 @@
         saveBreaks();
       }
     } else {
-      if (DT.py.started) pySend({ cmd: 'break', line: line, on: on });
-      pyStart(true);
+      if (DT.py.started && !DT.py.paused) pyStart(true);
+      if (DT.py.paused) pySend({ cmd: 'break', line: line, on: on });
+      if (!DT.py.started) pyStart(true);
       saveBreaks();
       setStatus('Python 断点 ' + line + (on ? ' 已设置' : ' 已取消'));
     }
@@ -760,7 +769,7 @@
         DT.py.paused = true;
         DT.py.info = e;
         DT.frameIdx = 0;
-        if (!DT.open) openPanel();
+        if (!DT.open) revealPanel();
         if (DT.backend !== 'py') { DT.backend = 'py'; setBadge(); }
         markLine(e.line);
         renderStack();

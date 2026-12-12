@@ -41,7 +41,7 @@
       right: cdpOn ? '已开启' : '关闭',
       arrow: true
     });
-    cdpRow.onClick = function () {
+    cdpRow.onclick = function () {
       var on = false;
       try { on = !!(window.Native && Native.cdpEnabled && Native.cdpEnabled()); } catch (e) { }
       if (!on) {

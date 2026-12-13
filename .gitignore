@@ -17,3 +17,13 @@ __pycache__/
 # 敏感 站点脚本：只走运行时导入，不入仓库、不进 APK
 app/src/main/assets/parsers/testsite.js
 pyruntime/_fetch_bom.ps1
+
+# ---- 私有站点脚本：禁止入库 ----
+*.site.js
+*.site.py
+*.readable.js
+*.readable.py
+sites-pack.json
+sites-index.json
+private/
+eval-routes/

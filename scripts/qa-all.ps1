@@ -47,6 +47,10 @@ Step '原生下拉门禁（0.6.8）' {
   & node scripts/lint-native-select.js
 }
 
+Step '站点脚本防泄漏（私有脚本禁止入库）' {
+  & node scripts/audit-site-scripts.js $root
+}
+
 Step 'Node 退出语义门禁（0.8.1）' {
   & node scripts/lint-node-exit.js
 }

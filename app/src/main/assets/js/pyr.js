@@ -1,5 +1,9 @@
 /* pyr.js — Python 运行时门面（Chaquopy / build.ps1 -WithPython 出包时可用）
  *
+ * @deprecated engine-v2：站点执行已统一走 Runtime.dispatch → Native.runtimeDispatch
+ *             → Python runtime_server.py。本文件只保留给「旧 JS 引擎（兼容）」开关、
+ *             编辑器测试运行与终端 REPL 使用；0.8.0 之后的一版删除 dispatch/run 旧门面。
+ *
  * 设计：Java 侧通过反射暴露 Native.py*（见 JsBridge），这里统一包一层 Promise + 错误归一化，
  * 页面/引擎只跟 Py 打交道；没有内置 Python 的包会得到 available()=false，调用方负责降级。
  *

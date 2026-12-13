@@ -7,8 +7,13 @@
 
 ```text
 Android Java / Kotlin
-  MainActivity / WebView
+  MainActivity / WebView（只渲染，不执行用户脚本）
   JsBridge / NetClient / TermBridge / HotFix / FileProvider?（未用）
+  runtime/  engine-v2 统一运行时
+    RuntimeRouter      node/python/webview 派发 + 崩溃计数/降级
+    NodeRuntime        node::Start 线程 + loopback JSON-Lines + watchdog + assets 解压
+    RuntimeBridge      sv.fetch/log/fs/cache/info/app（Node RPC 与 Python 共用）
+    PyRuntime          CPython 适配（反射 PyBridge.runtimeJson）
   cache/  Kotlin 缓存后端：CacheDb / CacheService / CacheBridge（SQLite，进程内唯一）
        ↓
 WebView SPA
@@ -16,14 +21,14 @@ WebView SPA
   data.js        DB / 配置
   cache/         缓存唯一入口：native/memory/policy/persist/docs/stats/events/migrate/index
   net.js         原生请求桥
-  engine.js      JS / 规则解析
-  pages/*        页面
+  runtime.js     运行时派发/状态/app 回调（window.__rtCb/__rtApp）
+  engine.js      Engine.run → Runtime.dispatch；旧 WebView 链保留为 legacy
+  pages/*        页面（只渲染 view）
   packs          扩展包注册
        ↓
-Python (可选)
-  engine.py      脚本加载 / parse / 配置（多文件站点保留相对路径，入口目录+站点根进 sys.path）
-  repl.py
-  pipinst.py
+原生运行时
+  Node 18.20.4 (nodejs-mobile)  bootstrap.js：协议/宿主能力/站点 ESM 加载/linkedom/nav
+  CPython 3.14 (Chaquopy)       runtime_server.py：协议适配 + sv.py（engine.py 路径逻辑不变）
 ```
 
 ## 路由
@@ -66,12 +71,30 @@ JS 只保留门面（详见 [CACHE](CACHE.md)）。
 - 站点覆盖：UA / Referer / Cookie / headers / proxy
 - 外链走系统浏览器，不导航 SPA
 
+## 运行时（engine-v2，0.8.0）
+
+- **两个一等公民原生运行时**：Node（nodejs-mobile 18.20.4）与 CPython 3.14（Chaquopy，不改解释器）；
+  WebView 只渲染 `view`。
+- 统一协议 `RuntimeRequest {id,op,siteId,url,html,opts}` → `RuntimeResponse {id,ok,view,logs,stats,error}`，
+  详见 [NODE_RUNTIME.md](NODE_RUNTIME.md)。
+- Node：`rou-node-main` 调 `node::Start`；`127.0.0.1` 随机端口 + 令牌的 JSON-Lines；每次请求短命线程；
+  watchdog 默认 60s；崩溃只置 FAILED，不影响 App；连续 3 次崩溃降级 legacy。
+- Python：`PyRuntime` 反射调 `PyBridge.runtimeJson(requestJson)` → `runtime_server.run_job` →
+  `engine.dispatch`；`engine.py` 的路径/导入逻辑（0.7.1 多级包/PEP420）原样保留。
+- 宿主能力：`sv.fetch`（NetClient，共享 Cookie/UA/代理/超时）、`sv.log`、`sv.fs`（filesDir 沙箱）、
+  `sv.cache`（Kotlin CacheService）、`sv.info`、`sv.app`；Node/Python 同名同语义。
+- DOM：Node 注入 linkedom `DOMParser`，`render(ctx)` 在无头 document 上执行后回传 `view.html`；
+  node-html-parser 供轻量统计。
+- 回退：设置「兼容模式（旧 JS 引擎）」**默认开启**，未显式指定 runtime 的站点走 0.7.1 原路径；
+  站点显式 `runtime=node/python` 时用原生运行时，失败自动回退并 toast。
+  `Engine.compile/bundleCode`、`pyr.js` 的旧门面标 deprecated，保留一版。
+
 ## 脚本
 
-- JS：`new Function` 打包模块，支持相对 import/动态 import/CommonJS
+- JS：默认 Node 原生运行时（真 ESM/require）；`webview` 回退仍用 `new Function` 打包模块
 - Python：Chaquopy CPython 3.14；多文件站点按相对路径落盘，`backend.parse` / `frontend.view` 等子包可直接 import
-- 规则：CSS 选择器
-- 统一返回 `home/list/detail/player`
+- 规则：CSS 选择器（仍走 WebView 规则执行器）
+- 统一返回 `home/list/detail/player` 或 `html/css/blocks` 视图
 
 ## 扩展包
 

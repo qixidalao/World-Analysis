@@ -6,6 +6,7 @@ import android.content.pm.PackageInfo;
 import android.os.Build;
 import android.util.Log;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
@@ -16,15 +17,10 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.io.OutputStream;
 import java.io.OutputStreamWriter;
-import java.net.HttpURLConnection;
-import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
-import java.net.URL;
 import java.nio.charset.Charset;
-import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -38,22 +34,26 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * Node 运行时（engine-v2 的 JS 一等公民）。
  *
- * <p>线程模型：Java 侧开一条 {@code rou-node-main} 线程调用 {@code node::Start}（阻塞到事件循环退出），
- * Node 与宿主之间走 127.0.0.1 上的一条 JSON-Lines 连接（只监听 loopback，带随机令牌）。
- * JavaBridge/主线程只做「投递 job」和「把结果 evaluate 回 WebView」，不碰 Node 内部。
+ * <p>线程模型：
+ * <ul>
+ *   <li>{@code rou-node-main}：调用 {@code node::Start}（阻塞到事件循环退出）；</li>
+ *   <li>{@code rou-node-accept}：accept 一次 loopback 连接并逐行读 JSON；</li>
+ *   <li>每次 submit / RPC 各起一条短命线程（{@code rou-node-submit}/{@code rou-node-rpc}）；</li>
+ *   <li>watchdog：单线程 ScheduledExecutor，默认 60s（可由设置页调整）。</li>
+ * </ul>
  *
- * <p>协议（两个运行时共用，见 docs/RUNTIME-PROTOCOL.md）：
+ * <p>协议（与 Python 运行时共用语义，见 docs/NODE_RUNTIME.md）：
  * <pre>
- *   Java -> Node : {t:'job', id, op, ...args}
+ *   Java -> Node : {t:'job', id, op, siteId, url, html, opts:{...}}
  *   Node -> Java : {t:'hello', token, node, abi, pid}
- *                  {t:'log', level, msg}
- *                  {t:'rpc', id, op, ...args}          宿主能力调用（fetch/缓存/日志/文件）
- *                  {t:'result', id, ok, ms, data?, error?}
+ *                  {t:'log', level, job, msg}
+ *                  {t:'rpc', id, op, ...args}
+ *                  {t:'result', id, ok, view?, logs?, stats?, error?}
  *   Java -> Node : {t:'rpc-result', id, ok, ...}
  * </pre>
  *
- * <p>失败隔离：Node 线程崩溃/退出只会让本类进入 EXITED/FAILED 状态，调用方拿到错误 JSON；
- * 宿主进程（App）不受影响。需要重启时 {@link #restart(Context)}。
+ * <p>失败隔离：Node 线程崩溃/退出只会让本类进入 EXITED/FAILED，调用方拿到错误 JSON；
+ * App 进程与 WebView 不受影响。重启走 {@link #restart(Context)}。
  */
 public final class NodeRuntime {
 
@@ -61,9 +61,18 @@ public final class NodeRuntime {
     private static final String ASSET_ROOT = "node";
     private static final String PREFS = "rou_node_runtime";
     private static final String PREF_ASSET_VER = "asset_ver";
+    private static final String PREF_CRASH_TOTAL = "crash_total";
+    private static final String PREF_JOB_TIMEOUT = "job_timeout_ms";
 
-    /** 打包时写入的 runtime 资产版本；改了 assets/node 下的文件就加一，触发解压覆盖。 */
+    /**
+     * 打包时写入的 runtime 资产版本；改了 assets/node 下的文件就加一，触发解压覆盖。
+     * 升级检查同时带 APK lastUpdateTime，覆盖安装一定重解压。
+     */
     public static final String RUNTIME_VERSION = "18.20.4-1";
+
+    public static final long DEFAULT_JOB_TIMEOUT_MS = 60_000L;
+    public static final long MIN_JOB_TIMEOUT_MS = 5_000L;
+    public static final long MAX_JOB_TIMEOUT_MS = 300_000L;
 
     private static final int STATE_IDLE = 0;
     private static final int STATE_STARTING = 1;
@@ -71,11 +80,13 @@ public final class NodeRuntime {
     private static final int STATE_FAILED = 3;
     private static final int STATE_EXITED = 4;
 
-    private static final long JOB_TIMEOUT_MS = 60_000L;
-
     public interface Sink {
-        /** 在任意线程回调；实现方负责切到 UI 线程再 evaluateJavascript。 */
+        /** 任意线程回调；实现方负责切到 UI 线程再 evaluateJavascript。 */
         void onResult(String cbId, String json);
+    }
+
+    public interface CrashListener {
+        void onCrash(String reason);
     }
 
     private static final NodeRuntime INSTANCE = new NodeRuntime();
@@ -86,23 +97,64 @@ public final class NodeRuntime {
 
     private static volatile boolean sNativeOk = false;
     private static volatile String sNativeErr = "";
+    /** 启动时确定的页大小（16KB 页设备不加载 libnode.so）。 */
+    private static volatile int sPageSize = PageSizeGate.PAGE_4K;
 
     static {
         try {
-            System.loadLibrary("node");
+            sPageSize = PageSizeGate.effectivePageSize(sysPageSize(), overridePageSize());
         } catch (Throwable e) {
-            sNativeErr = "libnode.so 加载失败: " + e;
-            Log.e(TAG, sNativeErr);
+            sPageSize = PageSizeGate.PAGE_4K;
+        }
+        if (!PageSizeGate.nativeAllowed(sPageSize)) {
+            sNativeErr = "本设备页大小 " + sPageSize + "B（16KB 页），Node 暂不支持，已用兼容模式";
+            Log.w(TAG, sNativeErr);
+        } else {
+            try {
+                System.loadLibrary("node");
+            } catch (Throwable e) {
+                sNativeErr = "libnode.so 加载失败（本包可能未带 Node）: " + e;
+                Log.w(TAG, sNativeErr);
+            }
+            try {
+                System.loadLibrary("rou_node");
+            } catch (Throwable e) {
+                if (sNativeErr.isEmpty()) sNativeErr = "librou_node.so 加载失败（本包可能未带 Node）: " + e;
+                Log.e(TAG, "librou_node.so 加载失败: " + e);
+                sNativeOk = false;
+            }
+            if (sNativeErr.isEmpty()) sNativeOk = true;
+            if (sNativeOk) {
+                try {
+                    Log.i(TAG, "native 就绪，ABI=" + currentAbi() + " pageSize=" + sPageSize);
+                } catch (Throwable e) {
+                    Log.w(TAG, "读取 ABI 失败: " + e);
+                }
+            }
+        }
+    }
+
+    private static int sysPageSize() {
+        try {
+            if (Build.VERSION.SDK_INT >= 21) {
+                return (int) android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE);
+            }
+        } catch (Throwable ignored) {
+        }
+        return PageSizeGate.PAGE_4K;
+    }
+
+    private static String overridePageSize() {
+        try {
+            String v = System.getenv(PageSizeGate.ENV_OVERRIDE);
+            if (v != null && !v.trim().isEmpty()) return v;
+        } catch (Throwable ignored) {
         }
         try {
-            System.loadLibrary("rou_node");
-            sNativeOk = sNativeErr.isEmpty();
+            return System.getProperty("sv.pageSize");
         } catch (Throwable e) {
-            if (sNativeErr.isEmpty()) sNativeErr = "librou_node.so 加载失败: " + e;
-            Log.e(TAG, "librou_node.so 加载失败: " + e);
-            sNativeOk = false;
+            return null;
         }
-        if (sNativeOk) Log.i(TAG, "native 就绪，ABI=" + currentAbi());
     }
 
     private static native int startNode(String[] argv, String nodePath, boolean redirectToLogcat);
@@ -119,6 +171,15 @@ public final class NodeRuntime {
     private volatile int socketPort = 0;
     private volatile String engineDir = "";
     private volatile Sink sink;
+    private volatile CrashListener crashListener;
+    private volatile long jobTimeoutMs = DEFAULT_JOB_TIMEOUT_MS;
+    private volatile long startedAtMs = 0;
+    private volatile long lastStartCostMs = 0;
+    private volatile long lastResultAtMs = 0;
+    private volatile int totalCrashes = 0;
+    private volatile String lastCrashReason = "";
+    private volatile boolean stopping = false;
+    private volatile boolean timeoutRestart = true;
 
     private Context app;
     private ServerSocket server;
@@ -127,9 +188,21 @@ public final class NodeRuntime {
     private CountDownLatch helloLatch;
     private final AtomicBoolean starting = new AtomicBoolean(false);
 
-    private final Map<String, String> pending = new HashMap<String, String>();
+    /** id -> 待回结果（含收集到的日志）。 */
+    private final Map<String, Pending> pending = new HashMap<String, Pending>();
     private final Map<String, ScheduledFuture<?>> timers = new HashMap<String, ScheduledFuture<?>>();
     private ScheduledExecutorService watchdog;
+
+    private static final class Pending {
+        final String cbId;
+        final long t0;
+        final JSONArray logs = new JSONArray();
+
+        Pending(String cbId, long t0) {
+            this.cbId = cbId == null ? "" : cbId;
+            this.t0 = t0;
+        }
+    }
 
     private NodeRuntime() {
     }
@@ -138,9 +211,25 @@ public final class NodeRuntime {
         this.sink = s;
     }
 
-    /** 提前拿 Application Context（JsBridge 构造时调用一次即可），供 submit 使用。 */
+    public void setCrashListener(CrashListener l) {
+        this.crashListener = l;
+    }
+
+    /** 提前拿 Application Context（RuntimeRouter/JsBridge 构造时调用一次即可）。 */
     public void attach(Context c) {
-        if (c != null && app == null) app = c.getApplicationContext();
+        if (c == null) return;
+        if (app == null) app = c.getApplicationContext();
+        loadPrefs();
+    }
+
+    private void loadPrefs() {
+        try {
+            SharedPreferences sp = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            totalCrashes = sp.getInt(PREF_CRASH_TOTAL, 0);
+            long t = sp.getLong(PREF_JOB_TIMEOUT, DEFAULT_JOB_TIMEOUT_MS);
+            if (t >= MIN_JOB_TIMEOUT_MS && t <= MAX_JOB_TIMEOUT_MS) jobTimeoutMs = t;
+        } catch (Throwable ignored) {
+        }
     }
 
     public static boolean nativeAvailable() {
@@ -151,29 +240,32 @@ public final class NodeRuntime {
         return sNativeErr;
     }
 
-    /* ---------------- 状态 ---------------- */
-
-    public String statusJson() {
-        JSONObject o = new JSONObject();
+    /** 当前 ABI 名（native 不可用时返回空串）。 */
+    public static String abi() {
         try {
-            o.put("ok", state == STATE_READY);
-            o.put("native", sNativeOk);
-            o.put("nativeErr", sNativeErr);
-            o.put("state", stateName());
-            o.put("node", nodeVersion);
-            o.put("abi", sNativeOk ? currentAbi() : "");
-            o.put("pid", nodePid);
-            o.put("port", socketPort);
-            o.put("dir", engineDir);
-            o.put("version", RUNTIME_VERSION);
-            o.put("error", lastError);
+            return sNativeOk ? currentAbi() : "";
         } catch (Throwable e) {
-            return "{\"ok\":false,\"state\":\"failed\",\"error\":\"status 序列化失败\"}";
+            return "";
         }
-        return o.toString();
     }
 
-    private String stateName() {
+    public String nodeVersionValue() {
+        return nodeVersion;
+    }
+
+    public long rssKbValue() {
+        return processRssKb();
+    }
+
+    public boolean isReady() {
+        return state == STATE_READY && client != null && !client.isClosed();
+    }
+
+    public int stateCode() {
+        return state;
+    }
+
+    public String stateName() {
         switch (state) {
             case STATE_IDLE: return "idle";
             case STATE_STARTING: return "starting";
@@ -184,23 +276,131 @@ public final class NodeRuntime {
         }
     }
 
+    public long jobTimeoutMs() {
+        return jobTimeoutMs;
+    }
+
+    public void setJobTimeoutMs(long ms) {
+        long v = Math.max(MIN_JOB_TIMEOUT_MS, Math.min(MAX_JOB_TIMEOUT_MS, ms));
+        jobTimeoutMs = v;
+        try {
+            app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(PREF_JOB_TIMEOUT, v).apply();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public void setTimeoutRestart(boolean on) {
+        timeoutRestart = on;
+    }
+
+    public int totalCrashes() {
+        return totalCrashes;
+    }
+
+    public String lastCrashReason() {
+        return lastCrashReason;
+    }
+
+    /* ---------------- 状态 ---------------- */
+
+    public String statusJson() {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("ok", isReady());
+            o.put("native", sNativeOk);
+            o.put("nativeErr", sNativeErr);
+            o.put("bundled", sNativeOk);
+            o.put("state", stateName());
+            o.put("node", nodeVersion);
+            o.put("abi", sNativeOk ? currentAbi() : "");
+            o.put("arch", System.getProperty("os.arch", ""));
+            o.put("pid", nodePid);
+            o.put("port", socketPort);
+            o.put("dir", engineDir);
+            o.put("version", RUNTIME_VERSION);
+            o.put("startedAt", startedAtMs);
+            o.put("startMs", lastStartCostMs);
+            o.put("lastResultAt", lastResultAtMs);
+            o.put("rssKb", processRssKb());
+            o.put("heapKb", javaHeapKb());
+            o.put("pageSize", sPageSize);
+            o.put("pageSupported", PageSizeGate.nativeAllowed(sPageSize));
+            o.put("crashTotal", totalCrashes);
+            o.put("lastCrash", lastCrashReason);
+            o.put("jobTimeoutMs", jobTimeoutMs);
+            o.put("error", lastError);
+        } catch (Throwable e) {
+            return "{\"ok\":false,\"state\":\"failed\",\"error\":\"status 序列化失败\"}";
+        }
+        return o.toString();
+    }
+
+    private long processRssKb() {
+        try {
+            return readProcStatusKb("VmRSS:");
+        } catch (Throwable e) {
+            return 0;
+        }
+    }
+
+    private long javaHeapKb() {
+        try {
+            Runtime r = Runtime.getRuntime();
+            return (r.totalMemory() - r.freeMemory()) / 1024L;
+        } catch (Throwable e) {
+            return 0;
+        }
+    }
+
+    private static long readProcStatusKb(String key) {
+        try {
+            BufferedReader r = new BufferedReader(new java.io.FileReader("/proc/self/status"));
+            try {
+                String line;
+                while ((line = r.readLine()) != null) {
+                    if (line.startsWith(key)) {
+                        String v = line.substring(key.length()).trim();
+                        int sp = v.indexOf(' ');
+                        if (sp > 0) v = v.substring(0, sp);
+                        return Long.parseLong(v);
+                    }
+                }
+            } finally {
+                try { r.close(); } catch (Throwable ignored) { }
+            }
+        } catch (Throwable ignored) {
+        }
+        return 0;
+    }
+
+    public static int pageSize() {
+        return sPageSize;
+    }
+
+    /** 当前设备页大小下 Node 是否受支持（16KB 页返回 false）。 */
+    public static boolean pageSupported() {
+        return PageSizeGate.nativeAllowed(sPageSize);
+    }
+
     /* ---------------- 启动 ---------------- */
 
     /** 幂等：已 READY 直接返回；并发调用只会启动一次。 */
     public boolean ensureStarted(Context context) {
-        if (state == STATE_READY && client != null && !client.isClosed()) return true;
+        if (isReady()) return true;
         synchronized (lock) {
-            if (state == STATE_READY && client != null && !client.isClosed()) return true;
+            if (isReady()) return true;
             if (!starting.compareAndSet(false, true)) {
-                // 别的线程正在启动：等它出结果
                 try {
-                    long deadline = System.currentTimeMillis() + 20_000L;
+                    long deadline = System.currentTimeMillis() + 25_000L;
                     while (starting.get() && System.currentTimeMillis() < deadline) Thread.sleep(50);
                 } catch (InterruptedException ignored) {
                 }
-                return state == STATE_READY;
+                return isReady();
             }
-            app = context.getApplicationContext();
+            if (context != null) {
+                app = context.getApplicationContext();
+                if (app != null) loadPrefs();
+            }
             try {
                 return doStart();
             } catch (Throwable e) {
@@ -217,10 +417,16 @@ public final class NodeRuntime {
             fail("本安装包未打入 Node 运行时（libnode.so / librou_node.so）");
             return false;
         }
+        if (app == null) {
+            fail("Node 运行时未绑定 Context");
+            return false;
+        }
         state = STATE_STARTING;
         lastError = "";
         nodePid = 0;
+        stopping = false;
         helloLatch = new CountDownLatch(1);
+        final long t0 = System.currentTimeMillis();
 
         final File dir;
         try {
@@ -232,7 +438,7 @@ public final class NodeRuntime {
         engineDir = dir.getAbsolutePath();
 
         try {
-            server = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
+            server = new ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"));
             socketPort = server.getLocalPort();
         } catch (IOException e) {
             fail("开 loopback 端口失败: " + e);
@@ -249,6 +455,7 @@ public final class NodeRuntime {
                 "--root", engineDir,
                 "--abi", currentAbi(),
                 "--runtime-version", RUNTIME_VERSION,
+                "--sandbox", app.getFilesDir().getAbsolutePath(),
         };
 
         Thread nodeThread = new Thread(new Runnable() {
@@ -261,12 +468,14 @@ public final class NodeRuntime {
                     Log.e(TAG, "node::Start 抛异常", e);
                     lastError = "node::Start 异常: " + e;
                 } finally {
-                    Log.i(TAG, "node 线程结束 code=" + code);
+                    Log.i(TAG, "node 线程结束 code=" + code + " state=" + stateName());
+                    boolean unexpected = !stopping && (state == STATE_READY || state == STATE_STARTING);
                     if (state != STATE_FAILED) {
                         state = STATE_EXITED;
-                        lastError = "Node 事件循环退出 (code=" + code + ")";
+                        if (lastError.isEmpty()) lastError = "Node 事件循环退出 (code=" + code + ")";
                     }
-                    helloLatch.countDown();
+                    if (unexpected) notifyCrash("Node 事件循环意外退出 (code=" + code + ")");
+                    if (helloLatch != null) helloLatch.countDown();
                 }
             }
         }, "rou-node-main");
@@ -283,9 +492,9 @@ public final class NodeRuntime {
         acceptThread.start();
 
         try {
-            boolean hello = helloLatch.await(20, TimeUnit.SECONDS);
+            boolean hello = helloLatch.await(25, TimeUnit.SECONDS);
             if (!hello) {
-                fail("Node 启动超时（20s 未握手）");
+                fail("Node 启动超时（25s 未握手）");
                 return false;
             }
         } catch (InterruptedException e) {
@@ -297,16 +506,34 @@ public final class NodeRuntime {
             fail(lastError);
             return false;
         }
-        Log.i(TAG, "Node 就绪 pid=" + nodePid + " ver=" + nodeVersion + " port=" + socketPort);
+        startedAtMs = System.currentTimeMillis();
+        lastStartCostMs = startedAtMs - t0;
+        Log.i(TAG, "Node 就绪 pid=" + nodePid + " ver=" + nodeVersion
+                + " port=" + socketPort + " start=" + lastStartCostMs + "ms");
         return true;
     }
 
-    public void restart(Context context) {
+    /** 用户主动重启：不计入崩溃。 */
+    public void restart(final Context context) {
+        stopping = true;
         stop();
         synchronized (lock) {
             state = STATE_IDLE;
+            lastError = "";
         }
-        ensureStarted(context);
+        final Context c = context != null ? context : app;
+        Thread t = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    ensureStarted(c);
+                } catch (Throwable e) {
+                    Log.w(TAG, "restart 失败: " + e);
+                }
+            }
+        }, "rou-node-restart");
+        t.setDaemon(true);
+        t.start();
     }
 
     public void stop() {
@@ -350,6 +577,22 @@ public final class NodeRuntime {
         }
     }
 
+    private void notifyCrash(String reason) {
+        lastCrashReason = reason == null ? "" : reason;
+        totalCrashes++;
+        try {
+            if (app != null) {
+                app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                        .putInt(PREF_CRASH_TOTAL, totalCrashes).apply();
+            }
+        } catch (Throwable ignored) {
+        }
+        CrashListener l = crashListener;
+        if (l != null) {
+            try { l.onCrash(lastCrashReason); } catch (Throwable ignored) { }
+        }
+    }
+
     /* ---------------- 连接 / 读循环 ---------------- */
 
     private void acceptLoop(String token) {
@@ -363,14 +606,11 @@ public final class NodeRuntime {
             }
             BufferedReader r = new BufferedReader(new InputStreamReader(s.getInputStream(), Charset.forName("UTF-8")));
             String line;
-            StringBuilder big = new StringBuilder();
             while ((line = r.readLine()) != null) {
                 if (line.isEmpty()) continue;
-                big.setLength(0);
-                big.append(line);
                 JSONObject o;
                 try {
-                    o = new JSONObject(big.toString());
+                    o = new JSONObject(line);
                 } catch (Throwable e) {
                     Log.w(TAG, "非 JSON 行（忽略）: " + line.substring(0, Math.min(120, line.length())));
                     continue;
@@ -382,12 +622,13 @@ public final class NodeRuntime {
                 }
             }
             Log.i(TAG, "Node 连接已关闭");
-            if (state == STATE_READY) {
+            if (state == STATE_READY && !stopping) {
                 state = STATE_EXITED;
                 lastError = "Node 连接关闭";
+                notifyCrash("Node 连接意外关闭");
             }
         } catch (IOException e) {
-            if (state == STATE_READY || state == STATE_STARTING) {
+            if ((state == STATE_READY || state == STATE_STARTING) && !stopping) {
                 Log.w(TAG, "accept/读循环结束: " + e);
             }
         } finally {
@@ -414,6 +655,13 @@ public final class NodeRuntime {
         if ("log".equals(t)) {
             String lvl = o.optString("level", "i");
             String msg = o.optString("msg", "");
+            String job = o.optString("job", "");
+            if (!job.isEmpty()) {
+                synchronized (pending) {
+                    Pending p = pending.get(job);
+                    if (p != null) p.logs.put(logRecord(lvl, msg));
+                }
+            }
             if ("err".equals(lvl) || "e".equals(lvl)) Log.e(TAG, "[node] " + msg);
             else if ("warn".equals(lvl) || "w".equals(lvl)) Log.w(TAG, "[node] " + msg);
             else Log.i(TAG, "[node] " + msg);
@@ -425,21 +673,54 @@ public final class NodeRuntime {
         }
         if ("result".equals(t)) {
             String id = o.optString("id", "");
-            String cbId;
+            Pending p;
             synchronized (pending) {
-                cbId = pending.remove(id);
+                p = pending.remove(id);
                 ScheduledFuture<?> f = timers.remove(id);
                 if (f != null) f.cancel(false);
             }
-            if (cbId == null) {
+            if (p == null) {
                 Log.w(TAG, "收到未知 job 结果 id=" + id);
                 return;
             }
+            lastResultAtMs = System.currentTimeMillis();
+            /* 统一 RuntimeResponse：把收集到的日志 / 统计补进结果 */
+            try {
+                JSONArray logs = o.optJSONArray("logs");
+                if (logs == null) logs = new JSONArray();
+                synchronized (p.logs) {
+                    for (int i = 0; i < p.logs.length(); i++) logs.put(p.logs.get(i));
+                }
+                o.put("logs", logs);
+                if (!o.has("stats") || o.optJSONObject("stats") == null) {
+                    JSONObject st = new JSONObject();
+                    st.put("runtime", "node");
+                    st.put("version", nodeVersion);
+                    st.put("abi", sNativeOk ? currentAbi() : "");
+                    st.put("pid", nodePid);
+                    st.put("ms", System.currentTimeMillis() - p.t0);
+                    st.put("rssKb", processRssKb());
+                    o.put("stats", st);
+                }
+            } catch (Throwable ignored) {
+            }
+            if (o.optBoolean("ok", false)) resetCrashStreak();
             Sink s = sink;
-            if (s != null) s.onResult(cbId, o.toString());
+            if (s != null) s.onResult(p.cbId, o.toString());
             return;
         }
         Log.w(TAG, "未知消息类型: " + t);
+    }
+
+    private static JSONObject logRecord(String lvl, String msg) {
+        JSONObject r = new JSONObject();
+        try {
+            r.put("level", lvl == null ? "i" : lvl);
+            r.put("msg", msg == null ? "" : msg);
+            r.put("ts", System.currentTimeMillis());
+        } catch (Throwable ignored) {
+        }
+        return r;
     }
 
     /* ---------------- 宿主能力（RPC） ---------------- */
@@ -454,27 +735,7 @@ public final class NodeRuntime {
                 try {
                     res.put("t", "rpc-result");
                     res.put("id", id);
-                    if ("info".equals(op)) {
-                        JSONObject info = new JSONObject();
-                        info.put("abi", currentAbi());
-                        info.put("filesDir", app.getFilesDir().getAbsolutePath());
-                        info.put("cacheDir", app.getCacheDir().getAbsolutePath());
-                        info.put("sdk", Build.VERSION.SDK_INT);
-                        info.put("model", Build.MODEL);
-                        info.put("pid", android.os.Process.myPid());
-                        info.put("nodePid", nodePid);
-                        res.put("ok", true);
-                        res.put("data", info);
-                    } else if ("http".equals(op)) {
-                        hostHttp(o, res);
-                    } else if ("log".equals(op)) {
-                        String msg = o.optString("msg", "");
-                        Log.i(TAG, "[site] " + msg);
-                        res.put("ok", true);
-                    } else {
-                        res.put("ok", false);
-                        res.put("error", "unknown rpc op: " + op);
-                    }
+                    RuntimeBridge.handleRpc(op, o, res);
                 } catch (Throwable e) {
                     try {
                         res.put("ok", false);
@@ -488,96 +749,42 @@ public final class NodeRuntime {
         t.start();
     }
 
-    /** 宿主抓取：生产版应改走 App 的 NetClient/OkHttp（共享 cookie/UA/代理）；spike 用 HttpURLConnection。 */
-    private void hostHttp(JSONObject req, JSONObject res) throws Exception {
-        long t0 = System.currentTimeMillis();
-        String url = req.optString("url", "");
-        String method = req.optString("method", "GET");
-        JSONObject headers = req.optJSONObject("headers");
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setRequestMethod(method);
-        c.setConnectTimeout(15_000);
-        c.setReadTimeout(25_000);
-        c.setInstanceFollowRedirects(true);
-        String ua = req.optString("ua", "");
-        c.setRequestProperty("User-Agent", ua.isEmpty()
-                ? "Mozilla/5.0 (Linux; Android " + Build.VERSION.RELEASE + ") RouParser/0.8"
-                : ua);
-        if (headers != null) {
-            Iterator<String> it = headers.keys();
-            while (it.hasNext()) {
-                String k = it.next();
-                c.setRequestProperty(k, headers.optString(k, ""));
-            }
-        }
-        String body = req.optString("body", "");
-        if (!body.isEmpty()) {
-            c.setDoOutput(true);
-            byte[] raw = body.getBytes(Charset.forName("UTF-8"));
-            c.getOutputStream().write(raw);
-        }
-        int code = c.getResponseCode();
-        InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
-        ByteArrayOutputStream bos = new ByteArrayOutputStream();
-        if (in != null) {
-            byte[] buf = new byte[16384];
-            int n;
-            int total = 0;
-            while ((n = in.read(buf)) > 0) {
-                total += n;
-                if (total > 12 * 1024 * 1024) break;      // 12MB 上限，防 OOM
-                bos.write(buf, 0, n);
-            }
-            in.close();
-        }
-        res.put("ok", true);
-        res.put("status", code);
-        res.put("ms", System.currentTimeMillis() - t0);
-        res.put("bodyB64", android.util.Base64.encodeToString(bos.toByteArray(), android.util.Base64.NO_WRAP));
-        res.put("contentType", String.valueOf(c.getContentType()));
-        c.disconnect();
-    }
-
     /* ---------------- job ---------------- */
 
     /**
-     * 提交一个 job（异步）。argsJson 是 JSON 对象字符串，直接合并进 job 消息。
-     * 结果通过 {@link Sink#onResult(String, String)} 回传；cbId 由调用方生成并原样带回。
+     * 提交一个完整 RuntimeRequest（JSON 对象字符串）。id/op 必须已由调用方填好。
+     * 结果通过 {@link Sink#onResult(String, String)} 回传；cbId 原样带回。
      */
-    public void submit(final String op, final String argsJson, final String cbId) {
-        final String id = "j" + Long.toHexString(System.nanoTime());
+    public void submitRequest(final String requestJson, final String cbId) {
         final String cb = cbId == null ? "" : cbId;
         Thread t = new Thread(new Runnable() {
             @Override
             public void run() {
                 Context ctx = app;
                 if (ctx == null) {
-                    deliverError(cb, id, "Node 运行时未绑定 Context");
+                    deliverError(cb, "no-context", "Node 运行时未绑定 Context");
                     return;
                 }
                 if (!ensureStarted(ctx)) {
-                    deliverError(cb, id, "Node 运行时不可用: " + lastError);
+                    deliverError(cb, "", "Node 运行时不可用: " + lastError);
                     return;
                 }
-                JSONObject job = new JSONObject();
+                JSONObject job;
                 try {
+                    job = new JSONObject(requestJson == null ? "{}" : requestJson);
                     job.put("t", "job");
-                    job.put("id", id);
-                    job.put("op", op);
-                    if (argsJson != null && !argsJson.isEmpty()) {
-                        JSONObject args = new JSONObject(argsJson);
-                        Iterator<String> it = args.keys();
-                        while (it.hasNext()) {
-                            String k = it.next();
-                            job.put(k, args.get(k));
-                        }
-                    }
                 } catch (Throwable e) {
-                    deliverError(cb, id, "job 参数非法: " + e);
+                    deliverError(cb, "", "RuntimeRequest 非法: " + e);
                     return;
                 }
+                final String id = job.optString("id", "");
+                if (id.isEmpty()) {
+                    deliverError(cb, "", "RuntimeRequest 缺少 id");
+                    return;
+                }
+                Pending p = new Pending(cb, System.currentTimeMillis());
                 synchronized (pending) {
-                    pending.put(id, cb);
+                    pending.put(id, p);
                 }
                 if (!writeLine(job.toString())) {
                     synchronized (pending) {
@@ -594,34 +801,87 @@ public final class NodeRuntime {
     }
 
     private void scheduleTimeout(final String id, final String cbId) {
-        if (watchdog == null) {
-            synchronized (lock) {
-                if (watchdog == null) watchdog = Executors.newSingleThreadScheduledExecutor();
-            }
-        }
+        ensureWatchdog();
         ScheduledFuture<?> f = watchdog.schedule(new Runnable() {
             @Override
             public void run() {
-                String cb;
+                Pending p;
                 synchronized (pending) {
-                    cb = pending.remove(id);
+                    p = pending.remove(id);
                     timers.remove(id);
                 }
-                if (cb != null) deliverError(cb, id, "job 超时（" + (JOB_TIMEOUT_MS / 1000) + "s）");
+                if (p == null) return;
+                JSONArray logs = p.logs;
+                deliverErrorWithLogs(cbId, id, "job 超时（" + (jobTimeoutMs / 1000) + "s）", "timeout", logs);
+                /* 同步死循环时 Node 事件循环已经卡死：结束连接，让 Node 退出，下一次请求重新拉起。 */
+                if (timeoutRestart && isReady()) {
+                    Log.w(TAG, "job 超时，重启 Node 以恢复事件循环");
+                    Thread t = new Thread(new Runnable() {
+                        @Override
+                        public void run() {
+                            try {
+                                stopping = true;
+                                stop();
+                                synchronized (lock) { state = STATE_IDLE; }
+                                ensureStarted(app);
+                            } catch (Throwable e) {
+                                Log.w(TAG, "超时重启失败: " + e);
+                            } finally {
+                                stopping = false;
+                            }
+                        }
+                    }, "rou-node-timeout-restart");
+                    t.setDaemon(true);
+                    t.start();
+                }
             }
-        }, JOB_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        }, jobTimeoutMs, TimeUnit.MILLISECONDS);
         synchronized (pending) {
             timers.put(id, f);
         }
     }
 
+    private void ensureWatchdog() {
+        if (watchdog == null) {
+            synchronized (lock) {
+                if (watchdog == null) {
+                    watchdog = Executors.newSingleThreadScheduledExecutor(new java.util.concurrent.ThreadFactory() {
+                        @Override
+                        public Thread newThread(Runnable r) {
+                            Thread t = new Thread(r, "rou-node-watchdog");
+                            t.setDaemon(true);
+                            return t;
+                        }
+                    });
+                }
+            }
+        }
+    }
+
+    private void resetCrashStreak() {
+        CrashListener l = crashListener;
+        if (l instanceof RuntimeRouter) {
+            /* Router 负责连续崩溃计数；这里只把「成功」信号传回去。 */
+            ((RuntimeRouter) l).onJobSuccess();
+        }
+    }
+
     private void deliverError(String cbId, String id, String msg) {
+        deliverErrorWithLogs(cbId, id, msg, "runtime", new JSONArray());
+    }
+
+    private void deliverErrorWithLogs(String cbId, String id, String msg, String stage, JSONArray logs) {
         JSONObject o = new JSONObject();
         try {
             o.put("t", "result");
-            o.put("id", id);
+            o.put("id", id == null ? "" : id);
             o.put("ok", false);
-            o.put("error", msg);
+            JSONObject err = new JSONObject();
+            err.put("stage", stage == null ? "runtime" : stage);
+            err.put("message", msg == null ? "" : msg);
+            o.put("error", err);
+            o.put("logs", logs == null ? new JSONArray() : logs);
+            o.put("stats", new JSONObject().put("runtime", "node").put("ms", 0));
         } catch (Throwable ignored) {
         }
         Sink s = sink;
@@ -642,6 +902,19 @@ public final class NodeRuntime {
                 return false;
             }
         }
+    }
+
+    /** RuntimeBridge 需要：把 RPC 结果写回 Node。 */
+    boolean writeRpcLine(String s) {
+        return writeLine(s);
+    }
+
+    Context context() {
+        return app;
+    }
+
+    int nodePidValue() {
+        return nodePid;
     }
 
     /* ---------------- assets ---------------- */
@@ -715,10 +988,5 @@ public final class NodeRuntime {
         }
         //noinspection ResultOfMethodCallIgnored
         f.delete();
-    }
-
-    /** 供单元/工具代码跑一次最小自检：返回 Node 侧 selftest 结果（不依赖 WebView）。 */
-    public static void main(String[] args) {
-        Log.i(TAG, "NodeRuntime 不能脱离 Android 进程运行");
     }
 }

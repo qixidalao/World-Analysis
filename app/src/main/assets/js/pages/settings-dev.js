@@ -224,97 +224,209 @@
     }));
     renderMcp();
 
-    /* ---------------- engine-v2：Node 运行时（spike） ---------------- */
-    body.appendChild(Kit.section('Node 运行时（engine-v2 spike）'));
-    var nodeOut = Kit.el('div', 'st-note');
-    var nodeCbSeq = '0';
-    function nodeStatus() {
-      try {
-        if (!window.Native || typeof Native.nodeStatus !== 'function') {
-          return { ok: false, state: 'no-bridge', error: '当前安装包没有 Node 桥' };
-        }
-        return JSON.parse(Native.nodeStatus() || '{}');
-      } catch (e) {
-        return { ok: false, state: 'error', error: String((e && e.message) || e) };
-      }
-    }
-    function renderNode() {
-      var st = nodeStatus();
-      var stateText = st.ok ? '运行中' : (st.native ? '未启动' : '本包未带 Node');
-      nodeOut.innerHTML = '<b>' + esc(stateText) + '</b><br>' +
-        'state：' + esc(st.state || '-') + ' · node：' + esc(st.node || '-') + '<br>' +
-        'abi：' + esc(st.abi || '-') + ' · pid：' + esc(String(st.pid || '-')) + ' · port：' + esc(String(st.port || '-')) + '<br>' +
-        'assets：<code>' + esc(st.dir || '-') + '</code>' +
-        (st.error ? '<br>错误：' + esc(st.error) : '');
-      var code = nodeOut.querySelectorAll('code');
-      for (var i = 0; i < code.length; i++) {
-        code[i].onclick = function () { UI.copyText(this.textContent, '已复制路径'); };
-      }
-    }
-    window.__nodeCb = function (cbId, json) {
-      if (cbId !== nodeCbSeq) return;
-      var r;
-      try { r = JSON.parse(json); } catch (e) { r = { ok: false, error: String(e) }; }
-      if (!r.ok) {
-        var err = (r.error && (r.error.message || r.error)) || '未知错误';
-        nodeOut.innerHTML = '<b>失败</b>：' + esc(String(err)) +
-          (r.error && r.error.stack ? '<br><code>' + esc(String(r.error.stack).slice(0, 600)) + '</code>' : '');
-        renderNode();
-        return;
-      }
-      var d = r.data || {};
-      var steps = d.steps || {};
-      var nhp = steps.nhp || {};
-      var dom = steps.linkedom || {};
-      var site = (steps.site || {}).summary || {};
-      nodeOut.innerHTML = '<b>解析成功</b> · node ' + esc((d.versions && d.versions.node) || '-') + ' · ' + esc(String(d.ms)) + 'ms<br>' +
-        'node-html-parser：' + esc(String(nhp.count)) + ' 条（' + esc(String(nhp.ms)) + 'ms，HTML ' + esc(String(nhp.htmlBytes)) + 'B）<br>' +
-        'linkedom：' + esc(String(dom.count)) + ' 条（' + esc(String(dom.ms)) + 'ms）<br>' +
-        '站点脚本 parse()：' + esc(site.type || '-') + ' · ' + esc(String(site.items || 0)) + ' 条 · ' + esc(String(site.sections || 0)) + ' 分区' +
-        (site.title ? '<br>标题：' + esc(site.title) : '');
-      renderNode();
-    };
-    body.appendChild(Kit.row({
-      title: 'Node 引擎状态',
-      desc: '真 Node（nodejs-mobile 18.20.4）跑在独立线程；与宿主走 127.0.0.1 JSON-Lines 桥，不经过 WebView 的 JS 引擎',
-      right: '刷新',
-      onClick: function () { renderNode(); }
-    }));
-    body.appendChild(Kit.row({
-      title: '预热 Node（后台启动）',
-      desc: '解压 assets/node → filesDir，起 Node 线程并完成握手；首次约 1–3 秒',
-      right: '启动',
-      onClick: function () {
-        if (!window.Native || typeof Native.nodeStart !== 'function') { UI.toast('当前安装包没有 Node 桥'); return; }
-        try { Native.nodeStart(); } catch (e) { UI.toast('启动失败：' + e.message); return; }
-        UI.toast('Node 正在启动…');
-        setTimeout(renderNode, 600);
-        setTimeout(renderNode, 2500);
-      }
-    }));
-    body.appendChild(Kit.row({
-      title: '用 Node 解析真实 HTML',
-      desc: '读 App 私有目录里的 rou-home.html，node-html-parser + linkedom 各解析一次，再执行站点脚本 parse()；结果回传本页',
+    /* ---------------- engine-v2：统一运行时（Node / Python / legacy） ---------------- */
+    body.appendChild(Kit.section('运行时（engine-v2）'));
+    var runtimeRows = Kit.el('div', 'rows');
+    var rtNodeRow = Kit.row({
+      title: 'Node 运行时',
+      desc: '真 Node 18.20.4 · 独立线程 · 127.0.0.1 JSON-Lines',
+      right: '详情',
+      arrow: true,
+      onClick: function () { openRuntimeSheet('node'); }
+    });
+    var rtPyRow = Kit.row({
+      title: 'Python 运行时',
+      desc: 'CPython · 统一协议适配 · 多级包保持',
+      right: '详情',
+      arrow: true,
+      onClick: function () { openRuntimeSheet('python'); }
+    });
+    runtimeRows.appendChild(rtNodeRow);
+    runtimeRows.appendChild(rtPyRow);
+    runtimeRows.appendChild(Kit.row({
+      title: '运行时自检',
+      desc: '协议 / 宿主能力注入 / DOM / 超时与沙箱（不依赖站点）',
       right: '运行',
+      onClick: function () { runRuntimeSelftest(); }
+    }));
+    runtimeRows.appendChild(Kit.row({
+      title: '重启 Node',
+      desc: '崩溃后恢复；会重新解压检查 + 重新握手，不影响 App',
+      right: '重启',
       onClick: function () {
-        nodeCbSeq = 'nd' + Date.now().toString(36);
-        nodeOut.innerHTML = '解析中…（首次会先启动 Node）';
-        try {
-          Native.nodeJob('demo', JSON.stringify({
-            htmlPath: 'samples/rou-home.html',
-            fallbackHtmlPath: 'samples/demo.html',
-            scriptPath: 'sites/site.mjs',
-            fallbackScriptPath: 'sites/demo.mjs',
-            url: 'https://example.com/home',
-            selector: 'main a[href^="/v/"]'
-          }), nodeCbSeq);
-        } catch (e) {
-          nodeOut.innerHTML = '<b>桥调用失败</b>：' + esc(e.message);
-        }
+        var s = Runtime.status(true);
+        if (s.node && !s.node.native) { UI.toast('本包未带 Node'); return; }
+        Runtime.restart('node');
+        UI.toast('Node 正在重启…');
+        setTimeout(refreshRuntimeRows, 800);
+        setTimeout(refreshRuntimeRows, 2200);
       }
     }));
-    body.appendChild(nodeOut);
-    renderNode();
+    runtimeRows.appendChild(Kit.row({
+      title: '请求超时（看门狗）',
+      desc: '单个 Node 请求超过该时间判定失败并自动重启事件循环',
+      right: '修改',
+      arrow: true,
+      onClick: openTimeoutPicker
+    }));
+    runtimeRows.appendChild(Kit.row({
+      title: '复制诊断 JSON',
+      desc: '状态 / 最近日志 / 设备信息（可直接贴给开发者）',
+      right: '复制',
+      onClick: function () {
+        try { UI.copyText(Runtime.diagnostics(), '已复制运行时诊断'); } catch (e) { UI.toast('复制失败'); }
+      }
+    }));
+    runtimeRows.appendChild(Kit.switchRow({
+      title: '兼容模式（旧 JS 引擎）',
+      desc: '默认开：站点行为与 0.7.1 完全一致。关闭后未显式指定 runtime 的 JS 站点默认走 Node；站点仍可单独设为 node/python。',
+      on: Runtime.legacyEnabled(),
+      onChange: function (on) {
+        Runtime.setLegacy(!!on);
+        UI.toast(on ? '已开启兼容模式（与 0.7.1 一致）' : '已关闭兼容模式：默认运行时切到 Node');
+        return true;
+      }
+    }));
+    body.appendChild(runtimeRows);
+    var rtNote = Kit.el('div', 'st-note', { text: '' });
+    body.appendChild(rtNote);
+
+    function refreshRuntimeRows() {
+      var s = Runtime.status(true);
+      var n = s.node || {};
+      var p = s.python || {};
+      var nd = rtNodeRow.querySelector('.ds');
+      if (nd) {
+        nd.textContent = (!n.native)
+          ? ((n.pageSize === 16384 || n.pageSupported === false)
+            ? '本设备 16KB 页，Node 暂不支持，已用兼容模式'
+            : '本包未带 Node（lean 包）；纯 JS 站点会回退兼容模式，需要 Node 请装全量包')
+          : 'node ' + (n.node || '-') + ' · ' + (n.abi || '-') + ' · ' + (n.ok ? ('就绪 ' + (n.startMs || 0) + 'ms') : (n.state || '未启动')) +
+            ' · RSS ' + Math.round((n.rssKb || 0) / 1024) + 'MB · 崩溃 ' + (n.crashTotal || 0) + ' 次' +
+            (s.degraded ? ' · 已降级' : '');
+      }
+      var pd = rtPyRow.querySelector('.ds');
+      if (pd) {
+        pd.textContent = p.ok
+          ? ((p.version || 'CPython').split(' ')[0] + ' · ' + (p.abi || '') + ' · 就绪')
+          : (p.linked ? ('未启动 / ' + (p.error || '')) : '本包未内置 Python');
+      }
+      rtNote.textContent = s.degraded
+        ? 'Node 连续崩溃 3 次，已临时降级为兼容模式；点「重启 Node」恢复。'
+        : (n.pageSize === 16384 || n.pageSupported === false)
+          ? '本设备 16KB 页：libnode.so 暂不支持，已自动使用兼容模式（站点照常可用）。'
+          : '默认兼容模式（与 0.7.1 一致）；站点设 runtime=node 时用 Node 执行，失败会自动回退并提示。';
+      try { if (Native && Native.runtimeConfig) Native.runtimeConfig(JSON.stringify({ jobTimeoutMs: Number((DB.cfg().runtime || {}).jobTimeoutMs) || 60000 })); } catch (e) { }
+    }
+
+    function openTimeoutPicker() {
+      var cur = Number((DB.cfg().runtime || {}).jobTimeoutMs) || 60000;
+      UI.picker({
+        title: 'Node 请求超时',
+        value: String(cur),
+        options: [
+          { value: '15000', label: '15 秒' }, { value: '30000', label: '30 秒' },
+          { value: '60000', label: '60 秒（默认）' }, { value: '120000', label: '2 分钟' },
+          { value: '300000', label: '5 分钟' }
+        ],
+        onPick: function (v) {
+          if (v == null) return;
+          var ms = Runtime.setJobTimeout(Number(v));
+          DB.setCfg({ runtime: { jobTimeoutMs: ms } });
+          UI.toast('已设置为 ' + Math.round(ms / 1000) + ' 秒');
+          refreshRuntimeRows();
+        }
+      });
+    }
+
+    function openRuntimeSheet(kind) {
+      var s = Runtime.status(true);
+      var n = s.node || {};
+      var p = s.python || {};
+      var rows = [];
+      if (kind === 'node') {
+        rows = [
+          ['状态', n.native ? (n.ok ? '就绪' : (n.state || '未启动')) : '本包未带 Node'],
+          ['版本', n.node || '—'],
+          ['ABI', n.abi || '—'],
+          ['启动耗时', (n.startMs || 0) + ' ms'],
+          ['进程 RSS', Math.round((n.rssKb || 0) / 1024) + ' MB（进程级）'],
+          ['Java 堆', Math.round((n.heapKb || 0) / 1024) + ' MB'],
+          ['崩溃次数', String(n.crashTotal || 0) + (n.lastCrash ? '（最近：' + n.lastCrash + '）' : '')],
+          ['连续崩溃', String(s.crashStreak || 0) + ' / 3' + (s.degraded ? '（已降级）' : '')],
+          ['端口 / PID', (n.port || '—') + ' / ' + (n.pid || '—')],
+          ['页大小', String(n.pageSize || s.pageSize || 4096) + ' B' + (((n.pageSize || s.pageSize) === 16384) ? '（16KB 页：Node 不加载，已用兼容模式）' : '')],
+          ['16KB 页支持', (n.pageSupported === false) ? '否（自动兼容模式）' : '是'],
+          ['资产目录', n.dir || '—'],
+        ];
+        if (n.error) rows.push(['错误', n.error]);
+      } else {
+        rows = [
+          ['状态', p.linked ? (p.ok ? '就绪' : '未启动') : '本包未内置 Python'],
+          ['版本', p.version || '—'],
+          ['ABI', p.abi || '—'],
+          ['用户脚本目录', p.userDir || '—'],
+          ['协议', 'runtime_server.py（engine.py 路径/import 不变）'],
+        ];
+        if (p.error) rows.push(['错误', p.error]);
+      }
+      var html = '<div class="sheet-hd">' + (kind === 'node' ? 'Node 运行时' : 'Python 运行时') + '</div>' +
+        '<div class="rows">' + rows.map(function (r) {
+          return '<div class="row"><div class="t"><div class="nm">' + esc(r[0]) + '</div>' +
+            '<div class="ds">' + esc(String(r[1])) + '</div></div></div>';
+        }).join('') + '</div>' +
+        '<div class="d1-pad"><button class="btn pri block" data-rt-selftest>运行自检</button>' +
+        '<button class="btn ghost block" data-rt-copy>复制诊断 JSON</button></div>';
+      UI.sheet(html, {
+        onOpen: function (pb) {
+          var b1 = pb.querySelector('[data-rt-selftest]');
+          if (b1) b1.onclick = function () { UI.closeSheet(); runRuntimeSelftest(); };
+          var b2 = pb.querySelector('[data-rt-copy]');
+          if (b2) b2.onclick = function () { UI.copyText(Runtime.diagnostics(), '已复制运行时诊断'); };
+        }
+      });
+    }
+
+    function runRuntimeSelftest() {
+      var out = Kit.el('div', 'st-note', { text: '自检中…（首次会先启动运行时）' });
+      UI.sheet('<div class="sheet-hd">运行时自检</div>' + out.outerHTML, {
+        onOpen: function (pb) {
+          var box = pb.querySelector('.st-note') || out;
+          var pending = [];
+          var nodeTest = (Runtime.status().node && Runtime.status().node.native) ? Runtime.selftest('node') : Promise.resolve(null);
+          var pyTest = (Runtime.status().python && Runtime.status().python.linked) ? Runtime.selftest('python') : Promise.resolve(null);
+          pending.push(nodeTest, pyTest);
+          Promise.all(pending).then(function (arr) {
+            var node = arr[0], py = arr[1];
+            var html = '';
+            if (node) html += selftestBlock('Node', node);
+            if (py) html += selftestBlock('Python', py);
+            if (!html) html = '<div class="st-note">两者都不可用：本包既没带 Node，也没内置 Python。</div>';
+            box.innerHTML = html;
+            box.querySelectorAll('code').forEach(function (c) { c.onclick = function () { UI.copyText(c.textContent, '已复制'); }; });
+            var fail = (node && !node.ok) || (py && !py.ok);
+            UI.toast(fail ? '自检有失败项，详见结果' : '自检通过');
+          });
+          function selftestBlock(name, r) {
+            if (!r || !r.ok) {
+              var msg = (r && r.error && (r.error.message || r.error)) || '无响应';
+              return '<div class="d1-warn">' + esc(name) + ' 自检失败：' + esc(String(msg)) + '</div>';
+            }
+            var checks = (r.view && r.view.checks) || [];
+            var pass = 0;
+            checks.forEach(function (x) { if (x.ok) pass++; });
+            var lines = checks.map(function (x) {
+              return '<div class="row"><div class="t"><div class="nm">' + (x.ok ? '✓ ' : '✗ ') + esc(x.name) + '</div>' +
+                '<div class="ds">' + esc(String(x.value || '')) + '</div></div></div>';
+            }).join('');
+            return '<div class="st-grp">' + esc(name) + ' · ' + pass + '/' + checks.length + ' 通过</div>' +
+              '<div class="rows">' + lines + '</div>';
+          }
+        }
+      });
+    }
+
+    refreshRuntimeRows();
 
     body.appendChild(Kit.section('文档（远程）'));
     body.appendChild(Kit.row({

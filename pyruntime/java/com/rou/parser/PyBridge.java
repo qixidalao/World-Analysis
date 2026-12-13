@@ -174,6 +174,21 @@ public final class PyBridge {
         return out.toString();
     }
 
+    /**
+     * engine-v2 统一协议适配：runtime_server.run_job(requestJson) → RuntimeResponse JSON。
+     * 不改解释器、不改 engine.py 的路径/import 逻辑；runtime_server 只做协议映射与 sv.* 注入。
+     */
+    public static String runtimeJson(String requestJson, Context any) {
+        if (!ensureStarted(any)) return notStarted().toString();
+        try {
+            PyObject r = Python.getInstance().getModule("runtime_server")
+                    .callAttr("run_job", requestJson == null ? "{}" : requestJson);
+            return r == null ? "{}" : r.toString();
+        } catch (Throwable t) {
+            return errJson(t).toString();
+        }
+    }
+
     /** engine.action(script, name, args) —— blocks 按钮/交互的脚本回调。 */
     public static String actionJson(String script, String name, String argsJson, Context any) {
         if (!ensureStarted(any)) return notStarted().toString();

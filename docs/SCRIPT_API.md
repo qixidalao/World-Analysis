@@ -2,14 +2,25 @@
 
 脚本类型：`js`、`py`、`rule`。
 
+> 0.8.0 / engine-v2：JS 与 Python 站点脚本在**原生运行时**里执行（Node 18.20.4 / CPython），
+> WebView 只渲染返回的 `view` 数据；旧 WebView 执行链保留为 `webview`（legacy）。
+> 架构、协议与宿主能力见 [NODE_RUNTIME.md](NODE_RUNTIME.md)。
+
 ```text
 Engine.run(siteId, url)
-  → JS: mod.parse(url, html, CFG)
-  → Py: engine.dispatch(siteId, url, html)
-  → rule: ruleParse(rule, url, html)
+  → runtime=node:    Node 运行时 mod.parse(url, html, CFG)
+  → runtime=python:  runtime_server.run_job → engine.dispatch(siteId, url, html)
+  → runtime=webview: 旧 WebView 执行链（Engine.compile/bundleCode；兼容开关）
+  → rule:            ruleParse(rule, url, html)（仍走 WebView）
 ```
 
-失败返回 `{ ok:false, error, trace }`。
+站点记录可选字段：`runtime: 'node' | 'python' | 'webview'`；
+**默认兼容模式开启**（未显式指定 runtime 时走 0.7.1 原路径）；
+关闭兼容模式后按类型自动：`py→python`、`rule→webview`、其他→`node`。
+显式 node/python 失败会自动回退旧引擎并 toast 原因。
+
+失败返回 `{ ok:false, error, trace?, code }`；`code` 可能是
+`no-node | no-python | degraded | timeout | fetch | parse | script | python | legacy`。
 
 ## 0. 日志：通用日志/诊断浮窗（0.6.7 起）
 
@@ -101,10 +112,37 @@ export default {
 
 - 入口必须有 `parse`
 - `this.site` / `this.name`
-- `Net.request` / `Net.get` / `Net.bytes`
-- 多文件：相对 import、动态 `import()`、CommonJS
+- `Net.request` / `Net.get` / `Net.bytes`（旧 WebView 引擎；原生运行时请用 `sv.fetch`）
+- 多文件：相对 import、动态 `import()`、CommonJS（Node 运行时用真 ESM）
 - `config.js` 或 `CONFIG` 声明参数
 - 运行时 `CFG`
+
+### 2.1 原生运行时宿主能力 `sv.*`（Node 与 Python 同名）
+
+JS 站点脚本在 Node 运行时里可直接使用 `globalThis.sv`（无需 import）：
+
+```js
+const r = await sv.fetch(url, { method: 'GET', headers: { Referer: site } });
+// r: { status, ms, url, headers, bytes, text(), buffer(), json() }
+
+sv.log('阶段A 完成', 'warn');                 // 日志窗 node 分类
+sv.fs.write('data/a.json', JSON.stringify(x)); // 只限 filesDir
+const text = sv.fs.read('data/a.json');
+await sv.cache.set('home:' + url, html, { kind: 'page', ttlSec: 300 });
+const hit = await sv.cache.get('home:' + url); // string | null
+await sv.cache.del('home:' + url);
+const info = await sv.info();                  // {abi,filesDir,pageSize,...}
+await sv.app.toast('已更新');
+await sv.app.open('https://example.com/v/1');
+await sv.app.play('https://example.com/a.m3u8');
+await sv.app.download('https://example.com/a.mp4', 'a.mp4');
+```
+
+- `sv.fetch` 走宿主 `NetClient`：共享代理/DoH/UA/超时；Cookie 由引擎侧 `Net.headersFor` 注入，
+  站点级 UA/headers 生效；
+- 失败抛 `Error`，`e.code` 可能是 `timeout/dns/tls/connect/http`；
+- 原生运行时下不要依赖 `window`/`document`；DOM 用 `new DOMParser()`（linkedom 已全局注入）。
+- 详细语义/边界见 [NODE_RUNTIME.md §6](NODE_RUNTIME.md#6-宿主能力node-与-python-同名)。
 
 ## 3. Python
 

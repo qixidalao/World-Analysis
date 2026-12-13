@@ -11,12 +11,14 @@
 代码写：
 
 ```text
-JS     export default { name, site, icon, group }
-Python NAME / SITE / ICON / GROUP
+JS     export default { name, site, icon, group, runtime }
+Python NAME / SITE / ICON / GROUP / RUNTIME
 规则   JSON 的 name / site / icon / group
 ```
 
-保存脚本时同步到站点配置。
+保存脚本时同步到站点配置。`runtime` 是 engine-v2 的运行位置（`node | python | webview`），
+也可以不写、在「脚本详情 → 运行时」里用应用内选择器改（最后保存者生效）；
+不写且兼容模式开启（默认）时走 0.7.1 原路径。
 
 视频里的情况：
 
@@ -75,6 +77,7 @@ name  → site.name
 site  → site.site
 icon  → site.icon
 group → site.group
+runtime → site.runtime（node/python/webview；不写=跟随兼容模式）
 ```
 
 ## 4. Python 脚本写法
@@ -84,12 +87,13 @@ NAME = '测试站点'
 SITE = 'https://example.com'
 ICON = '🦊'
 GROUP = '影视'
+RUNTIME = 'node'   # 可选：node / python / webview
 
 def parse(url, html):
     ...
 ```
 
-保存后读取模块的 `NAME / SITE / ICON / GROUP` 同步到站点配置。
+保存后读取模块的 `NAME / SITE / ICON / GROUP / RUNTIME` 同步到站点配置。
 
 ## 5. 规则 JSON
 

@@ -1,5 +1,52 @@
 # 发布包
 
+## SourceVerse 0.8.0 / 150
+
+engine-v2：两个一等公民原生运行时 —— JS 走 nodejs-mobile 18.20.4（真 Node），Python 继续 CPython 3.14 但加统一协议适配层；WebView 只渲染。
+
+架构：
+  · `com.rou.parser.runtime.RuntimeRouter` 按站点 `runtime: node|python|webview(legacy)` 派发；
+    **兼容模式默认开启（未显式设置 runtime 的站点与 0.7.1 完全一致）**；站点显式 node/python 失败
+    自动回退旧引擎并 toast 原因（16KB 页 / lean 无 Node / 无 Python / 连续崩溃 / 其他错误）。
+  · 16KB 页门禁：启动前探测页大小，≥16384 时不加载 libnode.so，站点自动兼容模式。
+  · Node：`rou-node-main` 调 `node::Start`；127.0.0.1 随机端口 + 随机令牌 JSON-Lines；
+    accept 线程 + 每次请求短命线程 + watchdog（默认 60s，设置页 15s–5min）；assets 幂等解压到
+    `filesDir/node/<ver>@<stamp>`；`System.loadLibrary` 失败不崩（lean 包）。
+  · Python：`PyRuntime` 反射 → `PyBridge.runtimeJson` → `runtime_server.run_job` →
+    `engine.dispatch`；`engine.py` 的 0.7.1 多级包/路径/PEP420 逻辑一行未改。
+  · 统一协议：`RuntimeRequest {id,op,siteId,url,html,opts}` →
+    `RuntimeResponse {id,ok,view,logs,stats,error{stage,message,stack?,context?}}`。
+  · 宿主能力 Node/Python 同名：`sv.fetch`（NetClient，共享 Cookie/UA/代理/超时）、`sv.log`（日志窗
+    node 分类）、`sv.fs`（仅 filesDir）、`sv.cache`（Kotlin CacheService）、`sv.info`、`sv.app`。
+  · DOM：Node 内置 linkedom 0.18.15（DOMParser 全局注入）+ node-html-parser；`render(ctx)` 在无头
+    DOM 上执行后回传 `view.html`；多文件站点用真 ESM 相对 import。
+  · 崩溃隔离：Node 崩只置 FAILED、不崩 App；连续 3 次降级 legacy 并提示；可重启。
+  · 设置页：运行时状态卡（版本/ABI/就绪/启动耗时/RSS/崩溃次数 + 重启 + 自检 + 复制诊断 JSON +
+    超时配置）+ legacy 开关；lean 包明确显示「本包未带 Node」。
+  · 旧路径：`Engine.compile/bundleCode`、`pyr.js` 旧门面标 deprecated，保留一版回退。
+
+测试：
+  · `qa/node-runtime-host-test.mjs`（Node 18.20.4）：ALL PASS（协议/宿主能力/DOM/多文件/render→html/崩溃隔离）；
+  · `qa/runtime-dispatch-test.mjs`：ALL PASS（派发/legacy/lean 文案/日志分类/app 动作/静态断言）；
+  · `qa/test-runtime-py.py`：22 项 PASS（多级包/sv/错误 trace/OFFLINE/selftest 8/8）；
+  · `scripts/qa-all.ps1`、`audit-js-syntax.py`、`audit-encoding.py`、`py_compile`：PASS。
+
+三包（`delivery/SourceVerse-0.8.0/`）：
+
+```text
+6D05823FC8F63A22BA229A1618A4E15D52417FDFDB436822458DD4584382F7EB  SourceVerse-0.8.0-arm64.apk   (45019725 B)
+6FC820A5C3586E2CE9A7421816D9D79446435491E8FB984ABBB52B1C1FDC96C2  SourceVerse-0.8.0-x86_64.apk  (46477810 B)
+F3DE6C8EE6A4148CE8A5AC336C6726F4A3FDF0DF99ABF4D3FC72CF2403690253  SourceVerse-0.8.0-lean.apk    (2204786 B)
+C2CA1BB8DE44321C9E2237B5DFFBF90D9607D210CDDDFEDEDBB580E96D38025D  qa-dbg-080.apk                (45019725 B)
+```
+
+debug 包：`qa-dbg-080.apk`，`application-debuggable`，sha256 `C2CA1BB8DE44321C9E2237B5DFFBF90D9607D210CDDDFEDEDBB580E96D38025D`。
+
+签名：本机 QA 开发签名（`C:\Users\one\apkdev\keys\apkdev.jks`，alias `apkdev`），非商店正式签名。
+
+已知风险：`libnode.so` 4KB 页对齐（Android 15 16KB 页设备无法加载）；Node 18 已 EOL；
+全量包 +15–17MB/ABI、安装后 +~50MB；未 push、未发 Release、未碰设备。
+
 ## SourceVerse 0.7.1 / 141
 
 Python 站点放开多文件限制：保留子目录、多级包可 import，代码里不再有「我们觉得危险」的判断。

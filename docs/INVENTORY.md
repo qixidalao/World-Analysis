@@ -10,6 +10,7 @@
 列表页分类栏平级切换（原地刷新，不压栈）
 运行时请求参数（UA / headers / proxy / timeout）
 loopback 媒体代理
+engine-v2 原生运行时（Node 18.20.4 / CPython 3.14，统一协议 + sv.* 宿主能力 + legacy 回退）
 ```
 
 ## 边界

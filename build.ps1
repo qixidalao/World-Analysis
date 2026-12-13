@@ -190,9 +190,13 @@ if ($ktSrcs.Count) {
 }
 $srcs = @(Get-ChildItem -Path $srcDirs -Recurse -Filter *.java | ForEach-Object { $_.FullName })
 if (-not $srcs.Count) { throw '没有找到 Java 源码' }
+# javac 的 Note: 行写 stderr；Windows PowerShell 5.1 会把它当错误记录。显式降级并检查退出码。
+$ErrorActionPreference = 'Continue'
 & $javac -source 8 -target 8 -nowarn -encoding UTF-8 `
-    -classpath "$javacCp;$build\obj" -d "$build\obj" @srcs
-if ($LASTEXITCODE) { throw "javac 失败 ($LASTEXITCODE)" }
+    -classpath "$javacCp;$build\obj" -d "$build\obj" @srcs 2>&1 | ForEach-Object { Write-Host $_ }
+$javacCode = $LASTEXITCODE
+$ErrorActionPreference = 'Stop'
+if ($javacCode) { throw "javac 失败 ($javacCode)" }
 
 Write-Host ('[4/6] d8 -> classes.dex  (' + $libJars.Count + ' 个 jar + class 文件)') -ForegroundColor Cyan
 $classes = @(Get-ChildItem "$build\obj" -Recurse -Filter *.class | ForEach-Object { $_.FullName })
@@ -249,6 +253,13 @@ try {
 
     if ($WithPython) {
         Write-Host '  [py] Python 资产/so 交给 add_entries.py 追加（强制 STORED）'
+    }
+    if (-not $WithNode) {
+        # lean 包：aapt2 会把 app/src/main/assets/node/** 一并打进来，这里全部移除，
+        # 确保 lean 既没有 libnode.so 也没有 Node 的 JS 资产（体积/语义都干净）。
+        $nodeEntries = @($zip.Entries | Where-Object { $_.FullName -like 'assets/node/*' })
+        foreach ($e in $nodeEntries) { $e.Delete() }
+        Write-Host ('  [lean] 移除 Node 资产条目: ' + $nodeEntries.Count + ' 个')
     }
     if ($WithNode) {
         # .so 用 deflate（manifest 里 extractNativeLibs=true，安装时解压）；zipalign -p 只影响 STORED 条目，无冲突
@@ -333,6 +344,10 @@ if ($WithNode) {
     if (-not $ndNhp.Count)  { throw 'APK 里没有 assets/node/lib/nhp.cjs' }
     Write-Host ('  [node] libnode.so 原始 {0:N1} MB / 包内 {1:N1} MB；libc++_shared {2:N2} MB' -f `
         ($ndLib[0].Length / 1MB), ($ndLib[0].CompressedLength / 1MB), ($ndCxx[0].Length / 1MB))
+} else {
+    $ndAny = @($chk.Entries | Where-Object { $_.FullName -like 'assets/node/*' -or $_.FullName -like 'lib/*/libnode.so' -or $_.FullName -like 'lib/*/librou_node.so' })
+    if ($ndAny.Count) { throw ('lean 包不应包含 Node 资产/so: ' + ($ndAny | Select-Object -First 3 | ForEach-Object { $_.FullName }) -join ', ') }
+    Write-Host '  [lean] 已确认不含 Node 资产/so'
 }
 
 Write-Host '[6/6] apksigner' -ForegroundColor Cyan
@@ -349,3 +364,4 @@ $verifyOut | Select-Object -First 4
 if ($verifyCode) { throw "apksigner verify 失败 ($verifyCode)" }
 $size = '{0:N0} KB' -f ((Get-Item $out).Length / 1KB)
 Write-Host "OK  ->  $out  ($size)" -ForegroundColor Green
+exit 0

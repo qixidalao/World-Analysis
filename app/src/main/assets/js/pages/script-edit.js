@@ -1744,10 +1744,12 @@ const RULE_FORM = [
       /* 代码元数据 → 站点配置：name / icon / site / group。
          只在代码里显式写了该字段时覆盖；站点详情里的手动编辑仍可改，最后保存者生效。 */
       let metaPatch = {};
+      const RUNTIMES = { node: 1, python: 1, webview: 1 };
       function metaField(k, v, allowEmpty) {
         if (typeof v !== 'string') return;
         v = v.trim();
         if (!v && !allowEmpty) return;
+        if (k === 'runtime' && v && !RUNTIMES[v]) return;
         metaPatch[k] = v;
       }
       if (type === 'js') {
@@ -1761,11 +1763,12 @@ const RULE_FORM = [
           if (Object.prototype.hasOwnProperty.call(meta, 'icon')) metaField('icon', meta.icon, true);
           if (Object.prototype.hasOwnProperty.call(meta, 'site')) metaField('site', meta.site, true);
           if (Object.prototype.hasOwnProperty.call(meta, 'group')) metaField('group', meta.group, true);
+          if (Object.prototype.hasOwnProperty.call(meta, 'runtime')) metaField('runtime', meta.runtime, false);
         } catch (e) { }
       } else if (type === 'py') {
         /* Python 元数据直接读入口源码：比启动解释器再 import 更稳，
            也不会因为 _load 缓存/语法错误导致站点名称完全不更新。 */
-        var pyKeys = ['NAME', 'SITE', 'ICON', 'GROUP'];
+        var pyKeys = ['NAME', 'SITE', 'ICON', 'GROUP', 'RUNTIME'];
         pyKeys.forEach(function (k) {
           var re = new RegExp('^\\s*' + k + '\\s*=\\s*([\'"])([\\s\\S]*?)\\1', 'm');
           var mm = re.exec(String(text || ''));

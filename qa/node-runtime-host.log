@@ -1,0 +1,65 @@
+# host=v18.20.4 exe=C:\Users\one\apkdev\node-runtime\node18\node.exe
+# bridge=127.0.0.1:54596 assets=C:\Users\one\apkdev\wt-node\build\node\assets\node
+PASS  hello 令牌  (18.20.4)
+PASS  hello 带 node/abi/pid  ({"t":"hello","token":"rt-token-mxl99qeb","node":"18.20.4","abi":"host-x64","pid":26496,"arch":"x64","cwd":"C:\\Users\\one\\apkdev\\wt-node\\build\\qa-node-tmp\\)
+
+--- selftest ---
+PASS  selftest ok  ({})
+PASS  selftest: require("fs")  (true)
+PASS  selftest: require("path")  (true)
+PASS  selftest: require("net")  (true)
+PASS  selftest: require("crypto")  (afac70e63187b00e)
+PASS  selftest: require("child_process")  (spawn 可用（exec 受 SELinux 限制）)
+PASS  selftest: require("worker_threads")  (true)
+PASS  selftest: globalThis.fetch  (true)
+PASS  selftest: WebAssembly  (true)
+PASS  selftest: linkedom.DOMParser  (1)
+PASS  selftest: node-html-parser  (1)
+PASS  selftest: process.versions  (node=18.20.4 v8=10.2.154.26-node.37 uv=1.44.2)
+PASS  selftest: platform/arch  (win32/x64 abi=host-x64)
+PASS  selftest: runtime-version  (host-test)
+PASS  selftest: sv 注入（globalThis.sv）  (true)
+PASS  selftest: sv.fs 沙箱写读  (sv-ok 1797130787)
+PASS  selftest: sv.info() RPC  (filesDir=C:\Users\one\apkdev\wt-node\build\qa-node-tmp\run-ycnMGV\files pageSize=4096)
+PASS  selftest: sv.cache 写读删  (set/get-ok)
+PASS  selftest 覆盖宿主能力
+PASS  selftest 覆盖 DOM
+
+--- parse: demo（单文件 ESM + linkedom） ---
+PASS  demo parse ok  ({})
+PASS  demo view 是 list  (list)
+PASS  demo 条目 8 条  (8)
+PASS  demo stats 形状
+
+--- parse: render(ctx) → view.html ---
+PASS  render parse ok  ({})
+PASS  render 产出 view.html  (<div id="custom-page">渲染站</div>)
+PASS  render 带 css
+
+--- parse: 多文件 ESM（相对路径 import） ---
+PASS  多文件 parse ok  ({})
+PASS  多文件 import backend/parse.mjs
+
+--- parse: sv.fetch / sv.cache / sv.fs / sv.log / sv.app / sv.info ---
+PASS  sv 站点 parse ok  ({})
+PASS  sv.fetch 走宿主 RPC  (from-host)
+PASS  sv.cache 写读
+PASS  sv.fs 沙箱写读  (fs-v1/seed-ok/blocked)
+PASS  sv.info 带回 filesDir  (C:\Users\one\apkdev\wt-node\build\qa-node-tmp\run-ycnMGV\files)
+PASS  sv.log 进 logs（级别保留）
+PASS  sv.app 动作到宿主  ([{"op":"toast","args":"{\"msg\":\"from-site\"}"}])
+PASS  宿主 http RPC 被调用  (1)
+
+--- parse: html 省略 → sv.fetch 抓取 ---
+PASS  运行时抓取 parse ok  ({})
+PASS  运行时抓取到 2 条  (2)
+
+--- 错误结构 ---
+PASS  未知 op 返回 ok=false
+PASS  未知 op 带 error.stage/message  ({"stage":"runtime","message":"未知 op: nope","stack":"Error: 未知 op: nope\n    at stageError (C:\\Users\\one\\apkdev\\wt-node\\build\\qa-node-tmp\\run-ycnMGV\\node)
+
+--- 崩溃隔离（kill Node，harness 继续） ---
+      [child exit] null
+PASS  harness 在 Node 退出后仍存活
+
+RESULT: ALL PASS

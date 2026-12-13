@@ -624,6 +624,93 @@ public final class NetClient {
         }
     }
 
+    /**
+     * 同步抓取（engine-v2 宿主能力 sv.fetch 用）：走当前 proxy/DoH/Cookie 头配置，
+     * 支持 method/body/自定义头，返回 JSON：
+     * {ok,status,url,ms,contentType,headers:{...},bodyB64}；失败 {ok:false,error,code}。
+     *
+     * <p>Cookie 由调用方（JS 侧 Net.headersFor）放进 headersJson；共享 UA/代理/超时。
+     * 只应在工作线程调用。
+     */
+    public String requestSyncJson(String method, String url, String headersJson, String bodyB64,
+                                  int timeoutMs, int maxBytes, String proxy) {
+        long t0 = System.currentTimeMillis();
+        Call call = null;
+        try {
+            if (url == null || url.trim().isEmpty()) {
+                return new JSONObject().put("ok", false).put("code", "connect")
+                        .put("error", "URL 为空").toString();
+            }
+            int to = timeoutMs > 0 ? timeoutMs : (timeoutSec * 1000);
+            if (maxBytes <= 0) maxBytes = 12 * 1024 * 1024;
+            OkHttpClient c = clientForProxy(proxy).newBuilder()
+                    .connectTimeout(to, TimeUnit.MILLISECONDS)
+                    .readTimeout(to, TimeUnit.MILLISECONDS)
+                    .writeTimeout(to, TimeUnit.MILLISECONDS)
+                    .build();
+            Request.Builder rb = new Request.Builder();
+            try {
+                rb.url(url);
+            } catch (IllegalArgumentException e) {
+                return new JSONObject().put("ok", false).put("code", "connect")
+                        .put("error", "URL 无效: " + url).toString();
+            }
+            applyHeaders(rb, headersJson);
+            String m = method == null ? "GET" : method.trim().toUpperCase(Locale.US);
+            byte[] reqBody = new byte[0];
+            if (bodyB64 != null && !bodyB64.isEmpty()) {
+                try { reqBody = Base64.decode(bodyB64, Base64.DEFAULT); } catch (Throwable ignored) { }
+            }
+            if ("POST".equals(m)) rb.post(RequestBody.create(null, reqBody));
+            else if ("HEAD".equals(m)) rb.head();
+            else if ("PUT".equals(m)) rb.put(RequestBody.create(null, reqBody));
+            else if ("PATCH".equals(m)) rb.patch(RequestBody.create(null, reqBody));
+            else if ("DELETE".equals(m)) rb.delete(reqBody.length > 0 ? RequestBody.create(null, reqBody) : null);
+            else rb.get();
+            call = c.newCall(rb.build());
+            active.add(call);
+            Response resp = call.execute();
+            try {
+                ResponseBody body = resp.body();
+                byte[] bytes = body != null ? body.bytes() : new byte[0];
+                if (bytes.length > maxBytes) {
+                    return new JSONObject().put("ok", false).put("code", "http")
+                            .put("status", resp.code())
+                            .put("error", "响应超过上限 " + maxBytes + "B（实际 " + bytes.length + "B）").toString();
+                }
+                JSONObject hdrs = new JSONObject();
+                for (String name : resp.headers().names()) {
+                    try { hdrs.put(name.toLowerCase(Locale.US), resp.headers().get(name)); } catch (Throwable ignored) { }
+                }
+                JSONObject out = new JSONObject();
+                out.put("ok", true);
+                out.put("status", resp.code());
+                out.put("url", resp.request().url().toString());
+                out.put("ms", System.currentTimeMillis() - t0);
+                String ct = resp.header("Content-Type");
+                out.put("contentType", ct == null ? "" : ct);
+                out.put("headers", hdrs);
+                out.put("bodyB64", Base64.encodeToString(bytes, Base64.NO_WRAP));
+                out.put("bytes", bytes.length);
+                return out.toString();
+            } finally {
+                resp.close();
+            }
+        } catch (Throwable e) {
+            try {
+                return new JSONObject().put("ok", false).put("code", errCode(e))
+                        .put("error", String.valueOf(e.getMessage())).toString();
+            } catch (Throwable ignored) {
+                return "{\"ok\":false,\"code\":\"unknown\",\"error\":\"fetch-failed\"}";
+            }
+        } finally {
+            if (call != null) {
+                active.remove(call);
+                try { call.cancel(); } catch (Throwable ignore) { }
+            }
+        }
+    }
+
     /** 下载进度回调（字节数）。 */
     /** 最近一次下载失败时的 HTTP 状态码（0=不是 HTTP 层失败）。用于把「下载失败」变成可诊断的信息。 */
     public static volatile int lastHttpStatus = 0;

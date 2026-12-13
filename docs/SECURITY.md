@@ -4,10 +4,15 @@
 
 ## 1. 站点脚本
 
+0.8.0 / engine-v2 起，JS 站点默认在**真 Node**（nodejs-mobile 18.20.4）线程里执行，
+Python 站点在 Chaquopy CPython 里执行；WebView 只渲染返回的 `view`。
+
 ```text
-单文件/多文件 JS 通过 new Function 执行
-可访问 window / document / DB / Net / Native
-Native 暴露文件、Python、下载、MCP、安装等能力
+Node：独立线程 + 127.0.0.1 随机端口 + 随机令牌的 JSON-Lines
+      宿主能力只经 sv.* 暴露：fetch / log / fs（filesDir 沙箱）/ cache / info / app
+Python：进程内 CPython；runtime_server.py 注入 sv.*；engine.py 的路径/import 逻辑不变
+旧路径：new Function 在 WebView 执行；「兼容模式（旧 JS 引擎）」**默认开启**（0.7.1 行为）；
+        站点显式 runtime=node/python 时用原生运行时，失败自动回退
 ```
 
 结论：
@@ -18,6 +23,21 @@ Native 暴露文件、Python、下载、MCP、安装等能力
 ```
 
 导入页已显示警告。
+
+## 1.1 原生运行时的边界（0.8.0）
+
+```text
+loopback 只监听 127.0.0.1；端口随机；握手必须带启动时随机令牌
+sv.fs 只允许 filesDir 内相对路径（绝对路径 / .. 直接拒绝）
+sv.fetch 走 App 的 NetClient，继承全局代理/DoH/UA/超时；不做额外提权
+sv.app 只能触发 UI 侧已有动作（toast/open/play/download），不能安装 APK/改权限
+Node 崩溃 / 连续 3 次崩溃只降级到 legacy，不把 App 带崩
+child_process 不能 exec App 私有目录（SELinux W^X），与 0.7.x 一致
+16 KB 页设备：libnode.so 目前 4 KB 对齐，dlopen 会失败；状态卡会提示页大小
+```
+
+风险接受：站点脚本与旧引擎同级（能读 filesDir、能联网）。原生运行时**不是**安全沙箱，
+只是执行位置从 WebView 移到独立运行时。
 
 ## 2. 扩展包
 
@@ -39,8 +59,9 @@ term/py/pip/download/mcp/install/update 全部不可见
 
 ```text
 Python 与 JS 同一 App 进程
-pyEval / pyRun / pyDispatch 可执行任意 Python
-没有超时/隔离（P11-007）
+pyEval / pyRun / pyDispatch 可执行任意 Python（编辑器/终端/旧兼容路径）
+站点解析默认走 runtime_server → engine.dispatch；watchdog 由 Java 侧（默认 60s）
+没有独立进程隔离：Python 异常/死循环只影响当前请求线程，但解释器仍常驻
 ```
 
 ## 4. MCP
@@ -131,4 +152,5 @@ MCP data_files 路径边界有负向测试
 不把“没有沙箱”说成“有沙箱”
 第三方脚本先看来源，再运行
 敏感操作（安装 APK/终端/MCP 完全权限）必须用户显式开启
+原生运行时（Node/Python）改变的是执行位置，不是信任等级
 ```

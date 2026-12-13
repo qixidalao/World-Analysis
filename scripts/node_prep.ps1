@@ -134,8 +134,11 @@ Copy-Item $cxxSrc $cxxOut -Force
 $cpp = Join-Path $root 'app\src\main\cpp\rou_node.cpp'
 $jniOut = Join-Path $OutDir "lib\$Abi\librou_node.so"
 Say "[3/4] 编译 JNI 外壳 -> librou_node.so"
-& $cxx -shared -fPIC -O2 -o $jniOut $cpp -I $incSrc -L (Split-Path -Parent $outLib) -lnode -llog -ldl -lm
-if ($LASTEXITCODE) { throw "librou_node.so 编译失败 ($LASTEXITCODE)" }
+$ErrorActionPreference = 'Continue'
+& $cxx -shared -fPIC -O2 -o $jniOut $cpp -I $incSrc -L (Split-Path -Parent $outLib) -lnode -llog -ldl -lm 2>&1 | ForEach-Object { Write-Host $_ }
+$cxxCode = $LASTEXITCODE
+$ErrorActionPreference = 'Stop'
+if ($cxxCode) { throw "librou_node.so 编译失败 ($cxxCode)" }
 & $strip --strip-unneeded $jniOut
 
 # ---------------- 4) JS 资产 ----------------
@@ -189,11 +192,16 @@ if (-not $SkipBundles) {
         @{ pkg = 'linkedom'; out = 'linkedom.cjs' },
         @{ pkg = 'node-html-parser'; out = 'nhp.cjs' }
     )
+    # esbuild 把进度写 stderr；Windows PowerShell 5.1 会把原生命令的 stderr 当错误记录，
+    # 在 ErrorActionPreference=Stop 下直接终止脚本（实际产物已生成）。这里显式降级并检查退出码。
     foreach ($b in $bundles) {
         $outFile = Join-Path $assets ("lib\" + $b.out)
+        $ErrorActionPreference = 'Continue'
         & $esbuild --bundle --minify --platform=node --target=node18 --format=cjs `
-            "--outfile=$outFile" (Join-Path $bundleDir ("node_modules\" + $b.pkg))
-        if ($LASTEXITCODE) { throw "esbuild $($b.pkg) 失败 ($LASTEXITCODE)" }
+            "--outfile=$outFile" (Join-Path $bundleDir ("node_modules\" + $b.pkg)) 2>&1 | ForEach-Object { Write-Host $_ }
+        $esCode = $LASTEXITCODE
+        $ErrorActionPreference = 'Stop'
+        if ($esCode) { throw "esbuild $($b.pkg) 失败 ($esCode)" }
         Say ("       {0,-12} {1,7:N0} KB" -f $b.out, ((Get-Item $outFile).Length/1KB))
     }
 }

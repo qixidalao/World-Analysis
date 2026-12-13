@@ -97,6 +97,9 @@
     }));
 
     var runtimeRows = Kit.el('div', 'rows');
+    var nodeState = '未检测';
+    try { nodeState = Runtime.nodeStateText(); } catch (e) { }
+    runtimeRows.appendChild(row('Node 运行时', '真 Node 18.20.4 · 可选 · 独立线程', nodeState, function () { App.go('settings.dev'); }));
     runtimeRows.appendChild(row('Python', '解释器 · 模块 · sys.path', pyOk ? pyVer : '未接入 · shell/JS 可用', function () { App.go('settings.py'); }));
     runtimeRows.appendChild(row('扩展包', '语法 · 组件 · 主题 · 解析器', (window.Packs ? Packs.list().filter(function (x) { return x.enabled; }).length : 0) + ' 个启用', function () { App.go('settings.packs'); }));
     runtimeRows.appendChild(row('下载记录', '文件 · 大小 · 时间 · 分享', DB.downloads().length + ' 条', function () { App.go('downloads'); }));
@@ -122,6 +125,16 @@
     body.appendChild(prefRows);
     body.appendChild(Kit.section('运行时'));
     body.appendChild(runtimeRows);
+    body.appendChild(Kit.switchRow({
+      title: '兼容模式（旧 JS 引擎）',
+      desc: '默认开启：站点行为与 0.7.1 完全一致（WebView 内执行）。关闭后，未显式指定 runtime 的 JS 站点默认走 Node；站点仍可单独设为 node/python。',
+      on: !!(c.runtime && c.runtime.legacy),
+      onChange: function (on) {
+        try { Runtime.setLegacy(!!on); } catch (e) { }
+        UI.toast(on ? '已开启兼容模式（与 0.7.1 一致）' : '已关闭兼容模式：默认运行时切到 Node');
+        return true;
+      }
+    }));
     body.appendChild(Kit.el('div', 'st-note', {
       text: (pyOk ? 'CPython ' + pyVer + ' 已内置，可执行/检查/测试 Python 脚本。' : '当前 APK 未打包 Chaquopy，没有 Python 运行时；终端仍有 shell，Python 脚本不可执行。') +
         '设置改动即时保存并生效，无需重启。'

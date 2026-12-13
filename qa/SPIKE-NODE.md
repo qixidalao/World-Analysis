@@ -3,7 +3,9 @@
 > 工作树：`C:\Users\one\apkdev\wt-node`（分支 `feat/node-engine`，起点 `8dbe179` = release/0.7.0 基线）。
 > 本文只记录 spike 结论与设计；不改 `engine.py`（Python 侧由 0.7.1 收口，engine-v2 阶段只做协议适配）。
 > **未碰设备**（无 adb / CDP）。真机项见第 10 节，由发布负责人执行。
-> 证据文件：真实样例日志在 `C:\Users\one\apkdev\node-runtime\evidence\node-spike-host.log`（含私有站点标题，故不入库）；仓库内只保留通用 demo 日志 `qa/node-spike-host-demo.log`。APK：`wt-node\RouParser-node-spike.apk`（16.90 MB，arm64-v8a，v1+v2+v3 签名）。
+> 证据文件：真实样例日志在 `C:\Users\one\apkdev\node-runtime\evidence\node-spike-host.log`（含私有站点标题，故不入库）。APK：`wt-node\RouParser-node-spike.apk`（16.90 MB，arm64-v8a，v1+v2+v3 签名）。
+> **0.8.0 更新**：spike 的 `qa/node-spike-host-test.mjs` 与 demo 日志已由
+> `qa/node-runtime-host-test.mjs`（正式协议/宿主能力/DOM 断言）取代；本文保留为历史结论。
 
 ## 1. 结论速览
 
@@ -40,7 +42,7 @@
 - **主线程不能跑 Node**：`node::Start` 阻塞到事件循环退出；Java 侧固定用 `rou-node-main` 线程调用（`NodeRuntime.doStart`），主线程只做 UI 与 `evaluateJavascript`。
 - `libnode.so` 必须和 **`libc++_shared.so`** 一起打包（NDK r27 提供，arm64 1.71 MB / x86_64 1.54 MB）。strip 后 `node::Start` 仍导出，`libnode.so` 不含 `.debug_*`。
 
-### 3.2 Node 真实运行证据（主机 Node 18.20.4，`qa/node-spike-host-test.mjs`）
+### 3.2 Node 真实运行证据（主机 Node 18.20.4，spike 脚本；正式断言见 `qa/node-runtime-host-test.mjs`）
 
 用官方 `node-v18.20.4-win-x64` 跑同一份 `bootstrap.js`，PC 侧起一个 127.0.0.1 TCP 桥模拟 Java：
 
@@ -326,7 +328,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\node_prep.ps1 -Abi a
   -SiteScript C:\Users\one\apkdev\private\sites-2026-12-12\rou\dist\rou.site.js
 
 # 2) 主机 Node 18.20.4 跑真实 HTML + 站点脚本（ALL PASS 期望）
-C:\Users\one\apkdev\node-runtime\node18\node.exe qa\node-spike-host-test.mjs `
+C:\Users\one\apkdev\node-runtime\node18\node.exe qa\node-runtime-host-test.mjs --assets build\node\assets\node `
   --assets build\node\assets\node --out C:\Users\one\apkdev\node-runtime\evidence\node-spike-host.log
 
 # 3) 构建带 Node 的 APK（默认只带通用 demo；真机验真实站点时加 -NodeSampleDir/-NodeSiteScript）
@@ -346,7 +348,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -OutName RouParser
 - `app/src/main/java/com/rou/parser/runtime/NodeRuntime.java`（运行时）
 - `app/src/main/assets/node/bootstrap.js`（Node 侧运行时）
 - `app/src/main/assets/node/samples/demo.html`、`app/src/main/assets/node/sites/demo.mjs`（通用 demo）
-- `scripts/node_prep.ps1`、`qa/node-spike-host-test.mjs`、`qa/node-spike-host.log(.json)`、本文
+- `scripts/node_prep.ps1`、`qa/node-runtime-host-test.mjs`（0.8.0 正式）、本文
 
 修改：
 - `build.ps1`（`-WithNode/-NodeAbi/-NodeSampleDir/-NodeSiteScript/-KeystorePath` + 打包/自检）

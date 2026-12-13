@@ -97,7 +97,9 @@ const Engine = {
     return true;
   },
 
-  /* 编译：去掉 export default，包进 IIFE，返回脚本对象 */
+  /* 编译：去掉 export default，包进 IIFE，返回脚本对象
+     @deprecated engine-v2：这里用 new Function 在 WebView 里执行用户脚本。
+                 新链路在 Node 运行时里执行，本方法只服务旧引擎兼容开关。 */
   compile(src, id) {
     const raw = String(src == null ? '' : src);
     if (!raw.trim()) throw this._tag(new Error('脚本为空'), 'script');
@@ -130,7 +132,9 @@ const Engine = {
   },
 
   /* 多文件 JS：轻量打包（相对 import / export default / 命名导出）
-     只生成打包后的源码，不执行；compileBundle/validateBundle 共用。 */
+     只生成打包后的源码，不执行；compileBundle/validateBundle 共用。
+     @deprecated engine-v2：JS 站点默认走 Node 运行时（真 ESM / 真 require）。
+                 本方法只服务「旧 JS 引擎（兼容）」开关（0.7.1 行为），保留一版后删除。 */
   bundleCode(files, entry) {
     files = files || {};
     const names = Object.keys(files);
@@ -294,7 +298,7 @@ const Engine = {
     if (s.charAt(i) !== '{') return out;
     const end = this._matchBrace(s, i);
     if (end < 0) return out;
-    const want = { name: 1, icon: 1, site: 1, group: 1 };
+    const want = { name: 1, icon: 1, site: 1, group: 1, runtime: 1 };
     const parts = this._splitTop(s.slice(i + 1, end));
     for (let k = 0; k < parts.length; k++) {
       const pm = /^\s*([A-Za-z_$][\w$]*)\s*:\s*(['"`])([\s\S]*)\2\s*$/.exec(parts[k]);
@@ -594,8 +598,14 @@ const Engine = {
        以前只认 opts.timeout：站点里配了 net.timeout=45s，Net 层放开了，
        但这里的 engineTimeout 仍按 12s 取消 → Python 站点首包慢就必然报"未知错误"。 */
     const _siteNet = (site && site.net) || {};
+    /* engine-v2：先决定运行时。走原生运行时时绝不能调用 Engine.get()——
+       那会在 WebView 里 new Function 执行用户脚本，违背「WebView 只渲染」。 */
+    const _rtKind = (typeof Runtime !== 'undefined' && Runtime && typeof Runtime.pick === 'function')
+      ? Runtime.pick(site, opts) : 'webview';
     let _mod0 = null;
-  try { _mod0 = this.get(id); } catch (e) { }
+    if (_rtKind === 'webview') {
+      try { _mod0 = this.get(id); } catch (e) { }
+    }
   const _scriptNet0 = (_mod0 && (_mod0.net || (_mod0.meta && _mod0.meta.net))) || {};
     const _cfgTimeout = Number(_siteNet.timeout || _scriptNet0.timeout || 0);
     const timeoutMs = Number(opts.timeout) > 0
@@ -617,6 +627,18 @@ const Engine = {
       try { if (site && site.site) target = String(site.site); } catch (e) { }
     }
     const wantIntent = opts.intent || '';
+    /* engine-v2：不回归优先。
+       默认（兼容模式开启）_rtKind='webview'，走下方 0.7.1 原路径；
+       站点显式 runtime:'node'/'python' 或关闭兼容模式时才进原生运行时。
+       原生运行时失败 → 本次请求自动回退旧引擎并 toast，不让页面白屏/空列表。 */
+    if (_rtKind !== 'webview') {
+      const rr = await this._runRuntime(id, site, target, opts, _rtKind, timeoutMs, t0);
+      if (rr.ok) return rr;
+      this._fallbackFromRuntime(id, _rtKind, rr);
+      try { _mod0 = this.get(id); } catch (e) { }
+    } else if (typeof Runtime !== 'undefined' && Runtime && Runtime.legacyEnabled && Runtime.legacyEnabled()) {
+      this._warnLegacy(id);
+    }
     let reqMethod = 'GET';   /* 脚本 net.method 可覆盖（下方 try 块里赋值） */
     const fetchHtml = async function () {
       if (self._dbg) await dbg('fetch', { url: target, method: reqMethod, fn: 'fetch' });
@@ -651,6 +673,8 @@ const Engine = {
     const looksPy = /def\s+parse\s*\(/.test(_src) && /(^|\n)\s*(?:import\s+\w|from\s+\w|NAME\s*=|SITE\s*=)/.test(_src);
     const isPy = !!site && (site.type === 'py' || looksPy);
     if (isPy) {
+      /* @deprecated engine-v2：Python 站点默认走统一协议（Runtime.dispatch → runtime_server）。
+         这一段只服务「旧 JS 引擎（兼容）」开关或降级回退，保留一版后删除。 */
       /* Python 站点：源码在 DB（用户在 P-05 编辑）→ 落到 filesDir/py/<id>.py → Native.pyDispatch */
       if (!window.Py || !window.Py.available()) {
         return { ok: false, error: 'Python 运行时未内置（请安装 with-python 包，或用 build.ps1 -WithPython 出包）', code: 'py', trace: '', ms: Date.now() - t0, py: true };
@@ -951,6 +975,188 @@ const Engine = {
       Log.err('解析失败 ' + (id || '') + ': ' + ((e && e.message) || e));
       return this.errObj(e, { ms: Date.now() - t0 });
     }
+  },
+
+  /* 旧引擎使用提示：同一站点 10 分钟内只记一次，避免每页刷屏。 */
+  _warnLegacy(id) {
+    try {
+      this._legacyWarned = this._legacyWarned || {};
+      const now = Date.now();
+      const key = String(id || '');
+      if (this._legacyWarned[key] && now - this._legacyWarned[key] < 10 * 60 * 1000) return;
+      this._legacyWarned[key] = now;
+      Log.add('warn', '兼容模式（legacy）：脚本在 WebView 内执行，与 0.7.1 一致；可在 设置 → 运行时 关闭', { site: key });
+    } catch (e) { }
+  },
+
+  /* 原生运行时失败 → 自动回退旧引擎的提示（同站点同运行时 10 分钟内只 toast 一次）。
+     文案明确原因：16KB 页 / lean 无 Node / 无 Python / 连续崩溃 / 其他错误。 */
+  _fallbackFromRuntime(id, kind, rr) {
+    try {
+      const now = Date.now();
+      this._fallbackWarned = this._fallbackWarned || {};
+      const key = String(id || '') + '|' + String(kind || '');
+      const code = String((rr && rr.code) || '');
+      let msg;
+      let st = {};
+      try { st = (typeof Runtime !== 'undefined' && Runtime.status) ? Runtime.status() : {}; } catch (e) { st = {}; }
+      const node = (st && st.node) || {};
+      if (code === 'no-node') {
+        if (node.pageSize === 16384 || node.pageSupported === false) {
+          msg = '本设备 16KB 页，Node 暂不支持，已用兼容模式';
+        } else {
+          msg = '本安装包未带 Node（lean），已用兼容模式；需要 Node 请安装全量包';
+        }
+      } else if (code === 'no-python') {
+        msg = '本安装包未内置 Python，已用兼容模式';
+      } else if (code === 'degraded') {
+        msg = 'Node 连续崩溃，已降级为兼容模式';
+      } else {
+        const detail = String((rr && (rr.error || rr.trace)) || '未知错误').replace(/\s+/g, ' ').slice(0, 90);
+        msg = (kind === 'node' ? 'Node' : 'Python') + ' 运行失败，已回退兼容模式：' + detail;
+      }
+      if (this._fallbackWarned[key] && now - this._fallbackWarned[key] < 10 * 60 * 1000) return;
+      this._fallbackWarned[key] = now;
+      try { Log.add('warn', msg, { site: id }); } catch (e) { }
+      /* degraded 由 Runtime.__rtDegraded 统一提示，避免双 toast */
+      if (code !== 'degraded') {
+        try { UI.toast(msg, 3200); } catch (e) { }
+      }
+    } catch (e) { }
+  },
+
+  /* ============================================================
+     engine-v2：原生运行时执行链（Node / Python）     ------------------------------------------------------------
+     统一协议见 docs/NODE_RUNTIME.md：
+       RuntimeRequest  {id, op, siteId, url, html, opts:{files,entry,config,net,intent,timeoutMs}}
+       RuntimeResponse {id, ok, view, logs[], stats, error:{stage,message,stack?,context?}}
+     HTML 仍由前端 Net 层抓（共享 Cookie/UA/代理/WebView 兜底），
+     脚本在原生运行时里执行；view 拿回现有渲染层。
+     ============================================================ */
+  async _runRuntime(id, site, target, opts, rtKind, timeoutMs, t0) {
+    const self = this;
+    const isPy = rtKind === 'python';
+    const siteFiles = (site && site.files && typeof site.files === 'object') ? site.files : {};
+    const files = {};
+    Object.keys(siteFiles).forEach(function (k) { files[k] = siteFiles[k]; });
+    let entry = String((site && site.entry) || '');
+    if (!Object.keys(files).length) {
+      const src = String((site && site.script) || '');
+      if (!src.trim()) {
+        return this.errObj({ message: '脚本为空：请重新导入或编辑保存', code: 'script' }, { ms: 0, runtime: rtKind });
+      }
+      entry = entry || (isPy ? 'index.py' : 'index.mjs');
+      files[entry] = src;
+    } else if (!entry) {
+      entry = isPy ? 'index.py' : 'index.mjs';
+    }
+    let source = '';
+    Object.keys(files).forEach(function (k) { source += '\n' + String(files[k] == null ? '' : files[k]); });
+    const offline = /^\s*OFFLINE\s*=\s*True\b/m.test(source);
+    const siteNet = (site && site.net) || {};
+    let headers = {};
+    try { headers = Net.headersFor(id) || {}; } catch (e) { headers = {}; }
+    const ua = String((site && site.ua) || siteNet.ua || '');
+    if (ua) headers['User-Agent'] = ua;
+    if (siteNet.headers && typeof siteNet.headers === 'object') Object.assign(headers, siteNet.headers);
+    let netCfg = {};
+    try { netCfg = Net.cfg() || {}; } catch (e) { netCfg = {}; }
+    let proxy = '';
+    try {
+      const mode = siteNet.mode || netCfg.mode || 'direct';
+      if (mode === 'proxy' || mode === 'both') proxy = String(siteNet.proxy || netCfg.proxy || '');
+    } catch (e) { }
+    const net = {
+      headers: headers,
+      ua: ua,
+      timeout: Number(siteNet.timeout || netCfg.timeout || 20) || 20,
+      proxy: proxy,
+    };
+
+    let html = opts.html;
+    let finalUrl = target;
+    const looksBlocked = function (h) {
+      h = String(h || '');
+      return !h || h.length < 240 || /Just a moment|cf-chl|challenge-platform|Enable JavaScript|Attention Required|请稍候|访问验证/i.test(h);
+    };
+    if (html == null && !offline) {
+      const reqMethod = String(siteNet.method || 'GET').toUpperCase();
+      const bodyRaw = siteNet.body;
+      const body = (bodyRaw == null) ? '' : (typeof bodyRaw === 'string' ? bodyRaw : JSON.stringify(bodyRaw));
+      try {
+        const r = await engineTimeout(
+          Net.request(reqMethod, target, { headers: headers, body: body, site: id, timeout: net.timeout }),
+          timeoutMs, '网络请求超时（' + target + '）', target);
+        html = r.txt;
+        finalUrl = r.url || target;
+        if (looksBlocked(html) && Net.webFetch) {
+          try {
+            const wr = await Net.webFetch(target, { timeout: 22000, ua: ua });
+            if (wr && wr.txt) { html = wr.txt; finalUrl = wr.url || target; }
+          } catch (e) { }
+        }
+      } catch (e) {
+        /* 原生 TLS/连接失败时用 WebView 兜底一次（与旧路径一致） */
+        let wr = null;
+        try { wr = Net.webFetch ? await Net.webFetch(target, { timeout: 22000, ua: ua }) : null; } catch (e2) { wr = null; }
+        if (wr && wr.txt) { html = wr.txt; finalUrl = wr.url || target; }
+        else {
+          Log.err('原生抓取失败 ' + String((e && e.message) || e));
+          return this.errObj(e, { ms: Date.now() - t0, runtime: rtKind });
+        }
+      }
+    }
+    if (html == null) html = offline ? ' ' : '';
+
+    let jobTimeout = 60000;
+    try { jobTimeout = Number((Runtime.status() || {}).jobTimeoutMs) || 60000; } catch (e) { }
+    const op = (opts.intent === 'detail' || opts.intent === 'home' || opts.intent === 'list' || opts.intent === 'search')
+      ? opts.intent : 'parse';
+    const req = {
+      id: 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+      op: op,
+      siteId: id,
+      url: finalUrl || target,
+      html: String(html == null ? '' : html),
+      opts: {
+        files: files,
+        entry: entry,
+        config: (site && site.config) || {},
+        net: net,
+        intent: opts.intent || '',
+        timeoutMs: Math.max(jobTimeout, 5000),
+      },
+    };
+    let res;
+    try {
+      res = await Runtime.dispatch(rtKind, req, Math.max(jobTimeout, 5000));
+    } catch (e) {
+      return this.errObj(e, { ms: Date.now() - t0, runtime: rtKind });
+    }
+    Runtime.emitLogs(rtKind, res.logs, id);
+    if (!res.ok) {
+      const err = res.error || {};
+      Runtime.logError(rtKind, err, id);
+      const code = res.code || err.stage || 'unknown';
+      const out = this.errObj({ message: err.message || '原生运行时解析失败', code: code, stack: err.stack }, {
+        ms: (res.stats && res.stats.ms) || (Date.now() - t0),
+        runtime: rtKind,
+      });
+      out.code = code;
+      if (err.context) out.context = err.context;
+      return out;
+    }
+    if (res.view == null) {
+      return this.errObj({ message: '运行时没有返回 view 数据', code: 'parse' }, { ms: Date.now() - t0, runtime: rtKind });
+    }
+    return {
+      ok: true,
+      data: res.view,
+      ms: (res.stats && res.stats.ms) || (Date.now() - t0),
+      runtime: rtKind,
+      logs: res.logs || [],
+      stats: res.stats || {},
+    };
   },
 
   /* 通用 DOM 兜底：站点解析器没给出内容时，从已渲染 HTML 提取可见卡片/视频。

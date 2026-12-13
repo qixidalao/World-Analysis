@@ -21,7 +21,7 @@
   'use strict';
 
   var RENDER_MAX = 600;
-  var LEVELS = ['', 'info', 'warn', 'err', 'py', 'custom', 'ok'];
+  var LEVELS = ['', 'info', 'warn', 'err', 'node', 'py', 'custom', 'ok'];
   var LW = {
     el: null, list: null, level: null, q: null, auto: null, foot: null,
     open: false, siteId: '', floating: false, height: 0.45,
@@ -55,7 +55,7 @@
     return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
   }
   function levelLabel(v) {
-    var map = { '': '全部级别', info: 'info', warn: 'warn', err: 'err', py: 'py', custom: 'custom', ok: 'ok' };
+    var map = { '': '全部级别', info: 'info', warn: 'warn', err: 'err', node: 'node', py: 'py', custom: 'custom', ok: 'ok' };
     return map[String(v == null ? '' : v)] || '全部级别';
   }
   function setLevel(v) {
@@ -65,7 +65,7 @@
 
   function normLevel(v) {
     var s = String(v == null ? '' : v).toLowerCase();
-    return (s === 'info' || s === 'warn' || s === 'err' || s === 'py' || s === 'ok' || s === 'custom') ? s : 'info';
+    return (s === 'info' || s === 'warn' || s === 'err' || s === 'node' || s === 'py' || s === 'ok' || s === 'custom') ? s : 'info';
   }
   function fmtMsg(msg, data) {
     var s;
@@ -141,7 +141,7 @@
       '#lw .lw-m{flex:1;min-width:0;color:#D5E1EC}' +
       '#lw .lv-info{background:#12324d;color:#7cc4ff}#lw .lv-warn{background:#3a2e10;color:#ffd479}' +
       '#lw .lv-err{background:#3a1717;color:#ff8f86}#lw .lv-py{background:#3a2510;color:#ffb066}' +
-      '#lw .lv-ok{background:#12301f;color:#7ee2a8}#lw .lv-custom{background:#251a3a;color:#c9a7ff}' +
+      '#lw .lv-node{background:#14301f;color:#8be0a4}#lw .lv-ok{background:#12301f;color:#7ee2a8}#lw .lv-custom{background:#251a3a;color:#c9a7ff}' +
       '#lw .lw-foot{flex:0 0 auto;padding:4px 10px;color:#6E8092;font-size:10.5px;border-top:1px solid #1d2a36;background:#0f1720}' +
       '#lw .lw-rs{position:absolute;right:2px;bottom:2px;width:22px;height:22px;display:none;cursor:nwse-resize;touch-action:none;' +
       'background:linear-gradient(135deg,transparent 50%,#41566b 50%);border-radius:0 0 10px 0}' +
@@ -203,7 +203,7 @@
         options: [
           { value: '', label: '全部级别' }, { value: 'info', label: 'info' },
           { value: 'warn', label: 'warn' }, { value: 'err', label: 'err' },
-          { value: 'py', label: 'py' }, { value: 'custom', label: 'custom' }, { value: 'ok', label: 'ok' }
+          { value: 'node', label: 'node' }, { value: 'py', label: 'py' }, { value: 'custom', label: 'custom' }, { value: 'ok', label: 'ok' }
         ],
         onPick: function (v) { setLevel(v); render(); }
       });

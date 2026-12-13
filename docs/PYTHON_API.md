@@ -6,6 +6,9 @@
 - lean 包没有 Python 运行时；
 - 解释器通过 Chaquopy 嵌入；
 - 预编译模块必须匹配 ABI 和 Python 版本。
+- 0.8.0 / engine-v2：站点脚本由 `runtime_server.py` 统一协议适配后调用 `engine.dispatch`，
+  **解释器与 engine.py 的路径/import 逻辑不改**（0.7.1 多级包能力原样保留）；
+  WebView 只渲染 `view`。旧 `pyr.js` / `Native.pyDispatch` 门面标 deprecated，仅服务兼容开关与编辑器测试运行。
 
 ## 脚本结构
 
@@ -56,6 +59,46 @@ def parse(url, html):
 `parse()` 执行期间的 `print()` / stdout / stderr 会被 App 截获，逐行显示在日志窗（级别 `py`，橙色）和站点日志里，不影响返回值。调试时直接 `print('x =', x)` 即可；需要指定级别/结构化字段就用 `log('x', 'warn')`。
 
 0.6.7 起断点调试已下线：页面不会被暂停。打开日志窗用脚本 API：JS 站点 `SV.log(...)` / `SV.console(...)`，Python 脚本 `log('msg','warn')` / `print(...)`。入口/参数见 [VIEW-API 第 7 节](VIEW-API.md) 与 [DEBUG-LOG.md](DEBUG-LOG.md)。
+
+### 宿主能力 `sv.*`（0.8.0 / engine-v2）
+
+站点脚本**不需要 import**：`runtime_server.py` 会把 `sv` 注入 builtins。与 Node 侧
+`globalThis.sv` 同名同语义（详见 [NODE_RUNTIME.md §6](NODE_RUNTIME.md#6-宿主能力node-与-python-同名)）：
+
+```python
+def parse(url, html):
+    r = sv.fetch(url + '?page=2', {'headers': {'Referer': url}})
+    # r.status / r.bytes / r.text() / r.buffer() / r.json()
+
+    sv.log('第二页 %s' % r.status, 'warn')      # 日志窗 py 分类（原级别）
+    sv.fs.write('data/a.json', '{}')            # 只限 filesDir
+    text = sv.fs.read('data/a.json')
+    exists = sv.fs.exists('data/a.json')
+
+    sv.cache.set('home:' + url, html, {'kind': 'page', 'ttlSec': 300})
+    hit = sv.cache.get('home:' + url)           # str/bytes | None
+    sv.cache.delete('home:' + url)
+
+    info = sv.info()                            # {'abi','filesDir','pageSize',...}
+    sv.app.toast('已更新')
+    sv.app.open('https://example.com/v/1')
+    sv.app.play('https://example.com/a.m3u8')
+    sv.app.download('https://example.com/a.mp4', 'a.mp4')
+    return {'type': 'list', 'title': 'ok', 'cards': []}
+```
+
+- `sv.fetch` 走宿主 `NetClient`（共享代理/DoH/UA/超时；Cookie 由引擎侧 headers 注入），
+  失败抛 `RuntimeError`；无 Android 环境（headless 测试）自动退化为 urllib；
+- `sv.fs` 只允许 `filesDir` 内相对路径，越界抛错；
+- `sv.cache` 与 App 页面缓存同一张 SQLite 表（`kind` 区分 page/hls/doc…）；
+- `sv.app` 是 fire-and-forget（返回 `True` 表示已派发）。
+
+### 视图数据
+
+- 纯数据（`home/list/detail/player`）走现有模板；
+- 返回 `{'html': '…', 'css': '…'}` 时整页交给脚本 HTML（与旧引擎 `renderCustomHtml` 一致）；
+- `detail.blocks` 组件树交给 `UI.blocks`；
+- Python 运行时不执行 `render(ctx)`（Python 侧没有 DOM），如需自定义 HTML 请直接返回 `html`。
 
 ## 参数
 

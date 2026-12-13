@@ -2,6 +2,7 @@ package com.rou.parser;
 
 import android.content.Context;
 import com.rou.parser.runtime.NodeRuntime;
+import com.rou.parser.runtime.RuntimeRouter;
 import android.app.DownloadManager;
 import android.app.Dialog;
 import android.graphics.drawable.ColorDrawable;
@@ -100,49 +101,115 @@ public class JsBridge {
         this.web = web;
         this.term = new TermBridge(act, web);
         this.pip = new PipBridge(act, web);
-        attachNodeRuntime();
+        attachRuntimeRouter();
     }
 
-    /* ---------------- engine-v2：Node 运行时（spike） ----------------
-       只做两件事：把结果 evaluate 回页面（window.__nodeCb）；其余逻辑都在 runtime.NodeRuntime。 */
-    private void attachNodeRuntime() {
+    /* ---------------- engine-v2：统一运行时（Native.runtime*） ----------------
+       Java 侧只做三件事：挂接路由器、把 RuntimeResponse evaluate 回页面（window.__rtCb）、
+       暴露状态/自检/重启/配置。所有站点脚本执行都在 runtime/ 里。 */
+    private void attachRuntimeRouter() {
         try {
-            NodeRuntime.get().attach(act.getApplicationContext());
-            NodeRuntime.get().setSink(new NodeRuntime.Sink() {
-                @Override public void onResult(final String cbId, final String json) {
-                    final WebView w = JsBridge.this.web;
-                    if (w == null) return;
-                    w.post(new Runnable() {
-                        @Override public void run() {
-                            try {
-                                w.evaluateJavascript("window.__nodeCb&&window.__nodeCb(" +
-                                        JSONObject.quote(cbId == null ? "" : cbId) + "," +
-                                        JSONObject.quote(json == null ? "{}" : json) + ");", null);
-                            } catch (Throwable ignored) { }
-                        }
-                    });
-                }
-            });
+            RuntimeRouter.get().attach(act.getApplicationContext(), web);
         } catch (Throwable e) {
-            Log.w(TAG, "Node 运行时挂接失败: " + e);
+            Log.w(TAG, "统一运行时挂接失败: " + e);
         }
     }
+
+    /** 统一运行时状态：node/python/legacy/degraded/crashStreak。JSON 字符串。 */
+    @JavascriptInterface
+    public String runtimeStatus() {
+        try {
+            return RuntimeRouter.get().statusJson();
+        } catch (Throwable e) {
+            Log.w(TAG, "runtimeStatus 失败: " + e);
+            return "{\"ok\":false,\"error\":\"runtimeStatus failed: " + String.valueOf(e).replace("\"", "'") + "\"}";
+        }
+    }
+
+    /** 派发 RuntimeRequest。kind: node | python | webview；结果走 window.__rtCb(cbId, json)。 */
+    @JavascriptInterface
+    public void runtimeDispatch(String kind, String requestJson, String cbId) {
+        try {
+            RuntimeRouter.get().dispatch(kind, requestJson, cbId);
+        } catch (Throwable e) {
+            Log.w(TAG, "runtimeDispatch 失败: " + e);
+            final String id = cbId == null ? "" : cbId;
+            final WebView w = web;
+            if (w == null) return;
+            try {
+                final String payload = new JSONObject().put("ok", false)
+                        .put("error", new JSONObject().put("stage", "bridge")
+                                .put("message", String.valueOf(e))).toString();
+                w.post(new Runnable() {
+                    @Override public void run() {
+                        try {
+                            w.evaluateJavascript("window.__rtCb&&window.__rtCb(" +
+                                    JSONObject.quote(id) + "," + JSONObject.quote(payload) + ");", null);
+                        } catch (Throwable ignored) { }
+                    }
+                });
+            } catch (Throwable ignored) { }
+        }
+    }
+
+    /** 运行时自检（不依赖站点/网络）。结果同 runtimeDispatch 回 window.__rtCb。 */
+    @JavascriptInterface
+    public void runtimeSelftest(String kind, String cbId) {
+        try {
+            RuntimeRouter.get().selftest(kind, cbId);
+        } catch (Throwable e) {
+            Log.w(TAG, "runtimeSelftest 失败: " + e);
+        }
+    }
+
+    /** 重启某个原生运行时（node）。python 解释器进程内常驻，不可重启。 */
+    @JavascriptInterface
+    public void runtimeRestart(String kind) {
+        try {
+            RuntimeRouter.get().restart(kind);
+        } catch (Throwable e) {
+            Log.w(TAG, "runtimeRestart 失败: " + e);
+        }
+    }
+
+    /** 运行时配置：{jobTimeoutMs, timeoutRestart}。 */
+    @JavascriptInterface
+    public void runtimeConfig(String json) {
+        try {
+            RuntimeRouter.get().configure(json);
+        } catch (Throwable e) {
+            Log.w(TAG, "runtimeConfig 失败: " + e);
+        }
+    }
+
+    /** 旧 JS 引擎兼容开关（真正的执行分支在 JS Runtime.pick，这里是状态源）。 */
+    @JavascriptInterface
+    public void runtimeLegacy(boolean on) {
+        try {
+            RuntimeRouter.get().setLegacy(on);
+        } catch (Throwable e) {
+            Log.w(TAG, "runtimeLegacy 失败: " + e);
+        }
+    }
+
+    /** 可复制诊断 JSON：状态 + 最近宿主日志 + 设备信息。 */
+    @JavascriptInterface
+    public String runtimeDiagnostics() {
+        try {
+            return RuntimeRouter.get().diagnosticsJson();
+        } catch (Throwable e) {
+            return "{\"error\":\"diagnostics failed: " + String.valueOf(e).replace("\"", "'") + "\"}";
+        }
+    }
+
+    /* ---- 兼容 spike 的旧入口（设置页已改用 runtime*，保留一版） ---- */
 
     @JavascriptInterface
     public String nodeStatus() {
         try {
             return NodeRuntime.get().statusJson();
         } catch (Throwable e) {
-            Log.w(TAG, "nodeStatus 失败: " + e);
-            try {
-                JSONObject o = new JSONObject();
-                o.put("ok", false);
-                o.put("state", "failed");
-                o.put("error", String.valueOf(e));
-                return o.toString();
-            } catch (Throwable ignored) {
-                return "{\"ok\":false,\"state\":\"failed\",\"error\":\"nodeStatus failed\"}";
-            }
+            return "{\"ok\":false,\"state\":\"failed\",\"error\":\"nodeStatus failed\"}";
         }
     }
 
@@ -160,34 +227,6 @@ public class JsBridge {
             t.start();
         } catch (Throwable e) {
             Log.w(TAG, "nodeStart 失败: " + e);
-        }
-    }
-
-    /** op: selftest / demo / nhp / linkedom / site；argsJson 为 JSON 对象。结果走 window.__nodeCb(cbId, json)。 */
-    @JavascriptInterface
-    public void nodeJob(String op, String argsJson, String cbId) {
-        try {
-            NodeRuntime.get().submit(op, argsJson, cbId);
-        } catch (Throwable e) {
-            Log.w(TAG, "nodeJob 失败: " + e);
-            final WebView w = web;
-            if (w == null) return;
-            final String id = cbId == null ? "" : cbId;
-            try {
-                JSONObject o = new JSONObject();
-                o.put("t", "result");
-                o.put("ok", false);
-                o.put("error", String.valueOf(e));
-                final String payload = o.toString();
-                w.post(new Runnable() {
-                    @Override public void run() {
-                        try {
-                            w.evaluateJavascript("window.__nodeCb&&window.__nodeCb(" +
-                                    JSONObject.quote(id) + "," + JSONObject.quote(payload) + ");", null);
-                        } catch (Throwable ignored) { }
-                    }
-                });
-            } catch (Throwable ignored) { }
         }
     }
 

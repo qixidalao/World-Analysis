@@ -51,6 +51,56 @@ Step '缓存审计（越界访问 / 死代码 / 缓存地图，0.7.0）' {
   & node scripts/audit-cache.js
 }
 
+Step 'JS syntax (node --check)' {
+  & python scripts/audit-js-syntax.py
+}
+
+Step 'Python syntax (py_compile)' {
+  & python scripts/audit-py-syntax.py
+}
+
+Step 'engine-v2 dispatch (headless)' {
+  & node qa/runtime-dispatch-test.mjs
+}
+
+Step 'engine-v2 Python adapter (headless)' {
+  & python qa/test-runtime-py.py
+}
+
+Step 'engine-v2 16KB page gate (host JVM)' {
+  $jdk = 'C:\Users\one\apkdev\tools\jdk17'
+  $javac = Join-Path $jdk 'bin/javac.exe'
+  $java = Join-Path $jdk 'bin/java.exe'
+  if (-not (Test-Path $javac)) { $javac = 'javac' }
+  if (-not (Test-Path $java)) { $java = 'java' }
+  $out = Join-Path $root 'build/qa-pagesize'
+  New-Item -ItemType Directory -Force $out | Out-Null
+  & $javac -encoding UTF-8 -d $out (Join-Path $root 'app/src/main/java/com/rou/parser/runtime/PageSizeGate.java') (Join-Path $root 'qa/PageSizeGateTest.java')
+  if ($LASTEXITCODE -eq 0) {
+    & $java -cp $out com.rou.parser.runtime.PageSizeGateTest
+  }
+}
+
+Step 'engine-v2 Node runtime (headless, Node 18)' {
+  $assets = Join-Path $root 'build/node/assets/node'
+  $bootstrap = Join-Path $assets 'bootstrap.js'
+  if (-not (Test-Path $bootstrap)) {
+    Write-Host 'build/node assets missing; running scripts/node_prep.ps1 -Abi arm64-v8a' -ForegroundColor Yellow
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'scripts/node_prep.ps1') -Abi arm64-v8a
+  }
+  if (-not (Test-Path $bootstrap)) {
+    Write-Host 'FAIL: cannot prepare build/node assets' -ForegroundColor Red
+    $global:LASTEXITCODE = 1
+  } else {
+    $node18 = 'C:\Users\one\apkdev\node-runtime\node18\node.exe'
+    if (Test-Path $node18) {
+      & $node18 qa/node-runtime-host-test.mjs --assets $assets
+    } else {
+      & node qa/node-runtime-host-test.mjs --assets $assets
+    }
+  }
+}
+
 if ($Shots) {
   Step '界面快照（headless Edge）' {
     & node qa/ui-shot.mjs $Viewports

@@ -428,6 +428,10 @@ const DB = {
     browseCache: 30,
     editor: { indent: 2, useTabs: false, trim: true, formatOnSave: false },
     net: { mode: 'doh', proxy: '', doh: 'https://223.5.5.5/resolve', timeout: 20, retry: 1, qps: 3, conc: 4 },
+    /* engine-v2：不回归优先。legacy=true（默认）时所有未显式指定 runtime 的站点
+       都走 0.7.1 的 WebView 执行链；站点 runtime:'node'/'python' 仍可用。
+       jobTimeoutMs 是 Node 单请求看门狗（默认 60s，设置页可改）。 */
+    runtime: { legacy: true, jobTimeoutMs: 60000 },
     play: { decoder: 'auto', cache: 128, rate: 1, longPress: 2, gestureLight: true, gestureVol: true, gestureSeek: true, resume: true, bgPlay: false, ratio: 'fit' },
     home: { welcome: true, tiles: true, sites: true, cont: true, notice: true, tilesLayout: '3x2', siteLayout: 'list', stylePreset: 'aurora', welcomeText: '可编程解析客户端 · 一个脚本一个站点' },
     profile: { nick: '', avatar: '🐍', joinedAt: 0 },

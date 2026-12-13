@@ -1,7 +1,7 @@
 {
-  "versionName": "0.7.1",
-  "versionCode": "141",
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.7.1/SourceVerse-0.7.1-arm64.apk",
-  "notes": "0.7.1：Python 站点放开多文件限制。多文件安装按相对路径原样落盘（backend/parse.py 不再被 os.path.basename 压平成 parse.py），入口由站点目录里的 .sv-entry.json 记录；入口目录与站点根 都挂进 sys.path，子包用 PEP 420 命名空间包（不需要 __init__.py），index.py 里 from backend.parse import parse / from frontend.view import render 直接可用，入口也支持 from . import helper。只保留防目录穿越（拒绝绝对路径与 ..），不限制 import / 文件路径 / subprocess；保留 UTF-8/UTF-16/GBK 编码兼容与可读错误。_load 按修改时间在单文件与多文件目录间择新，换站点时清掉上一站的 sys.path 与同名模块，改过的子模块下一次请求即热更新。qa/samples/py-multifile 三层样例 + qa/tmp/test-py-multifile-071.py 23 项本地自证 PASS。",
+  "versionName": "0.8.0",
+  "versionCode": "150",
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.8.0/SourceVerse-0.8.0-arm64.apk",
+  "notes": "0.8.0：engine-v2 两个一等公民原生运行时。JS 站点改由 nodejs-mobile 18.20.4（真 Node）在独立线程执行，Python 站点继续用 CPython 3.14（Chaquopy）但加统一协议适配层 runtime_server.py，engine.py 的路径/多级包逻辑不变；WebView 只渲染 view。统一 RuntimeRequest/RuntimeResponse：{id,op,siteId,url,html,opts} → {ok,view,logs,stats,error}；Node 走 127.0.0.1 随机端口 + 随机令牌的 JSON-Lines，accept 线程 + 每请求短命线程 + watchdog（默认 60s，设置页可调 15s–5min）。宿主能力 Node/Python 同名：sv.fetch（NetClient，共享 Cookie/UA/代理/超时）、sv.log（日志窗 node 分类）、sv.fs（仅 filesDir）、sv.cache（Kotlin CacheService）、sv.info、sv.app（toast/open/play/download）。DOM：Node 内置 linkedom 0.18.15（DOMParser 全局注入）+ node-html-parser；脚本 render(ctx) 在无头 DOM 上执行后回传 view.html，多文件站点用真 ESM 相对 import。站点脚本可选 runtime: node|python|webview(legacy)：默认兼容模式（未显式设置 runtime 时与 0.7.1 完全一致），站点显式 node/python 失败自动回退旧引擎并 toast 明确原因（16KB 页/lean 无 Node/无 Python/连续崩溃/其他错误）。设置页新增运行时状态卡（Node 版本/ABI/就绪/启动耗时/RSS/崩溃次数 + 重启 + 自检 + 复制诊断 JSON + 超时配置）与「兼容模式（旧 JS 引擎）」开关（默认开）。16KB 页设备启动前探测页大小，≥16384 不加载 libnode.so，自动兼容模式。崩溃隔离：Node 崩只置 FAILED、不崩 App；连续 3 次降级 legacy 并提示。lean 包不带头 Node/Python，Node 卡明确显示「本包未带 Node」。新增 docs/NODE_RUNTIME.md；qa 新增 node-runtime-host-test（ALL PASS）、runtime-dispatch-test（ALL PASS）、test-runtime-py（22 项 PASS）。已知风险：libnode.so 为 4KB 页对齐（16KB 页设备无法加载）、Node 18 已 EOL、全量包 +15–17MB/ABI。",
   "at": "2026-12-13"
 }

@@ -1,5 +1,27 @@
 # 发布记录
 
+## SourceVerse 0.8.0 / 150
+
+engine-v2：JS 站点迁到 nodejs-mobile 18.20.4（真 Node），Python 站点加统一协议适配层（CPython 3.14 不变）；WebView 只渲染。
+
+- 统一协议 `RuntimeRequest/RuntimeResponse`；Node loopback JSON-Lines（随机端口 + 令牌）；
+  accept 线程 + 请求短命线程 + watchdog（默认 60s 可配）。
+- 宿主能力 `sv.fetch/log/fs/cache/info/app` Node/Python 同名同语义；`sv.fetch` 走 NetClient
+  （共享 Cookie/UA/代理/超时）；`sv.fs` 仅 filesDir；`sv.cache` 转 Kotlin CacheService。
+- DOM：linkedom 0.18.15（DOMParser）+ node-html-parser；`render(ctx)` → `view.html`；
+  多文件站点真 ESM 相对 import；nav 兜底与 WebView 同启发式。
+- 站点 `runtime: node|python|webview(legacy)`；**兼容模式默认开启（与 0.7.1 完全一致）**，站点可选 node；
+  设置页运行时状态卡 + 自检 + 重启 + 诊断 JSON + 超时配置；lean 包显示「本包未带 Node」；
+  显式 Node/Python 失败自动回退旧引擎并 toast 原因；16KB 页设备启动前探测、不加载 libnode.so。
+- 崩溃隔离：只置 FAILED、不崩 App；连续 3 次降级 legacy 并提示。
+- 旧 `Engine.compile/bundleCode` 与 `pyr.js` 旧门面标 deprecated，保留一版回退。
+- 文档：新增 `docs/NODE_RUNTIME.md`；更新 `SCRIPT_API/PYTHON_API/ARCHITECTURE/SECURITY`。
+- 测试：node-runtime-host-test ALL PASS；runtime-dispatch-test ALL PASS；test-runtime-py 22 PASS；
+  qa-all / audit-* 全 PASS。
+- 三包 + debug 的 SHA-256、体积、签名与真机清单见 `releases/README.md` 同版本条目与
+  `docs/NODE_RUNTIME.md §13`。
+- 已知风险：16KB 页、Node 18 EOL、体积。未 push、未发 Release、未碰设备。
+
 ## SourceVerse 0.7.1 / 141
 
 Python 站点放开多文件限制：保留子目录、多级包可 import，代码里不再有「我们觉得危险」的判断。

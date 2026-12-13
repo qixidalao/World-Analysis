@@ -19,6 +19,38 @@
 
     const askValue = function (opt) { return Kit.ask(opt); };
 
+    /* engine-v2：站点 runtime 显式选择（node | python | webview）。不选则按类型自动。 */
+    function runtimeLabel(v, t) {
+      if (v === 'node') return 'node（原生）';
+      if (v === 'python') return 'python（原生）';
+      if (v === 'webview') return 'webview（旧引擎）';
+      if (t === 'py') return '自动 · python';
+      if (t === 'rule') return '自动 · webview（规则）';
+      return '自动 · node';
+    }
+    function pickRuntime() {
+      UI.picker({
+        title: '运行时',
+        value: String(site.runtime || ''),
+        options: [
+          { value: '', label: '自动（按脚本类型）' },
+          { value: 'node', label: 'node（原生 JS）' },
+          { value: 'python', label: 'python（原生 CPython）' },
+          { value: 'webview', label: 'webview（旧 JS 引擎兼容）' }
+        ],
+        onPick: function (v) {
+          if (v == null) return;
+          try {
+            DB.saveSite({ id: id, runtime: v });
+            App.replace('scriptDetail', { id: id });
+            UI.toast(v ? '已设置运行时：' + v : '已改为按类型自动');
+          } catch (e) {
+            UI.toast('保存失败：' + (e.message || e));
+          }
+        }
+      });
+    }
+
     /* ---------- 请求头：增删 + 防抖自动保存 ---------- */
     function doSaveHeaders() {
       const obj = {};
@@ -233,6 +265,13 @@
       basicRows.appendChild(Kit.row({ title: '名称（脚本）', right: site.name || '' }));
       basicRows.appendChild(Kit.row({ title: 'ID（只读）', right: id }));
       basicRows.appendChild(Kit.row({ title: '类型', right: TYPE_FULL[type] }));
+      basicRows.appendChild(Kit.row({
+        title: '运行时（engine-v2）',
+        desc: 'node / python 走原生协议；webview 是旧 JS 引擎（兼容）',
+        right: runtimeLabel(site.runtime, type),
+        arrow: true,
+        onClick: function () { pickRuntime(); }
+      }));
       basicRows.appendChild(Kit.row({ title: '域名（脚本）', right: site.site || '' }));
       basicRows.appendChild(Kit.row({ title: '图标（脚本）', right: site.icon || '🌐' }));
       basicRows.appendChild(Kit.row({ title: '脚本行数', right: lines + ' 行' }));

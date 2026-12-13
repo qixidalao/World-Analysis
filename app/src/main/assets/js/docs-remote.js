@@ -2,14 +2,15 @@
  *
  * 设计（用户要求）：
  *   · 文档入口指向远程（GitHub raw），不再把长文档写进 app；
- *   · 第一次访问下载后**永久缓存**（localStorage，不过期），断网也能看；
+ *   · 第一次访问下载后**永久缓存**（0.7.0 起存 Kotlin SQLite，kind=docs，不过期），断网也能看；
  *   · 再次打开：先用缓存秒显，后台拉 docs/index.json 比对 updated/sha；
  *   · 有更新：默认自动替换并重绘（提示一句），也可以在开发设置里改成手动确认；
  *   · 提供「检查更新 / 清空缓存 / 全部文档」入口。
  *
- * 缓存键：
- *   sv.docv1.idx          文档索引（docs/index.json）
- *   sv.docv1.<key>        { text, updated, sha, size, at }
+ * 缓存键（逻辑键，落盘在 SQLite entries）：
+ *   sv.docv1.idx          文档索引（docs/index.json，kind=docidx）
+ *   sv.docv1.<key>        { text, updated, sha, size, at }（kind=docs）
+ *   sv.docv1.base/autoFollow                        （kind=docmeta）
  */
 (function () {
   'use strict';
@@ -28,27 +29,26 @@
   var P_AUTO = 'sv.docv1.autoFollow';
   var MAX_DOC = 2 * 1024 * 1024;       /* 单份文档缓存上限 2MB */
 
-  function ls() { try { return window.localStorage; } catch (e) { return null; } }
-  function jget(k) { var s = ls(); if (!s) return null; try { var v = s.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+  function jget(k) {
+    try {
+      var raw = window.CacheDocs ? window.CacheDocs.getRawSync(k) : null;
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
   function jset(k, o) {
-    var s = ls(); if (!s) return false;
-    try { s.setItem(k, JSON.stringify(o)); return true; } catch (e) {
-      /* 配额满了：清掉除索引外的文档缓存再试一次 */
-      try {
-        var keys = [];
-        for (var i = 0; i < s.length; i++) { var n = s.key(i); if (n && n.indexOf(P_DOC) === 0 && n !== P_IDX) keys.push(n); }
-        keys.forEach(function (n) { s.removeItem(n); });
-        s.setItem(k, JSON.stringify(o));
-        return true;
-      } catch (e2) { return false; }
-    }
+    try {
+      if (!window.CacheDocs) return false;
+      return window.CacheDocs.putRawSync(k, JSON.stringify(o));
+    } catch (e) { return false; }
   }
 
   function autoFollow() {
-    var v = ls() ? ls().getItem(P_AUTO) : null;
-    return v === null ? true : v === '1';
+    var v = window.CacheDocs ? window.CacheDocs.getRawSync(P_AUTO) : null;
+    return v === null || v === '' ? true : v === '1';
   }
-  function setAutoFollow(on) { var s = ls(); if (s) s.setItem(P_AUTO, on ? '1' : '0'); }
+  function setAutoFollow(on) {
+    try { if (window.CacheDocs) window.CacheDocs.putRawSync(P_AUTO, on ? '1' : '0'); } catch (e) { }
+  }
 
   /* 用原生网络层（OkHttp，不受 CORS 限制）；没有桥时退回 fetch。
      自动在多个镜像间切换，成功一次就记住。 */
@@ -76,7 +76,7 @@
 
   function get(rel, timeout) {
     var order = [];
-    var saved = ls() ? ls().getItem(P_BASE) : null;
+    var saved = window.CacheDocs ? window.CacheDocs.getRawSync(P_BASE) : null;
     if (saved && BASES.indexOf(saved) >= 0) order.push(saved);
     BASES.forEach(function (b) { if (order.indexOf(b) < 0) order.push(b); });
     var lastErr = null;
@@ -85,7 +85,7 @@
       var base = order[i];
       return getOne(base + rel, timeout).then(function (txt) {
         BASE = base;
-        if (ls()) ls().setItem(P_BASE, base);
+        try { if (window.CacheDocs) window.CacheDocs.putRawSync(P_BASE, base); } catch (e) { }
         return txt;
       }, function (e) {
         lastErr = e;
@@ -299,29 +299,15 @@
   }
 
   /* 只清"文档内容"缓存：保留镜像偏好(sv.docv1.base)与自动跟随开关(sv.docv1.autoFollow) */
-  function docKeys() {
-    var s = ls(); if (!s) return [];
-    var out = [];
-    for (var i = 0; i < s.length; i++) {
-      var n = s.key(i);
-      if (!n || n.indexOf(P_DOC) !== 0) continue;
-      if (n === P_IDX || n === P_BASE || n === P_AUTO) continue;
-      out.push(n);
-    }
-    return out;
-  }
-
   function clear() {
-    var s = ls(); if (!s) return;
-    docKeys().forEach(function (n) { s.removeItem(n); });
-    try { s.removeItem(P_IDX); } catch (e) { }
+    try { return window.CacheDocs ? window.CacheDocs.clearSync() : 0; } catch (e) { return 0; }
   }
 
   function stats() {
-    var s = ls(); if (!s) return { count: 0, bytes: 0 };
-    var count = 0, bytes = 0;
-    docKeys().forEach(function (n) { count++; bytes += String(s.getItem(n) || '').length; });
-    return { count: count, bytes: bytes };
+    try {
+      var s = window.CacheDocs ? window.CacheDocs.statsSync() : { bytes: 0, keys: 0 };
+      return { count: s.keys || 0, bytes: s.bytes || 0 };
+    } catch (e) { return { count: 0, bytes: 0 }; }
   }
 
   function esc(s) {

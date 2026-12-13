@@ -31,6 +31,10 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $sdk  = Join-Path $ApkDev 'tools\android-sdk'
 $jdk  = Join-Path $ApkDev 'tools\jdk17'
+# Kotlin（0.7.0 起缓存后端用 Kotlin；仅当存在 .kt 源时才需要）
+$kotlinHome = Join-Path $ApkDev 'tools\kotlinc'
+$kotlinc    = Join-Path $kotlinHome 'bin\kotlinc.bat'
+$kotlinLib  = Join-Path $kotlinHome 'lib\kotlin-stdlib.jar'
 
 $d8        = Join-Path $sdk 'build-tools\35.0.0\d8.bat'
 $zipalign  = Join-Path $sdk 'build-tools\35.0.0\zipalign.exe'
@@ -127,13 +131,39 @@ $linkArgs += "$build\res.zip"
 & $aapt2 link @linkArgs
 if ($LASTEXITCODE) { throw "aapt2 link 失败 ($LASTEXITCODE)" }
 
-Write-Host '[3/6] javac' -ForegroundColor Cyan
+Write-Host '[3/6] Kotlin + javac' -ForegroundColor Cyan
 $srcDirs = @((Join-Path $root 'app\src\main\java'), "$build\gen")
 if ($WithPython) { $srcDirs += (Join-Path $root 'pyruntime\java') }
+$ktSrcs = @(Get-ChildItem -Path (Join-Path $root 'app\src\main\java') -Recurse -Filter *.kt | ForEach-Object { $_.FullName })
+if ($ktSrcs.Count) {
+    $kcJar = Join-Path $kotlinHome 'lib\kotlin-compiler.jar'
+    if (-not (Test-Path $kcJar))     { throw "缺少 Kotlin 编译器: $kcJar`n把 kotlin-compiler 解压到 $ApkDev\tools\kotlinc" }
+    if (-not (Test-Path $kotlinLib)) { throw "缺少 kotlin-stdlib: $kotlinLib" }
+    # stdlib 同时进 javac classpath 与 d8，否则 Kotlin 默认参数/协程等运行时类缺失
+    $libJars += $kotlinLib
+    $javacCp = (@($androidJar) + $libJars) -join ';'
+    Write-Host ('  kotlinc: ' + $ktSrcs.Count + ' 个 .kt -> ' + $build + '\obj')
+    # 官方 kotlinc.bat 会把 ; 分隔的 classpath 二次拆开（Windows 批处理 shift 循环的坑），
+    # 这里生成一个参数原样传递的包装脚本：classpath 只出现一次且带引号。
+    $kcBat = Join-Path $build 'kotlinc-run.bat'
+    $kcLines = @(
+        '@echo off',
+        ('set JAVA_HOME=' + $jdk),
+        'set PATH=%JAVA_HOME%\bin;%PATH%',
+        ('java -Xmx512M -cp "' + (Join-Path $kotlinHome 'lib\kotlin-preloader.jar') + '" ' +
+         'org.jetbrains.kotlin.preloading.Preloader ' +
+         '-cp "' + $kcJar + '" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler ' +
+         '-classpath "' + $javacCp + '" -jvm-target 1.8 -no-reflect ' +
+         '-d "' + $build + '\obj" "' + (Join-Path $root 'app\src\main\java') + '"')
+    )
+    Set-Content -Path $kcBat -Value $kcLines -Encoding Ascii
+    & cmd.exe /c $kcBat
+    if ($LASTEXITCODE) { throw "kotlinc 失败 ($LASTEXITCODE)" }
+}
 $srcs = @(Get-ChildItem -Path $srcDirs -Recurse -Filter *.java | ForEach-Object { $_.FullName })
 if (-not $srcs.Count) { throw '没有找到 Java 源码' }
 & $javac -source 8 -target 8 -nowarn -encoding UTF-8 `
-    -classpath $javacCp -d "$build\obj" @srcs
+    -classpath "$javacCp;$build\obj" -d "$build\obj" @srcs
 if ($LASTEXITCODE) { throw "javac 失败 ($LASTEXITCODE)" }
 
 Write-Host ('[4/6] d8 -> classes.dex  (' + $libJars.Count + ' 个 jar + class 文件)') -ForegroundColor Cyan

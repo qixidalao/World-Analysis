@@ -1,32 +1,26 @@
 #!/usr/bin/env node
-/* CacheIdb.hlsClear 回归（0.6.11 起 HLS 访问只在 js/cache/idb.js）：
-   用 fake IndexedDB 在 vm 里加载 cache/idb.js，验证 clear 事务真的清 store。 */
+/* CacheIdb.hlsClear 回归（0.7.0 起 HLS 落盘在 Kotlin，idb.js 只做 Native 适配）：
+   在 vm 里加载 cache/idb.js，验证 hlsClear 调的是 Native cacheClearKind('hls')。 */
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const src = fs.readFileSync(path.join(__dirname, '..', 'app', 'src', 'main', 'assets', 'js', 'cache', 'idb.js'), 'utf8');
 
-let cleared = false;
-const db = {
-  objectStoreNames: { contains: () => true },
-  close: () => { },
-  transaction: () => ({
-    objectStore: () => ({ clear: () => { cleared = true; } }),
-    set oncomplete(fn) { setTimeout(fn, 0); },
-    set onerror(fn) { }
-  })
+const calls = [];
+const native = {
+  available: () => true,
+  clearKind: (k) => { calls.push(String(k)); return { ok: true, removed: 3, gen: 9 }; },
+  gen: () => 9
 };
-const rq = { result: db, set onupgradeneeded(fn) { }, set onerror(fn) { }, set onsuccess(fn) { setTimeout(fn, 0); } };
-const fakeIdb = { open: () => rq };
-const sandbox = { window: { indexedDB: fakeIdb }, indexedDB: fakeIdb, Blob: Blob, setTimeout: setTimeout, Promise: Promise, console: console };
+const sandbox = { window: { CacheNative: native }, Blob: Blob, setTimeout: setTimeout, Promise: Promise, console: console };
 sandbox.window.window = sandbox.window;
 vm.createContext(sandbox);
 vm.runInContext(src, sandbox, { filename: 'idb.js' });
 const Idb = sandbox.window.CacheIdb;
 if (!Idb || typeof Idb.hlsClear !== 'function') { console.log('CLEAR HLS FAIL extract'); process.exit(1); }
 Idb.hlsClear().then((n) => {
-  const ok = n === 1 && cleared;
-  console.log(ok ? 'CLEAR HLS PASS' : 'CLEAR HLS FAIL n=' + n + ' cleared=' + cleared);
+  const ok = n === 3 && calls.length === 1 && calls[0] === 'hls';
+  console.log(ok ? 'CLEAR HLS PASS' : 'CLEAR HLS FAIL n=' + n + ' calls=' + JSON.stringify(calls));
   process.exit(ok ? 0 : 1);
 }).catch((e) => { console.log('CLEAR HLS FAIL', e); process.exit(1); });

@@ -190,11 +190,12 @@
     },
     {
       name: 'data_cache',
-      description: '[数据] 缓存统计；传 clear=true 才清理，默认只统计。',
+      description: '[数据] 缓存统计；传 clear=true 才清理，传 selftest=true 跑一次原生缓存自检。',
       inputSchema: {
         type: 'object', properties: {
           clear: { type: 'boolean' },
-          cats: { type: 'array', items: { type: 'string' } }
+          cats: { type: 'array', items: { type: 'string' } },
+          selftest: { type: 'boolean' }
         }, additionalProperties: false
       }
     },
@@ -537,6 +538,11 @@
     if (name === 'data_cache') {
       var stats = {};
       try { stats = DB.cacheStats() || {}; } catch (e) { }
+      if (args.selftest === true) {
+        var sr = { ok: false, error: 'no_native' };
+        try { sr = (window.Cache && Cache.selfTest) ? Cache.selfTest() : sr; } catch (e) { sr = { ok: false, error: String((e && e.message) || e) }; }
+        return { selftest: sr };
+      }
       if (args.clear === true) {
         /* 与设置页一致：Cache.clear 会把 HLS/文档/模块/WebView 一起清掉 */
         try {

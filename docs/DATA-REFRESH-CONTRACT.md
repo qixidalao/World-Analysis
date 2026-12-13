@@ -132,17 +132,17 @@ Native.onDownloadDone = function (r) {
 
 下载页本身在 `_LIVE_PAGES` 白名单里：它是栈顶时会被重绘；在后台则只标 `stale`。
 
-### 5.3 清缓存（0.6.11 起统一入口）
+### 5.3 清缓存（0.7.0 起统一入口）
 
-清缓存不是只清一层：页面正文在 IndexedDB、视频分片在另一个 IndexedDB、文档正文在
-`sv.docv1.*`、脚本编译模块在 `Engine._mods`、图片/HTML 在 WebView 原生 HTTP 缓存。
+清缓存不是只清一层：页面正文/视频分片/文档正文都在 Kotlin SQLite（`entries` 按 `kind` 区分），
+脚本编译模块在 `Engine._mods`、图片/HTML 在 WebView 原生 HTTP 缓存。
 实现在 `assets/js/cache/`，唯一入口是 `Cache.clear/clearAll/clearSite`：
 
 ```js
 function clearAllCache() {
   return Cache.clearAll().then(function (r) {
-    // 内部已清：旧 localStorage 缓存键、IndexedDB sv-cache（内存索引+落盘）、
-    // HLS 分片、文档正文、Engine 模块缓存、Native.clearWebViewCache
+    // 内部已清：SQLite entries（kind=page/img/video/legacy/hls/docs/docidx）、
+    // Engine 模块缓存、Native.clearWebViewCache；docmeta（文档偏好）保留。
     // events.js 统一广播 App.dataChanged('cache')
     UI.toast('已清 ' + r.freed + ' B');
   });

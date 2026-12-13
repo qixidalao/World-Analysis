@@ -1,51 +1,42 @@
 {
-  "at": "2026-12-13T01:56:20.202Z",
+  "at": "2026-12-13T02:37:44.812Z",
   "pass": true,
   "layers": [
     {
-      "layer": "页面正文",
-      "store": "IndexedDB sv-cache/pages",
+      "layer": "页面正文 + 索引（同一行）",
+      "store": "Kotlin SQLite entries(kind=page/img/video)",
       "key": "<site>|<url>",
       "write": "js/cache/memory.js",
       "read": "js/cache/memory.js",
       "clear": "js/cache/index.js",
-      "bytes": "CacheMem.stats().diskBytes（写入时字节）"
-    },
-    {
-      "layer": "页面索引",
-      "store": "内存 Map + IndexedDB sv-cache/meta",
-      "key": "同正文",
-      "write": "js/cache/memory.js",
-      "read": "js/cache/memory.js",
-      "clear": "js/cache/memory.js",
-      "bytes": "CacheMem.stats().diskCount / zeroSize"
-    },
-    {
-      "layer": "旧 localStorage 页面键",
-      "store": "localStorage rouparser.cache.*",
-      "key": "rouparser.cache.page.<site>.<url>",
-      "write": "（0.6.11 起只读历史，不再写）",
-      "read": "（已取消读兜底）",
-      "clear": "js/cache/persist.js",
-      "bytes": "CachePersist.stats().bytes（Blob 实测）"
+      "bytes": "CacheMem.stats().diskBytes（Kotlin cacheStats 的 page 类合计）"
     },
     {
       "layer": "视频分片",
-      "store": "IndexedDB rou_hls_v1/seg",
+      "store": "Kotlin SQLite entries(kind=hls)",
       "key": "真实分片 URL",
       "write": "js/cache/idb.js",
       "read": "js/cache/idb.js",
-      "clear": "js/cache/index.js",
-      "bytes": "CacheIdb.hlsStats().bytes（ArrayBuffer.byteLength）"
+      "clear": "js/cache/idb.js",
+      "bytes": "cacheStats().byKind.hls.bytes（ArrayBuffer.byteLength 口径）"
     },
     {
-      "layer": "远程文档正文",
-      "store": "localStorage sv.docv1.*",
+      "layer": "远程文档正文/索引/开关",
+      "store": "Kotlin SQLite entries(kind=docs/docidx/docmeta)",
       "key": "sv.docv1.<key>",
       "write": "js/docs-remote.js",
       "read": "js/docs-remote.js",
       "clear": "js/cache/docs.js",
-      "bytes": "CacheDocs.stats().bytes"
+      "bytes": "CacheDocs.statsSync()（docs + docidx）"
+    },
+    {
+      "layer": "旧缓存一次性迁移",
+      "store": "旧 IndexedDB sv-cache/rou_hls_v1 + 旧 localStorage",
+      "key": "旧格式",
+      "write": "（只读）",
+      "read": "js/cache/migrate.js",
+      "clear": "js/cache/migrate.js",
+      "bytes": "不计入运行期统计"
     },
     {
       "layer": "脚本编译模块",

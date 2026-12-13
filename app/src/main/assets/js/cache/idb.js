@@ -1,247 +1,205 @@
-/* js/cache/idb.js — 唯一允许直接打开缓存 IndexedDB 的层。
+/* js/cache/idb.js — 旧 IndexedDB 的一次性迁移读取 + HLS 分片的 Kotlin 适配。
  *
- * 两个库：
- *   sv-cache / pages+meta   页面正文与索引（同 key，同一事务写入）
- *   rou_hls_v1 / seg        视频分片（key = 真实分片 URL，value.data = ArrayBuffer）
+ * 0.7.0 起缓存正文只存在 Kotlin/SQLite。本文件保留两个职责：
+ *   1) 升级首启：把旧 sv-cache（pages/meta）与 rou_hls_v1（seg）读一遍，交给
+ *      migrate.js 导入 SQLite，成功后删库；失败则原样保留旧库（用户数据不丢）。
+ *   2) HLS 分片：播放器仍通过 Cache.hls.* 调用；这里把 ArrayBuffer 转 Base64
+ *      过桥，落盘是 Kotlin 的 entries(kind='hls')，没有第二套存储。
  *
- * 除本文件外，任何代码不得出现 indexedDB.open('sv-cache') / 'rou_hls_v1'。
- * 上层：cache/memory.js（读写算法）、cache/policy.js（容量/淘汰）、cache/index.js（对外 API）。
+ * 除本文件与 migrate.js / persist.js 外，js/** 不得再出现 indexedDB/localStorage
+ * 缓存访问（scripts/audit-cache.js 会 FAIL）。
  */
 (function () {
   'use strict';
 
   const DB_NAME = 'sv-cache';
-  const DB_VER = 2;
-  const ST_PAGES = 'pages';
-  const ST_META = 'meta';
   const HLS_DB = 'rou_hls_v1';
   const HLS_STORE = 'seg';
 
-  let idb = null;
-  let idbPromise = null;
-  let hlsDb = null;
-  let hlsPromise = null;
+  /* 迁移成功与否要能区分「旧库是空的」和「旧库读失败」：
+     后者绝不能删旧数据。 */
+  let pagesReadOk = true;
+  let hlsReadOk = true;
 
-  function open() {
-    if (idbPromise) return idbPromise;
-    idbPromise = new Promise(function (resolve) {
-      let done = false;
-      function finish(v) { if (!done) { done = true; idb = v; resolve(v); } }
-      try {
-        if (!window.indexedDB) return finish(null);
-        const timer = setTimeout(function () { finish(null); }, 3000);
-        const req = window.indexedDB.open(DB_NAME, DB_VER);
-        req.onupgradeneeded = function () {
-          const db = req.result;
-          if (!db.objectStoreNames.contains(ST_PAGES)) db.createObjectStore(ST_PAGES, { keyPath: 'k' });
-          if (!db.objectStoreNames.contains(ST_META)) db.createObjectStore(ST_META, { keyPath: 'k' });
-        };
-        req.onsuccess = function () { clearTimeout(timer); finish(req.result); };
-        req.onerror = function () { clearTimeout(timer); finish(null); };
-        req.onblocked = function () { clearTimeout(timer); finish(null); };
-      } catch (e) { finish(null); }
-    });
-    return idbPromise;
-  }
+  function N() { return window.CacheNative; }
 
-  function txDone(tx) {
+  function openOld(name) {
     return new Promise(function (resolve) {
-      tx.oncomplete = function () { resolve(true); };
-      tx.onerror = function () { resolve(false); };
-      tx.onabort = function () { resolve(false); };
-    });
-  }
-
-  function readMeta(k) {
-    return open().then(function (db) {
-      if (!db) return null;
-      return new Promise(function (resolve) {
-        try {
-          const r = db.transaction([ST_META], 'readonly').objectStore(ST_META).get(k);
-          r.onsuccess = function () { resolve(r.result || null); };
-          r.onerror = function () { resolve(null); };
-        } catch (e) { resolve(null); }
-      });
-    });
-  }
-  function readPage(k) {
-    return open().then(function (db) {
-      if (!db) return null;
-      return new Promise(function (resolve) {
-        try {
-          const r = db.transaction([ST_PAGES], 'readonly').objectStore(ST_PAGES).get(k);
-          r.onsuccess = function () { resolve(r.result || null); };
-          r.onerror = function () { resolve(null); };
-        } catch (e) { resolve(null); }
-      });
-    });
-  }
-  /* 正文 + meta 同一个事务：要么都成功，要么都失败 */
-  function writePair(rec) {
-    return open().then(function (db) {
-      if (!db) return false;
-      return new Promise(function (resolve) {
-        try {
-          const tx = db.transaction([ST_PAGES, ST_META], 'readwrite');
-          tx.objectStore(ST_PAGES).put({ k: rec.k, d: rec.data, at: rec.at, sig: rec.sig, size: rec.size });
-          tx.objectStore(ST_META).put({ k: rec.k, s: rec.site, u: rec.url, a: rec.at, z: rec.size, h: 0, seg: 'p' });
-          tx.oncomplete = function () { resolve(true); };
-          tx.onerror = function () { resolve(false); };
-          tx.onabort = function () { resolve(false); };
-        } catch (e) { resolve(false); }
-      });
-    });
-  }
-  function deletePair(k) {
-    return open().then(function (db) {
-      if (!db) return false;
-      try {
-        const tx = db.transaction([ST_PAGES, ST_META], 'readwrite');
-        tx.objectStore(ST_PAGES).delete(k);
-        tx.objectStore(ST_META).delete(k);
-        return txDone(tx);
-      } catch (e) { return false; }
-    });
-  }
-  function clearAll() {
-    return open().then(function (db) {
-      if (!db) return false;
-      try {
-        const tx = db.transaction([ST_PAGES, ST_META], 'readwrite');
-        tx.objectStore(ST_PAGES).clear();
-        tx.objectStore(ST_META).clear();
-        return txDone(tx);
-      } catch (e) { return false; }
-    });
-  }
-  function keys(store) {
-    return open().then(function (db) {
-      if (!db) return [];
-      return new Promise(function (resolve) {
-        try {
-          const r = db.transaction([store], 'readonly').objectStore(store).getAllKeys();
-          r.onsuccess = function () { resolve((r.result || []).map(String)); };
-          r.onerror = function () { resolve([]); };
-        } catch (e) { resolve([]); }
-      });
-    });
-  }
-  function getAll(store) {
-    return open().then(function (db) {
-      if (!db) return [];
-      return new Promise(function (resolve) {
-        try {
-          const r = db.transaction([store], 'readonly').objectStore(store).getAll();
-          r.onsuccess = function () { resolve(r.result || []); };
-          r.onerror = function () { resolve([]); };
-        } catch (e) { resolve([]); }
-      });
-    });
-  }
-
-  /* ---------------- HLS 分片 ---------------- */
-  function hlsOpen() {
-    if (hlsPromise) return hlsPromise;
-    hlsPromise = new Promise(function (resolve) {
       let done = false;
-      function finish(v) { if (!done) { done = true; hlsDb = v; resolve(v); } }
+      function fin(v) { if (!done) { done = true; resolve(v); } }
       try {
-        if (!window.indexedDB) return finish(null);
-        const rq = window.indexedDB.open(HLS_DB, 1);
-        rq.onupgradeneeded = function () {
-          const db = rq.result;
-          if (!db.objectStoreNames.contains(HLS_STORE)) {
-            const st = db.createObjectStore(HLS_STORE, { keyPath: 'k' });
-            st.createIndex('at', 'at');
-          }
+        if (!window.indexedDB) return fin(null);
+        const timer = setTimeout(function () { fin(null); }, 3000);
+        const rq = window.indexedDB.open(name);
+        rq.onsuccess = function () { clearTimeout(timer); fin(rq.result); };
+        rq.onerror = function () { clearTimeout(timer); fin(null); };
+        rq.onblocked = function () { clearTimeout(timer); fin(null); };
+      } catch (e) { fin(null); }
+    });
+  }
+
+  function readAll(db, store) {
+    return new Promise(function (resolve) {
+      try {
+        if (!db.objectStoreNames.contains(store)) return resolve([]);
+        const r = db.transaction([store], 'readonly').objectStore(store).getAll();
+        r.onsuccess = function () { resolve(r.result || []); };
+        r.onerror = function () { resolve([]); };
+      } catch (e) { resolve([]); }
+    });
+  }
+
+  /* 旧页面库：pages {k,d,at,sig,size} + meta {k,s,u,a,z,seg} → 新 entries 形状 */
+  async function readLegacyPages() {
+    if (!N()) return [];
+    const db = await openOld(DB_NAME);
+    if (!db) { pagesReadOk = false; return []; }
+    try {
+      const metas = await readAll(db, 'meta');
+      const pages = await readAll(db, 'pages');
+      const byKey = new Map();
+      metas.forEach(function (m) {
+        if (m && m.k) byKey.set(String(m.k), m);
+      });
+      const out = [];
+      pages.forEach(function (p) {
+        if (!p || !p.k) return;
+        const key = String(p.k);
+        const m = byKey.get(key) || {};
+        const sig = p.sig == null ? '' : String(p.sig);
+        let body;
+        try { body = JSON.stringify({ d: p.d, sig: sig }); } catch (e) { return; }
+        out.push({
+          key: key,
+          site: m.s == null ? (key.split('|')[0] || '') : String(m.s),
+          url: m.u == null ? (key.split('|').slice(1).join('|') || '') : String(m.u),
+          kind: 'page',
+          body: body,
+          bytes: Number(p.size || m.z || 0) || 0,
+          createdAt: Number(p.at || m.a || 0) || 0
+        });
+        byKey.delete(key);
+      });
+      /* 有 meta 没正文的脏索引：不导入（旧实现会自愈删除） */
+      return out;
+    } finally {
+      try { db.close(); } catch (e) { }
+    }
+  }
+
+  /* 旧 HLS 库：上限 maxBytes，超出部分跳过（避免一次性把上百 MB 挤过桥） */
+  async function readLegacyHls(maxBytes) {
+    if (!N() || !(maxBytes > 0)) return { entries: [], skipped: 0, bytes: 0 };
+    const db = await openOld(HLS_DB);
+    if (!db) { hlsReadOk = false; return { entries: [], skipped: 0, bytes: 0 }; }
+    return await new Promise(function (resolve) {
+      const entries = [];
+      let bytes = 0, skipped = 0;
+      try {
+        if (!db.objectStoreNames.contains(HLS_STORE)) { db.close(); return resolve({ entries: entries, skipped: 0, bytes: 0 }); }
+        const rq = db.transaction([HLS_STORE], 'readonly').objectStore(HLS_STORE).openCursor();
+        rq.onsuccess = function () {
+          const cur = rq.result;
+          if (!cur) { try { db.close(); } catch (e) { } return resolve({ entries: entries, skipped: skipped, bytes: bytes }); }
+          const v = cur.value || {};
+          const ab = v.data;
+          const size = (ab && ab.byteLength) || Number(v.size) || 0;
+          if (!ab || !size || bytes + size > maxBytes) { skipped++; cur.continue(); return; }
+          try {
+            entries.push({
+              key: String(v.k || cur.key || ''),
+              site: '',
+              kind: 'hls',
+              url: String(v.k || cur.key || ''),
+              body: N().b64encode(ab),
+              bytes: size,
+              createdAt: Number(v.at || 0) || 0,
+              b64: true
+            });
+            bytes += size;
+          } catch (e) { skipped++; }
+          cur.continue();
         };
-        rq.onsuccess = function () { finish(rq.result); };
-        rq.onerror = function () { finish(null); };
-      } catch (e) { finish(null); }
+        rq.onerror = function () { try { db.close(); } catch (e) { } resolve({ entries: entries, skipped: skipped, bytes: bytes }); };
+      } catch (e) {
+        try { db.close(); } catch (x) { }
+        resolve({ entries: entries, skipped: skipped, bytes: bytes });
+      }
     });
-    return hlsPromise;
   }
+
+  function deleteDb(name) {
+    return new Promise(function (resolve) {
+      try {
+        if (!window.indexedDB) return resolve(false);
+        const rq = window.indexedDB.deleteDatabase(name);
+        rq.onsuccess = function () { resolve(true); };
+        rq.onerror = function () { resolve(false); };
+        rq.onblocked = function () { resolve(false); };
+        setTimeout(function () { resolve(false); }, 3000);
+      } catch (e) { resolve(false); }
+    });
+  }
+
+  async function deleteLegacyDbs() {
+    const a = await deleteDb(DB_NAME);
+    const b = await deleteDb(HLS_DB);
+    return { pages: a, hls: b };
+  }
+
+  /* ---------------- HLS 分片（播放器唯一入口） ---------------- */
+  function hlsLimit() {
+    try {
+      const mb = Number(((window.DB && DB.cfg && DB.cfg().play) || {}).cache);
+      return isFinite(mb) && mb > 0 ? mb * 1024 * 1024 : 0;
+    } catch (e) { return 0; }
+  }
+
   function hlsGet(key) {
-    return hlsOpen().then(function (db) {
-      if (!db) return null;
-      return new Promise(function (resolve) {
-        try {
-          const r = db.transaction(HLS_STORE, 'readonly').objectStore(HLS_STORE).get(key);
-          r.onsuccess = function () { resolve(r.result ? r.result.data : null); };
-          r.onerror = function () { resolve(null); };
-        } catch (e) { resolve(null); }
-      });
+    return Promise.resolve().then(function () {
+      if (!N()) return null;
+      const r = N().get(key);
+      if (!r || !r.hit) return null;
+      try { return N().b64decode(r.body); } catch (e) { return null; }
     });
   }
-  function hlsTrim(limit) {
-    if (!(limit > 0)) return;
-    hlsOpen().then(function (db) {
-      if (!db) return;
-      const tx = db.transaction(HLS_STORE, 'readwrite');
-      const st = tx.objectStore(HLS_STORE);
-      const rows = [];
-      st.openCursor().onsuccess = function (e) {
-        const cur = e.target.result;
-        if (cur) { rows.push({ k: cur.value.k, at: cur.value.at || 0, size: cur.value.size || 0 }); cur.continue(); return; }
-        let total = rows.reduce(function (a, x) { return a + x.size; }, 0);
-        rows.sort(function (a, b) { return a.at - b.at; });
-        for (let i = 0; i < rows.length && total > limit; i++) {
-          total -= rows[i].size;
-          st.delete(rows[i].k);
-        }
-      };
-    }).catch(function () { });
-  }
-  function hlsPut(key, ab, limit) {
-    if (!(limit > 0) || !ab || !ab.byteLength) return Promise.resolve(false);
-    return hlsOpen().then(function (db) {
-      if (!db) return false;
-      return new Promise(function (resolve) {
-        try {
-          const tx = db.transaction(HLS_STORE, 'readwrite');
-          tx.objectStore(HLS_STORE).put({ k: key, at: Date.now(), size: ab.byteLength, data: ab });
-          tx.oncomplete = function () { hlsTrim(limit); resolve(true); };
-          tx.onerror = function () { resolve(false); };
-        } catch (e) { resolve(false); }
-      });
+
+  function hlsPut(key, ab) {
+    return Promise.resolve().then(function () {
+      if (!N() || !ab || !ab.byteLength) return false;
+      const limit = hlsLimit();
+      if (!(limit > 0)) return false;
+      let b64;
+      try { b64 = N().b64encode(ab); } catch (e) { return false; }
+      const r = N().setIf(key, '', 'hls', key, b64, ab.byteLength, 0, N().gen());
+      if (!r || !r.ok) return false;
+      try { N().trim('hls', limit); } catch (e) { }
+      return true;
     });
   }
+
   function hlsClear() {
-    return hlsOpen().then(function (db) {
-      if (!db) return 0;
-      return new Promise(function (resolve) {
-        try {
-          const tx = db.transaction(HLS_STORE, 'readwrite');
-          tx.objectStore(HLS_STORE).clear();
-          tx.oncomplete = function () { resolve(1); };
-          tx.onerror = function () { resolve(0); };
-        } catch (e) { resolve(0); }
-      });
+    return Promise.resolve().then(function () {
+      if (!N()) return 0;
+      try { const r = N().clearKind('hls'); return (r && r.removed) || 0; } catch (e) { return 0; }
     });
   }
+
   function hlsStats() {
-    return hlsOpen().then(function (db) {
-      if (!db) return { count: 0, bytes: 0 };
-      return new Promise(function (resolve) {
-        try {
-          const tx = db.transaction(HLS_STORE, 'readonly');
-          const st = tx.objectStore(HLS_STORE);
-          let count = 0, bytes = 0;
-          st.openCursor().onsuccess = function (e) {
-            const cur = e.target.result;
-            if (cur) { count++; bytes += (cur.value && cur.value.size) || 0; cur.continue(); }
-          };
-          tx.oncomplete = function () { resolve({ count: count, bytes: bytes }); };
-          tx.onerror = function () { resolve({ count: 0, bytes: 0 }); };
-        } catch (e) { resolve({ count: 0, bytes: 0 }); }
-      });
+    return Promise.resolve().then(function () {
+      const st = N() ? N().stats() : null;
+      const h = st && st.byKind && st.byKind.hls;
+      return { count: (h && h.entries) || 0, bytes: (h && h.bytes) || 0 };
     });
   }
 
   window.CacheIdb = {
-    DB_NAME: DB_NAME, ST_PAGES: ST_PAGES, ST_META: ST_META, HLS_DB: HLS_DB, HLS_STORE: HLS_STORE,
-    open: open, readMeta: readMeta, readPage: readPage, writePair: writePair, deletePair: deletePair,
-    clearAll: clearAll, keys: keys, getAll: getAll,
-    hlsOpen: hlsOpen, hlsGet: hlsGet, hlsPut: hlsPut, hlsClear: hlsClear, hlsStats: hlsStats
+    DB_NAME: DB_NAME, HLS_DB: HLS_DB, HLS_STORE: HLS_STORE,
+    readLegacyPages: readLegacyPages,
+    readLegacyHls: readLegacyHls,
+    readStatus: function () { return { ok: pagesReadOk && hlsReadOk, pages: pagesReadOk, hls: hlsReadOk }; },
+    deleteLegacyDbs: deleteLegacyDbs,
+    hlsLimit: hlsLimit,
+    hlsGet: hlsGet, hlsPut: hlsPut, hlsClear: hlsClear, hlsStats: hlsStats
   };
 })();

@@ -332,6 +332,8 @@ public class MainActivity extends Activity {
 
         bridge = new JsBridge(this, web);
         web.addJavascriptInterface(bridge, "Native");
+        /* 0.7.0：缓存存储层的 Kotlin 实现单独注册，JS 只调用它。 */
+        web.addJavascriptInterface(new com.rou.parser.cache.CacheBridge(this), "NativeCache");
         MediaPlaybackService.bindWeb(web);
         hotfix = new HotFix(this, web);
 

@@ -89,21 +89,8 @@ async function evaluate(expression, awaitPromise) {
   return r.result && r.result.value;
 }
 
-const nativeStub = `
-(function(){
-  window.Native = {
-    cdpEnabled:function(){return false;},
-    mcpStatus:function(){return '{"running":false}';},
-    assetOriginGet:function(){return '{}';},
-    assetOriginSet:function(){return '{}';},
-    migrateDump:function(){return '';},
-    migrateClear:function(){},
-    storageStats:function(){return JSON.stringify({ok:true,dirs:{downloads:0,screenshots:0,py:0,home:0,bg:0},files:0,free:0});},
-    clearWebViewCache:function(){ window.__ncc=(window.__ncc||0)+1; },
-    localMediaUrl:function(){return '';}
-  };
-})();
-`;
+/* 0.7.0：缓存落盘在 Kotlin，浏览器里用内存桩模拟 entries/gen/expiry（语义与 CacheService.kt 对齐） */
+const nativeStub = fs.readFileSync(path.join(root, 'qa/tmp/native-cache-stub.js'), 'utf8');
 
 const testFn = async function () {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -146,47 +133,20 @@ const testFn = async function () {
   App._browseUrl = '';
   calls.length = 0;
 
-  function openCacheDB() {
-    return new Promise(function (res, rej) {
-      const rq = indexedDB.open('sv-cache', 2);
-      rq.onsuccess = function () { res(rq.result); };
-      rq.onerror = function () { rej(rq.error); };
-    });
-  }
-  async function rawRows() {
-    const db = await openCacheDB();
-    function keys(store) {
-      return new Promise(function (res) {
-        const rq = db.transaction([store], 'readonly').objectStore(store).getAllKeys();
-        rq.onsuccess = function () { res((rq.result || []).map(String)); };
-        rq.onerror = function () { res([]); };
-      });
-    }
-    const out = { pages: await keys('pages'), meta: await keys('meta') };
-    db.close();
-    return out;
-  }
-  /* 直接构造脏状态：kind = meta（只有索引）/ page（只有正文）/ both */
-  async function rawPut(kind, k, url, size) {
-    const db = await openCacheDB();
-    const z = size == null ? 100 : size;
-    await new Promise(function (res) {
-      const tx = db.transaction(['pages', 'meta'], 'readwrite');
-      if (kind !== 'meta') tx.objectStore('pages').put({ k: k, d: { type: 'list', cards: [{ title: 'dirty' }] }, at: Date.now(), sig: App.cacheSig('demo'), size: z });
-      if (kind !== 'page') tx.objectStore('meta').put({ k: k, s: 'demo', u: url, a: Date.now(), z: z, h: 0, seg: 'p' });
-      tx.oncomplete = res; tx.onerror = res;
-    });
-    db.close();
+  function rowsNow() { return Native.__cacheRows(); }
+  function pageKeys() {
+    return rowsNow().filter(function (r) {
+      return ['page', 'img', 'video', 'legacy'].indexOf(r.kind) >= 0;
+    }).map(function (r) { return r.key; });
   }
   async function cacheState() {
     let st = null;
     try { st = await CacheClear.stats(); } catch (e) { st = { error: String((e && e.message) || e) }; }
     let hitB = null;
     try { hitB = await CacheStore.get('demo', B_URL, App.cacheSig('demo')); } catch (e) { hitB = null; }
-    const rows = await rawRows();
     return {
-      stats: st, hitB: !!hitB, pages: rows.pages, metaKeys: rows.meta,
-      indexSize: CacheStore.stats().diskCount,
+      stats: st, hitB: !!hitB, pages: pageKeys(), kindRows: rowsNow(),
+      indexSize: CacheStore.stats().diskCount, gen: Native.cacheGen(),
       lastKey: localStorage.getItem('sv.ui.lastList.demo') || '',
       oldKey: localStorage.getItem('rouparser.browse.last.demo') || ''
     };
@@ -225,7 +185,8 @@ const testFn = async function () {
   detail.afterB = await cacheState();
   checks['步骤2: B 正文已进缓存（字节>0）'] = detail.afterB.stats.total > 0;
   checks['步骤2: B 页面 key 在 pages 中'] = detail.afterB.pages.indexOf('demo|' + B_URL) >= 0;
-  checks['步骤2: 索引条目数与正文一致'] = detail.afterB.indexSize === detail.afterB.pages.length && detail.afterB.metaKeys.length === detail.afterB.pages.length;
+  checks['步骤2: 索引与正文同一行（无半提交）'] = detail.afterB.pages.length === detail.afterB.indexSize &&
+    detail.afterB.kindRows.every(function (r) { return !!r.kind && !!r.body; });
 
   /* ---------- 步骤 4：点缓存格清理（主页格直接清理） ---------- */
   tile.parentElement.click();
@@ -233,7 +194,7 @@ const testFn = async function () {
   detail.afterClear = await cacheState();
   detail.toast = (function () { const t = document.getElementById('toast'); return t ? String(t.textContent) : ''; })();
   checks['步骤4: 清理后字节 0'] = !!detail.afterClear.stats && detail.afterClear.stats.total === 0;
-  checks['步骤4: 清理后条目/索引/正文均 0'] = detail.afterClear.indexSize === 0 && detail.afterClear.pages.length === 0 && detail.afterClear.metaKeys.length === 0;
+  checks['步骤4: 清理后条目/正文均 0'] = detail.afterClear.indexSize === 0 && detail.afterClear.pages.length === 0 && detail.afterClear.kindRows.length === 0;
   checks['步骤4: 清理没有删 UI 状态'] = detail.afterClear.lastKey === B_URL;
 
   /* ---------- 步骤 5：再进站点 ---------- */
@@ -248,34 +209,34 @@ const testFn = async function () {
   checks['步骤5: 重新抓取后 B 又进缓存'] = (function () { try { return CacheStore.stats().diskCount >= 1; } catch (e) { return false; } })();
   checks['步骤5: UI 状态键不是缓存键'] = (localStorage.getItem('sv.ui.lastList.demo') || '').indexOf('rouparser.cache.') !== 0;
 
-  /* ---------- 脏状态自愈 ---------- */
+  /* ---------- 一致性：过期读取即删 + 一行原子 ---------- */
   await CacheClear.clear();
   await wait(300);
 
-  const DIRTY1 = 'demo|' + BASE + '/dirty/meta-only';
-  await rawPut('meta', DIRTY1, BASE + '/dirty/meta-only');
-  const audit1 = await CacheStore.audit();
-  let rows = await rawRows();
-  detail.metaOnly = { audit: audit1, rows: rows, stats: CacheStore.stats() };
-  checks['自愈: meta-only 脏索引被删（meta+pages 都不剩）'] =
-    audit1.repaired >= 1 && rows.pages.indexOf(DIRTY1) < 0 && rows.meta.indexOf(DIRTY1) < 0;
-  checks['自愈: 脏索引不计入 stats'] = CacheStore.stats().diskCount === 0;
+  const EXPIRE = 'demo|' + BASE + '/dirty/expire';
+  await CacheStore.put('demo', BASE + '/dirty/expire', dataFor(B_URL), App.cacheSig('demo'), CacheStore.epoch());
+  await CacheStore.drain();
+  const beforeExpire = rowsNow().filter(function (r) { return r.key === EXPIRE; })[0];
+  CacheMem.decoded.delete(EXPIRE);   /* 绕过热层，验证原生过期删除 */
+  Native.__cacheForceExpire(EXPIRE);
+  const expiredMiss = await CacheStore.get('demo', BASE + '/dirty/expire', App.cacheSig('demo'));
+  detail.expire = { before: beforeExpire, miss: expiredMiss, rows: rowsNow(), stats: CacheStore.stats() };
+  checks['过期: 过期前正文可读'] = !!beforeExpire && String(beforeExpire.body || '').length > 0;
+  checks['过期: 读取返回 miss 并删行'] = expiredMiss === null &&
+    !rowsNow().some(function (r) { return r.key === EXPIRE; });
 
-  const DIRTY2 = 'demo|' + BASE + '/dirty/page-only';
-  await rawPut('page', DIRTY2, BASE + '/dirty/page-only');
-  const audit2 = await CacheStore.audit();
-  rows = await rawRows();
-  detail.pageOnly = { audit: audit2, rows: rows };
-  checks['自愈: page-only 孤儿正文被删'] =
-    audit2.repaired >= 1 && rows.pages.indexOf(DIRTY2) < 0 && rows.meta.indexOf(DIRTY2) < 0;
-
-  const DIRTY3 = 'demo|' + BASE + '/dirty/read-heal';
-  await rawPut('meta', DIRTY3, BASE + '/dirty/read-heal');
-  const miss = await CacheStore.get('demo', BASE + '/dirty/read-heal', App.cacheSig('demo'));
-  rows = await rawRows();
-  detail.readHeal = { miss: miss, rows: rows, stats: CacheStore.stats() };
-  checks['自愈: 读取时索引在/正文缺 → miss 并清脏索引'] =
-    miss === null && rows.pages.indexOf(DIRTY3) < 0 && rows.meta.indexOf(DIRTY3) < 0;
+  await CacheStore.put('demo', BASE + '/dirty/atomic', dataFor(B_URL), App.cacheSig('demo'), CacheStore.epoch());
+  await CacheStore.drain();
+  const atomicRows = rowsNow().filter(function (r) { return String(r.key).indexOf('demo|') === 0; });
+  detail.atomic = { rows: atomicRows };
+  checks['原子: 每一行同时有 kind 与正文'] = atomicRows.length > 0 &&
+    atomicRows.every(function (r) { return !!r.kind && !!r.body; });
+  checks['统计: 条目数与 byKind 合计一致'] = (function () {
+    const s = CacheStore.stats();
+    return s.diskCount === rowsNow().filter(function (r) {
+      return ['page', 'img', 'video', 'legacy'].indexOf(r.kind) >= 0;
+    }).length;
+  })();
 
   /* ---------- 零字节但有条目：不能只显示 0 B ---------- */
   const synthetic = { total: 0, ls: { keys: 0 }, store: { count: 2, zeroSize: 2 }, hls: { count: 0 }, docs: { keys: 0 } };
@@ -290,10 +251,10 @@ const testFn = async function () {
      detail 的 P0 字段不会被 slim 裁剪，用 4M 字符描述触发「超硬上限直接拒绝」。 */
   const huge = { type: 'detail', detail: { title: 'huge', desc: 'y'.repeat(4 * 1024 * 1024), play: '', episodes: [] } };
   const hugeOk = await CacheStore.put('demo', BASE + '/dirty/huge', huge, App.cacheSig('demo'), CacheStore.epoch());
-  rows = await rawRows();
-  detail.huge = { accepted: hugeOk, rows: rows, stats: CacheStore.stats() };
-  checks['写入: 超限被拒后不写正文/不留索引'] =
-    hugeOk === false && rows.pages.indexOf('demo|' + BASE + '/dirty/huge') < 0 && CacheStore.stats().diskCount === 0;
+  const hugeRows = rowsNow();
+  detail.huge = { accepted: hugeOk, rows: hugeRows, stats: CacheStore.stats() };
+  checks['写入: 超限被拒后不写正文/不留行'] =
+    hugeOk === false && !hugeRows.some(function (r) { return r.key === 'demo|' + BASE + '/dirty/huge'; }) && CacheStore.stats().diskCount === 0;
 
   /* ---------- 代际号：清空前请求作废，清空后新请求可写 ---------- */
   const oldEpoch = CacheStore.epoch();
@@ -320,26 +281,24 @@ const testFn = async function () {
   await Cache.clear(['page']);
   await Cache.drain();
   const stressStat = await Cache.stats();
-  rows = await rawRows();
-  detail.stress = { err: stressErr, stat: stressStat, rows: rows };
-  checks['竞态: set/clear 并发 100 次后 0 字节/0 条目/0 索引'] =
+  const stressRows = rowsNow();
+  detail.stress = { err: stressErr, stat: stressStat, rows: stressRows };
+  checks['竞态: set/clear 并发 100 次后 0 字节/0 条目/0 行'] =
     !stressErr && stressStat.total === 0 && stressStat.store.count === 0 &&
-    rows.pages.length === 0 && rows.meta.length === 0;
+    stressRows.length === 0;
 
-  /* ---------- 原子性：正文写失败不写索引 ---------- */
-  const origWrite = CacheIdb.writePair;
-  let writeCalls = 0;
-  CacheIdb.writePair = function () { writeCalls++; return Promise.resolve(false); };
+  /* ---------- 防回填：清空前的 epoch 写入被原生拒绝 ---------- */
   const failUrl = BASE + '/dirty/write-fail';
-  const failAccepted = await Cache.set('demo', failUrl, dataFor(B_URL), App.cacheSig('demo'), Cache.epoch());
+  const failEpoch = CacheStore.epoch();
+  await CacheClear.clear();
+  const failAccepted = await Cache.set('demo', failUrl, dataFor(B_URL), App.cacheSig('demo'), failEpoch);
   await Cache.drain();
-  CacheIdb.writePair = origWrite;
-  rows = await rawRows();
+  const failRows = rowsNow();
   const failStat = await Cache.stats();
-  detail.writeFail = { accepted: failAccepted, calls: writeCalls, rows: rows, stat: failStat };
-  checks['原子: 正文写失败后不留索引/正文'] =
-    failAccepted === true && writeCalls >= 1 && failStat.store.count === 0 &&
-    rows.pages.indexOf('demo|' + failUrl) < 0 && rows.meta.indexOf('demo|' + failUrl) < 0;
+  detail.writeFail = { accepted: failAccepted, epoch: failEpoch, nowEpoch: CacheStore.epoch(), rows: failRows, stat: failStat };
+  checks['防回填: 清空前的 epoch 写入被拒且不落行'] =
+    failAccepted === false && failStat.store.count === 0 &&
+    !failRows.some(function (r) { return r.key === 'demo|' + failUrl; });
 
   /* ---------- 清理幂等 ---------- */
   await CacheClear.clear();

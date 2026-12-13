@@ -77,6 +77,8 @@ public class JsBridge {
     private volatile WebView web;
     private final TermBridge term;
     private final PipBridge pip;
+    /** Kotlin 缓存服务桥（0.7.0）。window.NativeCache 直接注册的就是它。 */
+    private volatile com.rou.parser.cache.CacheBridge cacheBridge;
     /** 内置 DevTools 的 CDP 连接（同一时间只允许一个）。 */
     private volatile CdpClient cdp;
     /** 由 Java 注入页面的事件用高段 id，避免和前端自己的 id 冲突。 */
@@ -2814,4 +2816,41 @@ public class JsBridge {
             return jsonFail("unknown", String.valueOf(e.getMessage()));
         }
     }
+
+    /* ---------------- 缓存（Kotlin 后端，0.7.0） ----------------
+       存储实现在 com.rou.parser.cache.CacheService（SQLite，进程内唯一）。
+       MainActivity 把 Kotlin 的 CacheBridge 以 "NativeCache" 注册；
+       这里保留一组同名薄方法，兼容只用 window.Native 的旧脚本/控制台。
+       两组入口指向同一个单例，不允许第二套实现。 */
+    private com.rou.parser.cache.CacheBridge cacheBridge() {
+        com.rou.parser.cache.CacheBridge b = cacheBridge;
+        if (b == null) {
+            synchronized (this) {
+                b = cacheBridge;
+                if (b == null) {
+                    b = new com.rou.parser.cache.CacheBridge(act);
+                    cacheBridge = b;
+                }
+            }
+        }
+        return b;
+    }
+
+    @JavascriptInterface public String cacheGet(String key) { return cacheBridge().cacheGet(key); }
+    @JavascriptInterface public String cacheSet(String key, String site, String kind, String url, String body, int bytes, int ttlSec) { return cacheBridge().cacheSet(key, site, kind, url, body, bytes, ttlSec); }
+    @JavascriptInterface public String cacheSetIf(String key, String site, String kind, String url, String body, int bytes, int ttlSec, int expectGen) { return cacheBridge().cacheSetIf(key, site, kind, url, body, bytes, ttlSec, expectGen); }
+    @JavascriptInterface public String cacheHas(String key) { return cacheBridge().cacheHas(key); }
+    @JavascriptInterface public String cacheDel(String key) { return cacheBridge().cacheDel(key); }
+    @JavascriptInterface public String cacheClearAll() { return cacheBridge().cacheClearAll(); }
+    @JavascriptInterface public String cacheClearSite(String site) { return cacheBridge().cacheClearSite(site); }
+    @JavascriptInterface public String cacheClearKind(String kind) { return cacheBridge().cacheClearKind(kind); }
+    @JavascriptInterface public String cacheStats() { return cacheBridge().cacheStats(); }
+    @JavascriptInterface public String cachePrune(int ttlSec) { return cacheBridge().cachePrune(ttlSec); }
+    @JavascriptInterface public String cacheTrim(String kind, int maxBytes) { return cacheBridge().cacheTrim(kind, maxBytes); }
+    @JavascriptInterface public int cacheGen() { return cacheBridge().cacheGen(); }
+    @JavascriptInterface public String cacheImport(String entriesJson) { return cacheBridge().cacheImport(entriesJson); }
+    @JavascriptInterface public String cacheList() { return cacheBridge().cacheList(); }
+    @JavascriptInterface public String cacheSiteStats(String site) { return cacheBridge().cacheSiteStats(site); }
+    @JavascriptInterface public String cacheDbInfo() { return cacheBridge().cacheDbInfo(); }
+    @JavascriptInterface public String cacheSelfTest() { return cacheBridge().cacheSelfTest(); }
 }

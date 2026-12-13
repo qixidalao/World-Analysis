@@ -85,3 +85,25 @@ BUNDLE_TEST <h1>ok</h1>|c.html|b.html
 ```
 
 覆盖 fs 读取、path.basename、相对模块和 ESM 导入。
+
+## 7. Python 多文件站点
+
+Python 站点同样支持多文件；文件按相对路径原样写到 `<userDir>/<id>/`：
+
+```text
+index.py
+backend/parse.py
+frontend/view.py
+```
+
+```python
+# index.py
+from backend.parse import parse
+from frontend.view import render
+```
+
+- 入口所在目录与站点根都进 `sys.path`；子包用 PEP 420 命名空间包，不需要 `__init__.py`；
+- 入口可以用 `entry = 'app/main.py'` 放在子目录；
+- 与 JS 一样，只有绝对路径与 `..` 会被拒绝，其余路径不做限制。
+
+详见 [PYTHON_API 多文件](PYTHON_API.md)。

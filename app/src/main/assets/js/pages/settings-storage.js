@@ -169,16 +169,16 @@
         var ttl = Number((DB.cfg() || {}).browseCache);
         var ttlText = isFinite(ttl) && ttl > 0 ? ttl + ' 分钟' : '不缓存';
         rows.appendChild(cacheRow('页面缓存',
-          'IndexedDB sv-cache 页面正文 + 本地页面键 · TTL ' + ttlText,
+          'SQLite entries(kind=page) · TTL ' + ttlText,
           (s.ls.page || 0) + (s.store.bytes || 0), (s.store.count || 0), ['page']));
         rows.appendChild(cacheRow('视频分片（HLS）',
-          'IndexedDB rou_hls_v1/seg · 播放缓存上限 ' + ((DB.cfg().play || {}).cache || 128) + ' MB',
+          'SQLite entries(kind=hls) · 播放缓存上限 ' + ((DB.cfg().play || {}).cache || 128) + ' MB',
           (s.ls.video || 0) + (s.hls.bytes || 0), s.hls.count || 0, ['video', 'hls']));
         rows.appendChild(cacheRow('图片缓存',
-          '本地图片键 + WebView HTTP 缓存（图片/HTML/JS）',
+          'SQLite entries(kind=img) + WebView HTTP 缓存（图片/HTML/JS）',
           s.ls.img || 0, 0, ['img', 'webview'], '系统管理'));
         rows.appendChild(cacheRow('文档缓存',
-          '远程文档正文 sv.docv1.*（保留镜像偏好/自动跟随开关）',
+          '远程文档正文 SQLite entries(kind=docs)（保留镜像偏好/自动跟随开关）',
           s.docs.bytes || 0, s.docs.keys || 0, ['docs']));
         rows.appendChild(cacheRow('脚本模块（内存）',
           'Engine 已编译模块；清空后下次打开按需重编译，不影响脚本内容',

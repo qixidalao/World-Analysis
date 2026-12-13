@@ -1,43 +1,80 @@
-/* js/cache/docs.js — 远程文档正文缓存（localStorage sv.docv1.*）的统计与清理。
+/* js/cache/docs.js — 远程文档正文的 Kotlin 存储适配（kind = docs / docidx / docmeta）。
  *
- * 读写仍归 docs-remote.js（文档页自己的业务），本文件只提供缓存模块需要的
- * stats()/clear()，保证「清缓存/统计」不散落在页面里。保留 base/autoFollow/idx。
+ * 读写由 docs-remote.js 调用；对外仍保持同步语义（原生桥是同步调用），这样文档页
+ * 「先用缓存秒显」不需要改成异步。存储位置只有 SQLite 一处：
+ *   sv.docv1.<key>       正文        kind='docs'
+ *   sv.docv1.idx         清单索引    kind='docidx'
+ *   sv.docv1.base        镜像偏好    kind='docmeta'
+ *   sv.docv1.autoFollow  自动跟随    kind='docmeta'
  */
 (function () {
   'use strict';
 
   const P_DOC = 'sv.docv1.';
-  const KEEP = { 'sv.docv1.base': 1, 'sv.docv1.autoFollow': 1 };
+  const KEY_IDX = 'sv.docv1.idx';
+  const KEY_BASE = 'sv.docv1.base';
+  const KEY_AUTO = 'sv.docv1.autoFollow';
 
-  function byteLen(s) {
-    try { return new Blob([String(s)]).size } catch (e) { return String(s).length }
+  function N() { return window.CacheNative; }
+
+  function kindOf(k) {
+    if (k === KEY_IDX) return 'docidx';
+    if (k === KEY_BASE || k === KEY_AUTO) return 'docmeta';
+    return 'docs';
   }
-  function ls() { return window.localStorage; }
 
-  function stats() {
-    const t = { bytes: 0, keys: 0 };
+  function rawGet(k) {
     try {
-      for (let i = 0; i < ls().length; i++) {
-        const k = ls().key(i);
-        if (!k || k.indexOf(P_DOC) !== 0 || KEEP[k]) continue;
-        t.keys++;
-        t.bytes += byteLen(ls().getItem(k) || '') + byteLen(k);
-      }
-    } catch (e) { }
-    return t;
+      const r = N() ? N().get(k) : null;
+      return r && r.hit ? String(r.body == null ? '' : r.body) : null;
+    } catch (e) { return null; }
   }
-  function clear() {
+
+  function rawPut(k, raw) {
+    const text = String(raw == null ? '' : raw);
+    try {
+      const r = N()
+        ? N().setIf(k, '', kindOf(k), '', text, text.length, 0, N().gen())
+        : null;
+      return !!(r && r.ok);
+    } catch (e) { return false; }
+  }
+
+  function rawDel(k) {
+    try { const r = N() ? N().del(k) : null; return !!(r && r.ok); } catch (e) { return false; }
+  }
+
+  function statsSync() {
+    const st = N() ? N().stats() : null;
+    const by = (st && st.byKind) || {};
+    const docs = by.docs || { entries: 0, bytes: 0 };
+    const idx = by.docidx || { entries: 0, bytes: 0 };
+    return {
+      bytes: (Number(docs.bytes) || 0) + (Number(idx.bytes) || 0),
+      keys: Number(docs.entries) || 0
+    };
+  }
+
+  function clearSync() {
+    if (!N()) return 0;
     let n = 0;
-    try {
-      for (let i = ls().length - 1; i >= 0; i--) {
-        const k = ls().key(i);
-        if (!k || k.indexOf(P_DOC) !== 0 || KEEP[k]) continue;
-        try { ls().removeItem(k); n++; } catch (e) { }
-      }
-      try { ls().removeItem('sv.docv1.idx'); } catch (e) { }
-    } catch (e) { }
+    try { n += (N().clearKind('docs').removed) || 0; } catch (e) { }
+    try { n += (N().clearKind('docidx').removed) || 0; } catch (e) { }
     return n;
   }
 
-  window.CacheDocs = { stats: stats, clear: clear };
+  window.CacheDocs = {
+    P_DOC: P_DOC,
+    getRawSync: rawGet,
+    putRawSync: rawPut,
+    delRawSync: rawDel,
+    statsSync: statsSync,
+    clearSync: clearSync,
+    /* 异步门面（新代码/外部脚本用） */
+    get: function (key) { return Promise.resolve().then(function () { return rawGet(P_DOC + key); }); },
+    put: function (key, raw) { return Promise.resolve().then(function () { return rawPut(P_DOC + key, raw); }); },
+    remove: function (key) { return Promise.resolve().then(function () { return rawDel(P_DOC + key); }); },
+    stats: function () { return Promise.resolve().then(statsSync); },
+    clear: function () { return Promise.resolve().then(clearSync); }
+  };
 })();

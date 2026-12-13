@@ -10,7 +10,7 @@ Java 侧（PyBridge）调用入口：
     1. <user_dir>/<id>.py     用户在 App 里新建/编辑的脚本（filesDir/py）
     2. scripts/<id>.py        随 APK 打包的内置脚本（app.imy）
 """
-import json, importlib, importlib.util, os, sys, traceback
+import json, importlib, importlib.util, os, re, sys, traceback, types
 
 _VALID = ('home', 'list', 'detail')
 
@@ -44,6 +44,11 @@ def _sv_log(msg, level='info'):
 USER_DIR = ''
 _CONFIGS = {}
 _ENTRIES = {}
+# 0.7.1：当前挂载到 sys.path 的站点目录（入口目录 + 站点根）。
+# 换站点时先把上一站的目录和从里面导入的模块摘掉，避免两个站点的 backend/ 串味。
+_SITE_ROOTS = []
+# 多文件站点的入口清单，写在站点目录里；没有它的旧目录仍按「单文件优先」处理。
+_ENTRY_MANIFEST = '.sv-entry.json'
 
 
 def set_user_dir(path):
@@ -193,22 +198,122 @@ def _user_path(script):
     return p if os.path.isfile(p) else ''
 
 
-def set_files(script, payload_json):
-    """多文件：把文件写到 USER_DIR/<id>/，返回 ok。"""
+def _site_dir(script):
+    if not USER_DIR or not script:
+        return ''
+    return os.path.join(USER_DIR, str(script))
+
+
+def _user_script_exists(script):
+    """用户脚本是否存在：单文件 <id>.py 或带入口清单的多文件目录 <id>/。"""
+    return bool(_user_path(script)) or bool(_entry_of(_site_dir(script), script)[1])
+
+
+def _norm_rel(p):
+    """规范化脚本包内的相对路径（0.7.1）。
+
+    只做防目录穿越：拒绝绝对路径（/ 开头、盘符、UNC）与 ..；子目录原样保留，
+    所以 backend/parse.py 落盘后仍是 backend/parse.py，不再是 parse.py。
+    返回 (rel, err)，rel 统一用 / 分隔。
+    """
+    s = str(p or '').replace('\\', '/').strip()
+    if not s or not s.strip('/'):
+        return '', '空路径'
+    if '\x00' in s:
+        return '', '路径含 NUL'
+    if s.startswith('//') or s.startswith('/') or (len(s) >= 2 and s[1] == ':'):
+        return '', '拒绝绝对路径: ' + s
+    parts = []
+    for seg in s.split('/'):
+        if seg in ('', '.'):
+            continue
+        if seg == '..':
+            return '', '拒绝目录穿越(..): ' + s
+        parts.append(seg)
+    if not parts:
+        return '', '空路径'
+    return '/'.join(parts), ''
+
+
+def _manifest_path(d):
+    return os.path.join(d, _ENTRY_MANIFEST)
+
+
+def _write_manifest(d, entry):
+    """把入口相对路径写进站点目录：进程重启后 _load 仍知道多文件站点的入口。"""
     try:
+        os.makedirs(d, exist_ok=True)
+        with open(_manifest_path(d), 'w', encoding='utf-8') as f:
+            json.dump({'entry': entry, 'version': 2}, f, ensure_ascii=False)
+        return True
+    except Exception:
+        return False
+
+
+def _manifest_entry(d):
+    try:
+        with open(_manifest_path(d), 'r', encoding='utf-8') as f:
+            j = json.load(f)
+        e = j.get('entry') if isinstance(j, dict) else ''
+    except Exception:
+        return ''
+    rel, err = _norm_rel(e)
+    return '' if err else rel
+
+
+def _entry_of(d, sid):
+    """返回 (入口相对路径, 入口绝对路径)；没有入口清单/入口文件不存在时返回空。"""
+    if not d or not sid:
+        return '', ''
+    entry = _ENTRIES.get(str(sid)) or _manifest_entry(d)
+    if not entry:
+        return '', ''
+    ep = os.path.join(d, *entry.split('/'))
+    return (entry, ep) if os.path.isfile(ep) else ('', '')
+
+
+def set_files(script, payload_json):
+    """多文件：把文件按相对路径写到 USER_DIR/<id>/，返回 ok。
+
+    0.7.1：保留子目录（backend/parse.py、frontend/view.py 原样落盘），不再用
+    os.path.basename 压平；只做防目录穿越（绝对路径 / .. 拒绝），其余不限制。
+    """
+    try:
+        if not USER_DIR:
+            return json.dumps({'ok': False, 'error': '用户脚本目录未初始化（set_user_dir 未调用）'},
+                              ensure_ascii=False)
         data = json.loads(payload_json or '{}')
         files = data.get('files') or {}
-        entry = data.get('entry') or 'index.py'
-        d = os.path.join(USER_DIR, str(script))
-        os.makedirs(d, exist_ok=True)
+        entry, err = _norm_rel(data.get('entry') or 'index.py')
+        if err:
+            return json.dumps({'ok': False, 'error': '入口路径非法：' + err}, ensure_ascii=False)
+        sid = str(script)
+        sid_rel, err = _norm_rel(sid)
+        if err:
+            return json.dumps({'ok': False, 'error': '脚本 id 非法：' + err}, ensure_ascii=False)
+        d = os.path.join(USER_DIR, *sid_rel.split('/'))
+
+        # 先全部校验再落盘：一个非法文件名不会留下写了一半的包
+        items = []
         for name, content in files.items():
-            name = os.path.basename(str(name))
-            if not name or name.startswith('.'):
-                continue
-            with open(os.path.join(d, name), 'w', encoding='utf-8') as f:
-                f.write(str(content))
-        _ENTRIES[str(script)] = entry
-        return json.dumps({'ok': True, 'entry': entry}, ensure_ascii=False)
+            rel, err = _norm_rel(name)
+            if err:
+                return json.dumps({'ok': False, 'error': '文件路径非法：' + err,
+                                   'file': str(name)}, ensure_ascii=False)
+            items.append((rel, content))
+
+        os.makedirs(d, exist_ok=True)
+        for rel, content in items:
+            target = os.path.join(d, *rel.split('/'))
+            parent = os.path.dirname(target)
+            if parent and not os.path.isdir(parent):
+                os.makedirs(parent, exist_ok=True)
+            with open(target, 'w', encoding='utf-8', errors='replace') as f:
+                f.write('' if content is None else str(content))
+        _ENTRIES[sid] = entry
+        _write_manifest(d, entry)
+        return json.dumps({'ok': True, 'entry': entry, 'dir': d,
+                           'files': [rel for rel, _ in items]}, ensure_ascii=False)
     except Exception as e:
         return json.dumps({'ok': False, 'error': str(e)}, ensure_ascii=False)
 
@@ -242,12 +347,86 @@ def _clean_source(src):
     return str(src or '').replace('\ufeff', '').replace('\x00', '')
 
 
-def _exec_source(path, modname, bindir=''):
+def _is_under(path, roots):
+    try:
+        ap = os.path.abspath(str(path))
+    except Exception:
+        return False
+    for r in roots:
+        if not r:
+            continue
+        try:
+            ar = os.path.abspath(str(r))
+        except Exception:
+            continue
+        if ap == ar or ap.startswith(ar + os.sep):
+            return True
+    return False
+
+
+def _purge_site_modules(roots):
+    """丢掉从站点目录导入过的模块：换站点时同名 backend 不再串味，改过的子模块也会重新执行。"""
+    if not roots:
+        return
+    for name, mod in list(sys.modules.items()):
+        try:
+            f = getattr(mod, '__file__', None)
+            if f and _is_under(f, roots):
+                sys.modules.pop(name, None)
+                continue
+            paths = getattr(mod, '__path__', None)
+            if paths and any(_is_under(p, roots) for p in paths):
+                # 命名空间包没有 __file__，只有 __path__
+                sys.modules.pop(name, None)
+                continue
+            if name.startswith('_jxb_site_'):
+                sys.modules.pop(name, None)
+        except Exception:
+            pass
+
+
+def _mount_site(entry_dir, site_root):
+    """把入口目录与站点根挂到 sys.path 最前（0.7.1）。
+
+    `import backend.parse` / `from frontend.view import render` 都靠这两个目录；
+    上一站挂过的目录和它导入的模块先摘掉，避免多站点同名包互相污染。
+    """
+    global _SITE_ROOTS
+    roots = []
+    for q in (entry_dir, site_root):
+        if q and q not in roots:
+            roots.append(q)
+    if not roots:
+        return
+    prev = list(_SITE_ROOTS)
+    _purge_site_modules(prev + roots)
+    for q in prev:
+        if q not in roots:
+            while q in sys.path:
+                try:
+                    sys.path.remove(q)
+                except ValueError:
+                    break
+    _SITE_ROOTS = roots
+    for q in reversed(roots):
+        while q in sys.path:
+            try:
+                sys.path.remove(q)
+            except ValueError:
+                break
+        sys.path.insert(0, q)
+    try:
+        importlib.invalidate_caches()
+    except Exception:
+        pass
+
+
+def _exec_source(path, modname, bindir='', package=''):
     """按路径读文件 → 解码 → 清理 → exec，返回模块对象。
 
     不用 importlib 的 loader：它按 UTF-8 读文件，遇到 UTF-16/32 会直接抛编码错误。
+    package 非空时设置 __package__，让入口里的 `from . import helper` 也能用。
     """
-    import types
     if bindir and os.path.isdir(bindir) and bindir not in sys.path:
         sys.path.insert(0, bindir)
     with open(path, 'rb') as fp:
@@ -255,38 +434,75 @@ def _exec_source(path, modname, bindir=''):
     src = _clean_source(_decode_source(raw))
     m = types.ModuleType(modname)
     m.__file__ = path
+    if package:
+        m.__package__ = package
     m.__dict__['log'] = _sv_log
     sys.modules[modname] = m
     exec(compile(src, path, 'exec'), m.__dict__)
     return m
 
 
+def _exec_dir(entry_path, site_root, sid):
+    """执行多文件站点的入口。
+
+    入口目录与站点根都进 sys.path；入口挂在一个合成的包名下，
+    这样 `from . import helper`（入口同目录）与 `from backend.parse import parse`
+    （站点根）两种写法都成立。子包用 PEP 420 命名空间包，不需要补 __init__.py。
+    """
+    entry_dir = os.path.dirname(os.path.abspath(entry_path))
+    _mount_site(entry_dir, os.path.abspath(site_root))
+    pkg = '_jxb_site_' + re.sub(r'[^0-9A-Za-z_]', '_', str(sid))
+    pm = types.ModuleType(pkg)
+    pm.__path__ = [entry_dir]
+    pm.__package__ = pkg
+    pm.__file__ = os.path.join(entry_dir, '__jxb_site__.py')
+    sys.modules[pkg] = pm
+    return _exec_source(entry_path, 'jxb_dir_' + str(sid), '', package=pkg)
+
+
 def _load(script):
-    """加载脚本模块：单文件（<id>.py）优先，其次多文件目录（<id>/<entry>），最后内置 scripts 包。
-    任一层失败自动回落下一层；每次都重新执行（热更新）。
-    修复：以前目录优先，残留的旧 index.py（缩进损坏）会盖住编辑器保存的 <id>.py。"""
+    """加载脚本模块：多文件目录与单文件按修改时间取新，最后回落内置 scripts 包。
+
+    0.7.1：多文件站点保留目录结构，目录里由 set_files 写 `.sv-entry.json` 入口清单。
+    dispatch 前 putFiles 刚写完目录 → 目录更新，走目录（能 import 子包）；
+    「测试运行」只写 <id>.py → 单文件更新，走单文件，不会执行旧目录。
+    没有入口清单的历史目录仍按旧规则「单文件优先」，不会被残留目录盖住。
+    """
     _ensure_site_dirs()
     sid = str(script)
     last_err = None
 
+    d = _site_dir(sid)
+    entry, ep = _entry_of(d, sid) if d and os.path.isdir(d) else ('', '')
+
     # 1) 单文件：编辑器保存的就是这一份
     p = _user_path(sid)
+
+    # 2) 多文件目录（只有多文件模式站点会走到这里）
+    use_dir = bool(ep)
+    if use_dir and p:
+        try:
+            if os.path.getmtime(p) > os.path.getmtime(ep):
+                use_dir = False
+        except Exception:
+            pass
+    if use_dir:
+        try:
+            return _exec_dir(ep, d, sid)
+        except Exception as e:
+            last_err = e
+
     if p:
         try:
             return _exec_source(p, 'jxb_user_' + sid)
         except Exception as e:
             last_err = e
 
-    # 2) 多文件目录（只有多文件模式站点会走到这里）
-    d = os.path.join(USER_DIR, sid)
-    if os.path.isdir(d):
-        entry = _ENTRIES.get(sid, 'index.py')
-        ep = os.path.join(d, os.path.basename(entry))
-        if os.path.isfile(ep):
-            try:
-                return _exec_source(ep, 'jxb_dir_' + sid, d)
-            except Exception as e:
-                last_err = e
+    if ep and not use_dir:
+        try:
+            return _exec_dir(ep, d, sid)
+        except Exception as e:
+            last_err = e
 
     # 3) 内置脚本包
     mod = 'scripts.' + sid
@@ -319,18 +535,24 @@ def list_scripts():
         pass
     if USER_DIR and os.path.isdir(USER_DIR):
         for f in sorted(os.listdir(USER_DIR)):
+            full = os.path.join(USER_DIR, f)
             if f.endswith('.py') and not f.startswith('_') and f[:-3] not in seen:
                 out.append(f[:-3])
                 seen.add(f[:-3])
+            elif os.path.isdir(full) and not f.startswith('.'):
+                # 0.7.1：多文件站点目录本身也是一个脚本（入口见 .sv-entry.json）
+                if f not in seen and _entry_of(full, f)[1]:
+                    out.append(f)
+                    seen.add(f)
     res = []
     for name in out:
         try:
             m = _load(name)
             res.append({'id': name, 'name': getattr(m, 'NAME', name), 'lang': 'py',
-                        'user': bool(_user_path(name))})
+                        'user': _user_script_exists(name)})
         except Exception:
             res.append({'id': name, 'name': name + '(加载失败)', 'lang': 'py',
-                        'user': bool(_user_path(name))})
+                        'user': _user_script_exists(name)})
     return json.dumps({'ok': True, 'scripts': res, 'userDir': USER_DIR}, ensure_ascii=False)
 
 

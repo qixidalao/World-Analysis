@@ -1,7 +1,7 @@
 {
-  "versionName": "0.6.11",
-  "versionCode": 138,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.6.11/SourceVerse-0.6.11-arm64.apk",
-  "notes": "0.6.11：缓存代码模块化 + 一致性修复。把页面/索引/HLS/文档/模块/WebView 六层缓存收敛到 js/cache/（idb/memory/policy/persist/docs/stats/events/index 单一入口 Cache.*），删除 cache-store.js/cache-clear.js 两套旧实现和 localStorage 页面键读写死代码；正文与索引同一事务、写失败不留索引、读到脏索引自愈；写队列+代际号让 set/clear 不交错，空闲写先 drain 再统计，清理先等在途事务再清库；「上次分类 B」改为 sv.ui.lastList.<站点> 的 UI 状态，清缓存不删但缓存 miss 必重新 GET；新增 scripts/audit-cache.js（越界访问/死代码/缓存地图）并接入 qa-all。修复：进站点点 B→回主页缓存显示 0、清理 0、再进仍显示 B（其实无缓存）的问题。",
+  "versionName": "0.7.1",
+  "versionCode": "141",
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.7.1/SourceVerse-0.7.1-arm64.apk",
+  "notes": "0.7.1：Python 站点放开多文件限制。多文件安装按相对路径原样落盘（backend/parse.py 不再被 os.path.basename 压平成 parse.py），入口由站点目录里的 .sv-entry.json 记录；入口目录与站点根 都挂进 sys.path，子包用 PEP 420 命名空间包（不需要 __init__.py），index.py 里 from backend.parse import parse / from frontend.view import render 直接可用，入口也支持 from . import helper。只保留防目录穿越（拒绝绝对路径与 ..），不限制 import / 文件路径 / subprocess；保留 UTF-8/UTF-16/GBK 编码兼容与可读错误。_load 按修改时间在单文件与多文件目录间择新，换站点时清掉上一站的 sys.path 与同名模块，改过的子模块下一次请求即热更新。qa/samples/py-multifile 三层样例 + qa/tmp/test-py-multifile-071.py 23 项本地自证 PASS。",
   "at": "2026-12-13"
 }

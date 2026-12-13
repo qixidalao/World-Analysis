@@ -136,6 +136,45 @@
       right: '开始',
       onClick: function () { App.go('dlTest'); }
     }));
+    /* 0.7.0：Kotlin 缓存后端自检（设备上跑一遍写→读→过期→清空→gen→统计） */
+    body.appendChild(Kit.row({
+      title: '缓存后端自检（Kotlin/SQLite）',
+      desc: '写 → 读 → 过期 → 清空 → gen 递增 → 统计 → 防回填；运行后显示完整 JSON',
+      right: '运行',
+      onClick: function () {
+        var bridge = null;
+        try {
+          if (window.NativeCache && typeof NativeCache.cacheSelfTest === 'function') bridge = NativeCache;
+          else if (window.Native && typeof Native.cacheSelfTest === 'function') bridge = Native;
+        } catch (e) { }
+        if (!bridge) return UI.toast('当前安装包没有 Kotlin 缓存桥');
+        var raw = '';
+        try { raw = String(bridge.cacheSelfTest() || ''); } catch (e) { raw = '{"ok":false,"error":"' + String((e && e.message) || e) + '"}'; }
+        var o = {};
+        try { o = JSON.parse(raw); } catch (e) { o = {}; }
+        var rows = '';
+        try {
+          var checks = o.checks || {};
+          Object.keys(checks).forEach(function (k) {
+            rows += '<div class="st-row"><span>' + esc(k) + '</span><b>' + (checks[k] ? 'OK' : 'FAIL') + '</b></div>';
+          });
+        } catch (e) { }
+        UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">缓存后端自检（Kotlin/SQLite）</div>' +
+          '<div class="lib-note">' + (o.pass ? '<b>PASS</b>' : '<b>FAIL</b>') +
+          ' · ' + (o.durationMs || 0) + ' ms · gen ' + (o.gen == null ? '?' : o.gen) +
+          ' · DB ' + (o.dbBytes || 0) + ' B</div>' + rows +
+          '<div class="st-note" style="white-space:pre-wrap;word-break:break-all;max-height:38vh;overflow:auto">' + esc(raw) + '</div>' +
+          '<div class="d1-steprow"><button class="btn ghost" data-copy>复制 JSON</button>' +
+          '<button class="btn ghost" data-close>关闭</button></div></div>', {
+          onOpen: function (pb) {
+            var cp = pb.querySelector('[data-copy]');
+            if (cp) cp.onclick = function () { UI.copyText(raw, '自检结果已复制'); };
+            var cl = pb.querySelector('[data-close]');
+            if (cl) cl.onclick = function () { UI.closeSheet(); };
+          }
+        });
+      }
+    }));
     body.appendChild(Kit.row({
       title: '端口',
       desc: 'MCP HTTP 端口（默认 8765）',

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* audit-cache.js —— 缓存代码审计（0.6.11 起接入 qa-all）
+/* audit-cache.js —— 缓存代码审计（0.7.0：Kotlin SQLite 存储 + JS 门面）
  *
  * 三件事：
  *   1) 越界访问：除 js/cache/** 外，禁止直接访问 localStorage 页面缓存键 /
@@ -37,6 +37,8 @@ const inCache = (p) => p.startsWith(cacheDir + path.sep);
 const read = (p) => fs.readFileSync(p, 'utf8');
 
 /* ---------------- 1) 越界访问 ---------------- */
+/* 0.7.0：缓存落盘在 Kotlin/SQLite。除 js/cache/**（迁移读取 + 原生适配）外，
+   js/** 不得再直接访问 localStorage 缓存键 / IndexedDB / HLS/文档键。 */
 const ACCESS_RULES = [
   {
     name: 'localStorage 页面缓存键',
@@ -46,6 +48,11 @@ const ACCESS_RULES = [
   {
     name: 'localStorage 缓存键（DB.NS + cache.）',
     re: /DB\.NS\s*\+\s*['"]cache\./g,
+    allow: [],
+  },
+  {
+    name: 'localStorage 文档缓存键',
+    re: /localStorage\s*\.\s*(?:getItem|setItem|removeItem|clear)\s*\([^)]*sv\.docv1/g,
     allow: [],
   },
   {
@@ -66,8 +73,12 @@ const ACCESS_RULES = [
   {
     name: 'sv.docv1 正文写入/删除',
     re: /(?:setItem|removeItem)\s*\(\s*(?:P_DOC\s*\+\s*[^)]*|['"]sv\.docv1\.)/g,
-    /* 文档正文的写/删归 docs-remote（独立文档缓存层），统计/清理归 cache/docs.js */
-    allow: ['js/docs-remote.js'],
+    allow: [],
+  },
+  {
+    name: '非 cache 模块出现 CacheService/第二套存储',
+    re: /(?:localStorage\s*\.\s*setItem|indexedDB\s*\.\s*open)\s*\([^)]*(?:sv-cache|rou_hls_v1|rouparser\.cache|sv\.docv1)/g,
+    allow: [],
   },
 ];
 
@@ -90,34 +101,29 @@ for (const f of files) {
 /* ---------------- 2) 缓存地图 ---------------- */
 const LAYERS = [
   {
-    layer: '页面正文', store: 'IndexedDB sv-cache/pages', key: '<site>|<url>',
+    layer: '页面正文 + 索引（同一行）', store: 'Kotlin SQLite entries(kind=page/img/video)', key: '<site>|<url>',
     write: 'js/cache/memory.js', read: 'js/cache/memory.js', clear: 'js/cache/index.js',
-    require: { write: 'writePair', read: 'readPage', clear: 'CacheMem.clear' },
-    bytes: 'CacheMem.stats().diskBytes（写入时字节）',
+    require: { write: 'CacheNative', read: 'CacheNative', clear: 'CacheMem.clear' },
+    bytes: 'CacheMem.stats().diskBytes（Kotlin cacheStats 的 page 类合计）',
   },
   {
-    layer: '页面索引', store: '内存 Map + IndexedDB sv-cache/meta', key: '同正文',
-    write: 'js/cache/memory.js', read: 'js/cache/memory.js', clear: 'js/cache/memory.js',
-    require: { write: 'meta', read: 'ensureIndex', clear: 'audit' },
-    bytes: 'CacheMem.stats().diskCount / zeroSize',
-  },
-  {
-    layer: '旧 localStorage 页面键', store: 'localStorage rouparser.cache.*', key: 'rouparser.cache.page.<site>.<url>',
-    write: '（0.6.11 起只读历史，不再写）', read: '（已取消读兜底）', clear: 'js/cache/persist.js',
-    require: { clear: 'LEGACY_PREFIX' },
-    bytes: 'CachePersist.stats().bytes（Blob 实测）',
-  },
-  {
-    layer: '视频分片', store: 'IndexedDB rou_hls_v1/seg', key: '真实分片 URL',
-    write: 'js/cache/idb.js', read: 'js/cache/idb.js', clear: 'js/cache/index.js',
+    layer: '视频分片', store: 'Kotlin SQLite entries(kind=hls)', key: '真实分片 URL',
+    write: 'js/cache/idb.js', read: 'js/cache/idb.js', clear: 'js/cache/idb.js',
     require: { write: 'hlsPut', read: 'hlsGet', clear: 'hlsClear' },
-    bytes: 'CacheIdb.hlsStats().bytes（ArrayBuffer.byteLength）',
+    bytes: 'cacheStats().byKind.hls.bytes（ArrayBuffer.byteLength 口径）',
   },
   {
-    layer: '远程文档正文', store: 'localStorage sv.docv1.*', key: 'sv.docv1.<key>',
+    layer: '远程文档正文/索引/开关', store: 'Kotlin SQLite entries(kind=docs/docidx/docmeta)', key: 'sv.docv1.<key>',
     write: 'js/docs-remote.js', read: 'js/docs-remote.js', clear: 'js/cache/docs.js',
-    require: { write: 'fetchDoc', read: 'function cached', clear: 'function clear' },
-    bytes: 'CacheDocs.stats().bytes',
+    require: { write: 'CacheDocs.putRawSync', read: 'CacheDocs.getRawSync', clear: 'clearSync' },
+    bytes: 'CacheDocs.statsSync()（docs + docidx）',
+  },
+  {
+    layer: '旧缓存一次性迁移', store: '旧 IndexedDB sv-cache/rou_hls_v1 + 旧 localStorage',
+    key: '旧格式',
+    write: '（只读）', read: 'js/cache/migrate.js', clear: 'js/cache/migrate.js',
+    require: { read: 'readLegacyPages', clear: 'deleteLegacyDbs' },
+    bytes: '不计入运行期统计',
   },
   {
     layer: '脚本编译模块', store: '内存 Engine._mods', key: '<siteId>',

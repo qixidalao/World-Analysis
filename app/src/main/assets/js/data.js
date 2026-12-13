@@ -10,7 +10,7 @@
       Log.*，避免「配额满 → 写日志 → 再失败」的无限递归把应用卡死。
    3) 迁移：不改名、不删除任何已有业务 key；旧值读取时做幂等规范化（类型/结构/上限），
       规范化前先备份。旧版把主页背景 data URL 塞进 cfg 的情况，在已有 bgPath 时丢弃重复数据。
-   4) 清理：只删 `rouparser.cache.*` 白名单键；清空历史 / 删除站点前留快照，删除站点另存
+   4) 清理：只删 `rouparser.cache.*` 白名单键（0.7.0 起由 js/cache/migrate 一次性迁移并清除）；清空历史 / 删除站点前留快照，删除站点另存
       最近 5 条回收站（rouparser.bak.deletedSites）。
    5) 单 key 过大（> MAX_KEY_CHARS）只告警不中断；日志 key 有 400 条 + 96 KB 双上限。 */
 const DB = {
@@ -86,24 +86,7 @@ const DB = {
   _evictFor(k, json) {
     const need = json.length + 256;
     let freed = 0;
-    const rows = [];
-    const pre = this.NS + 'cache.';
-    const keys = this._lsKeys();
-    for (let i = 0; i < keys.length; i++) {
-      const full = keys[i];
-      if (full.indexOf(pre) !== 0) continue;
-      let raw = '', at = 0;
-      try { raw = localStorage.getItem(full) || '' } catch (e) { continue }
-      try { const rec = JSON.parse(raw); if (rec && isFinite(+rec.at)) at = +rec.at } catch (e) { }
-      rows.push({ full: full, at: at, size: full.length + raw.length });
-    }
-    rows.sort((a, b) => a.at - b.at);
-    for (let i = 0; i < rows.length && freed < need; i++) {
-      try { localStorage.removeItem(rows[i].full); freed += rows[i].size } catch (e) { }
-    }
-    /* 日志是可再生的诊断数据：腾空间时最后考虑（内存环形 500 条不受影响）。
-       删磁盘副本前先暂存「压缩后的内存日志」（无内存副本时暂存原始文本），
-       等目标键写成功后再回写，避免重启后诊断日志无声消失；不标 dirty，防止腾空间阶段反复重试。 */
+    /* 0.7.0：缓存正文已全部在 Kotlin/SQLite，localStorage 配额腾挪只剩日志副本。 */
     if (freed < need && k !== 'logs') {
       try {
         const raw = localStorage.getItem(this.NS + 'logs');
@@ -433,30 +416,8 @@ const DB = {
     if (this._tryWrite('schema', json)) this._cache.schema = this.SCHEMA;
   },
   _pruneCache() {
-    const rows = [];
-    const pre = this.NS + 'cache.';
-    const keys = this._lsKeys();
-    for (let i = 0; i < keys.length; i++) {
-      const full = keys[i];
-      if (full.indexOf(pre) !== 0) continue;
-      let raw = '', rec = null;
-      try { raw = localStorage.getItem(full) || '' } catch (e) { continue }
-      try { rec = JSON.parse(raw) } catch (e) { rec = null }
-      rows.push({ full: full, at: (rec && isFinite(+rec.at)) ? +rec.at : 0, size: full.length + raw.length, ok: !!rec });
-    }
-    const cfg = this._peek('cfg');
-    const n = cfg && cfg.browseCache != null ? Number(cfg.browseCache) : 30;
-    const ttl = isFinite(n) ? n : 30;
-    const deadline = ttl > 0 ? now() - ttl * 60000 : Infinity;
-    rows.sort((a, b) => a.at - b.at);
-    let count = rows.length, total = 0;
-    for (let i = 0; i < rows.length; i++) total += rows[i].size;
-    for (let i = 0; i < rows.length; i++) {
-      const r = rows[i];
-      const stale = ttl <= 0 || !r.ok || r.at < deadline;
-      if (!stale && count <= this.CACHE_MAX_COUNT && total <= this.CACHE_MAX_CHARS) continue;
-      try { localStorage.removeItem(r.full); count--; total -= r.size } catch (e) { }
-    }
+    /* 0.7.0：过期清理统一由 Kotlin cachePrune 做（见 js/cache）。 */
+    try { if (window.Cache && Cache.pruneExpired) Cache.pruneExpired(); } catch (e) { }
   },
 
   /* ---------------- 配置 ---------------- */

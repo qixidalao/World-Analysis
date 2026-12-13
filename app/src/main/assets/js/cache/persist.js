@@ -1,10 +1,10 @@
-/* js/cache/persist.js — localStorage 层的缓存键（只剩「历史遗留正文」的清理与统计）。
+/* js/cache/persist.js — 旧 localStorage 缓存键的一次性迁移读取 / 清扫。
  *
- * 0.6.10 起页面正文只写 IndexedDB；旧版 `rouparser.cache.page.<site>.<url>` 只读不做新写。
- * 0.6.11 起连读兜底也删掉：本文件只负责一次性清扫 + 统计残留，避免同一份页面缓存
- * 在 localStorage / IndexedDB 两套实现里各写各的。
- *
- * 另：`cacheVer` 标记与旧 `cache.idx` 也归这里清。
+ * 0.7.0 起页面缓存、HLS、文档正文都写 Kotlin SQLite；本文件只被 migrate.js 调用：
+ *   · scanLegacy()   把 `rouparser.cache.*`（旧页面正文/图片/视频）读成可导入的形状；
+ *   · scanDocs()     把 `sv.docv1.*`（远程文档正文/索引/开关）读成可导入的形状；
+ *   · clearAll()     导入并校验成功后删除旧键；失败时保留（用户数据不丢）。
+ * 运行期任何读写都不再经过这里。
  */
 (function () {
   'use strict';
@@ -12,85 +12,143 @@
   const LEGACY_PREFIX = 'rouparser.cache.';
   const PAGE_PREFIX = LEGACY_PREFIX + 'page.';
   const VER_KEY = 'cacheVer';
-  const IDX_KEY = 'cache.idx';
+  const DOC_PREFIX = 'sv.docv1.';
+  const DOC_KEEP = { 'sv.docv1.base': 1, 'sv.docv1.autoFollow': 1 };
+  const DOC_IDX = 'sv.docv1.idx';
 
-  function byteLen(s) {
-    try { return new Blob([String(s)]).size } catch (e) { return String(s).length }
-  }
-  function ls() { return window.localStorage; }
+  function ls() { try { return window.localStorage; } catch (e) { return null; } }
   function allKeys() {
+    const s = ls();
+    if (!s) return [];
+    const out = [];
     try {
-      const out = [];
-      for (let i = 0; i < ls().length; i++) { const k = ls().key(i); if (k) out.push(k); }
-      return out;
-    } catch (e) { return []; }
+      for (let i = 0; i < s.length; i++) { const k = s.key(i); if (k) out.push(k); }
+    } catch (e) { }
+    return out;
   }
-  function catOf(k) {
-    const short = k.slice(LEGACY_PREFIX.length);   // page.<...> / img.<...> / video.<...>
-    if (/^page\./.test(short)) {
-      if (/\.(img|pic|cover)$/.test(short)) return 'img';
-      if (/\.(video|seg|ts|m3u8)$/.test(short)) return 'video';
-      return 'page';
+  function byteLen(str) {
+    try { return new Blob([String(str)]).size; } catch (e) { return String(str).length * 2; }
+  }
+
+  function parseLegacyKey(k) {
+    const rest = k.slice(LEGACY_PREFIX.length);
+    const dot = rest.indexOf('.');
+    const cat = dot >= 0 ? rest.slice(0, dot) : rest;
+    if (cat === 'page' || cat === 'img' || cat === 'video') {
+      const tail = rest.slice(cat.length + 1);
+      const d2 = tail.indexOf('.');
+      const site = d2 >= 0 ? tail.slice(0, d2) : tail;
+      const url = d2 >= 0 ? tail.slice(d2 + 1) : '';
+      return { kind: cat, site: site, url: url };
     }
-    if (/^img\./.test(short)) return 'img';
-    if (/^video\./.test(short)) return 'video';
-    return 'page';
+    return { kind: 'legacy', site: '', url: rest };
+  }
+
+  /* 旧页面正文：{at, d}（0.6.10 及以前）→ {key:'<site>|<url>', body:'{"d":..,"sig":""}'} */
+  function scanLegacy() {
+    const s = ls();
+    const out = [];
+    if (!s) return { entries: out, keys: 0 };
+    allKeys().forEach(function (k) {
+      if (k.indexOf(LEGACY_PREFIX) !== 0) return;
+      let raw = null;
+      try { raw = s.getItem(k); } catch (e) { return; }
+      if (raw == null) return;
+      let rec = null;
+      try { rec = JSON.parse(raw); } catch (e) { rec = null; }
+      const meta = parseLegacyKey(k);
+      if (!meta.site || !meta.url) return;
+      const data = rec && Object.prototype.hasOwnProperty.call(rec, 'd') ? rec.d : rec;
+      if (data == null) return;
+      let body;
+      try { body = JSON.stringify({ d: data, sig: '' }); } catch (e) { return; }
+      out.push({
+        key: meta.site + '|' + meta.url,
+        site: meta.site,
+        url: meta.url,
+        kind: meta.kind === 'page' ? 'page' : meta.kind,
+        body: body,
+        bytes: (rec && Number(rec.size)) || byteLen(body),
+        createdAt: (rec && Number(rec.at)) || 0
+      });
+    });
+    return { entries: out, keys: out.length };
+  }
+
+  function scanDocs() {
+    const s = ls();
+    const out = [];
+    if (!s) return { entries: out, keys: 0 };
+    allKeys().forEach(function (k) {
+      if (k.indexOf(DOC_PREFIX) !== 0) return;
+      let raw = null;
+      try { raw = s.getItem(k); } catch (e) { return; }
+      if (raw == null) return;
+      const kind = k === DOC_IDX ? 'docidx' : (DOC_KEEP[k] ? 'docmeta' : 'docs');
+      let at = 0;
+      if (kind !== 'docmeta') {
+        try { const o = JSON.parse(raw); if (o && isFinite(+o.at)) at = +o.at; } catch (e) { }
+      }
+      out.push({
+        key: k, site: '', url: '', kind: kind,
+        body: String(raw), bytes: String(raw).length,
+        createdAt: at || Date.now()
+      });
+    });
+    return { entries: out, keys: out.length };
   }
 
   function stats() {
+    const s = ls();
     const out = { bytes: 0, keys: 0, img: 0, video: 0, page: 0 };
+    if (!s) return out;
     allKeys().forEach(function (k) {
       if (k.indexOf(LEGACY_PREFIX) !== 0) return;
       try {
-        const b = byteLen(ls().getItem(k) || '') + byteLen(k);
+        const b = byteLen(s.getItem(k) || '') + byteLen(k);
         out.bytes += b; out.keys++;
-        out[catOf(k)] += b;
+        const cat = parseLegacyKey(k).kind;
+        out[cat === 'img' || cat === 'video' ? cat : 'page'] += b;
       } catch (e) { }
     });
     return out;
   }
 
-  function clear() {
+  /* 迁移成功后调用：删旧缓存键 + 旧文档键；sv.docv1.base/autoFollow 也已导入 SQLite */
+  function clearAll() {
+    const s = ls();
+    if (!s) return 0;
     let n = 0;
-    try {
-      allKeys().forEach(function (k) {
-        if (k.indexOf(LEGACY_PREFIX) !== 0 && k !== IDX_KEY) return;
-        try { ls().removeItem(k); n++; } catch (e) { }
-      });
-    } catch (e) { }
+    allKeys().forEach(function (k) {
+      if (k.indexOf(LEGACY_PREFIX) !== 0 && k.indexOf(DOC_PREFIX) !== 0 && k !== VER_KEY) return;
+      try { s.removeItem(k); n++; } catch (e) { }
+    });
     return n;
   }
+
   function clearSite(site) {
     const sid = String(site == null ? '' : site);
     if (!sid) return 0;
-    const pres = [PAGE_PREFIX + sid + '.', LEGACY_PREFIX + sid + '.'];
+    const s = ls();
+    if (!s) return 0;
     let n = 0;
-    try {
-      allKeys().forEach(function (k) {
-        if (!pres.some(function (p) { return k.indexOf(p) === 0; })) return;
-        try { ls().removeItem(k); n++; } catch (e) { }
-      });
-    } catch (e) { }
-    return n;
-  }
-  /* 启动/升级清理：删旧正文与旧索引标记，写 cacheVer=4。
-     每个页面会话只跑一次（DB._boot 与 boot.js 都可能触发，避免二次清扫把运行期
-     刚写入的旧格式键也删掉——虽然 0.6.11 已不写它们，测试/迁移场景仍需幂等）。 */
-  let swept = false;
-  function sweep() {
-    if (swept) return 0;
-    swept = true;
-    const n = clear();
-    try { ls().setItem(VER_KEY, '4'); } catch (e) { }
+    allKeys().forEach(function (k) {
+      if (k.indexOf(PAGE_PREFIX + sid + '.') !== 0 && k.indexOf(LEGACY_PREFIX + sid + '.') !== 0) return;
+      try { s.removeItem(k); n++; } catch (e) { }
+    });
     return n;
   }
 
   window.CachePersist = {
     LEGACY_PREFIX: LEGACY_PREFIX,
     PAGE_PREFIX: PAGE_PREFIX,
+    DOC_PREFIX: DOC_PREFIX,
+    scanLegacy: scanLegacy,
+    scanDocs: scanDocs,
     stats: stats,
-    clear: clear,
+    clearAll: clearAll,
     clearSite: clearSite,
-    sweep: sweep
+    /* 旧 API：现在只是「迁移」的同义词，保留给 boot/旧脚本 */
+    sweep: function () { return 0; }
   };
 })();

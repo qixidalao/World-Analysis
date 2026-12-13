@@ -30,7 +30,7 @@ defaultSite（启用中）
 - 0 关闭
 - 列表/详情页共用
 - 强刷/站点变更会失效
-- 缓存分 7 层，全部收口在 `js/cache/`（`Cache.*`）；统计/清理/一致性规则见 [CACHE](CACHE.md)。
+- 缓存落盘在 Kotlin SQLite（`com.rou.parser.cache`），JS 唯一入口是 `js/cache/`（`Cache.*`）；统计/清理/一致性规则见 [CACHE](CACHE.md)。
 
 ## 设置同步
 

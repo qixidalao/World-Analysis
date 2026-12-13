@@ -1,5 +1,98 @@
 # 发布记录
 
+## SourceVerse 0.7.1 / 141
+
+Python 站点放开多文件限制：保留子目录、多级包可 import，代码里不再有「我们觉得危险」的判断。
+
+根因：`engine.set_files()` 用 `os.path.basename()` 把每个文件压平，`backend/parse.py` 落盘变成
+`parse.py`，多级包结构直接消失；`_load()` 又用 `os.path.basename(entry)` 取入口，子目录入口不可用。
+解释器层也没有把入口目录/站点根挂进 `sys.path`，所以即使文件在，`import backend.parse` 也失败。
+
+改动：
+  · `set_files()`：文件按相对路径原样写到 `<userDir>/<id>/`，自动建子目录；
+    只做防目录穿越（拒绝绝对路径、盘符、`..`），其余路径不限制，也不再跳过 `.` 开头的文件。
+    入口相对路径写进 `<id>/.sv-entry.json`，进程重启后仍知道多文件站点的入口。
+  · `_load()`：多文件目录与单文件按 mtime 择新——dispatch 前 `putFiles` 刚写完目录走目录，
+    「测试运行」只写 `<id>.py` 走单文件；没有入口清单的历史目录仍按旧规则「单文件优先」。
+  · `_exec_dir()`：入口目录与站点根都挂进 `sys.path`；入口挂在合成包名下，
+    `from . import helper` 也能用；子包用 PEP 420 命名空间包，**不补 `__init__.py`**。
+  · 换站点时摘掉上一站的 `sys.path` 目录与从站点目录导入的模块：两个站点都有 `backend/` 也不会串味，
+    同一站点的子模块改动下次请求即重新导入（热更新）。
+  · 未发现其它人为限制：没有禁用 import、没有限制文件读写路径、没有拦 subprocess。
+    保留健壮性：UTF-8/BOM/UTF-16/GBK 入口解码、错误 JSON 可读、路径穿越防护。
+  · 文档：`docs/PYTHON_API.md`、`docs/SCRIPT_MODULES.md`、`docs/MODULES.md`、
+    `docs/ARCHITECTURE.md` 改为「多文件保留相对路径 + 多级包可 import」的新事实。
+
+自证：
+  · `qa/samples/py-multifile/`：`index.py` + `backend/parse.py` + `frontend/view.py` 三层样例，
+    入口 `from backend.parse import parse` / `from frontend.view import render`。
+  · `qa/tmp/test-py-multifile-071.py`：23 项 PASS（相对路径落盘、防穿越、两种导入、
+    render(ctx)、子目录入口、`from . import helper`、manifest 重启、跨站同名包隔离、
+    子模块热更新、入口 UTF-16 兼容）。
+  · `python -m py_compile` 样例与引擎全部 PASS；`scripts/qa-all.ps1` PASS；
+    `python scripts/audit-encoding.py` / `python scripts/audit-js-syntax.py` PASS。
+
+真机验收（需 lead 执行；本工作树未碰设备）：
+  1. 装 `SourceVerse-0.7.1-arm64.apk`（含 Python）。
+  2. 站点编辑 → 新建 Python 站点 → 建 `index.py` / `backend/parse.py` / `frontend/view.py`，
+     入口设为 `index.py`，保存。
+  3. 打开站点：首页能出条目、日志窗无 `ModuleNotFoundError`；`SV.log` 里执行 Python parse 无报错。
+  4. 修改 `backend/parse.py` 的标题再保存，重新进站点能看到新标题（热更新）。
+  5. 建第二个同样有 `backend/` 的 Python 站点，两个站点交替打开，各自解析结果不串。
+
+SHA-256（delivery/SourceVerse-0.7.1/）：
+
+```text
+EA5533EC6F0D47A27F452C151CE0FA5D9C4177E9EBEF4539086594C9B55449D5  SourceVerse-0.7.1-arm64.apk
+95017047DE17F4A0F1F79A04EE7ECED6F4C980AE435D3D1B17FCF17C6FDD527A  SourceVerse-0.7.1-x86_64.apk
+6463E7D2DFCDFFA6322D0F18E1CDBAA0C9786856280FF2B340F878E3433BA195  SourceVerse-0.7.1-lean.apk
+```
+
+## SourceVerse 0.7.0 / 140
+
+缓存存储层迁到 Kotlin 原生（SQLite），JS 只保留调用入口。
+
+根因：0.6.x 的缓存落盘在 WebView 里，异步 IndexedDB + localStorage + 内存三套并存；
+「索引在、正文缺」「统计 0 却能回到旧分类」「两套实现抢占」反复出现。0.7.0 把存储所有权
+整体交给 Kotlin，进程内只有一个 CacheService。
+
+改动：
+  · 新增 `com.rou.parser.cache`：`CacheDb`（SQLiteOpenHelper，sv-cache.db，WAL）、
+    `CacheService`（进程单例 + 锁；entries 一行=索引+正文；清理单事务 DELETE+gen+1；
+    TTL 惰性删 + prune；kind 限容 trim；stats/list/siteStats/import/selfTest）、
+    `CacheBridge`（16 个 @JavascriptInterface，JSON 返回）。MainActivity 注册 `NativeCache`，
+    JsBridge 保留同名薄方法 `Native.cache*`，同一单例、无第二套实现。
+  · JS 只保留门面 `js/cache/`：`native.js` 是唯一桥接层；`memory.js` 只剩热层/延迟任务；
+    `policy.js` 保留精简与 TTL；`docs.js`/`idb.js` 改为 Native 适配；`stats.js` 统一口径。
+  HLS 分片 kind=hls、文档 kind=docs/docidx/docmeta、页面 kind=page 同库。
+  · 防回填：`Cache.epoch()` 取原生 gen，所有写入走 `cacheSetIf(expectGen)`，原生在同一
+    SQLite 事务里校验；清空后旧响应直接拒绝（不是先查后写）。
+  · 迁移：首启 `js/cache/migrate.js` 读旧 IndexedDB sv-cache/rou_hls_v1 与旧
+    localStorage rouparser.cache.* / sv.docv1.*，分块 `cacheImport`，校验可读后删旧存储；
+    失败保留旧数据并提示。同 key 时 IndexedDB 优先于旧 localStorage。
+  · 统计：主页缓存格、设置-存储、`SV.log` 诊断全部取 `NativeCache.cacheStats()`；
+    文档配置（docmeta）不计入 total。
+  · 审计：`scripts/audit-cache.js` 收紧为「js/** 直接访问 localStorage 缓存键 /
+    indexedDB.open('sv-cache'|'rou_hls_v1') / sv.docv1 即 FAIL，白名单仅 js/cache/*」，
+    继续接入 qa-all。
+  · 自检：开发者选项「缓存后端自检（Kotlin/SQLite）」= `NativeCache.cacheSelfTest()`
+    （写→读→过期→清空→gen 递增→统计→防回填），MCP `data_cache {selftest:true}` 同源。
+
+离线自证：
+  · `qa/tmp/cache-0611.mjs`：用户 6 步 + A/B 分类 + 过期真删 + 一行原子 + 代际防回填 +
+    set/clear 并发 100 次 + 统计口径 + UI 状态解耦，全部 PASS（Native 内存桩语义对齐 Kotlin）。
+  · `qa/tmp/cache-migrate-070.mjs`：旧页面/HLS/文档/配置迁移、旧库与旧键删除、迁移后可读、
+    二次幂等、统计分类，全部 PASS。
+  · `node --check` 全部 JS；`node scripts/audit-cache.js` PASS；`scripts/qa-all.ps1` PASS。
+
+SHA-256（delivery/SourceVerse-0.7.0/）：
+
+```text
+F45CB606970F6044DD48BBDC103BD9A082D1C6387D96A08D3573680D12E21B09  SourceVerse-0.7.0-arm64.apk
+167F4279144BA2DAD3FAC7D27C1FB55F1766335E5BC98BC18C904F173C0B78B9  SourceVerse-0.7.0-x86_64.apk
+5725BE05AB0F658524BE9CC78F2E506F07EB81BE7A645B8AD809412C00EA5137  SourceVerse-0.7.0-lean.apk
+```
+
 ## SourceVerse 0.6.11 / 138
 
 缓存代码模块化 + 一致性修复（修「缓存显示 0 却回到分类 B」）。

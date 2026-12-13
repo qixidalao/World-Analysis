@@ -73,23 +73,39 @@ mode = CFG.get('mode', 'a')
 
 ## 多文件
 
-同目录模块：
+多文件站点会把文件按**相对路径原样**写到 `<userDir>/<id>/`，入口文件由目录里的
+`.sv-entry.json` 记录。`backend/parse.py` 落盘后仍是 `backend/parse.py`，不会被压平成
+`parse.py`。
+
+```text
+<userDir>/<id>/
+  index.py
+  backend/parse.py
+  frontend/view.py
+```
+
+入口里直接按站点根导入：
+
+```python
+from backend.parse import parse
+from frontend.view import render
+```
+
+入口同目录的相对导入也支持：
 
 ```python
 from . import helper
 ```
 
-或：
+规则：
 
-```python
-import helper
-```
-
-限制：
-
-- 不支持跨目录包安装到脚本目录；
-- 第三方模块通过“模块商店”安装；
-- 模块需要加载到当前会话后才能 import。
+- 入口所在目录与站点根目录都会挂进 `sys.path`；
+- 子包用 PEP 420 命名空间包，**不需要**手写 `__init__.py`；已经有 `__init__.py` 也照常工作；
+- 入口可以放在子目录（例如 `entry = 'app/main.py'`），此时 `app/` 与站点根都在 `sys.path`；
+- 同站点的子模块在下次请求前会失效重载，改完保存即可生效；
+- 只拦目录穿越：绝对路径与 `..` 会被拒绝，其余路径不做额外限制；
+- 入口文件兼容 UTF-8 / UTF-16 / GBK（子模块建议 UTF-8，走 CPython 标准导入）；
+- 第三方模块仍通过“模块商店”装到 `files/py/site`，与站点包共用 `sys.path`。
 
 ## 预编译模块
 

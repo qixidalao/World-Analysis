@@ -1,10 +1,13 @@
-/* js/cache/policy.js — 容量、淘汰、TTL、精简策略。
+/* js/cache/policy.js — 容量/TTL/精简策略（只做策略，不碰存储实现）。
  *
- * 只做「策略」，不直接碰 DOM/UI：
- *   · 体积估算（charCount，不 stringify）
- *   · 超限精简（slim / summary）与硬拒绝
- *   · 站点/全局预算与 2Q-LRU 淘汰
- *   · TTL 过期清扫（pruneExpired：索引 + 正文一起删）
+ * 0.7.0：落盘在 Kotlin，本文件保留业务规则：
+ *   · normalize/slim/summary：体积估算与超限裁剪（写前）；
+ *   · ttlSec/ttlMs：浏览缓存 TTL（分钟配置 → 秒）；
+ *   · pruneExpired：过期真删由 Kotlin cachePrune 完成；
+ *   · maintain：统计前顺手按总预算裁掉最旧的页面层条目（Kotlin cacheTrim）。
+ *
+ * 旧的 2Q-LRU（内存 index + 逐 key deletePair）已删除：SQLite 一行就是索引+正文，
+ * 容量裁剪按 created_at 从旧到新删，逻辑与旧版「先淘汰 probation 最旧」等价。
  */
 (function () {
   'use strict';
@@ -16,6 +19,8 @@
   const ENTRY_SOFT_MAX = 2 * 1024 * 1024;
   const ENTRY_HARD_MAX = 4 * 1024 * 1024;
   let budget = TOTAL_BUDGET;
+
+  function N() { return window.CacheNative; }
 
   function charCount(v, depth) {
     if (v == null) return 0;
@@ -38,7 +43,8 @@
     }
     return 0;
   }
-  function sizeOf(d) { return charCount(d, 0) * 2; }   // 近似 UTF-8 字节（保守）
+  /* 与 0.6.11 相同的估算口径：UTF-16 字符数 * 2 */
+  function sizeOf(d) { return charCount(d, 0) * 2; }
 
   function slim(d) {
     const out = Object.assign({}, d);
@@ -72,7 +78,6 @@
     delete out.blocks;
     return out;
   }
-  /* 返回 {data,size} 或 null（硬上限拒绝） */
   function normalize(d) {
     if (!d || d.cache === false) return null;
     let data = d;
@@ -90,95 +95,51 @@
   }
   function getBudget() { return budget; }
 
-  function totalSize() {
-    const Mem = window.CacheMem;
-    let n = 0;
-    if (!Mem) return 0;
-    Mem.index.forEach(function (v) { n += v.z || 0; });
-    return n;
-  }
-  function siteStats(site) {
-    const Mem = window.CacheMem;
-    let bytes = 0, count = 0;
-    if (!Mem) return { bytes: 0, count: 0 };
-    Mem.index.forEach(function (v) { if (v.s === site) { bytes += v.z || 0; count++; } });
-    return { bytes: bytes, count: count };
-  }
-
-  /* 2Q-LRU：先淘汰 probation 最旧，再 protected 最旧；保护最近 3 页 */
-  async function evict(needBytes, needSite) {
-    const Mem = window.CacheMem, Idb = window.CacheIdb;
-    if (!Mem || !Idb) return 0;
-    const list = Array.from(Mem.index.entries())
-      .filter(function (e) { return !Mem.isRecent(e[0]); })
-      .map(function (e) { return { k: e[0], v: e[1] }; });
-    list.sort(function (a, b) {
-      const sa = a.v.seg === 'q' ? 1 : 0, sb = b.v.seg === 'q' ? 1 : 0;
-      if (sa !== sb) return sa - sb;
-      return (a.v.a || 0) - (b.v.a || 0);
-    });
-    let freed = 0;
-    for (let i = 0; i < list.length && freed < needBytes; i++) {
-      const it = list[i];
-      Mem.index.delete(it.k);
-      Mem.decoded.delete(it.k);
-      try { await Idb.deletePair(it.k); } catch (e) { }
-      freed += it.v.z || 0;
-    }
-    return freed;
-  }
-
-  async function budgetCheck(site, addBytes) {
-    const st = siteStats(site);
-    if (st.bytes + addBytes > SITE_BUDGET || st.count + 1 > SITE_MAX) {
-      await evict(Math.max(addBytes, (st.bytes + addBytes) - SITE_BUDGET), site);
-    }
-    while (totalSize() + addBytes > budget || (window.CacheMem && window.CacheMem.index.size + 1 > GLOBAL_MAX)) {
-      const before = totalSize();
-      await evict(Math.max(addBytes, 256 * 1024));
-      if (totalSize() >= before) break;
-    }
-  }
-
   function ttlMs() {
     try {
       const t = Number(window.DB && DB.cfg ? DB.cfg().browseCache : 30);
       return isFinite(t) && t > 0 ? t * 60000 : 0;
     } catch (e) { return 30 * 60000; }
   }
-
-  /* TTL 过期：真正删除 meta + pages + 内存索引（不是只「读不到」） */
-  async function pruneExpired(ttl) {
-    const Mem = window.CacheMem, Idb = window.CacheIdb;
-    const useTtl = Number(ttl);
-    if (!Mem || !Idb || !(useTtl > 0)) return { removed: 0, bytes: 0 };
-    await Mem.ensureIndex();
-    const deadline = Date.now() - useTtl;
-    const rows = await Idb.getAll(Idb.ST_META);
-    const dead = [];
-    rows.forEach(function (m) {
-      if (!m || !m.k) return;
-      if (Mem.isRecent(m.k)) return;
-      if ((Number(m.a) || 0) < deadline) dead.push(m);
-    });
-    Mem.index.forEach(function (v, k) {
-      if (Mem.isRecent(k)) return;
-      if ((v.a || 0) < deadline && !dead.some(function (m) { return m.k === k; })) dead.push({ k: k, z: v.z || 0 });
-    });
-    let bytes = 0;
-    for (const m of dead) {
-      bytes += Number(m.z) || 0;
-      Mem.index.delete(m.k);
-      Mem.decoded.delete(m.k);
-      try { await Idb.deletePair(m.k); } catch (e) { }
-    }
-    return { removed: dead.length, bytes: bytes };
+  function ttlSec() {
+    const ms = ttlMs();
+    return ms > 0 ? Math.max(1, Math.round(ms / 1000)) : 0;
   }
+
+  /* TTL 过期真删：交给 Kotlin（expires_at + created_at 双口径）。 */
+  function pruneExpired(ttl) {
+    return Promise.resolve().then(function () {
+      const useTtl = Number(ttl) > 0 ? Math.round(Number(ttl) / 1000) : ttlSec();
+      if (!N()) return { removed: 0, bytes: 0 };
+      const r = N().prune(useTtl);
+      const removed = Number(r.removed) || 0;
+      const before = Number(r.bytesBefore) || 0;
+      const after = Number(r.bytesAfter) || 0;
+      return { removed: removed, bytes: Math.max(0, before - after) };
+    });
+  }
+
+  /* 统计/清理前调用：按总预算裁最旧条目。 */
+  function maintain() {
+    return Promise.resolve().then(function () {
+      if (!N()) return { removed: 0 };
+      const st = N().stats();
+      const total = Number(st.totalBytes) || 0;
+      if (total <= budget) return { removed: 0 };
+      return N().trim('*', budget);
+    });
+  }
+
+  /* 兼容旧调用（容量淘汰已并入 maintain） */
+  function evict() { return Promise.resolve(0); }
+  function budgetCheck() { return Promise.resolve(); }
 
   window.CachePolicy = {
     SITE_BUDGET: SITE_BUDGET, SITE_MAX: SITE_MAX, GLOBAL_MAX: GLOBAL_MAX,
     sizeOf: sizeOf, normalize: normalize, slim: slim, summary: summary,
     setBudget: setBudget, getBudget: getBudget,
-    evict: evict, budgetCheck: budgetCheck, ttlMs: ttlMs, pruneExpired: pruneExpired
+    ttlMs: ttlMs, ttlSec: ttlSec,
+    pruneExpired: pruneExpired, maintain: maintain,
+    evict: evict, budgetCheck: budgetCheck
   };
 })();

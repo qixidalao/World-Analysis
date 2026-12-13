@@ -32,18 +32,24 @@ WebView SPA
   CPython 3.14 (Chaquopy)       runtime_server.py：协议适配 + sv.py（engine.py 路径逻辑不变）
 ```
 
-## 渲染（0.8.1 起：纯容器）
+## 容器化与视图契约（0.8.1 起）
 
-**引擎不提供任何现成页面。** 只有容器：
+**引擎不提供任何现成页面。** 0.8.1 把引擎侧所有页面模板（默认首页/列表/详情/搜索块、
+分类行、轮播、标签筛选、筛选栏、分页、通用抽取）整体删除，只保留容器与视图契约：
 
-- `js/view.js`：`View.mount(容器, data, opts)` 调脚本 `render(ctx)`，把返回的
-  `{html,css}` / blocks / 字符串 sanitize 后挂载并自动绑事件；没有视图时 `View.empty()` 只画
-  「该站点未实现页面」；
+- `js/view.js`：`View.mount(容器, data, opts)` 是唯一的页面出口。它按下面的顺序决定：
+  1. `data.render`（脚本 `export default.render(ctx)`）→ 调用并把返回的 `{html,css}` /
+     blocks / HTML 字符串 sanitize 后挂载，再 `View.bind` 自动绑定事件；
+  2. 没有 `render` 但有 `data.html` / `data.blocks`（Python 脚本 / Node 侧 view）→ 直接挂载；
+  3. 三者都没有 → `View.empty()` 只画最小空态「该站点未实现页面 / 脚本未提供 render(ctx)」，
+     **不会**回退任何引擎模板，也不会再发第二次请求做通用抽取。
+  挂载前 `View.host` 负责取数（`Engine.run` → 缓存 → 错误/离线/失效态），
+  挂载后滚动位置、错误边界、下拉刷新仍由容器负责；
 - `browse.js`（浏览 Tab）/`list.js`/`detail.js` 都是同一种宿主：取数 → 挂脚本视图。
-  引擎不生成分类行、轮播、筛选栏、标签行、卡片网格、详情布局、分页；
 - 一级/二级/三级/播放：脚本用 `ctx.open` 压栈、`ctx.page`/`ctx.load` 原地换地址；
   引擎不按 `type`/`kind` 分发到 doc/images/audio/book/player；
-- `engine.js` 不再从 HTML 里通用抽取卡片/导航树/轮播（`genericExtract`/`navTree`/`genericHeroes` 已删）；
+- `engine.js` 不再从 HTML 里通用抽取卡片/导航树/轮播（`genericExtract`/`navTree`/`genericHeroes`
+  已删），`parse()` 返回什么就交给容器；「空数据 → 再抓一次 / 通用兜底」分支全部删除；
 - `App.tabs` / `App.stacks` / `App.go/replace/back` 仍是容器导航；滚动位置、错误边界、
   fetch/cache、组件库（`UI.C` / `Sui` / `UI.blocks`）保留。
 

@@ -69,12 +69,12 @@
 ### 四、三包 + debug（`delivery/SourceVerse-0.8.1/`）
 
 ```text
-{{SHA256_ARM64}}  SourceVerse-0.8.1-arm64.apk   ({{SIZE_ARM64}} B)
-{{SHA256_X86}}  SourceVerse-0.8.1-x86_64.apk  ({{SIZE_X86}} B)
-{{SHA256_LEAN}}  SourceVerse-0.8.1-lean.apk    ({{SIZE_LEAN}} B)
+B4D112BDD732B61F20D7E273CD48637B6B74D5E57CF9EB557BD9AE97AD50C117  SourceVerse-0.8.1-arm64.apk   (45003474 B)
+7419B88371BCCB547CECD49C539ABE5E972298CC397FD173594C511737E2A32C  SourceVerse-0.8.1-x86_64.apk  (46461559 B)
+822340CF6809C1AC92E7A406F707F014F23EFF467526A2A4818C44BA322D98DF  SourceVerse-0.8.1-lean.apk    (2184439 B)
 ```
 
-debug 包：`qa-dbg-081.apk`（`android:debuggable=true`），sha256 `{{SHA256_DEBUG}}`（{{SIZE_DEBUG}} B）。
+debug 包：`qa-dbg-081.apk`（`android:debuggable=true`），sha256 `C76B6D312437D0FAA2BA2AE4F964514F26F90ACB0F84D81EA14D47F2F062894D`（45003474 B）。
 
 签名：真实发布 keystore `C:\Users\one\apkdev\qa\shadow\keys\apkdev.jks`（alias `apkdev`），
 证书 SHA-256 `107BFDE6FB6F6DA1866291BC4D2C88D5B8C9959CD427D21F9C96DFC05FA881D3`，

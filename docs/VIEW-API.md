@@ -58,6 +58,23 @@ export default {
 > 旧结构里的 `cards` / `items` 仍会互为别名（`View.normalizeData`），
 > 脚本在 `render` 里读 `ctx.data.cards` 或 `ctx.data.items` 都一样。
 
+### 1.1 `View.mount` 契约（引擎内部；脚本不直接调用）
+
+`View.host(opts)` 取数成功后调用 `View.mount(el, data, opts)`，这是引擎唯一的页面出口：
+
+| 条件 | 行为 |
+|---|---|
+| `typeof data.render === 'function'` | 构造 `ctx` → `r = await data.render(ctx)` → 按 `{html,css}` / blocks / 字符串挂载 → `View.bind(el, ctx)` |
+| 没有 `render`，有 `data.html` | sanitize 后挂载 → `View.bind` |
+| 没有 `render`，有 `data.blocks` | `UI.blocks(data.blocks)` 后挂载 → `View.bind` |
+| 三者都没有 | `View.empty(el)`：最小空态（标题 +「脚本未提供 render(ctx)」）；不发请求、不套任何模板 |
+
+- `render` 返回 `undefined`：视为脚本已直接写 `ctx.root`，只补 `View.bind`（兼容写法，**不**做 sanitize）。
+- 挂载前会注入 `data.css` / `data.styles` / render 返回的 `css`；换页/换站点清掉同站点旧样式。
+- 自动绑定规则见 §3，sanitize 规则见 §4。
+- `View.hasView(data)` 等价于 `render || html || blocks`；容器和单测都用它判断空态。
+- `View.host` 负责取数（`Engine.run` → 缓存 → 错误/离线/失效态）与滚动恢复，`View.mount` 只管页面本体。
+
 ---
 
 ## 2. ctx 完整成员表

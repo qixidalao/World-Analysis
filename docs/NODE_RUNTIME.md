@@ -173,6 +173,16 @@ Java -> Node : {t:'rpc-result', id, ok, ...}
 - watchdog 超时：本次请求按失败回传；若事件循环疑似卡死，关闭连接并自动重启（默认开，`timeoutRestart`）；
 - 协议错误（非 JSON 行/未知消息）记日志并忽略，不影响后续请求。
 
+### 5.1 退出语义（0.8.1 修复）
+
+- in-process Node 调 `process.exit(...)` 会直接结束**整个 App 进程**（「重启 Node」/超时重启/bye 时闪退）。
+- 现在 `bootstrap.js` 的退出路径只有 `shutdown()`：清宿主 RPC 定时器 → `sock.end()/destroy()`，
+  libuv 事件循环排空后 `node::Start` 自然返回，`rou-node-main` 线程结束；App 进程不受影响。
+- nodejs-mobile 18.20.4 的公开头文件只暴露 `node::Stop(Environment*)`，拿不到 `Environment*`，
+  因此本工程不使用 native 硬停；Java 的 `stop()`/超时重启只关连接，靠事件循环自然退出。
+- 门禁：`scripts/lint-node-exit.js`（assets 禁止 `process.exit`；cpp 出现 `node::Start` 时必须
+  有 native `node::Stop(` 或 bootstrap 的干净 shutdown 路径），已接入 `scripts/qa-all.ps1`。
+
 ## 6. 宿主能力（Node 与 Python 同名）
 
 ### 6.1 对照表

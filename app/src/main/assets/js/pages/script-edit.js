@@ -1701,7 +1701,9 @@ const RULE_FORM = [
     function compileCurrent() {
       syncActive();
       if (type !== 'js') return Engine.compile(src);
-      if (files && Object.keys(files).length > 1) return Engine.compileBundle(files, entry);
+      /* 0.8.1：只要站点有 files 清单（哪怕只有 1 个文件）就走多文件打包路径，
+         与引擎运行时 Engine.get 的判定保持一致，避免「编辑器能跑、站点跑的不是同一份」。 */
+      if (files && Object.keys(files).length > 0) return Engine.compileBundle(files, entry);
       return Engine.compile(files[entry] || src);
     }
     /* 语法检查/自动保存专用：只编译，不执行用户脚本。
@@ -1710,7 +1712,7 @@ const RULE_FORM = [
     function validateCurrent() {
       syncActive();
       if (type !== 'js') return true;
-      if (files && Object.keys(files).length > 1) {
+      if (files && Object.keys(files).length > 0) {
         if (typeof Engine.validateBundle !== 'function') return true;  /* 宁可不校验，也不执行 */
         return Engine.validateBundle(files, entry);
       }
@@ -1843,8 +1845,8 @@ const RULE_FORM = [
       }
       /* py 站点：把源码落盘到 filesDir/py，引擎执行时用最新版 */
       if (type === 'py' && window.Py && window.Py.available()) {
-        if (window.Py.putFiles) window.Py.putFiles(id, files, entry).then(function (w) { if (w && !w.ok) showErr('保存到 Python 目录失败：' + (w.err || '')); syncPyMeta(); });
-        else window.Py.put(id, text).then(function (w) { if (!w.ok) showErr('保存到 Python 目录失败：' + (w.err || '')); syncPyMeta(); });
+        if (window.Py.putFiles) window.Py.putFiles(id, files, entry).then(function (w) { if (w && !w.ok) showErr('保存到 Python 目录失败：' + (w.error || w.err || '')); syncPyMeta(); });
+        else window.Py.put(id, text).then(function (w) { if (!w.ok) showErr('保存到 Python 目录失败：' + (w.error || w.err || '')); syncPyMeta(); });
       }
       Engine.invalidate(id);
       try { App.cachePageClear(id) } catch (e) { }
@@ -1913,7 +1915,21 @@ const RULE_FORM = [
         if (killed) return;
         const t0py = Date.now();
         setResult('<div class="d1-note">Python 执行中…</div>', true);
-        const res = await window.Py.run(src, pyHome, pyHtml);
+        syncActive();
+        let res;
+        if (window.Py.putFiles) {
+          /* 0.8.1：多文件与单文件统一走「putFiles + dispatch」，和站点运行同一条通道。
+             旧实现只把入口 src 传给 Py.run，多文件包里的 import backend.* 必然失败。 */
+          const w = await window.Py.putFiles(id, files, entry);
+          if (!w || !w.ok) {
+            showRunError('写入脚本目录失败：' + ((w && (w.error || w.err)) || '未知错误'));
+            return false;
+          }
+          try { if (window.Py.setConfig) await window.Py.setConfig(id, (site && site.config) || {}); } catch (e) { }
+          res = await window.Py.dispatch(id, pyHome, pyHtml);
+        } else {
+          res = await window.Py.run(src, pyHome, pyHtml);
+        }
         if (killed) return;
         if (res.ok) showJson(res.data, 'Python · 抓取 ' + pyHtml.length + 'B · 解析 ' + (Date.now() - t0py) + 'ms');
         else showRunError('Python 执行失败：' + res.err + (res.trace ? '\n' + String(res.trace).split('\n').slice(0, 6).join('\n') : ''));

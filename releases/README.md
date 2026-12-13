@@ -1,9 +1,14 @@
-# 发布包
+﻿# 发布包
 
 ## SourceVerse 0.8.1 / 160
 
-**纯容器：引擎不再提供任何现成页面。** 站点页面（一级/二级/三级/播放…）全部由脚本 `render(ctx)` 产出；
-脚本没给 render 时只显示最小空态「该站点未实现页面」，DOM 里不会出现任何引擎默认页面模板。
+**纯容器（引擎不再提供任何现成页面）+ 静默失败清零（13 项）合并发布。** 两条 0.8.1 线
+（`feat/container-engine` 与 `release/0.7.0`）已合入唯一发布版本 `release/0.8.1`。
+
+### 一、容器与视图契约
+
+站点页面（一级/二级/三级/播放…）全部由脚本 `render(ctx)` 产出；脚本没给 render 时只显示最小空态
+「该站点未实现页面」，DOM 里不会出现任何引擎默认页面模板。
 
 渲染契约（唯一入口）：
 
@@ -21,7 +26,7 @@
 
 删除的引擎侧页面渲染（file:line 清单见 `qa/HANDOFF-0.8.1.md`）：
 
-  · `pages/browse.js`：分类行/频道栏/轮播(genericHeroes)/列表网格/标签筛选/筛选与动作栏/分页/默认首页模板；
+  · `pages/browse.js`：分类行/频道栏/轮播/列表网格/标签筛选/筛选与动作栏/分页/默认首页模板；
   · `pages/list.js`：默认卡片网格、自动分页、子分类行、`_util`；
   · `pages/detail.js`：默认详情布局（封面/简介/选集/相关/标签/收藏/分享/续播）与按 kind 分发；
   · `pages/search.js`：首页分类当「热门」的默认块（保留搜索框与本地历史，结果交给脚本 render）；
@@ -29,26 +34,51 @@
     「空数据 → 通用兜底/默认模板」分支；`Engine.run` 现在回传 `html`（`ctx.html` 可用）；
   · `node/bootstrap.js`：Node 侧 navTree/fillCatChildren 补分类已删；`render` 返回值直接映射 view。
 
-测试：
+### 二、静默失败与入口修复（13 项）
+
+  · HTTP 3xx：显式跟随 Location（最多 5 跳）并记录 finalUrl；无 Location 的 3xx 直接报错；
+    重定向到登录页返回 `stage=auth`；解析结果 `data.meta={status,finalUrl,redirects,webview}`（JS/Python 两通道）。
+  · `isEmptyData`：detail 有 content / desc / kind 也算有内容，纯文字详情不再被判空。
+  · Python `_load`：入口清单有效时只认目录入口，import 失败原样抛错，不回退旧 `<id>.py` 或内置同名脚本。
+  · bundle：只在代码区改写 import/require/export；字符串/注释/模板里的 `import('./a.js')` 保留；
+    循环依赖 `console.warn` 并写 `__cycles`，不再静默 undefined；validateBundle 逐模块编译。
+  · JSON：解析结果序列化 `default=str`（bytes/datetime 不再让整包 ok:false）；循环引用等真失败
+    返回 `error.context.paths`。
+  · 跨 job：JS `Engine.beginJob/endJob` 切站点清上一站模块；Python `reset_job` + 站点切换自动清模块。
+  · 多文件导入：`sourceverse-sites/1` 支持 `files+entry`；导入 UI 支持 zip 与顶层 `{files,entry}`；
+    `files` 只有 1 个文件也走 files/bundle 路径；编辑器「测试运行」Python 统一 `putFiles+dispatch`。
+  · 模板：脚本管理「＋新建」提供 Python 多级包（backend/ + frontend/）与 JS 多文件（lib/ + views/）。
+  · `set_files`：按 `.sv-files.json` 清单删同步（返回 removed），用户手放文件不误删；错误字段 UI 读 error/err。
+  · Node 退出：assets 无 `process.exit`；Node 运行时 `bye` 只关 socket 并退出事件循环，
+    Java 侧等待运行时退出（`process.exit` 语义修复已在 Node 侧落地）；新增 `scripts/lint-node-exit.js` 接入 qa-all。
+
+### 三、测试
 
   · `qa/view-contract-test.mjs`（真实 `index.html` + Native 桩，headless Edge）：**34 项 PASS** ——
     纯 HTML 脚本（data-u / data-page / a[href] 事件可点）、组件库脚本（blocks/S.* / data-act-* /
     maxLines / cards-items 别名）、多级页脚本（ctx.open 二级/三级各自 render）、
     无 render 最小空态（DOM 无 `.card/.grid/.hero/.cat-row/.channels/.p1-meta/.sec/.dt-*` 等模板类名）、sanitize；
-  · `scripts/qa-all.ps1` 全绿；`audit-js-syntax.py`（93 文件）、`audit-cache.js`、`audit-encoding.py`、
-    `lint-design.js --strict`、`lint-native-select.js` 均 PASS。
+  · `qa/tmp/fix-081*` 七组断言合计 **93 项 PASS**：
+    `fix-0811-http.mjs` 16（302/登录 auth / 空 body / metadata / 纯文字详情 / 500）、
+    `fix-0812-python.py` 21、`fix-0813-bundle.mjs` 10、`fix-0814-import.mjs` 16、
+    `fix-0815-entry.py` 9、`fix-0816-node-exit.mjs` 3、`fix-0817-ui-static.mjs` 18；
+  · `scripts/qa-all.ps1` 全绿；`audit-js-syntax.py`、`audit-py-syntax.py`、`audit-encoding.py`、
+    `audit-cache.js`、`check-docs.py`、`context-sync.py --check`、`lint-design.js --strict`、
+    `lint-native-select.js` 均 PASS。
 
-三包（`delivery/SourceVerse-0.8.1/`）：
+### 四、三包 + debug（`delivery/SourceVerse-0.8.1/`）
 
 ```text
-D3E73E1847F9EBAEF511AE1AB77FA13D6E7B86F68D4F39CFDC585D40A9D3E17C  SourceVerse-0.8.1-arm64.apk   (44987020 B)
-6840DA7BBE755EB059766C07327AA9AA1EFD5E6F2C44B13447C37A9DED20CAE3  SourceVerse-0.8.1-x86_64.apk  (46445105 B)
-B0EF19512BA08D48AC424556ECD5E600D76B8F3269448A858958492EDD94808B  SourceVerse-0.8.1-lean.apk    (2172081 B)
+{{SHA256_ARM64}}  SourceVerse-0.8.1-arm64.apk   ({{SIZE_ARM64}} B)
+{{SHA256_X86}}  SourceVerse-0.8.1-x86_64.apk  ({{SIZE_X86}} B)
+{{SHA256_LEAN}}  SourceVerse-0.8.1-lean.apk    ({{SIZE_LEAN}} B)
 ```
 
-debug 包：`qa-dbg-081.apk`（`android:debuggable=true`），sha256 `B7480BCDE19C4021F015D69BF595D3D757EF42946C81A2A6F5784CB13EFB1AFE`。
+debug 包：`qa-dbg-081.apk`（`android:debuggable=true`），sha256 `{{SHA256_DEBUG}}`（{{SIZE_DEBUG}} B）。
 
-签名：本机 QA 开发签名（`C:\Users\one\apkdev\keys\apkdev.jks`，alias `apkdev`），非商店正式签名。
+签名：真实发布 keystore `C:\Users\one\apkdev\qa\shadow\keys\apkdev.jks`（alias `apkdev`），
+证书 SHA-256 `107BFDE6FB6F6DA1866291BC4D2C88D5B8C9959CD427D21F9C96DFC05FA881D3`，
+与 0.8.0/150、0.6.10 同证书 → 可直接覆盖安装升级（versionCode 160 > 150）。
 
 已知风险 / 边界：
 
@@ -58,53 +88,6 @@ debug 包：`qa-dbg-081.apk`（`android:debuggable=true`），sha256 `B7480BCDE1
     迁移步骤见 `docs/VIEW-API.md`；
   · 脚本直接画 `ctx.root` 的兼容写法不经过 sanitize（脚本可信，但需自己保证数据转义）。
   · 未 push、未发 Release、未碰设备。
-
-## SourceVerse 0.8.0 / 150
-
-engine-v2：两个一等公民原生运行时 —— JS 走 nodejs-mobile 18.20.4（真 Node），Python 继续 CPython 3.14 但加统一协议适配层；WebView 只渲染。
-
-架构：
-  · `com.rou.parser.runtime.RuntimeRouter` 按站点 `runtime: node|python|webview(legacy)` 派发；
-    **兼容模式默认开启（未显式设置 runtime 的站点与 0.7.1 完全一致）**；站点显式 node/python 失败
-    自动回退旧引擎并 toast 原因（16KB 页 / lean 无 Node / 无 Python / 连续崩溃 / 其他错误）。
-  · 16KB 页门禁：启动前探测页大小，≥16384 时不加载 libnode.so，站点自动兼容模式。
-  · Node：`rou-node-main` 调 `node::Start`；127.0.0.1 随机端口 + 随机令牌 JSON-Lines；
-    accept 线程 + 每次请求短命线程 + watchdog（默认 60s，设置页 15s–5min）；assets 幂等解压到
-    `filesDir/node/<ver>@<stamp>`；`System.loadLibrary` 失败不崩（lean 包）。
-  · Python：`PyRuntime` 反射 → `PyBridge.runtimeJson` → `runtime_server.run_job` →
-    `engine.dispatch`；`engine.py` 的 0.7.1 多级包/路径/PEP420 逻辑一行未改。
-  · 统一协议：`RuntimeRequest {id,op,siteId,url,html,opts}` →
-    `RuntimeResponse {id,ok,view,logs,stats,error{stage,message,stack?,context?}}`。
-  · 宿主能力 Node/Python 同名：`sv.fetch`（NetClient，共享 Cookie/UA/代理/超时）、`sv.log`（日志窗
-    node 分类）、`sv.fs`（仅 filesDir）、`sv.cache`（Kotlin CacheService）、`sv.info`、`sv.app`。
-  · DOM：Node 内置 linkedom 0.18.15（DOMParser 全局注入）+ node-html-parser；`render(ctx)` 在无头
-    DOM 上执行后回传 `view.html`；多文件站点用真 ESM 相对 import。
-  · 崩溃隔离：Node 崩只置 FAILED、不崩 App；连续 3 次降级 legacy 并提示；可重启。
-  · 设置页：运行时状态卡（版本/ABI/就绪/启动耗时/RSS/崩溃次数 + 重启 + 自检 + 复制诊断 JSON +
-    超时配置）+ legacy 开关；lean 包明确显示「本包未带 Node」。
-  · 旧路径：`Engine.compile/bundleCode`、`pyr.js` 旧门面标 deprecated，保留一版回退。
-
-测试：
-  · `qa/node-runtime-host-test.mjs`（Node 18.20.4）：ALL PASS（协议/宿主能力/DOM/多文件/render→html/崩溃隔离）；
-  · `qa/runtime-dispatch-test.mjs`：ALL PASS（派发/legacy/lean 文案/日志分类/app 动作/静态断言）；
-  · `qa/test-runtime-py.py`：22 项 PASS（多级包/sv/错误 trace/OFFLINE/selftest 8/8）；
-  · `scripts/qa-all.ps1`、`audit-js-syntax.py`、`audit-encoding.py`、`py_compile`：PASS。
-
-三包（`delivery/SourceVerse-0.8.0/`）：
-
-```text
-6D05823FC8F63A22BA229A1618A4E15D52417FDFDB436822458DD4584382F7EB  SourceVerse-0.8.0-arm64.apk   (45019725 B)
-6FC820A5C3586E2CE9A7421816D9D79446435491E8FB984ABBB52B1C1FDC96C2  SourceVerse-0.8.0-x86_64.apk  (46477810 B)
-F3DE6C8EE6A4148CE8A5AC336C6726F4A3FDF0DF99ABF4D3FC72CF2403690253  SourceVerse-0.8.0-lean.apk    (2204786 B)
-C2CA1BB8DE44321C9E2237B5DFFBF90D9607D210CDDDFEDEDBB580E96D38025D  qa-dbg-080.apk                (45019725 B)
-```
-
-debug 包：`qa-dbg-080.apk`，`application-debuggable`，sha256 `C2CA1BB8DE44321C9E2237B5DFFBF90D9607D210CDDDFEDEDBB580E96D38025D`。
-
-签名：本机 QA 开发签名（`C:\Users\one\apkdev\keys\apkdev.jks`，alias `apkdev`），非商店正式签名。
-
-已知风险：`libnode.so` 4KB 页对齐（Android 15 16KB 页设备无法加载）；Node 18 已 EOL；
-全量包 +15–17MB/ABI、安装后 +~50MB；未 push、未发 Release、未碰设备。
 
 ## SourceVerse 0.7.1 / 141
 

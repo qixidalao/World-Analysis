@@ -105,12 +105,42 @@
     return true;
   };
 
+  /* 0.8.1：一键生成多文件模板（目录结构 + 入口 + 示例），直接进编辑器。 */
+  function openTemplate(kind) {
+    const IP = window.ImportPack;
+    if (!IP || typeof IP.template !== 'function') { UI.toast('模板不可用（import-pack.js 未加载）'); return; }
+    const t = IP.template(kind);
+    if (!t) { UI.toast('未知模板：' + kind); return; }
+    const built = IP.siteFromFiles({ name: t.name, site: t.site, icon: t.icon, group: t.group, type: t.type, folders: t.folders },
+      t.files, t.entry, t.type);
+    if (!built || !built.ok) { UI.toast('模板校验失败：' + ((built && built.error) || '未知错误')); return; }
+    const id = makeId(t.name);
+    const draft = Object.assign({}, built.record, {
+      id: id,
+      name: t.name,
+      site: t.site,
+      icon: t.icon,
+      group: t.group,
+      type: t.type,
+      enabled: false,
+      folders: t.folders,
+      files: built.files,
+      entry: built.entry,
+      script: built.record.script
+    });
+    W.id = id;
+    W.step = 2;
+    App.go('scriptEdit', { id: id, draftSite: draft });
+  }
+
   function renderStep1() {
       const types = [
         ['rule', '📋', '硬解规则', '填选择器即可，不用写代码（默认）'],
         ['js', '📜', 'JavaScript', '写解析函数，需要会 JS'],
         ['py', '🐍', 'Python', (window.Py && Py.available()) ? ('内置 CPython ' + (Py.versionText() || '') + '，可执行') : '当前包未内置 Python'],
-        ['import', '⤓', '导入现成脚本', 'URL / 剪贴板 / 文件，兼容海阔规则 JSON']
+        ['py-pkg', '📦', 'Python 多级包模板', 'backend/ + frontend/ + index.py 一键生成'],
+        ['js-multi', '🧩', 'JS 多文件模板', 'index.js + lib/ + views/ 一键生成'],
+        ['import', '⤓', '导入现成脚本', 'URL / 剪贴板 / 文件 / zip，兼容多文件包']
       ];
       scroll.innerHTML = '';
       scroll.appendChild(Kit.el('div', 'd1-note', { text: '三步新建：① 类型 → ② 基本信息 → ③ 规则/代码 → 保存并启用。' }));
@@ -125,6 +155,7 @@
         card.appendChild(b);
         card.addEventListener('click', function () {
           if (t[0] === 'import') { openImportSheet(); return; }
+          if (t[0] === 'py-pkg' || t[0] === 'js-multi') { openTemplate(t[0]); return; }
           const changed = W.type !== t[0];
           W.type = t[0];
           if (changed && t[0] === 'js') W.code = Engine.template('js');
@@ -922,7 +953,7 @@
           if (!chk.ok) err = 'Python 语法错误：' + (chk.error || chk.err || '');
           if (!err) {
             const put = await Py.put(W.id, W.code);
-            if (!put.ok) err = '写入脚本失败：' + (put.err || '');
+            if (!put.ok) err = '写入脚本失败：' + (put.error || put.err || '');
           }
           if (!err) {
             const r = await Py.dispatch(W.id, siteUrl, html);
@@ -1050,47 +1081,69 @@ function importSitePack(text) {
     return out;
   }
   const list = Array.isArray(pack) ? pack : (pack && Array.isArray(pack.sites) ? pack.sites : null);
-  if (!list) { out.errors.push({ name: "(包)", error: "格式不对：需要 sourceverse-sites/1 的 sites 数组或直接数组" }); return out; }
-  if (!list.length) { out.errors.push({ name: "(包)", error: "包里没有站点" }); return out; }
+  const onePack = (!list && pack && typeof pack === "object" && pack.files && typeof pack.files === "object") ? pack : null;
+  if (!list && !onePack) { out.errors.push({ name: "(包)", error: "格式不对：需要 sourceverse-sites/1 的 sites 数组、{files,entry} 站点包或直接数组" }); return out; }
+  if ((!list || !list.length) && !onePack) { out.errors.push({ name: "(包)", error: "包里没有站点" }); return out; }
 
-  list.forEach(function (it, idx) {
+  (onePack ? [onePack] : list).forEach(function (it, idx) {
     const label = (it && (it.name || it.id)) || ("第 " + (idx + 1) + " 项");
     try {
       if (!it || typeof it !== "object") throw new Error("不是对象");
       const name = String(it.name || "").trim();
       const siteUrl = String(it.site || "").trim();
       if (!name) throw new Error("缺少 name");
-      const type = String(it.type || "js").toLowerCase();
-      if (["js", "py", "rule"].indexOf(type) < 0) throw new Error("type 只能是 js/py/rule");
-      let script = it.script;
-      if (type === "rule" && script && typeof script === "object") script = JSON.stringify(script, null, 2);
-      script = String(script == null ? "" : script);
-      if (!script.trim()) throw new Error("缺少 script");
-      if (type === "js") {
-        /* 导入包时只做静态语法检查：不在导入阶段执行包里的脚本。 */
-        try {
-          if (window.Engine && typeof Engine.validate === 'function') Engine.validate(script, 'import-pack');
-        } catch (e) { throw new Error("JS 语法错误：" + e.message); }
-      } else if (type === "py") {
-        if (!/def\s+parse\s*\(/.test(script)) throw new Error("Python 脚本缺少 def parse(url, html)");
-      } else {
+      let type = String(it.type || "js").toLowerCase();
+      if (["js", "py", "rule", ""].indexOf(type) < 0) throw new Error("type 只能是 js/py/rule");
+      if (!type) type = "js";
+      const hasFiles = it.files && typeof it.files === "object" && Object.keys(it.files).length > 0;
+      let script = "";
+      /* 0.8.1：多文件包（files + entry）。单文件 script 路径完全保留。 */
+      let filePack = null;
+      if (hasFiles) {
+        if (!window.ImportPack || typeof ImportPack.siteFromFiles !== "function") throw new Error("导入器不可用（import-pack.js 未加载）");
+        const built = ImportPack.siteFromFiles(Object.assign({}, it, { name: name, site: siteUrl }), it.files, it.entry || "", type);
+        if (!built || !built.ok) throw new Error((built && built.error) || "文件包校验失败");
+        filePack = built;
+        type = built.type;
+        script = built.record.script;
+      } else if (type === "rule") {
+        script = it.script;
+        if (script && typeof script === "object") script = JSON.stringify(script, null, 2);
+        script = String(script == null ? "" : script);
+        if (!script.trim()) throw new Error("缺少 script");
         const r = JSON.parse(script);
         if (!r || !r.name || !r.site) throw new Error("规则缺少 name/site");
+      } else {
+        script = String(it.script == null ? "" : it.script);
+        if (!script.trim()) throw new Error("缺少 script");
+        if (type === "js") {
+          /* 导入包时只做静态语法检查：不在导入阶段执行包里的脚本。 */
+          try {
+            if (window.Engine && typeof Engine.validate === 'function') Engine.validate(script, 'import-pack');
+          } catch (e) { throw new Error("JS 语法错误：" + e.message); }
+        } else if (!/def\s+parse\s*\(/.test(script)) {
+          throw new Error("Python 脚本缺少 def parse(url, html)");
+        }
       }
-      const id = String(it.id || name).replace(/[^A-Za-z0-9_\u4e00-\u9fa5-]+/g, "_").slice(0, 48) || ("site_" + idx);
+      const id = (filePack && filePack.record.id) || String(it.id || name).replace(/[^A-Za-z0-9_\u4e00-\u9fa5-]+/g, "_").slice(0, 48) || ("site_" + idx);
       const existed = DB.site(id);
       if (existed && !it.replace) { out.skipped++; return; }
       const rec = {
         id: existed ? existed.id : id,
         name: name,
         site: siteUrl,
-        icon: it.icon || (type === "py" ? "🐍" : (type === "rule" ? "📋" : "🌐")),
+        icon: it.icon || (filePack && filePack.record.icon) || (type === "py" ? "🐍" : (type === "rule" ? "📋" : "🌐")),
         group: String(it.group || "").trim(),
         type: type,
         enabled: it.enabled !== false,
         script: script,
         encoding: String(it.encoding || "utf-8")
       };
+      if (filePack) {
+        rec.files = filePack.files;
+        rec.entry = filePack.entry;
+        if (Array.isArray(it.folders)) rec.folders = it.folders;
+      }
       if (it.ua) rec.ua = String(it.ua);
       /* 站点级网络参数（超时/UA/headers）：Python 站点首包较慢，包里可单独放宽 */
       if (it.net && typeof it.net === 'object') rec.net = it.net;
@@ -1114,6 +1167,16 @@ function importSitePack(text) {
 try { window.__importSitePack = importSitePack; } catch (e) { }
 
 /* 返回 {ok} / {ok:false, error}；成功后由调用方 finishImport */
+    function finishPackImport(res) {
+      let msg = "批量导入：成功 " + res.added + (res.skipped ? ("，跳过 " + res.skipped + "（同名已存在）") : "");
+      if (res.errors.length) msg += "，失败 " + res.errors.length;
+      UI.toast(msg, 3600);
+      try { Log.ok("[站点包] " + msg + (res.errors.length ? (" · " + res.errors.map(function (x) { return x.name + ":" + x.error; }).join("; ")) : "")); } catch (e) { }
+      closeAllSheets();
+      try { if (App.refresh) App.refresh(); } catch (e) { }
+      return { ok: res.ok, pack: true, result: res };
+    }
+
     function applyImport(text) {
       const raw = String(text == null ? '' : text).trim();
       if (!raw) return { ok: false, error: '内容为空' };
@@ -1126,16 +1189,16 @@ try { window.__importSitePack = importSitePack; } catch (e) { }
             (Array.isArray(obj.rules) && Array.isArray(obj.nodes)))) {
           return { ok: false, error: '这是源界项目配置（project-compass.json / CONTEXT-MAP.json），不是站点脚本。它属于开发配置，应放在 .dsh/ 或 docs/，不要导入脚本库；导入规则请使用含 name、site、list 的站点 JSON。' };
         }
+        /* 多文件单站点包：{ files, entry, name, site }（0.8.1） */
+        if (obj && typeof obj === "object" && obj.files && typeof obj.files === "object" && !Array.isArray(obj.files)) {
+          if (!String(obj.name || "").trim()) return { ok: false, error: "文件包缺少 name（站点名称）" };
+          const res = importSitePack(JSON.stringify({ kind: "sourceverse-sites/1", sites: [obj] }));
+          return finishPackImport(res);
+        }
         /* 站点包：一次导入多个站点（sourceverse-sites/1 或直接给 sites 数组/数组） */
     if (obj && ((obj.kind && String(obj.kind).indexOf("sourceverse-sites") === 0) || Array.isArray(obj.sites) || Array.isArray(obj))) {
       const res = importSitePack(raw);
-      let msg = "批量导入：成功 " + res.added + (res.skipped ? ("，跳过 " + res.skipped + "（同名已存在）") : "");
-      if (res.errors.length) msg += "，失败 " + res.errors.length;
-      UI.toast(msg, 3600);
-      try { Log.ok("[站点包] " + msg + (res.errors.length ? (" · " + res.errors.map(function (x) { return x.name + ":" + x.error; }).join("; ")) : "")); } catch (e) { }
-      closeAllSheets();
-      try { if (App.refresh) App.refresh(); } catch (e) { }
-      return { ok: res.ok, pack: true, result: res };
+      return finishPackImport(res);
     }
     const rule = mapRule(obj);
         if (!rule) return { ok: false, error: 'JSON 里没有 name / site / list 字段；这里只接受站点规则/脚本，不接受项目配置。' };
@@ -1364,8 +1427,8 @@ try { window.__importSitePack = importSitePack; } catch (e) { }
 
     function openImportFile() {
       UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">从文件导入</div>' +
-        '<div class="d1-note">选择 .json / .js / .py / .txt 文件。UTF-8 优先，失败时按 GBK 解码。若选择器停在别的目录，用左上角菜单切换到脚本所在文件夹（不需要「所有文件访问」权限）。</div>' +
-        '<input type="file" id="impFile" accept=".json,.js,.py,.txt,text/plain,application/json,application/javascript,text/javascript,application/octet-stream,*/*" class="d1-file">' +
+        '<div class="d1-note">选择 .json / .js / .py / .txt / .zip。JSON 支持单文件脚本、{files,entry} 多文件站点与 sourceverse-sites/1 站点包；zip 里放 index.js/index.py（可选 site.json 写 name/site/entry）。UTF-8 优先，失败时按 GBK 解码。</div>' +
+        '<input type="file" id="impFile" accept=".json,.js,.py,.txt,.zip,text/plain,application/json,application/javascript,text/javascript,application/zip,application/octet-stream,*/*" class="d1-file">' +
         '<div class="d1-hint" id="impErr" style="display:none"></div>' +
         '<div class="d1-sheet-acts"><button class="btn ghost" data-c>取消</button></div></div>',
         {
@@ -1376,6 +1439,57 @@ try { window.__importSitePack = importSitePack; } catch (e) { }
             input.onchange = async function () {
               const f = input.files && input.files[0];
               if (!f) return;
+              /* 0.8.1：zip 直接按文件树导入（可带 site.json 元数据 / 压缩包里放站点包 JSON）。 */
+              if (/\.zip$/i.test(f.name || '')) {
+                if (!window.ImportPack || typeof ImportPack.zipToSite !== 'function') {
+                  err.textContent = '导入器不可用（import-pack.js 未加载）';
+                  err.style.display = 'block';
+                  return;
+                }
+                let z;
+                try {
+                  const buf = new Uint8Array(await f.arrayBuffer());
+                  z = await ImportPack.zipToSite(buf, String(f.name || '').replace(/\.zip$/i, ''));
+                } catch (e) {
+                  err.textContent = 'zip 解析失败：' + ((e && e.message) || e);
+                  err.style.display = 'block';
+                  return;
+                }
+                if (z.package) {
+                  const res = importSitePack(JSON.stringify(z.package));
+                  if (!res.ok) {
+                    err.textContent = (res.errors.map(function (x) { return x.name + ':' + x.error; }).join('; ') || '导入失败');
+                    err.style.display = 'block';
+                    return;
+                  }
+                  finishPackImport(res);
+                  return;
+                }
+                if (!z.ok) {
+                  err.textContent = z.error || 'zip 里没有可用站点';
+                  err.style.display = 'block';
+                  return;
+                }
+                if (DB.site(z.record.id)) {
+                  err.textContent = '站点已存在：' + z.record.id + '（先删除或改名后再导入）';
+                  err.style.display = 'block';
+                  return;
+                }
+                try { DB.saveSite(z.record); } catch (e) {
+                  err.textContent = '保存失败：' + ((e && e.message) || e);
+                  err.style.display = 'block';
+                  return;
+                }
+                try { Engine.invalidate(z.record.id); } catch (e) { }
+                App.siteId = z.record.id;
+                DB._set('lastSite', z.record.id);
+                closeAllSheets();
+                UI.toast('已导入多文件站点：' + z.record.name, 3200);
+                try { if (App.refresh) App.refresh(); } catch (e) { }
+                /* zip 是完整站点包：导入后直接进站点首页，不再走单文件向导。 */
+                try { App.home(); App.setTab('home'); } catch (e) { }
+                return;
+              }
               let text;
               try { text = await readFileText(f) } catch (e) {
                 err.textContent = e.message;

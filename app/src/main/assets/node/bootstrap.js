@@ -104,6 +104,28 @@ function onRpcResult(msg) {
   else p.reject(new Error(msg.error || '宿主 RPC 失败'));
 }
 
+let shuttingDown = false;
+
+/**
+ * 干净退出（0.8.1 静默失败修复）：只关 socket + 清 RPC 定时器，让 libuv 事件循环自然排空，
+ * node::Start 返回、Java 侧 rou-node-main 线程结束。
+ *
+ * 绝对不能调 process.exit：in-process Node 的 process.exit 会直接结束整个 App 进程
+ * （用户点「重启 Node」/ 超时重启时表现为 App 闪退）。
+ */
+function shutdown(reason) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  try { log('info', '[bootstrap] shutdown(' + reason + ')'); } catch (e) { }
+  for (const p of rpcPending.values()) {
+    try { clearTimeout(p.timer); } catch (e) { }
+    try { p.reject(new Error('Node 运行时正在退出')); } catch (e) { }
+  }
+  rpcPending.clear();
+  try { if (sock) { sock.end(); sock.destroy(); } } catch (e) { }
+  sock = null;
+}
+
 /* ---------------- 沙箱路径 ---------------- */
 
 function normRel(rel) {
@@ -593,7 +615,8 @@ async function runJob(job) {
       out = { view: { pong: Date.now() }, stats: { runtime: 'node', ms: Date.now() - t0 } };
     } else if (op === 'exit') {
       send({ t: 'result', id: job.id, ok: true, view: { bye: true }, logs: [], stats: { runtime: 'node', ms: Date.now() - t0 } });
-      setTimeout(function () { process.exit(0); }, 60);
+      /* 只关闭 socket，事件循环排空后 node::Start 自然返回；不 process.exit。 */
+      setTimeout(function () { shutdown('bye'); }, 60);
       return;
     } else if (op === 'parse' || op === 'home' || op === 'list' || op === 'search' || op === 'detail' || op === 'play') {
       out = await parseJob(job);
@@ -680,7 +703,9 @@ function start() {
   });
 
   sock.on('close', function () {
-    process.exit(0);
+    /* Java 侧 stop()/超时重启会关 socket：清句柄让事件循环自然退出。
+       process.exit 会杀掉整个 App 进程，0.8.1 起禁止。 */
+    shutdown('socket-close');
   });
 }
 
@@ -695,6 +720,8 @@ installDomGlobals();
 
 if (!PORT) {
   process.stderr.write('bootstrap.js 需要 --port\n');
-  process.exit(2);
+  /* 不 process.exit：置退出码后事件循环为空，进程自然以 2 退出。 */
+  process.exitCode = 2;
+} else {
+  start();
 }
-start();

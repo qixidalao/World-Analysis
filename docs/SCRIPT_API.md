@@ -200,3 +200,15 @@ throw new Error('页面结构变化');
 
 脚本与 App 同上下文，能访问网络和页面数据。只运行自己信任的脚本。
 `render` 返回的 HTML 会统一 sanitize（去 `<script>`/`on*`/`javascript:`）。
+
+## 9. 多文件、3xx 与 metadata（0.8.1）
+
+- 多文件站点：`{ files: { 'index.js': '…', 'lib/a.js': '…' }, entry: 'index.js' }`。
+  `sourceverse-sites/1`、导入 UI 的 `{files,entry}` JSON 与 zip 都走同一套静态校验；
+  `files` 只有 1 个文件也走 files/bundle 路径（与编辑器测试运行一致）。
+- 3xx：引擎显式跟随 `Location`（最多 5 跳），没有 `Location` 的 3xx 报 HTTP 错误；
+  重定向到登录页时 `Engine.run` 返回 `{ ok:false, code:'auth', stage:'auth', status, finalUrl }`。
+- 成功解析结果附带 `data.meta = { status, finalUrl, redirects, webview }`，用于判断是否被重定向/登录页拦截；
+  脚本自己的 `meta` 字段会保留并与这四项合并。
+- 循环依赖：`console.warn('[sourceverse:bundle] 循环依赖：a.js -> b.js -> a.js')`，
+  入口对象上可读 `__cycles`；字符串/注释/模板里的 `import('./a.js')` 不会被改写。

@@ -47,8 +47,13 @@ _ENTRIES = {}
 # 0.7.1：当前挂载到 sys.path 的站点目录（入口目录 + 站点根）。
 # 换站点时先把上一站的目录和从里面导入的模块摘掉，避免两个站点的 backend/ 串味。
 _SITE_ROOTS = []
+# 0.8.1：当前 job 的站点。跨 job 时显式清掉上一 job 的挂载与模块（跨 job 状态隔离）。
+_JOB_SITE = ''
 # 多文件站点的入口清单，写在站点目录里；没有它的旧目录仍按「单文件优先」处理。
 _ENTRY_MANIFEST = '.sv-entry.json'
+# set_files 管理过的文件清单：下一次 set_files 只按它删「本次清单里已删除」的文件，
+# 用户自己放进目录的数据不会被误删（0.8.1 增删同步）。
+_FILES_MANIFEST = '.sv-files.json'
 
 
 def set_user_dir(path):
@@ -239,6 +244,38 @@ def _manifest_path(d):
     return os.path.join(d, _ENTRY_MANIFEST)
 
 
+def _files_manifest_path(d):
+    return os.path.join(d, _FILES_MANIFEST)
+
+
+def _manifest_files(d):
+    """读上一次 set_files 写过的文件清单（只用于删同步，缺省返回空）。"""
+    try:
+        with open(_files_manifest_path(d), 'r', encoding='utf-8') as f:
+            j = json.load(f)
+        files = j.get('files') if isinstance(j, dict) else None
+        if not isinstance(files, list):
+            return []
+        out = []
+        for x in files:
+            rel, err = _norm_rel(x)
+            if not err:
+                out.append(rel)
+        return out
+    except Exception:
+        return []
+
+
+def _write_files_manifest(d, rels):
+    try:
+        os.makedirs(d, exist_ok=True)
+        with open(_files_manifest_path(d), 'w', encoding='utf-8') as f:
+            json.dump({'version': 1, 'files': list(rels)}, f, ensure_ascii=False)
+        return True
+    except Exception:
+        return False
+
+
 def _write_manifest(d, entry):
     """把入口相对路径写进站点目录：进程重启后 _load 仍知道多文件站点的入口。"""
     try:
@@ -300,9 +337,32 @@ def set_files(script, payload_json):
             if err:
                 return json.dumps({'ok': False, 'error': '文件路径非法：' + err,
                                    'file': str(name)}, ensure_ascii=False)
+            if rel in (_ENTRY_MANIFEST, _FILES_MANIFEST):
+                return json.dumps({'ok': False, 'error': '文件路径与站点清单重名：' + rel,
+                                   'file': str(name)}, ensure_ascii=False)
             items.append((rel, content))
 
         os.makedirs(d, exist_ok=True)
+        # 增删同步：只删除上一次 set_files 管理过、本次清单里已不存在的文件；
+        # 用户手动放进目录的数据不在此清单里，不会被误删（0.8.1）。
+        keep = set(rel for rel, _ in items)
+        removed = []
+        for rel in _manifest_files(d):
+            if rel in keep:
+                continue
+            try:
+                os.remove(os.path.join(d, *rel.split('/')))
+                removed.append(rel)
+            except OSError:
+                pass
+        if removed:
+            for root, _dirs, _fs in os.walk(d, topdown=False):
+                if os.path.abspath(root) == os.path.abspath(d):
+                    continue
+                try:
+                    os.rmdir(root)
+                except OSError:
+                    pass
         for rel, content in items:
             target = os.path.join(d, *rel.split('/'))
             parent = os.path.dirname(target)
@@ -310,10 +370,12 @@ def set_files(script, payload_json):
                 os.makedirs(parent, exist_ok=True)
             with open(target, 'w', encoding='utf-8', errors='replace') as f:
                 f.write('' if content is None else str(content))
+        _write_files_manifest(d, [rel for rel, _ in items])
         _ENTRIES[sid] = entry
         _write_manifest(d, entry)
         return json.dumps({'ok': True, 'entry': entry, 'dir': d,
-                           'files': [rel for rel, _ in items]}, ensure_ascii=False)
+                           'files': [rel for rel, _ in items],
+                           'removed': removed}, ensure_ascii=False)
     except Exception as e:
         return json.dumps({'ok': False, 'error': str(e)}, ensure_ascii=False)
 
@@ -345,6 +407,48 @@ def _decode_source(raw):
 def _clean_source(src):
     """去掉 BOM 与 NUL：Python 编译源码时不接受它们。"""
     return str(src or '').replace('\ufeff', '').replace('\x00', '')
+
+
+def _json_fail_paths(obj, base='$', seen=None, depth=0):
+    """找出无法 JSON 序列化的字段路径（写进 error.context，而不是只回“整包失败”）。"""
+    out = []
+    if depth > 20:
+        return [{'path': base, 'error': '嵌套过深'}]
+    if seen is None:
+        seen = set()
+    if isinstance(obj, (dict, list, tuple)):
+        oid = id(obj)
+        if oid in seen:
+            return [{'path': base, 'error': '循环引用'}]
+        seen = seen | {oid}
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            out.extend(_json_fail_paths(v, '%s.%s' % (base, k), seen, depth + 1))
+    elif isinstance(obj, (list, tuple)):
+        for i, v in enumerate(obj):
+            out.extend(_json_fail_paths(v, '%s[%d]' % (base, i), seen, depth + 1))
+    else:
+        try:
+            json.dumps(obj, ensure_ascii=False, default=str)
+        except Exception as e:
+            out.append({'path': base, 'type': type(obj).__name__, 'error': str(e)})
+    return out
+
+
+def _dump_data(d):
+    """序列化解析结果（0.8.1）。
+
+    - bytes / datetime / 自定义对象统一 default=str，不再让一整包解析结果变成 ok:false；
+    - 真正无法序列化的结果（循环引用等）返回 ok:false，并把失败字段路径放进 error.context。
+    """
+    try:
+        return json.dumps({'ok': True, 'data': d}, ensure_ascii=False, default=str)
+    except Exception as e:
+        return json.dumps({
+            'ok': False,
+            'error': '解析结果序列化失败：' + str(e),
+            'context': {'stage': 'json', 'paths': _json_fail_paths(d)[:20]},
+        }, ensure_ascii=False)
 
 
 def _is_under(path, roots):
@@ -421,6 +525,30 @@ def _mount_site(entry_dir, site_root):
         pass
 
 
+def reset_job(sid=''):
+    """job 边界清理（0.8.1）：摘掉当前站点目录与从其中导入的模块。
+
+    Node/Java 侧在 job 结束时调用；即使不调用，_load 在站点切换时也会自动清理。
+    返回 JSON，便于 Java 侧断言清理是否真的发生。
+    """
+    global _SITE_ROOTS, _JOB_SITE
+    prev = list(_SITE_ROOTS)
+    _purge_site_modules(prev)
+    for q in prev:
+        while q in sys.path:
+            try:
+                sys.path.remove(q)
+            except ValueError:
+                break
+    _SITE_ROOTS = []
+    _JOB_SITE = str(sid or '')
+    try:
+        importlib.invalidate_caches()
+    except Exception:
+        pass
+    return json.dumps({'ok': True, 'cleared': len(prev), 'site': _JOB_SITE}, ensure_ascii=False)
+
+
 def _exec_source(path, modname, bindir='', package=''):
     """按路径读文件 → 解码 → 清理 → exec，返回模块对象。
 
@@ -470,57 +598,52 @@ def _load(script):
     """
     _ensure_site_dirs()
     sid = str(script)
-    last_err = None
+
+    # 0.8.1：跨 job 隔离。上一个 job 的站点目录/导入模块不能留给这个 job；
+    # 站点没变时不清理（同一站点的子模块热更新交给 _mount_site 的 mtime/路径逻辑）。
+    global _JOB_SITE
+    if _JOB_SITE and _JOB_SITE != sid:
+        try:
+            reset_job(sid)
+        except Exception:
+            pass
+    _JOB_SITE = sid
 
     d = _site_dir(sid)
     entry, ep = _entry_of(d, sid) if d and os.path.isdir(d) else ('', '')
 
-    # 1) 单文件：编辑器保存的就是这一份
+    # 1) 多文件站点：入口清单有效时只认目录里的入口。
+    #    入口 import 失败必须原样抛错，不能回退到旧 <id>.py 或同名内置脚本
+    #    —— 否则用户看到「旧版本还能用」，实际新包已经坏了（0.8.1 静默失败修复）。
+    if ep:
+        p = _user_path(sid)
+        use_dir = True
+        if p:
+            try:
+                use_dir = os.path.getmtime(p) <= os.path.getmtime(ep)
+            except Exception:
+                use_dir = True
+        if use_dir:
+            return _exec_dir(ep, d, sid)
+        return _exec_source(p, 'jxb_user_' + sid)
+
+    # 2) 单文件：存在即执行；失败直接抛错，不再静默回退内置脚本。
     p = _user_path(sid)
-
-    # 2) 多文件目录（只有多文件模式站点会走到这里）
-    use_dir = bool(ep)
-    if use_dir and p:
-        try:
-            if os.path.getmtime(p) > os.path.getmtime(ep):
-                use_dir = False
-        except Exception:
-            pass
-    if use_dir:
-        try:
-            return _exec_dir(ep, d, sid)
-        except Exception as e:
-            last_err = e
-
     if p:
-        try:
-            return _exec_source(p, 'jxb_user_' + sid)
-        except Exception as e:
-            last_err = e
-
-    if ep and not use_dir:
-        try:
-            return _exec_dir(ep, d, sid)
-        except Exception as e:
-            last_err = e
+        return _exec_source(p, 'jxb_user_' + sid)
 
     # 3) 内置脚本包
     mod = 'scripts.' + sid
+    if mod in sys.modules:
+        m = sys.modules[mod]
+        importlib.reload(m)
+    else:
+        m = importlib.import_module(mod)
     try:
-        if mod in sys.modules:
-            m = sys.modules[mod]
-            importlib.reload(m)
-        else:
-            m = importlib.import_module(mod)
-        try:
-            m.log = _sv_log
-        except Exception:
-            pass
-        return m
-    except Exception as e:
-        if last_err is not None:
-            raise last_err
-        raise
+        m.log = _sv_log
+    except Exception:
+        pass
+    return m
 
 
 def list_scripts():
@@ -628,7 +751,7 @@ def parse(script, url, html):
         except Exception:
             pass
         d = m.parse(url, html)
-        return json.dumps({'ok': True, 'data': d}, ensure_ascii=False)
+        return _dump_data(d)
     except Exception as e:
         return json.dumps({'ok': False, 'error': str(e),
                            'trace': traceback.format_exc()}, ensure_ascii=False)
@@ -643,7 +766,7 @@ def fetch_and_parse(script, url):
             import rvcore
             html = rvcore.unfix(rvcore.http_get(url))
         d = m.parse(url, html)
-        return json.dumps({'ok': True, 'data': d}, ensure_ascii=False)
+        return _dump_data(d)
     except Exception as e:
         return json.dumps({'ok': False, 'error': str(e),
                            'trace': traceback.format_exc()}, ensure_ascii=False)
@@ -676,7 +799,7 @@ def run_source(src, url, html):
                 return json.dumps({'ok': False, 'error': '脚本缺少 parse(url, html) 函数'},
                                   ensure_ascii=False)
             d = fn(url, html)
-            return json.dumps({'ok': True, 'data': d}, ensure_ascii=False)
+            return _dump_data(d)
         except Exception as e:
             return json.dumps({'ok': False, 'error': str(e),
                                'trace': traceback.format_exc()}, ensure_ascii=False)
@@ -759,7 +882,7 @@ def _with_stdout(r, out, limit=12000):
         j = json.loads(r)
         if isinstance(j, dict):
             j['out'] = out[-limit:]
-            return json.dumps(j, ensure_ascii=False)
+            return json.dumps(j, ensure_ascii=False, default=str)
     except Exception:
         pass
     return r

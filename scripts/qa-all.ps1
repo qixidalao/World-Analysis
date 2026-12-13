@@ -47,6 +47,10 @@ Step '原生下拉门禁（0.6.8）' {
   & node scripts/lint-native-select.js
 }
 
+Step 'Node 退出语义门禁（0.8.1）' {
+  & node scripts/lint-node-exit.js
+}
+
 Step '缓存审计（越界访问 / 死代码 / 缓存地图，0.7.0）' {
   & node scripts/audit-cache.js
 }

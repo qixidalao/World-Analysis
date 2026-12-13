@@ -1,4 +1,4 @@
-# node_prep.ps1 — 准备 engine-v2 的 Node 运行时资产（可离线复用已下载文件）
+﻿# node_prep.ps1 — 准备 engine-v2 的 Node 运行时资产（可离线复用已下载文件）
 #
 # 做四件事：
 #   1) 下载 nodejs-mobile v18.20.4 的 Android 预编译包（官方 release，含 libnode.so per ABI）；

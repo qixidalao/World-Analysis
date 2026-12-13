@@ -57,6 +57,7 @@ foreach ($b in $builds) {
   $args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'build.ps1', '-ApkDev', $Keystore, '-OutName', $b.Name)
   if ($b.WithPy) {
     $args += @('-WithPython', '-PyAbi', $b.Abi, '-PyVersion', '3.14', '-MinSdk', '24', '-TargetSdk', '34')
+if (-not $b.Lean) { $args += @('-WithNode', '-NodeAbi', $b.Abi) }
   } else {
     $args += @('-MinSdk', '23', '-TargetSdk', '34')
   }

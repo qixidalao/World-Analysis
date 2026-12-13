@@ -141,28 +141,49 @@ const Engine = {
     const names = Object.keys(files);
     if (!names.length) throw new Error('没有文件');
     entry = entry && files[entry] ? entry : names[0];
+    if (!/\.(m?js|cjs)$/i.test(entry)) throw new Error('多文件脚本入口必须是 JS 文件：' + entry);
     /* 多文件打包会重排行号，行号追踪只对单文件脚本承诺；这里明确提示一次 */
     if (typeof window !== 'undefined' && window.DevDebug && DevDebug.instrumenting && DevDebug.instrumenting() && DevDebug.lineUnsupported) {
       DevDebug.lineUnsupported('多文件脚本暂不支持精确行号追踪（仍可看阶段/函数/mark）');
     }
     const transformed = {};
+    const jsonMods = {};
+    const rawOf = {};
     const eng = this;
+    /* JSON：打包期就先解析。合法 JSON 当模块返回对象（import d from './d.json'）；
+       非法 JSON 当场带 文件名:行:列 报错，绝不留给运行期 Unexpected token ':'。 */
     for (const name of names) {
-      let src = String(files[name] == null ? '' : files[name]);
-      const codeFile = /\.(m?js|cjs)$/i.test(name);
+      rawOf[name] = String(files[name] == null ? '' : files[name]);
+      if (!/\.json$/i.test(name)) continue;
+      try { jsonMods[name] = JSON.parse(rawOf[name]); }
+      catch (e) {
+        const pos = eng._jsonErrorPos(rawOf[name], e);
+        throw new Error('多文件脚本 JSON 解析失败（' + name + ':' + pos.line + ':' + pos.col + '）：' + ((e && e.message) || e));
+      }
+    }
+    for (const name of names) {
+      if (!/\.(m?js|cjs)$/i.test(name)) { transformed[name] = rawOf[name]; continue; }
+      let src = eng._cleanModuleText(rawOf[name]);
       const exports = [];
-      if (codeFile) {
+      let metaUsed = false;
       let impN = 0;
-      /* 所有语法改写都走 _subCode：字符串/注释里的 import(...) / require(...) 原样保留，
-         不再被正则误当成真模块调用（0.8.1 静默失败修复）。 */
-      src = eng._subCode(src, /^\s*import\s+([\s\S]*?)\s+from\s+['"]([^'"]+)['"]\s*;?/gm, 'import', (m, what, spec) => {
-        what = what.trim();
+      const line = (at) => eng._lineOf(src, at);
+      /* import.meta：换成模块私有 __svMeta，避免 new Function 直接语法错误。 */
+      src = eng._subCode(src, /\bimport\.meta\b/g, 'import', () => { metaUsed = true; return '__svMeta'; });
+      /* 静态 import：前缀 (^|;) 让同一行第二条 import 也能改写；
+         _subCode 只改代码区，字符串/注释里的 import 原样保留。 */
+      src = eng._subCode(src, /(^|;)\s*import\s+([\s\S]*?)\s+from\s*['"]([^'"]+)['"]\s*/gm, 'import', (m, prefix, what, spec, at) => {
+        eng._requireTop(src, at, 'import', name);
+        eng._checkBundleSpec(name, spec, line(at), files);
+        what = String(what || '').trim();
+        if (!what) throw new Error(eng._bundleErr(name, src, at, 'import 缺少绑定'));
         const tmp = '__im' + (++impN);
         const out = ['const ' + tmp + ' = __req(' + JSON.stringify(spec) + ');'];
         if (what.startsWith('*')) {
           const ns = what.split(/\s+as\s+/)[1];
+          if (!ns) throw new Error(eng._bundleErr(name, src, at, 'import * 缺少 as 名称'));
           out.push('const ' + ns + ' = ' + tmp + ';');
-          return out.join(' ');
+          return prefix + out.join(' ');
         }
         let def = '';
         let rest = what;
@@ -174,86 +195,335 @@ const Engine = {
         if (def) out.push('const ' + def + ' = ' + tmp + '.default;');
         if (rest.startsWith('*')) {
           const ns = rest.split(/\s+as\s+/)[1];
+          if (!ns) throw new Error(eng._bundleErr(name, src, at, 'import * 缺少 as 名称'));
           out.push('const ' + ns + ' = ' + tmp + ';');
         } else if (rest.startsWith('{')) {
           const body = rest.slice(1, -1).trim();
           if (body) {
             const parts = body.split(',').map(s => s.trim()).filter(Boolean).map(p => {
               const mm = p.split(/\s+as\s+/);
-              return mm.length > 1 ? mm[0] + ': ' + mm[1] : p;
+              return mm.length > 1 ? mm[0].trim() + ': ' + mm[1].trim() : p;
             });
             out.push('const { ' + parts.join(', ') + ' } = ' + tmp + ';');
           }
         } else if (rest) {
           out.push('const ' + rest + ' = ' + tmp + '.default;');
         }
-        return out.join(' ');
+        return prefix + out.join(' ');
       });
-      src = eng._subCode(src, /^\s*import\s+['"]([^'"]+)['"]\s*;?/gm, 'import', (m, spec) => '__req(' + JSON.stringify(spec) + ');');
-      src = eng._subCode(src, /\bimport\s*\(([^()]*)\)/g, 'import', (m, arg) => 'Promise.resolve(__req(' + arg + '))');
-      src = eng._subCode(src, /\brequire\s*\(/g, 'require', (m) => '__reqCjs(');
-      src = eng._subCode(src, /\bmodule\.exports\s*=/g, 'module', (m) => '__exports.default =');
-      src = eng._subCode(src, /\bexports\./g, 'exports', (m) => '__exports.');
-      src = eng._subCode(src, /(^|;)\s*export\s+default\s+/gm, 'export', (m, p) => p + '__exports.default = ');
-      src = eng._subCode(src, /(^|;)\s*export\s+(async\s+)?function\s+([A-Za-z_$][\w$]*)/gm, 'export', (m, p, a, n) => { exports.push([n, n]); return p + (a || '') + 'function ' + n; });
-      src = eng._subCode(src, /(^|;)\s*export\s+(const|let|var)\s+([A-Za-z_$][\w$]*)/gm, 'export', (m, p, k, n) => { exports.push([n, n]); return p + k + ' ' + n; });
-      src = eng._subCode(src, /(^|;)\s*export\s*\{([^}]+)\}\s*;?/gm, 'export', (m, prefix, list) => {
-        list.split(',').forEach(x => {
+      src = eng._subCode(src, /(^|;)\s*import\s*['"]([^'"]+)['"]\s*/gm, 'import', (m, prefix, spec, at) => {
+        eng._requireTop(src, at, 'import', name);
+        eng._checkBundleSpec(name, spec, line(at), files);
+        return prefix + '__req(' + JSON.stringify(spec) + ');';
+      });
+      /* 动态 import()：手写括号匹配，支持 import(pick()) 这种嵌套括号。 */
+      src = eng._rewriteDynamicImports(src, name, files);
+      src = eng._subCode(src, /\brequire\s*\(/g, 'require', () => '__reqCjs(');
+      src = eng._subCode(src, /\bmodule\.exports\s*=/g, 'module', () => '__exports.default =');
+      src = eng._subCode(src, /\bexports\./g, 'exports', () => '__exports.');
+      /* 再导出：* as / * / {…} from 必须排在普通 export {} 前面。 */
+      src = eng._subCode(src, /(^|;)\s*export\s+\*\s+as\s+([A-Za-z_$][\w$]*)\s+from\s*['"]([^'"]+)['"]\s*/gm, 'export', (m, prefix, ns, spec, at) => {
+        eng._requireTop(src, at, 'export', name);
+        eng._checkBundleSpec(name, spec, line(at), files);
+        return prefix + '__exports[' + JSON.stringify(ns) + '] = __req(' + JSON.stringify(spec) + ');';
+      });
+      src = eng._subCode(src, /(^|;)\s*export\s+\*\s+from\s*['"]([^'"]+)['"]\s*/gm, 'export', (m, prefix, spec, at) => {
+        eng._requireTop(src, at, 'export', name);
+        eng._checkBundleSpec(name, spec, line(at), files);
+        return prefix + '(function (m, e) { if (!m || typeof m !== "object") return; for (var k in m) { if (k === "default") continue; if (!Object.prototype.hasOwnProperty.call(e, k)) e[k] = m[k]; } })(__req(' + JSON.stringify(spec) + '), __exports);';
+      });
+      src = eng._subCode(src, /(^|;)\s*export\s*\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]\s*/gm, 'export', (m, prefix, list, spec, at) => {
+        eng._requireTop(src, at, 'export', name);
+        eng._checkBundleSpec(name, spec, line(at), files);
+        const parts = String(list || '').split(',').map(s => s.trim()).filter(Boolean);
+        const out = parts.map(p => {
+          const mm = p.split(/\s+as\s+/);
+          const orig = mm[0].trim(), alias = (mm[1] || mm[0]).trim();
+          return '__exports[' + JSON.stringify(alias) + '] = __req(' + JSON.stringify(spec) + ')[' + JSON.stringify(orig) + '];';
+        });
+        return prefix + out.join(' ');
+      });
+      src = eng._subCode(src, /(^|;)\s*export\s+default\s+/gm, 'export', (m, prefix, at) => {
+        eng._requireTop(src, at, 'export', name);
+        return prefix + '__exports.default = ';
+      });
+      src = eng._subCode(src, /(^|;)\s*export\s+(async\s+)?function(\s*\*)?\s+([A-Za-z_$][\w$]*)/gm, 'export', (m, prefix, a, star, n, at) => {
+        eng._requireTop(src, at, 'export', name);
+        exports.push([n, n]);
+        return prefix + (a || '') + 'function' + (star || ' ') + n;
+      });
+      src = eng._subCode(src, /(^|;)\s*export\s+class\s+([A-Za-z_$][\w$]*)/gm, 'export', (m, prefix, n, at) => {
+        eng._requireTop(src, at, 'export', name);
+        exports.push([n, n]);
+        return prefix + 'class ' + n;
+      });
+      src = eng._subCode(src, /(^|;)\s*export\s+(const|let|var)\s+([A-Za-z_$][\w$]*)/gm, 'export', (m, prefix, k, n, at) => {
+        eng._requireTop(src, at, 'export', name);
+        exports.push([n, n]);
+        return prefix + k + ' ' + n;
+      });
+      src = eng._subCode(src, /(^|;)\s*export\s*\{([^}]*)\}\s*/gm, 'export', (m, prefix, list, at) => {
+        eng._requireTop(src, at, 'export', name);
+        String(list || '').split(',').forEach(x => {
           const parts = x.trim().split(/\s+as\s+/);
           if (parts[0]) exports.push([parts[0], parts[1] || parts[0]]);
         });
         return prefix;
       });
-      if (exports.length) src += '\n' + exports.map(p => '__exports[' + JSON.stringify(p[1]) + '] = ' + p[0] + ';').join('\n');
+      if (metaUsed) {
+        const dir = name.indexOf('/') >= 0 ? name.split('/').slice(0, -1).join('/') : '.';
+        src = 'var __svMeta = ' + JSON.stringify({
+          url: 'sv-bundle:///' + name.split('/').map(encodeURIComponent).join('/'),
+          filename: name,
+          dirname: dir
+        }) + ';\n' + src;
       }
+      if (exports.length) src += '\n' + exports.map(p => '__exports[' + JSON.stringify(p[1]) + '] = ' + p[0] + ';').join('\n');
+      eng._precheckModule(name, src);
       transformed[name] = src;
     }
-    const code = 'var __files = ' + JSON.stringify(transformed) + ';\n' +
-      'var __cache = {};\n' +
-      'var __loading = [];\n' +
-      'var __cycles = [];\n' +
-      'function __norm(from, req) {\n' +
-      '  if (!req) return req;\n' +
-      '  if (req.charAt(0) !== ".") return req;\n' +
-      '  var parts = from.split("/"); parts.pop();\n' +
-      '  var segs = (parts.join("/") + "/" + req).split("/");\n' +
-      '  var out = [];\n' +
-      '  for (var i = 0; i < segs.length; i++) { var s = segs[i]; if (!s || s === ".") continue; if (s === "..") out.pop(); else out.push(s); }\n' +
-      '  return out.join("/");\n' +
-      '}\n' +
-      'function __builtin(name, from) {\n' +
-      '  if (name === "fs") return { readFileSync: function (p) { var n = __norm(from || "index.js", String(p)); if (!__files[n]) throw new Error("文件不存在: " + n); return __files[n]; }, existsSync: function (p) { return !!__files[__norm(from || "index.js", String(p))]; }, readdirSync: function (p) { var n = __norm(from || "index.js", String(p)); var pre = n ? n.replace(/\\/$/, "") + "/" : ""; var out = []; for (var k in __files) { if (k.indexOf(pre) === 0) { var rest = k.slice(pre.length); if (rest && rest.indexOf("/") < 0) out.push(rest); } } return out; } };\n' +
-      '  if (name === "path") return { join: function () { var a = []; for (var i = 0; i < arguments.length; i++) a.push(String(arguments[i])); var j = a.join("/"); return __norm("x.js", j.charAt(0) === "/" ? j : "./" + j); }, resolve: function () { return this.join.apply(this, arguments); }, basename: function (p) { return String(p).split("/").pop(); }, dirname: function (p) { var a = String(p).split("/"); a.pop(); return a.join("/"); }, extname: function (p) { var b = String(p).split("/").pop(); var i = b.lastIndexOf("."); return i > 0 ? b.slice(i) : ""; } };\n' +
-      '  return null;\n' +
-      '}\n' +
-      'function __load(name, from) {\n' +
-      '  var b = __builtin(name, from); if (b) { if (!b.default) b.default = b; return b; }\n' +
-      '  if (__cache[name]) {\n' +
-      '    if (__loading.indexOf(name) >= 0) {\n' +
-      '      var __cyc = __loading.slice(__loading.indexOf(name)).concat([name]).join(" -> ");\n' +
-      '      __cycles.push(__cyc);\n' +
-      '      try { console.warn("[sourceverse:bundle] 循环依赖：" + __cyc); } catch (e) { }\n' +
-      '    }\n' +
-      '    return __cache[name];\n' +
-      '  }\n' +
-      '  if (!__files[name]) {\n' +
-      '    var cands = [name + ".js", name + ".mjs", name + ".cjs", name + "/index.js", name + "/index.mjs"];\n' +
-      '    for (var ci = 0; ci < cands.length; ci++) { if (__files[cands[ci]]) { name = cands[ci]; break; } }\n' +
-      '  }\n' +
-      '  if (!__files[name]) throw new Error("模块不存在: " + name + "（内置仅 fs/path）");\n' +
-      '  var exports = {}; __cache[name] = exports;\n' +
-      '  var fn = new Function("__exports", "__req", "__reqCjs", __files[name]);\n' +
-      '  function __req(s) { return __load(__norm(name, s), name); }\n' +
-      '  function __reqCjs(s) { var m = __req(s); return m && m.default !== undefined ? m.default : m; }\n' +
-      '  __loading.push(name);\n' +
-      '  try { fn(exports, __req, __reqCjs); } finally { __loading.pop(); }\n' +
-      '  return exports;\n' +
-      '}\n' +
-      'var __entry = __load(' + JSON.stringify(entry) + ');\n' +
-      'var __ret = __entry && (__entry.default || __entry);\n' +
-      'if (__cycles.length) { try { if (__entry && typeof __entry === "object") __entry.__cycles = __cycles; if (__ret && typeof __ret === "object") __ret.__cycles = __cycles; } catch (e) { } }\n' +
-      'return __ret;';
+    const code = `var __files = ${JSON.stringify(transformed)};
+var __json = ${JSON.stringify(jsonMods)};
+var __cache = {};
+var __loading = [];
+var __cycles = [];
+function __has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+function __norm(from, req) {
+  if (!req) return req;
+  if (req.charAt(0) !== ".") return req;
+  var parts = from.split("/"); parts.pop();
+  var segs = (parts.join("/") + "/" + req).split("/");
+  var out = [];
+  for (var i = 0; i < segs.length; i++) { var s = segs[i]; if (!s || s === ".") continue; if (s === "..") out.pop(); else out.push(s); }
+  return out.join("/");
+}
+function __builtin(name, from) {
+  var bare = String(name || "");
+  if (bare.indexOf("node:") === 0) bare = bare.slice(5);
+  var rel = from || "index.js";
+  function __read(p) { var n = __norm(rel, String(p)); if (!__has(__files, n)) throw new Error("文件不存在: " + n); return __files[n]; }
+  function __exists(p) { return __has(__files, __norm(rel, String(p))); }
+  function __ls(p) {
+    var n = __norm(rel, String(p));
+    var pre = n ? n.replace(/\\/$/, "") + "/" : "";
+    var out = [];
+    for (var k in __files) {
+      if (k.indexOf(pre) === 0) {
+        var rest = k.slice(pre.length);
+        if (rest && rest.indexOf("/") < 0) out.push(rest);
+      }
+    }
+    return out;
+  }
+  function __stat(p) {
+    var n = __norm(rel, String(p));
+    if (__has(__files, n)) return { isFile: function () { return true; }, isDirectory: function () { return false; }, size: String(__files[n]).length };
+    if (__ls(n).length) return { isFile: function () { return false; }, isDirectory: function () { return true; }, size: 0 };
+    throw new Error("文件不存在: " + n);
+  }
+  if (bare === "fs" || bare === "fs/promises") {
+    var sync = { readFileSync: __read, existsSync: __exists, readdirSync: __ls, statSync: __stat };
+    sync.promises = {
+      readFile: function (p) { return Promise.resolve().then(function () { return __read(p); }); },
+      readdir: function (p) { return Promise.resolve().then(function () { return __ls(p); }); },
+      stat: function (p) { return Promise.resolve().then(function () { return __stat(p); }); },
+      access: function (p) { return Promise.resolve().then(function () { if (!__exists(p)) throw new Error("文件不存在: " + __norm(rel, String(p))); }); },
+      writeFile: function () { return Promise.reject(new Error("bundle 虚拟文件系统只读：不支持 fs/promises.writeFile")); },
+      mkdir: function () { return Promise.reject(new Error("bundle 虚拟文件系统只读：不支持 fs/promises.mkdir")); },
+      rm: function () { return Promise.reject(new Error("bundle 虚拟文件系统只读：不支持 fs/promises.rm")); },
+      unlink: function () { return Promise.reject(new Error("bundle 虚拟文件系统只读：不支持 fs/promises.unlink")); }
+    };
+    if (bare === "fs/promises") return sync.promises;
+    sync.default = sync;
+    return sync;
+  }
+  if (bare === "path") return { join: function () { var a = []; for (var i = 0; i < arguments.length; i++) a.push(String(arguments[i])); var j = a.join("/"); return __norm("x.js", j.charAt(0) === "/" ? j : "./" + j); }, resolve: function () { return this.join.apply(this, arguments); }, basename: function (p) { return String(p).split("/").pop(); }, dirname: function (p) { var a = String(p).split("/"); a.pop(); return a.join("/"); }, extname: function (p) { var b = String(p).split("/").pop(); var i = b.lastIndexOf("."); return i > 0 ? b.slice(i) : ""; } };
+  return null;
+}
+function __jsonMod(name) {
+  var parsed = __json[name];
+  var jm = { default: parsed };
+  if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) { for (var k in parsed) jm[k] = parsed[k]; }
+  __cache[name] = jm;
+  return jm;
+}
+function __load(name, from) {
+  var b = __builtin(name, from); if (b) { if (!b.default) b.default = b; return b; }
+  if (__cache[name]) {
+    if (__loading.indexOf(name) >= 0) {
+      var __cyc = __loading.slice(__loading.indexOf(name)).concat([name]).join(" -> ");
+      __cycles.push(__cyc);
+      try { console.warn("[sourceverse:bundle] 循环依赖：" + __cyc); } catch (e) { }
+    }
+    return __cache[name];
+  }
+  if (__has(__json, name)) return __jsonMod(name);
+  if (!__has(__files, name)) {
+    var cands = [name + ".js", name + ".mjs", name + ".cjs", name + ".json", name + "/index.js", name + "/index.mjs"];
+    for (var ci = 0; ci < cands.length; ci++) { if (__has(__files, cands[ci])) { name = cands[ci]; break; } }
+    if (__has(__json, name)) return __jsonMod(name);
+  }
+  if (!__has(__files, name)) throw new Error("模块不存在: " + name + "（内置仅 fs/path/fs/promises；JSON 需在文件表里）");
+  if (!/\\.(m?js|cjs)$/i.test(name)) throw new Error("不是 JS 模块: " + name + "（请用 fs.readFileSync 读取，或 import 指向 .js/.json）");
+  var exports = {}; __cache[name] = exports;
+  var fn = new Function("__exports", "__req", "__reqCjs", __files[name]);
+  function __req(s) { return __load(__norm(name, s), name); }
+  function __reqCjs(s) { var m = __req(s); return m && m.default !== undefined ? m.default : m; }
+  __loading.push(name);
+  try { fn(exports, __req, __reqCjs); } finally { __loading.pop(); }
+  return exports;
+}
+var __entry = __load(${JSON.stringify(entry)}, "index.js");
+var __ret = __entry && (__entry.default || __entry);
+if (__cycles.length) { try { if (__entry && typeof __entry === "object") __entry.__cycles = __cycles; if (__ret && typeof __ret === "object") __ret.__cycles = __cycles; } catch (e) { } }
+return __ret;`;
     return code;
+  },
+
+  /* ---------- bundle 语法矩阵辅助（0.8.2）：支持或确定性报错，禁止静默错 ---------- */
+
+  _lineOf(src, at) {
+    const s = String(src == null ? '' : src);
+    const n = Math.max(0, Number(at) || 0);
+    let line = 1;
+    for (let i = 0; i < n && i < s.length; i++) if (s.charAt(i) === '\n') line++;
+    return line;
+  },
+
+  _bundleErr(name, src, at, msg) {
+    return '多文件脚本 ' + name + ':' + this._lineOf(src, at) + '：' + msg;
+  },
+
+  /* import/export 声明只允许在模块顶层；嵌套在函数/块里是无效 ESM，
+     这里在打包期直接报错（带文件与行号），不再改写成能跑但语义不对的代码。 */
+  _requireTop(src, at, kind, name) {
+    const mask = this._maskCode(src);
+    let depth = 0;
+    for (let i = 0; i < at && i < mask.length; i++) {
+      const c = mask.charAt(i);
+      if (c === '{') depth++;
+      else if (c === '}') depth = Math.max(0, depth - 1);
+    }
+    if (depth > 0) throw new Error(this._bundleErr(name, src, at, kind + ' 语句必须在模块顶层'));
+  },
+
+  _cleanModuleText(src) {
+    let s = String(src == null ? '' : src);
+    if (s.charCodeAt(0) === 0xFEFF) s = s.slice(1);
+    s = s.replace(/\u0000/g, '');
+    if (s.slice(0, 2) === '#!') s = '//' + s.slice(2);
+    return s;
+  },
+
+  /* 非法 JSON 的行列号：V8 的报错是 "position N" 或 "line L column C"，都归一成 1 基行列。 */
+  _jsonErrorPos(raw, e) {
+    const msg = String((e && e.message) || '');
+    let m = /line\s+(\d+)\s+column\s+(\d+)/i.exec(msg);
+    if (m) return { line: parseInt(m[1], 10), col: parseInt(m[2], 10) };
+    m = /position\s+(\d+)/i.exec(msg);
+    const text = String(raw == null ? '' : raw);
+    if (m) {
+      const before = text.slice(0, Math.max(0, parseInt(m[1], 10))).split('\n');
+      return { line: before.length, col: before[before.length - 1].length + 1 };
+    }
+    return { line: 1, col: 1 };
+  },
+
+  /* 静态 import/export 说明符白名单：相对路径 + fs/path/fs/promises（可带 node:）；
+     其余内置/第三方模块在打包期报错，绝不留给运行期 "模块不存在"。 */
+  _checkBundleSpec(name, spec, line, files) {
+    const s = String(spec || '');
+    const bare = s.indexOf('node:') === 0 ? s.slice(5) : s;
+    if (bare === 'fs' || bare === 'path' || bare === 'fs/promises') return;
+    if (s.charAt(0) === '.') return;
+    const cands = [s, s + '.js', s + '.mjs', s + '.cjs', s + '.json', s + '/index.js', s + '/index.mjs'];
+    for (let i = 0; i < cands.length; i++) {
+      if (files && files[cands[i]] != null) return;
+    }
+    throw new Error('多文件脚本 不支持模块 "' + s + '"（' + name + ':' + line + '）：bundle 仅支持相对路径、fs、path、fs/promises（可带 node: 前缀）');
+  },
+
+  _literalSpec(expr) {
+    const t = String(expr == null ? '' : expr).trim();
+    const m = /^'([^']*)'$/.exec(t) || /^"([^"]*)"$/.exec(t);
+    return m ? m[1] : null;
+  },
+
+  /* 动态 import()：手写括号匹配，支持 import(pick())；字符串/注释里的 import 已被 _maskCode 排除。 */
+  _rewriteDynamicImports(src, name, files) {
+    let s = String(src == null ? '' : src);
+    for (let guard = 0; guard < 500; guard++) {
+      const mask = this._maskCode(s);
+      const re = /\bimport\b/g;
+      let found = null, m;
+      while ((m = re.exec(mask))) {
+        const at = m.index;
+        const prev = at > 0 ? mask.charAt(at - 1) : '';
+        if (/[\w$.]/.test(prev)) continue;
+        let j = at + 6;
+        while (j < mask.length && /\s/.test(mask.charAt(j))) j++;
+        if (mask.charAt(j) !== '(') continue;
+        found = { at: at, open: j };
+        break;
+      }
+      if (!found) return s;
+      let depth = 0, close = -1;
+      for (let k = found.open; k < mask.length; k++) {
+        const c = mask.charAt(k);
+        if (c === '(') depth++;
+        else if (c === ')') { depth--; if (depth === 0) { close = k; break; } }
+      }
+      if (close < 0) throw new Error(this._bundleErr(name, s, found.at, '动态 import() 括号不完整'));
+      let inner = s.slice(found.open + 1, close);
+      if (!inner.trim()) throw new Error(this._bundleErr(name, s, found.at, '动态 import() 参数为空'));
+      inner = this._rewriteDynamicImports(inner, name, files);
+      const lit = this._literalSpec(inner);
+      if (lit != null) this._checkBundleSpec(name, lit, this._lineOf(s, found.at), files);
+      const repl = 'Promise.resolve(__req(' + inner + '))';
+      s = s.slice(0, found.at) + repl + s.slice(close + 1);
+    }
+    throw new Error(this._bundleErr(name, s, 0, '动态 import 改写次数过多'));
+  },
+
+  /* 每个模块体都先只编译不执行：
+     - 转换后残留的 import/export → 明确报错（带文件行号）；
+     - 顶层 await → 明确报错（loader 是同步 new Function，无法承载顶层 await）；
+     - 其它语法错误 → 带文件名报错。 */
+  _precheckModule(name, src) {
+    const text = String(src == null ? '' : src);
+    const mask = this._maskCode(text);
+    const re = /\b(import|export)\b/g;
+    let m;
+    while ((m = re.exec(mask))) {
+      const at = m.index;
+      let j = at + m[0].length;
+      while (j < mask.length && /\s/.test(mask.charAt(j))) j++;
+      const next = mask.charAt(j);
+      let bad = false;
+      if (m[0] === 'import') {
+        if (next === '(' || next === '.') bad = true;
+        else if (/['"{*A-Za-z_$]/.test(next)) bad = true;
+      } else {
+        const rest = mask.slice(j, j + 12);
+        bad = /^[{\*]/.test(next) || /^(default|const|let|var|function|class|async)\b/.test(rest);
+      }
+      if (!bad) continue;
+      let k = at - 1;
+      while (k >= 0 && /\s/.test(mask.charAt(k))) k--;
+      const prev = k >= 0 ? mask.charAt(k) : '';
+      /* 属性名 obj.import 与正则字面量 /export default/ 不误判 */
+      if (/[\w$./]/.test(prev)) continue;
+      throw new Error(this._bundleErr(name, text, at, '不支持的模块语法 ' + m[0] + '（转换后仍残留）'));
+    }
+    const awaitAt = mask.search(/\bawait\b/);
+    try {
+      new Function('__exports', '__req', '__reqCjs', text);
+    } catch (e) {
+      if (awaitAt >= 0) {
+        throw new Error(this._bundleErr(name, text, awaitAt, '不支持顶层 await（请把 await 放进 async 函数，或改成同步逻辑）'));
+      }
+      throw new Error(this._bundleErr(name, text, 0, '语法错误：' + ((e && e.message) || e)));
+    }
   },
 
   /* 把字符串/注释内容替换为等长空格（保留换行与偏移）：只用于判断 token 是否在代码区。
@@ -302,7 +572,8 @@ const Engine = {
       const at = word ? s.indexOf(word, m.index) : m.index;
       const inCode = at >= 0 && at < mask.length && mask.charAt(at) !== ' ' && mask.charAt(at) !== '';
       if (!inCode) { if (m[0].length === 0) re.lastIndex++; continue; }
-      out += s.slice(last, m.index) + fn.apply(null, m);
+      /* 额外把锚点词下标 at 与匹配起点传给回调：bundle 改写要用它算行号/嵌套深度。 */
+      out += s.slice(last, m.index) + fn.apply(null, m.concat([at, m.index]));
       last = m.index + m[0].length;
       if (m[0].length === 0) re.lastIndex++;
     }
@@ -315,7 +586,7 @@ const Engine = {
     /* bundleCode 把模块体以字符串放进 __files；new Function(code) 只编译 loader，
        不会编译模块体。这里取回每个模块体逐个只编译（不执行），
        否则入口/子模块语法错误会被漏掉，保存后到运行才炸。 */
-    const m = /var __files = ([\s\S]*?);\nvar __cache = \{\};/.exec(code);
+    const m = /var __files = ([\s\S]*?);\nvar __json = /.exec(code);
     if (m) {
       let map = null;
       try { map = JSON.parse(m[1]); } catch (e) { map = null; }
@@ -696,7 +967,10 @@ const Engine = {
     try { this.beginJob(id); } catch (e) { }
     /* 超时优先级：调用方 opts.timeout > 站点 net.timeout > 脚本 net.timeout > 默认 12s。
        以前只认 opts.timeout：站点里配了 net.timeout=45s，Net 层放开了，
-       但这里的 engineTimeout 仍按 12s 取消 → Python 站点首包慢就必然报"未知错误"。 */
+       但这里的 engineTimeout 仍按 12s 取消 → Python 站点首包慢就必然报"未知错误"。
+       注意：timeoutMs 只管「引擎等待 + Net 请求」；旧 Python 兼容链
+       （window.Py.dispatch → JsBridge.pyDispatch）另有 Java 侧固定 15s 看门狗，
+       不随 site.net.timeout 放大，单次 parse 必须 <15s（docs/SCRIPT_API.md §10）。 */
     const _siteNet = (site && site.net) || {};
     /* engine-v2：先决定运行时。走原生运行时时绝不能调用 Engine.get()——
        那会在 WebView 里 new Function 执行用户脚本，违背「WebView 只渲染」。 */
@@ -717,6 +991,9 @@ const Engine = {
     let netOpt = { site: opts.site || id, headers: Net.headersFor(opts.site || id) };
     if (opts.signal) netOpt.signal = opts.signal;
     let target = String(url == null ? '' : url);
+    /* 本次 parse 输入 html 实际使用的 UA（引擎覆盖值）：会随 data.meta.ua 暴露给视图，
+       让脚本自抓时能对齐，避免同一选择器遇到两套 DOM（docs/SCRIPT_API.md §10）。 */
+    let usedUa = '';
     /* 相对地址（脚本返回 /path 或空串）补成绝对地址，避免脚本按域名校验时误判 */
     if (target && !/^[a-z][a-z0-9+.-]*:/i.test(target)) {
       try {
@@ -817,14 +1094,16 @@ const Engine = {
     };
     /* 解析结果 metadata：status/finalUrl/redirects/webview 是排查「302 当成功」的关键证据，
        统一挂在 data.meta，不改变原有 type/detail/cards 等字段。 */
-    const attachFetchMeta = function (d, status, fu, redirects, webview) {
+    const attachFetchMeta = function (d, status, fu, redirects, webview, ua) {
       if (!d || typeof d !== 'object') return d;
       const prev = (d.meta && typeof d.meta === 'object') ? d.meta : {};
       d.meta = Object.assign({}, prev, {
         status: Number(status) || 0,
         finalUrl: String(fu || ''),
         redirects: Number(redirects) || 0,
-        webview: !!webview
+        webview: !!webview,
+        /* 引擎抓页 UA 覆盖值；'' = 未覆盖（系统/WebView 默认） */
+        ua: String(ua == null ? '' : ua)
       });
       return d;
     };
@@ -839,7 +1118,8 @@ const Engine = {
       if (!window.Py || !window.Py.available()) {
         return { ok: false, error: 'Python 运行时未内置（请安装 with-python 包，或用 build.ps1 -WithPython 出包）', code: 'py', trace: '', ms: Date.now() - t0, py: true };
       }
-      if (!String(site.script || '').trim()) {
+      var __hasFiles = !!(site.files && Object.keys(site.files).length);
+      if (!String(site.script || '').trim() && !__hasFiles) {
         return { ok: false, error: 'Python 脚本为空：请重新导入或编辑保存', code: 'py', trace: '', ms: Date.now() - t0, py: true };
       }
       try {
@@ -866,6 +1146,8 @@ const Engine = {
           if (Number(_pn.timeout) > 0) netOpt.timeout = Number(_pn.timeout);
           if (_pn.headers && typeof _pn.headers === "object") Object.assign(netOpt.headers, _pn.headers);
         } catch (e) { }
+        /* 旧 Python 兼容链：引擎 UA = site.ua（或全局 UA），随 meta.ua / ctx.ua 暴露 */
+        usedUa = String(netOpt.headers['User-Agent'] || netOpt.headers['user-agent'] || '');
         if (html == null && !pyOffline) {
           try {
             const r = await fetchHtml();
@@ -902,9 +1184,9 @@ const Engine = {
         const res = await window.Py.dispatch(id, finalUrl, html || (pyOffline ? ' ' : ''));
         if (!res || !res.ok) throw this._tag(new Error((res && res.err) || 'Python 执行失败'), 'py');
         if (self._dbg) { const _ps2 = dbgSum(res.data); _ps2.fn = 'dispatch'; _ps2.py = true; await dbg('parse-after', _ps2); }
-        attachFetchMeta(res.data, fetchStatus, finalUrl, fetchRedirects, viaWeb);
+        attachFetchMeta(res.data, fetchStatus, finalUrl, fetchRedirects, viaWeb, usedUa);
         return { ok: true, data: res.data, ms: Date.now() - t0, py: true,
-          meta: { status: fetchStatus, finalUrl: finalUrl, redirects: fetchRedirects } };
+          meta: { status: fetchStatus, finalUrl: finalUrl, redirects: fetchRedirects, ua: usedUa } };
       } catch (e) {
         if (self._dbg) { try { await dbg('error', { message: String((e && e.message) || e).slice(0, 200), py: true, fn: 'error' }); } catch (_) { } }
         Log.err('Python 解析失败 ' + id + ': ' + ((e && e.message) || e));
@@ -919,6 +1201,8 @@ const Engine = {
       if (site && profileUa) site.ua = profileUa;
       netOpt.headers = Object.assign({}, netOpt.headers || {}, scriptNet.headers || {});
       if (profileUa) netOpt.headers['User-Agent'] = profileUa;
+      /* 引擎 UA（脚本 net.ua 优先于 site.ua）；抓到的 html 与它绑定，见 docs/SCRIPT_API.md §10 */
+      usedUa = String(netOpt.headers['User-Agent'] || netOpt.headers['user-agent'] || '');
       netOpt.net = Object.assign({}, (site && site.net) || {}, scriptNet);
       if (Number(scriptNet.timeout) > 0) netOpt.timeout = Number(scriptNet.timeout);
       /* 请求方法 / 请求体：脚本 net.method / net.body（对象自动 JSON），也可由站点 site.net 提供。
@@ -1073,9 +1357,9 @@ const Engine = {
       }
       /* 3xx/抓取事实只附加到 data.meta 与返回值 meta（排查「302 当成功」的证据），
          不改 data 的页面语义，也不生成任何页面。 */
-      attachFetchMeta(data, fetchStatus, finalUrl, fetchRedirects, usedWeb);
+      attachFetchMeta(data, fetchStatus, finalUrl, fetchRedirects, usedWeb, usedUa);
       return { ok: true, data, ms: Date.now() - t0, mod, webview: usedWeb, html: String(html || ''),
-        meta: { status: fetchStatus, finalUrl: finalUrl, redirects: fetchRedirects } };
+        meta: { status: fetchStatus, finalUrl: finalUrl, redirects: fetchRedirects, ua: usedUa } };
     } catch (e) {
       if (self._dbg) { try { await dbg('error', { message: String((e && e.message) || e).slice(0, 200), fn: 'error' }); } catch (_) { } }
       Log.err('解析失败 ' + (id || '') + ': ' + ((e && e.message) || e));
@@ -1255,6 +1539,14 @@ const Engine = {
     if (res.view == null) {
       return this.errObj({ message: '运行时没有返回 view 数据', code: 'parse' }, { ms: Date.now() - t0, runtime: rtKind });
     }
+    /* UA 交接：parse 收到的 html 是引擎用 site.ua/site.net.ua 抓的；
+       把同一个值挂到 view.meta.ua，容器侧 ctx.ua 与缓存/诊断都读它。 */
+    try {
+      if (res.view && typeof res.view === 'object') {
+        const prevMeta = (res.view.meta && typeof res.view.meta === 'object') ? res.view.meta : {};
+        res.view.meta = Object.assign({}, prevMeta, { ua: String(ua || '') });
+      }
+    } catch (e) { }
     return {
       ok: true,
       data: res.view,
@@ -1263,6 +1555,7 @@ const Engine = {
       runtime: rtKind,
       logs: res.logs || [],
       stats: res.stats || {},
+      meta: { ua: String(ua || '') }
     };
   },
 

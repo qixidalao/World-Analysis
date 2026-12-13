@@ -10,7 +10,7 @@ Java 侧（PyBridge）调用入口：
     1. <user_dir>/<id>.py     用户在 App 里新建/编辑的脚本（filesDir/py）
     2. scripts/<id>.py        随 APK 打包的内置脚本（app.imy）
 """
-import json, importlib, importlib.util, os, re, sys, traceback, types
+import ast, json, importlib, importlib.util, os, re, shutil, sys, traceback, types
 
 _VALID = ('home', 'list', 'detail')
 
@@ -196,17 +196,40 @@ def _builtin_dir():
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), 'scripts')
 
 
+def _id_key(sid):
+    """站点 id → 目录名（0.8.2）。
+
+    与 assets/node/bootstrap.js 的 siteDirOf 使用同一规则：非 [0-9A-Za-z_.-]
+    统一折叠成 `_`，最多 48 字符，空值回落 default。这样同一个站点在
+    Node / Python 两种运行时下写到同一个目录，不会再出现「Python 脚本为空」。
+    非 ASCII id 折叠后可能撞名：set_files 会检查 .sv-entry.json 里的原始 site，
+    撞名时明确报错，绝不覆盖另一个站点。
+    """
+    key = re.sub(r'[^0-9A-Za-z_.-]', '_', str(sid or ''))[:48]
+    return key or 'default'
+
+
 def _user_path(script):
     if not USER_DIR or not script:
         return ''
-    p = os.path.join(USER_DIR, script + '.py')
-    return p if os.path.isfile(p) else ''
+    p = os.path.join(USER_DIR, _id_key(script) + '.py')
+    if os.path.isfile(p):
+        return p
+    # 0.8.1 及更早：目录/文件名直接用原始 id（中文等）。旧文件仍要能打开。
+    legacy = os.path.join(USER_DIR, str(script) + '.py')
+    return legacy if os.path.isfile(legacy) else ''
 
 
 def _site_dir(script):
     if not USER_DIR or not script:
         return ''
-    return os.path.join(USER_DIR, str(script))
+    key = _id_key(script)
+    d = os.path.join(USER_DIR, key)
+    if os.path.isdir(d) or key == str(script):
+        return d
+    # 旧版非 ASCII id 目录兼容：新的规范化目录不存在时回退原始目录。
+    legacy = os.path.join(USER_DIR, str(script))
+    return legacy if os.path.isdir(legacy) else d
 
 
 def _user_script_exists(script):
@@ -238,6 +261,186 @@ def _norm_rel(p):
     if not parts:
         return '', '空路径'
     return '/'.join(parts), ''
+
+
+# ---------------------------------------------------------------------
+# 入口门禁（0.8.2）：不再用文本 `def parse(` 判断。
+# 纯 re-export 入口（from backend.api import parse / parse = api.parse）是合法写法；
+# 改用 ast.parse 检查顶层是否可能导出 parse，运行期再做 callable 校验。
+# ---------------------------------------------------------------------
+
+def _target_binds_parse(targets):
+    for t in targets or []:
+        if isinstance(t, ast.Name) and t.id == 'parse':
+            return True
+        if isinstance(t, (ast.Tuple, ast.List)):
+            for e in getattr(t, 'elts', []) or []:
+                if isinstance(e, ast.Name) and e.id == 'parse':
+                    return True
+    return False
+
+
+def _stmt_binds_parse(node):
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        return node.name == 'parse'
+    if isinstance(node, ast.Assign):
+        return _target_binds_parse(node.targets)
+    if isinstance(node, ast.AnnAssign):
+        return node.value is not None and _target_binds_parse([node.target])
+    if isinstance(node, ast.ImportFrom):
+        for a in node.names:
+            if a.name == '*' or a.name == 'parse' or a.asname == 'parse':
+                return True
+        return False
+    if isinstance(node, ast.Import):
+        # `import backend.api` 本身不导出 parse；`import backend.api as parse` 算。
+        return any(a.asname == 'parse' for a in node.names)
+    return False
+
+
+def _body_binds_parse(body):
+    """递归看 try / if / with / for / while 里是否有 parse 绑定（顶层条件导入很常见）。"""
+    for st in body or []:
+        if _stmt_binds_parse(st):
+            return True
+        for attr in ('body', 'orelse', 'finalbody'):
+            sub = getattr(st, attr, None)
+            if isinstance(sub, list) and _body_binds_parse(sub):
+                return True
+        handlers = getattr(st, 'handlers', None)
+        if isinstance(handlers, list):
+            for h in handlers:
+                if _body_binds_parse(getattr(h, 'body', []) or []):
+                    return True
+    return False
+
+
+def _entry_has_parse(src, filename='<entry>', allow_syntax_error=False):
+    """只做 AST 静态判断（不执行入口）。返回 (ok, reason)。
+
+    allow_syntax_error=True 时语法错误放行：语法错误交给运行期 compile/exec，
+    保留 traceback（编辑器保存前的语法检查另有 Py.check）。导入/落盘门禁只需要
+    拦住「语法没问题但入口根本没导出 parse」的包。
+    """
+    try:
+        tree = ast.parse(_clean_source(src), filename, 'exec')
+    except SyntaxError as e:
+        if allow_syntax_error:
+            return True, ''
+        return False, '入口语法错误（line %s）：%s' % (e.lineno, e.msg)
+    if _body_binds_parse(tree.body):
+        return True, ''
+    return False, ('入口没有导出 parse(url, html)：支持 def parse / parse = ... / '
+                   'from x import parse；只写 import x 时请再补一行 parse = x.parse')
+
+
+def _require_parse(m, script=''):
+    """运行期 callable 校验：入口执行完必须真的能拿到可调用的 parse。"""
+    fn = getattr(m, 'parse', None)
+    if callable(fn):
+        return fn
+    where = ''
+    try:
+        where = os.path.relpath(getattr(m, '__file__', '') or '', USER_DIR or '')
+    except Exception:
+        where = ''
+    raise RuntimeError('入口文件%s没有可调用的 parse(url, html)（当前类型：%s）' % (
+        (' ' + where + ' ') if where and not where.startswith('..') else ' ',
+        type(fn).__name__ if fn is not None else '未定义'))
+
+
+def check_entry(files_json, entry=''):
+    """静态入口门禁（JSON 版，供测试/工具调用）：{files:{...}, entry} → {ok, error}。
+
+    不执行任何用户代码；只 ast.parse 入口。多文件导入/编辑器保存前可用它替代
+    原来的正则 `/def\\s+parse\\s*\\(/`。
+    """
+    try:
+        data = json.loads(files_json or '{}')
+        raw_files = data.get('files') or {}
+        files = {}
+        for k, v in raw_files.items():
+            nk, nerr = _norm_rel(k)
+            if not nerr:
+                files[nk] = v
+        rel, err = _norm_rel(entry or data.get('entry') or 'index.py')
+        if err:
+            return json.dumps({'ok': False, 'error': '入口路径非法：' + err}, ensure_ascii=False)
+        if rel not in files:
+            return json.dumps({'ok': False, 'error': '入口文件不在文件表里：' + rel}, ensure_ascii=False)
+        src = files.get(rel)
+        if isinstance(src, bytes):
+            src = _decode_source(src)
+        ok, why = _entry_has_parse(src, rel)
+        return json.dumps({'ok': bool(ok), 'entry': rel, 'error': '' if ok else why}, ensure_ascii=False)
+    except Exception as e:
+        return json.dumps({'ok': False, 'error': str(e)}, ensure_ascii=False)
+
+
+# ---------------------------------------------------------------------
+# 落盘文本：非 UTF-8 的转码 / 明确报错（0.8.2）
+# 导入 zip 时子模块可能被按 UTF-8 误读（UTF-16 源码 → NUL / U+FFFD），
+# 以前会写进站点目录，CPython 报 "source code cannot contain null bytes"。
+# ---------------------------------------------------------------------
+
+def _strip_utf16_bom_garbage(text):
+    """UTF-16 BOM 被 UTF-8 解码后通常变成两个 U+FFFD；只剥这个前缀，不碰正文。"""
+    t = text
+    if t.startswith('\ufffd\ufffd'):
+        t = t[2:]
+    elif t.startswith('\ufeff'):
+        t = t[1:]
+    return t
+
+
+def _repair_utf16_text(rel, text):
+    """尝试把「UTF-16 字节被按 UTF-8 解码」的文本还原成正常源码。
+
+    纯 ASCII 的 UTF-16 源码：每两个字符夹一个 NUL，按 NUL 位置判断 LE/BE 后可无损还原。
+    正文里已经出现 U+FFFD（真丢字节）时不猜，返回明确错误让用户另存 UTF-8。
+    """
+    t = _strip_utf16_bom_garbage(text)
+    if '\x00' not in t:
+        return t, ''
+    if '\ufffd' in t:
+        return None, ('文件 "%s" 含无法解码的字节（疑似 UTF-16/GBK 被按 UTF-8 读取）；'
+                      '请另存为 UTF-8 后重新导入' % rel)
+    le = t[1::2].count('\x00')
+    be = t[0::2].count('\x00')
+    try:
+        raw = t.encode('utf-8')
+    except Exception:
+        raw = b''
+    out = ''
+    if raw and (le or be):
+        for enc in (('utf-16-le',) if le >= be else ('utf-16-be',)):
+            try:
+                cand = raw.decode(enc)
+            except Exception:
+                continue
+            if '\x00' not in cand and '\ufffd' not in cand:
+                out = cand
+                break
+    if out:
+        return out, ''
+    return None, ('文件 "%s" 含 NUL 字节（疑似 UTF-16）；请另存为 UTF-8 后重新导入' % rel)
+
+
+def _normalize_write_text(rel, content):
+    """set_files 落盘前统一文本：bytes 先解码；BOM/NUL/UTF-16 误读在这里处理。"""
+    if isinstance(content, bytes):
+        text = _decode_source(content)
+    else:
+        text = '' if content is None else str(content)
+    text = _strip_utf16_bom_garbage(text)
+    if '\x00' in text:
+        fixed, err = _repair_utf16_text(rel, text)
+        if err:
+            return None, err
+        text = fixed
+    if rel.lower().endswith('.py'):
+        text = _clean_source(text)
+    return text, ''
 
 
 def _manifest_path(d):
@@ -276,12 +479,16 @@ def _write_files_manifest(d, rels):
         return False
 
 
-def _write_manifest(d, entry):
-    """把入口相对路径写进站点目录：进程重启后 _load 仍知道多文件站点的入口。"""
+def _write_manifest(d, entry, site=''):
+    """把入口相对路径写进站点目录：进程重启后 _load 仍知道多文件站点的入口。
+
+    site 记录原始站点 id：非 ASCII id 会折叠成同一个目录名，撞名时据此明确报错。
+    """
     try:
         os.makedirs(d, exist_ok=True)
         with open(_manifest_path(d), 'w', encoding='utf-8') as f:
-            json.dump({'entry': entry, 'version': 2}, f, ensure_ascii=False)
+            json.dump({'entry': entry, 'version': 2, 'site': str(site or '')},
+                      f, ensure_ascii=False)
         return True
     except Exception:
         return False
@@ -296,6 +503,16 @@ def _manifest_entry(d):
         return ''
     rel, err = _norm_rel(e)
     return '' if err else rel
+
+
+def _manifest_site(d):
+    """读 .sv-entry.json 里的原始站点 id（旧版清单没有该字段时返回空）。"""
+    try:
+        with open(_manifest_path(d), 'r', encoding='utf-8') as f:
+            j = json.load(f)
+        return str(j.get('site') or '') if isinstance(j, dict) else ''
+    except Exception:
+        return ''
 
 
 def _entry_of(d, sid):
@@ -328,7 +545,16 @@ def set_files(script, payload_json):
         sid_rel, err = _norm_rel(sid)
         if err:
             return json.dumps({'ok': False, 'error': '脚本 id 非法：' + err}, ensure_ascii=False)
-        d = os.path.join(USER_DIR, *sid_rel.split('/'))
+        # 0.8.2：目录名与 Node 运行时同规则（非 ASCII 折叠成 _），不再是原始 id。
+        d = os.path.join(USER_DIR, _id_key(sid))
+        old_site = _manifest_site(d)
+        if old_site and old_site != sid:
+            return json.dumps({
+                'ok': False,
+                'error': ('站点 id 目录冲突：%s 与非 ASCII/特殊字符 id %s 折叠到同一目录 %s；'
+                          '请改用 ASCII 站点 id（或先删除旧站点目录）' % (old_site, sid, d)),
+                'file': sid,
+            }, ensure_ascii=False)
 
         # 先全部校验再落盘：一个非法文件名不会留下写了一半的包
         items = []
@@ -341,6 +567,29 @@ def set_files(script, payload_json):
                 return json.dumps({'ok': False, 'error': '文件路径与站点清单重名：' + rel,
                                    'file': str(name)}, ensure_ascii=False)
             items.append((rel, content))
+
+        file_map = dict(items)
+        if entry not in file_map:
+            return json.dumps({'ok': False, 'error': '入口文件不在文件表里：' + entry,
+                               'entry': entry}, ensure_ascii=False)
+        # 入口门禁：AST 静态校验（纯 re-export 入口合法），不执行用户代码。
+        entry_src = file_map.get(entry)
+        if isinstance(entry_src, bytes):
+            entry_src = _decode_source(entry_src)
+        ok_entry, why_entry = _entry_has_parse(entry_src, entry, allow_syntax_error=True)
+        if not ok_entry:
+            return json.dumps({'ok': False, 'entry': entry,
+                               'error': '入口文件校验失败（%s）：%s' % (entry, why_entry)},
+                              ensure_ascii=False)
+
+        # 落盘前统一文本：UTF-16 被误读 / NUL / bytes 在这里转码或明确报错。
+        normalized = []
+        for rel, content in items:
+            text, err = _normalize_write_text(rel, content)
+            if err:
+                return json.dumps({'ok': False, 'error': err, 'file': rel}, ensure_ascii=False)
+            normalized.append((rel, text))
+        items = normalized
 
         os.makedirs(d, exist_ok=True)
         # 增删同步：只删除上一次 set_files 管理过、本次清单里已不存在的文件；
@@ -372,7 +621,9 @@ def set_files(script, payload_json):
                 f.write('' if content is None else str(content))
         _write_files_manifest(d, [rel for rel, _ in items])
         _ENTRIES[sid] = entry
-        _write_manifest(d, entry)
+        _write_manifest(d, entry, sid)
+        # 旧版本在站点目录里写出的 __pycache__ 直接清掉，不把 .pyc 留在用户目录。
+        _clean_pycache([d])
         return json.dumps({'ok': True, 'entry': entry, 'dir': d,
                            'files': [rel for rel, _ in items],
                            'removed': removed}, ensure_ascii=False)
@@ -468,6 +719,177 @@ def _is_under(path, roots):
     return False
 
 
+def _clean_pycache(roots):
+    """删掉站点目录里的 __pycache__（0.8.2）。
+
+    CPython 的 pyc 失效依据是「源文件 mtime 秒 + 大小」：同一秒内改写、
+    且大小相同的子模块会命中旧字节码，表现为热更新后还跑旧逻辑。
+    站点脚本每次加载前清一次，既保证拿到新源码，也不把 __pycache__ 留在站点目录。
+    """
+    n = 0
+    seen = set()
+    for r in roots or []:
+        if not r:
+            continue
+        try:
+            ar = os.path.abspath(r)
+        except Exception:
+            continue
+        if ar in seen:
+            continue
+        seen.add(ar)
+        for base, dirs, _files in os.walk(ar):
+            if '__pycache__' not in dirs:
+                continue
+            try:
+                shutil.rmtree(os.path.join(base, '__pycache__'))
+                n += 1
+            except OSError:
+                pass
+            try:
+                dirs.remove('__pycache__')
+            except ValueError:
+                pass
+    return n
+
+
+def _is_stdlib_module(mod):
+    """标准库/内置模块不参与「站点包优先」，避免站点目录里出现 json/ 之类把引擎搞坏。"""
+    try:
+        f = getattr(mod, '__file__', None)
+        if f:
+            af = os.path.abspath(f)
+            roots = [os.path.dirname(getattr(os, '__file__', '') or ''),
+                     sys.prefix, getattr(sys, 'base_prefix', sys.prefix)]
+            for r in roots:
+                if r and _is_under(af, [r]):
+                    return True
+            return False
+        return not getattr(mod, '__path__', None)
+    except Exception:
+        return True
+
+
+def _module_from_roots(mod, roots):
+    try:
+        f = getattr(mod, '__file__', None)
+        if f and _is_under(f, roots):
+            return True
+        paths = getattr(mod, '__path__', None)
+        if paths:
+            for p in paths:
+                if _is_under(p, roots):
+                    return True
+    except Exception:
+        pass
+    return False
+
+
+def _has_py_files(d, depth=0):
+    if depth > 3:
+        return False
+    try:
+        for n in os.listdir(d):
+            p = os.path.join(d, n)
+            if os.path.isdir(p):
+                if n in ('__pycache__', 'node_modules', '.git'):
+                    continue
+                if _has_py_files(p, depth + 1):
+                    return True
+            elif n.endswith('.py'):
+                return True
+    except OSError:
+        pass
+    return False
+
+
+def _site_top_names(roots):
+    """站点顶层可 import 的名字：含 .py 的子目录（PEP420/常规包）与顶层 .py 文件。"""
+    names = {}
+    for r in roots or []:
+        if not r:
+            continue
+        try:
+            entries = sorted(os.listdir(r))
+        except OSError:
+            continue
+        for n in entries:
+            if n.startswith('.') or n in ('__pycache__', 'node_modules', 'site'):
+                continue
+            p = os.path.join(r, n)
+            if os.path.isdir(p):
+                if _has_py_files(p):
+                    names.setdefault(n, []).append(p)
+            elif n.endswith('.py') and n != '__init__.py':
+                names.setdefault(n[:-3], [])
+    return names
+
+
+def _install_site_namespaces(roots):
+    """让站点里的包优先于模块商店里已加载的同名包（0.8.2）。
+
+    问题：`sys.modules['backend']` 已由模块商店的常规包占据，或模块商店的
+    `backend/__init__.py` 在 sys.path 更后面 —— 站点只有 `backend/`（PEP420）
+    时会被常规包压过，`from backend.parse import ...` 拿到商店版本。
+    做法：
+      · 弹掉 sys.modules 里来源不在站点目录的同名模块（含子模块）；
+      · 站点目录没有 __init__.py 时，显式注册命名空间包（__path__ 指向站点），
+        这样即使后面路径有同名常规包，Python 也不会再去找它。
+    返回 {'evicted': [...], 'namespaces': [...]}，便于测试断言。
+    """
+    roots = [r for r in roots or [] if r]
+    names = _site_top_names(roots)
+    evicted = []
+    protected = set()
+    for nm in list(names):
+        for full in list(sys.modules):
+            if full != nm and not full.startswith(nm + '.'):
+                continue
+            mod = sys.modules.get(full)
+            if mod is None or _module_from_roots(mod, roots):
+                continue
+            if _is_stdlib_module(mod):
+                # 站点目录里恰好有 json/ 之类：标准库/内置模块永远优先，别把引擎搞坏。
+                protected.add(nm)
+                continue
+            f = getattr(mod, '__file__', None)
+            paths = getattr(mod, '__path__', None)
+            if not f and not paths:
+                continue
+            sys.modules.pop(full, None)
+            evicted.append(full)
+    installed = []
+    for nm, dirs in names.items():
+        if not dirs or nm in protected:
+            continue
+        if any(os.path.isfile(os.path.join(dd, '__init__.py')) for dd in dirs):
+            continue
+        cur = sys.modules.get(nm)
+        if cur is not None and (_module_from_roots(cur, roots) or _is_stdlib_module(cur)):
+            continue
+        try:
+            mod = types.ModuleType(nm)
+            mod.__path__ = list(dirs)
+            mod.__package__ = nm
+            mod.__file__ = None
+            sys.modules[nm] = mod
+            installed.append(nm)
+        except Exception:
+            pass
+    if evicted:
+        try:
+            _sv_log('站点包优先：已卸载同名模块 ' + ', '.join(sorted(set(evicted))[:5]) +
+                    '（站点包建议加 __init__.py 更明确）', 'warn')
+        except Exception:
+            pass
+    if protected:
+        try:
+            _sv_log('站点包与内置/标准库同名，已保留标准库：' + ', '.join(sorted(protected)[:5]), 'warn')
+        except Exception:
+            pass
+    return {'evicted': evicted, 'namespaces': installed, 'protected': sorted(protected)}
+
+
 def _purge_site_modules(roots):
     """丢掉从站点目录导入过的模块：换站点时同名 backend 不再串味，改过的子模块也会重新执行。"""
     if not roots:
@@ -519,6 +941,13 @@ def _mount_site(entry_dir, site_root):
             except ValueError:
                 break
         sys.path.insert(0, q)
+    try:
+        # 0.8.2：加载前清 __pycache__（同秒同大小改写会命中旧 pyc）；
+        # 再把站点顶层包注册成命名空间包，避免被模块商店同名常规包压过。
+        _clean_pycache(roots)
+        _install_site_namespaces(roots)
+    except Exception:
+        pass
     try:
         importlib.invalidate_caches()
     except Exception:
@@ -664,9 +1093,11 @@ def list_scripts():
                 seen.add(f[:-3])
             elif os.path.isdir(full) and not f.startswith('.'):
                 # 0.7.1：多文件站点目录本身也是一个脚本（入口见 .sv-entry.json）
-                if f not in seen and _entry_of(full, f)[1]:
-                    out.append(f)
-                    seen.add(f)
+                # 0.8.2：目录名是折叠后的 key，清单里的 site 才是原始 id。
+                sid = _manifest_site(full) or f
+                if sid not in seen and _entry_of(full, sid)[1]:
+                    out.append(sid)
+                    seen.add(sid)
     res = []
     for name in out:
         try:
@@ -750,11 +1181,18 @@ def parse(script, url, html):
             m.CFG = _CONFIGS.get(str(script), {})
         except Exception:
             pass
-        d = m.parse(url, html)
+        fn = _require_parse(m, script)          # 0.8.2：入口必须真的提供可调用 parse
+        d = fn(url, html)
         return _dump_data(d)
     except Exception as e:
         return json.dumps({'ok': False, 'error': str(e),
                            'trace': traceback.format_exc()}, ensure_ascii=False)
+    finally:
+        # 解析期间若发生惰性 import，站点目录里也不留 __pycache__。
+        try:
+            _clean_pycache(_SITE_ROOTS)
+        except Exception:
+            pass
 
 
 def fetch_and_parse(script, url):
@@ -765,11 +1203,16 @@ def fetch_and_parse(script, url):
         if html is None:
             import rvcore
             html = rvcore.unfix(rvcore.http_get(url))
-        d = m.parse(url, html)
+        d = _require_parse(m, script)(url, html)
         return _dump_data(d)
     except Exception as e:
         return json.dumps({'ok': False, 'error': str(e),
                            'trace': traceback.format_exc()}, ensure_ascii=False)
+    finally:
+        try:
+            _clean_pycache(_SITE_ROOTS)
+        except Exception:
+            pass
 
 
 def detail(script, url, html):

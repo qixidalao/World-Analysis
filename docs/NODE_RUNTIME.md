@@ -53,7 +53,8 @@ app/src/main/java/com/rou/parser/runtime/
   RuntimeRouter.java                          统一派发、状态、3 次崩溃降级、诊断 JSON
   PyRuntime.java                              Python 适配层（反射，lean 包可编译）
 app/src/main/assets/node/
-  bootstrap.js                                Node 侧运行时（协议/宿主能力/站点加载/自检）
+  bootstrap.js                                Node 侧运行时（协议/宿主能力/网络策略/站点加载/自检）
+  sanitize.js                                 view.html 统一 sanitize（与 WebView UI.sanitizeHtml 同规则）
   lib/linkedom.cjs                            linkedom 0.18.15（构建时由 esbuild 打出）
   lib/nhp.cjs                                 node-html-parser 7.x
   samples/demo.html, sites/demo.mjs           通用 demo（无私有站点内容）
@@ -129,7 +130,7 @@ node bootstrap.js --port <port> --token <token> --root <filesDir/node/...>
 
 - `html` 为 `null` 时由运行时自己抓（Node：`sv.fetch` → `NetClient`；Python：`sv.fetch`，OFFLINE 站点用空格哨兵）；
 - `files` 保留相对路径；Node 写到 `filesDir/node/<ver>/sites/<siteId>/`（自动 `package.json` `type:module`），Python 走 `engine.set_files`（0.7.1 多级包/PEP420 不变）；
-- `opts.net.headers` 由 JS 侧 `Net.headersFor(site)` 生成，包含 Cookie/UA/站点级 headers，因此 `sv.fetch` 与页面请求共享身份。
+- `opts.net.headers` 由 JS 侧 `Net.headersFor(site)` 生成，包含 Cookie/UA/站点级 headers；Node 侧 `sv.fetch` 还会自动合并 WebView CookieManager 与进程内 CookieJar（eTLD+1，见 6.4），因此 `sv.fetch` 与页面请求共享身份。
 
 ### 5.2 RuntimeResponse（runtime → Java → JS）
 
@@ -142,12 +143,17 @@ node bootstrap.js --port <port> --token <token> --root <filesDir/node/...>
   "stats": { "runtime": "node", "version": "18.20.4", "abi": "arm64-v8a",
              "pid": 1234, "ms": 260, "htmlBytes": 344584,
              "summary": { "type": "home", "items": 112, "sections": 11 } },
+  "capabilities": { "fs": true, "http": true, "crypto": true, "worker": true,
+                    "dom": true, "htmlParser": true, "sanitize": true, "nativeFetch": false },
+  "degraded": false,
+  "degradedReasons": [],
   "error": { "stage": "fetch|script|parse|render|timeout|python|runtime",
              "message": "…", "stack": "…", "context": {} }
 }
 ```
 
 失败时 `ok:false`、`view:null`。可选 `code`：`no-node | no-python | degraded | timeout | legacy`，前端据此决定是否回退。
+`capabilities` / `degraded` / `degradedReasons` 由 Node `hello` 与每个 `result` 携带，Java 侧（`NodeRuntime`/`RuntimeRouter`）对超时/崩溃路径也会补镜像；站点脚本可读 `sv.capabilities` / `sv.has('fs')` 做降级。
 `view` 必须是**纯 JSON**（函数/循环引用被剥离）；视图只有三种：
 
 - `view.html` + `view.css`：脚本 `render(ctx)` 在 Node 的 linkedom 无头 DOM 上执行，
@@ -162,10 +168,10 @@ node bootstrap.js --port <port> --token <token> --root <filesDir/node/...>
 
 ```text
 Java -> Node : {t:'job', ...}
-Node -> Java : {t:'hello', token, node, abi, pid}
+Node -> Java : {t:'hello', token, node, abi, pid, capabilities, degraded, degradedReasons}
                {t:'log', level, job, msg}
                {t:'rpc', id, op, ...args}
-               {t:'result', id, ok, view?, logs?, stats?, error?}
+               {t:'result', id, ok, view?, logs?, stats?, error?, capabilities, degraded, degradedReasons}
 Java -> Node : {t:'rpc-result', id, ok, ...}
 ```
 
@@ -223,11 +229,20 @@ def parse(url, html):
 
 ### 6.3 边界
 
-- `sv.fetch` **不是**浏览器 `fetch`：没有 `Response.body` 流、没有自动 Cookie 管理；Cookie 要显式放进 `headers`（JS 侧 `Net.headersFor` 已自动带）；
+- `sv.fetch` **不是**浏览器 `fetch`：没有 `Response.body` 流；Cookie 由引擎自动合并（WebView CookieManager + Node CookieJar eTLD+1，见 6.4），也仍可显式放进 `headers` 覆盖（JS 侧 `Net.headersFor` 已自动带）；
+- 全局 `fetch` 已被 bootstrap 接管为 `sv.fetch` 的告警代理（见 6.4），原生 undici 不再直连；
 - 响应默认上限 12 MB，超限报错；
 - `sv.fs` 只能访问 `filesDir`（Node 的 `--sandbox`、Python 的 `root`）；不允许绝对路径/`..`；
 - `sv.cache` 写的是 App 统一缓存表（`kind` 区分 page/hls/doc…），清缓存会一起清；
 - `sv.app` 是 fire-and-forget：宿主返回 `{ok:true}` 表示已派发，不保证页面动作成功。
+
+### 6.4 网络边界（0.8.1 路线 E：V2EX 真机问题）
+
+- **全局 fetch 接管**：`bootstrap.js` 启动时把 `globalThis.fetch` 换成 `sv.fetch` 的薄包装（`fetch.__svGuard=true`、`__nativeFetch=false`）。脚本里 `await fetch(url)` 仍可用，但出网统一走 Java `NetClient`——代理/DoH/UA/Cookie/超时与页面请求完全一致，Node 18 原生 undici 不再绕过代理直连（否则 V2EX 报 `UND_ERR_CONNECT_TIMEOUT`）。首次使用会在日志窗出现「Node 原生 fetch 已被接管…」告警；建议脚本直接写 `sv.fetch` 以显式使用全部能力。
+- **Cookie 作用域 eTLD+1**：Node CookieJar 按可注册域（`v2ex.com`）共享，`www.v2ex.com` 登录后 `edge.v2ex.com` 自动带会话，第三方域不串。Java `RuntimeBridge.cookiesFor` 额外读取父域根（host-only Cookie 补齐），`cookiesSet` 回写时给子域 Cookie 补 `Domain=<eTLD+1>`（`__Host-` 前缀按规范保持 host-only），与 Node 侧规则同源（两侧多级后缀表一致，如 `co.uk`/`com.cn`）。
+- **同域限速**：同一 host 两次请求启动间隔默认 **300ms**（`sv.net.policy.minIntervalMs`；`sv.fetch(url,{minIntervalMs})` 可按请求覆盖，0=关闭）。不同域各自计时，互不拖慢。
+- **重试与退避**：连接/DNS/TLS/超时/未知网络错误与 **5xx** 最多重试 1 次，600ms 起指数退避（上限 5s）；HTTP 4xx 不重试；**403（Cloudflare 盾）绝不重试**，错误对象带 `noRetry:true` / `cloudflare:true`，避免 403 风暴把 IP 关更久。只对 GET/HEAD 自动重试，其余方法需显式 `{retry:true}`。
+- **可观测**：`sv.net.policy`、`sv.net.etld1(host)`、`sv.capabilities`、`sv.has('http')`；主机侧断言见 `qa/tmp/nodenet-fetch-cookie.mjs`。
 
 ## 7. DOM
 
@@ -236,16 +251,43 @@ def parse(url, html):
 | Node | **linkedom 0.18.15**（`DOMParser` 全局注入）+ node-html-parser 7.x | 站点脚本零改动；`new DOMParser().parseFromString` / `querySelectorAll` 与 WebView 行为接近 |
 | Python | 现有 lxml/bs4（脚本自理） | 不改 |
 
-- `render(ctx)` 兼容：Node 在 linkedom 无头 document 上执行，提供 `root/url/html/site/siteId/data/esc/open/go/page/load/mount/blocks/log/console/debugger/mark`；返回 `{html,css}`/字符串时作为 `view.html`，返回 blocks 时作为 `view.blocks`，返回 undefined 时取 `root.innerHTML`；
+- `render(ctx)` 兼容：Node 在 linkedom 无头 document 上执行，提供 `root/url/html/ua/site/siteId/data/esc/open/go/page/load/mount/blocks/log/console/debugger/mark`；`ctx.ua` 与 `sv.fetch` 使用同一个 UA（`opts.net.ua`，空串=系统默认），与 WebView 侧 `View.makeCtx` 语义一致；返回 `{html,css}`/字符串时作为 `view.html`，返回 blocks 时作为 `view.blocks`，返回 undefined 时取 `root.innerHTML`；
 - 事件/open/page 在无头环境是 no-op（返回 HTML 后由 WebView 重新绑定 `data-u`/`data-open`/`data-page`/`data-cb`）；
 - 引擎不再从 HTML 提取分类树/轮播（`navTree` 已删除）：页面结构完全由脚本 `render` 产出；
 - 脚本仍可使用 `var`/ESM/相对 import；多文件站点由 Node 原生 ESM 加载（真 `import`，不是字符串替换）。
+
+### 7.1 DOM 缺失：启动自检 + 降级（不再等 ReferenceError）
+
+- 启动时 `detectCapabilities()` 检查 `linkedom` 与 `node-html-parser`；任一加载失败：
+  - `hello` / 每个 `result` 带 `degraded:true` 与 `degradedReasons:[{capability:'dom'|'htmlParser', stage:'dom', message:'…'}]`；
+  - `sv.capabilities.dom=false`、`sv.has('dom')===false`，脚本可自行降级；
+  - 需要 DOM 的路径（`render(ctx)`、`view.html` sanitize）显式失败 `error.stage='dom'`，而不是进程内 `ReferenceError`/空页；
+  - 设置 → 运行时状态卡显示「降级（dom 缺失）」（`runtime.js:nodeStateText` 读 `node.degraded/degradedReasons`），诊断 JSON 的 `node.degraded` / `node.error` 也可读。
+- 自检（`selftest`）会把 `linkedom.DOMParser` / `node-html-parser` 标 FAIL，其余项照常；断言见 `qa/tmp/nodenet-dom-sanitize.mjs`。
+
+### 7.2 view.html sanitize 与 CSP 建议
+
+- Node 返回的 `view.html` 在 `bootstrap.js` 内统一 sanitize（`assets/node/sanitize.js`），规则与 WebView 侧 `UI.sanitizeHtml`/`View.sanitize`（`core.js`）**同一套**：
+  - 移除 `<script>` / `<object>` / `<embed>` / `<base>` / `<meta>` / `<link>`；
+  - 移除所有 `on*` 事件属性；
+  - 移除 URL 属性里的 `javascript:` / `vbscript:` / `data:text/html` / `data:application/xhtml`；
+  - 移除 style 里的 `expression()` / `javascript:`/`vbscript:`/`data:text/html` 的 `url()`；
+  - 链接/图片/视频/表格等正文标签保留（`<video controls>` 仍可用）。
+- 双保险：即使站点脚本忘了 `esc()`，Node 侧也不会把 `<script>` 带回 WebView；挂载前 WebView 还会再过一遍 `UI.sanitizeHtml`。诊断字段 `stats.htmlSanitized=true`。
+- **CSP 建议**（宿主/插件加载 `view.html` 时注入；view.html 是纯数据视图，不应执行脚本）：
+  ```html
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: data:; media-src https: data: blob:; style-src 'unsafe-inline'; font-src https: data:; script-src 'none'; frame-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  ```
+  - `script-src 'none'` + `base-uri 'none'`：堵住注入脚本和改文档基址；事件改由渲染层 `data-u` / `data-open` / `data-page` / `data-cb` 重新绑定；
+  - 需要脚本的模块走 `UI.mount` / `blocks`，**不要**为站点 view 放宽 CSP；
+  - 与 WebView 设置配合：`setAllowFileAccess(false)`、`setAllowFileAccessFromFileURLs(false)`、`setMixedContentMode(MIXED_CONTENT_NEVER_ALLOW)`；CSP 是最后一道，不是唯一一道；
+  - 0.8.1 现有挂载路径**未强制注入**该 meta（保持行为不变）；这是给需要白名单化的宿主/插件的推荐值，改前先跑 `qa/tmp/nodenet-dom-sanitize.mjs` 与 `qa/tmp/nodenet-fetch-cookie.mjs`。
 
 ## 8. 设置页与诊断
 
 设置 → 运行时（`settings-main`）与 设置 → 开发者选项（`settings-dev`）：
 
-- **Node 状态卡**（详情用 `UI.sheet`）：状态/版本/ABI/启动耗时/进程 RSS/Java 堆/崩溃次数/连续崩溃/端口 PID/页大小/资产目录；
+- **Node 状态卡**（详情用 `UI.sheet`）：状态/版本/ABI/启动耗时/进程 RSS/Java 堆/崩溃次数/连续崩溃/端口 PID/页大小/资产目录；进程能力降级（DOM 缺失）显示为「降级（dom 缺失）」，诊断 JSON 带 `node.degraded` / `node.capabilities` / `node.degradedReasons`；
 - **Python 状态卡**：版本/ABI/用户脚本目录/协议说明；
 - **运行自检**：走 `selftest` 协议，逐项显示 PASS/FAIL（require、DOMParser、node-html-parser、sv 注入、fs 沙箱、cache 读写、info RPC…）；
 - **兼容模式（旧 JS 引擎）**：默认开启（与 0.7.1 完全一致）；关闭后未显式指定 runtime 的 JS 站点默认走 Node；
@@ -308,6 +350,11 @@ node qa\runtime-dispatch-test.mjs
 
 # Python 适配层：22 项（多级包/sv/错误 trace/OFFLINE/selftest）
 python qa\test-runtime-py.py
+
+# 块5 网络/安全边界（主机侧假宿主，无需 Android；每项可复跑）
+node qa\tmp\nodenet-fetch-cookie.mjs     # 全局 fetch 接管 / Cookie eTLD+1 / 300ms 限速+退避+403 不重试
+node qa\tmp\nodenet-dom-sanitize.mjs     # DOM 缺失启动自检/状态卡 / view.html sanitize + CSP
+node qa\tmp\nodenet-caps-ua.mjs          # capabilities 声明/降级 / ctx.ua 与 WebView 一致
 
 # 全量质量门禁（含版本/主题/设计/下拉/缓存）
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\qa-all.ps1

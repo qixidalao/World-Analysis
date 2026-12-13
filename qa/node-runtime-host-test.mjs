@@ -114,13 +114,13 @@ server = net.createServer((sock) => {
         hello = msg;
         check('hello 令牌', msg.token === TOKEN, msg.node);
         check('hello 带 node/abi/pid', !!msg.node && msg.abi === 'host-x64' && msg.pid > 0, JSON.stringify(msg).slice(0, 160));
-        return;
+        continue;
       }
       if (msg.t === 'log') {
         const k = String(msg.job || '');
         if (!jobLogs.has(k)) jobLogs.set(k, []);
         jobLogs.get(k).push({ level: msg.level, msg: msg.msg, ts: Date.now() });
-        return;
+        continue;
       }
       if (msg.t === 'rpc') {
         if (msg.op === 'info') {
@@ -151,7 +151,7 @@ server = net.createServer((sock) => {
         } else {
           reply(msg.id, { ok: false, error: 'harness 未模拟: ' + msg.op });
         }
-        return;
+        continue;
       }
       if (msg.t === 'result') {
         const r = pending.get(msg.id);

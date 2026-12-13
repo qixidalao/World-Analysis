@@ -36,23 +36,44 @@ def parse(url, html):
 
 ## 返回结构
 
-与 JS 共用：
-
-- `home`
-- `list`
-- `detail`
-- `player`
+0.8.1 起 `parse()` 不再要求返回 `home/list/detail/player` 之一。返回「视图字段」（`html`/`blocks`/`content`）
+就直接出页面；返回纯数据则只作为脚本数据，由 JS 侧 `render(ctx)` 或数据兜底消费。
 
 ```python
 def parse(url, html):
     return {
-        'type': 'list',
-        'title': '列表',
-        'cards': [
-            {'title': '标题', 'pic': '', 'desc': '', 'url': 'https://example.com/1'}
-        ]
+        'html': '<div class="py">…</div>',
+        'css': '.py{padding:12px}',
     }
 ```
+
+### 返回字段表（谁读它 / 什么时候生效）
+
+与 [SCRIPT_API.md](SCRIPT_API.md) §1.1 同一份契约：
+
+| 字段 | 类型 | 谁读它 | 什么时候生效 |
+|---|---|---|---|
+| `html` | str | 容器 | 每次挂载时 sanitize 后注入（Python 没有 `render`，推荐直接返回它） |
+| `css` / `styles` | str / dict | 容器 | 每次挂载前注入；换页/换站清同站点旧样式 |
+| `blocks` | list | 容器 `UI.blocks` | 没有 `html`/`render` 时挂载；Python 端可用 `sui.py` 构建 |
+| `cards` | list | 引擎只做别名归一化；真正读它的是视图脚本/播放器 | 挂载前：只给 `cards` → 补 `items`；只给 `items` → 补 `cards`；都给则原样保留 |
+| `items` | list | 同上，`cards` 的别名 | 同上 |
+| `type` | str | 引擎不读（只有调试摘要统计） | 0.8.1 不再按 type 分发页面；脚本可自己用 |
+| `kind` | str | 引擎不读 | 旧 doc/images/audio/book/player 分流已删除；`content` 不再要求 `kind:'doc'` |
+| `content` | str / list | **引擎兜底**（无 `html`/`blocks`/`render` 时） | 取 `detail.content` → 顶层 `content`；HTML 片段 sanitize，纯文本按行分段；有视图字段时不生效 |
+| `next` | str | 引擎不读 | 需要下一页时在 `html`/`blocks` 里自己生成链接（`ctx` 不存在，用 URL 或 blocks 的 `action`） |
+| `pagination` | dict | 只有 blocks 里的 `{'type':'pagination'}` 由 `UI.blocks` 读 | `parse()` 返回值里的同名字段不会自动生成分页器 |
+| `filters` | list | 引擎不读 | 旧筛选栏已移除；脚本自己返回筛选 UI 的 HTML/blocks |
+| `play` | str | 引擎不自动播放 | 返回 `<video controls src=…>` / blocks 播放按钮，或让 JS 侧显式 `ctx.go('player', {...})` |
+| `episodes` | list | 播放器页参数（显式传入时） | `parse()` 返回值不会自动进播放器 |
+| `related` | list | 播放器页参数（显式传入时） | 同上；只认 `{'title','pic','desc','url'}` |
+| `tags` | list | 引擎不读 | 脚本自己生成标签 HTML，或显式传给播放器 |
+
+补充：
+
+- Python 不能导出 `render` 函数；要自定义页面就返回 `html` 或 `blocks`。
+- `detail.blocks` 不再自动挂载；blocks 请放在返回值顶层。
+- 只返回纯数据且没有 `content` 时，页面显示最小空态「该站点未实现页面」。
 
 ### 调试输出 print
 
@@ -98,8 +119,10 @@ def parse(url, html):
 - **0.8.1 起引擎不提供任何现成页面**：`parse()` 必须自己产出视图；
 - 返回 `{'html': '…', 'css': '…'}`：整页交给脚本 HTML，由 `js/view.js` sanitize + 挂载 + 绑事件；
 - 返回 `{'blocks': [...]}`：组件树交给 `UI.blocks`（Python 端可用 `sui.py` 构建）；
-- 只返回纯数据（没有 `html`/`blocks`）：页面显示最小空态「该站点未实现页面」，
+- 只返回纯数据：页面显示最小空态「该站点未实现页面」，
   不再有 `home/list/detail/player` 的默认模板；
+  但 `detail.content` / 顶层 `content` 是例外——无视图字段时容器会把正文渲染出来
+  （HTML 片段保留链接/加粗/表格/图注，纯文本按行分段），不再要求 `kind:'doc'`；
 - Python 运行时不执行 `render(ctx)`（Python 侧没有 DOM），如需自定义 HTML 请直接返回 `html`。
 
 ## 参数
@@ -142,14 +165,31 @@ from frontend.view import render
 from . import helper
 ```
 
+入口门禁（0.8.2 起改为 AST/callable，不再用文本 `def parse(`）：
+
+- 合法入口写法：`def parse(url, html)`、`async def parse(...)`、`parse = api.parse`
+  （任意赋值）、`from backend.api import parse`、`from backend.api import *`；
+- 纯 re-export 入口（`from backend.api import parse`）不再被误拒；
+- 只写 `import backend.api` 而没有绑定 `parse` 的入口，`set_files` 会直接返回
+  `入口文件校验失败（index.py）：入口没有导出 parse…`；
+- 入口执行完还会做运行期 callable 校验：`parse = 123` 会得到
+  `入口文件 … 没有可调用的 parse(url, html)（当前类型：int）`，而不是 AttributeError；
+- 工具可调用 `engine.check_entry({files,entry})` 做同样的静态校验（不执行代码）。
+
 规则：
 
 - 入口所在目录与站点根目录都会挂进 `sys.path`；
 - 子包用 PEP 420 命名空间包，**不需要**手写 `__init__.py`；已经有 `__init__.py` 也照常工作；
+- 模块商店已有同名常规包时（`sys.modules['backend']` 已加载），站点包优先：挂载前会
+  卸载来源不在站点目录的同名模块，并把站点的 PEP 420 目录注册成命名空间包；
+  建议站点包加 `__init__.py` 更明确（日志会提示）；
 - 入口可以放在子目录（例如 `entry = 'app/main.py'`），此时 `app/` 与站点根都在 `sys.path`；
-- 同站点的子模块在下次请求前会失效重载，改完保存即可生效；
+- 同站点的子模块在下次请求前会失效重载，改完保存即可生效；每次挂载前会清理站点目录里的
+  `__pycache__`，解析结束后也不会把 `.pyc` 留在站点目录（同一秒同大小改写也能拿到新值）；
 - 只拦目录穿越：绝对路径与 `..` 会被拒绝，其余路径不做额外限制；
-- 入口文件兼容 UTF-8 / UTF-16 / GBK（子模块建议 UTF-8，走 CPython 标准导入）；
+- 入口文件兼容 UTF-8 / UTF-16 / GBK。`files` 里的子模块按 UTF-8 落盘：UTF-16 被按
+  UTF-8 误读的纯 ASCII 源码会自动转码还原；正文已丢字节时明确报
+  `文件 "backend/x.py" 含无法解码的字节（疑似 UTF-16/GBK…）`，不会写入 NUL；
 - 第三方模块仍通过“模块商店”装到 `files/py/site`，与站点包共用 `sys.path`。
 
 ## 预编译模块
@@ -179,12 +219,40 @@ python
 
 进入 `>>>`，`exit()` 或 Ctrl+D 回 shell。
 
-## 多文件与 set_files（0.8.1）
+## 多文件与 set_files（0.8.2）
 
-- 多文件包按相对路径落盘到 `<userDir>/<id>/`，入口写在 `.sv-entry.json`；子包用 PEP 420 命名空间包，不需要 `__init__.py`。
+- 多文件包按相对路径落盘到 `<userDir>/<key>/`，入口写在 `.sv-entry.json`；子包用 PEP 420 命名空间包，不需要 `__init__.py`。
+- `key` 与 Node 运行时同一规则：站点 id 里非 `[0-9A-Za-z_.-]` 的字符折叠成 `_`、最多 48 字符。
+  纯中文 id（如 `中文站点`）会落到 `____/`；`.sv-entry.json` 里保留原始 `site` id，
+  两个非 ASCII id 折叠到同一目录时 `set_files` 明确报「站点 id 目录冲突」，不会覆盖旧站点。
+  旧版本直接用原始 id 的目录仍可读取（回退兼容）。
 - `engine.set_files(id, {files, entry})` 先校验后写入，并写 `.sv-files.json` 清单；下一次 set_files 会删除清单里已移除的文件/空目录（返回 `removed`），用户手放的文件不误删。
+- 入口门禁在写入前用 `ast.parse` 静态检查（不执行用户代码）；`def parse` / `parse = ...` /
+  `from x import parse` / `from x import *` 都算导出。纯 `import x` 不带绑定会被拒绝。
 - 入口 import 失败直接报错，不再回退旧 `<id>.py` 或同名内置脚本；`list_scripts` 会显示「(加载失败)」。
 - 解析结果序列化使用 `default=str`（bytes/datetime 可用）；循环引用等无法序列化时返回 `error.context.paths`。
+
+## 超时预算与 UA（0.8.1）
+
+### 超时
+
+- engine-v2 原生 Python（默认路径）：`runtime_server.run_job` 受运行时 job 看门狗约束，
+  默认 60s（设置页 5–300s）；`site.net.timeout` 只约束网络请求，不改变 job 预算。
+- 旧 Python 兼容链（`window.Py.dispatch` → `JsBridge.pyDispatch` → `pyTimed`）：
+  **固定 15s 看门狗**（调试模式 600s），`site.net.timeout` **不会**透传；
+  超时返回 `{"ok":false,"err":"Python dispatch 超过 15 秒，已放弃等待"}`。
+- 因此：**单次 `parse()` 必须 <15s**（走旧兼容链时）；需要更长解析请用原生运行时或拆分请求。
+- 完整优先级表见 [SCRIPT_API.md](SCRIPT_API.md) §10.1。
+
+### UA
+
+- 引擎抓 `parse(url, html)` 的 `html` 时，UA 取 `site.ua`（原生运行时为 `site.ua || site.net.ua`）；
+  **parse 收到的 html 由引擎 UA 决定**。
+- `sv.fetch` 的默认 UA 与引擎一致（同一个 `net.ua`）；如果你在 `sv.fetch` 里显式传 `ua`，
+  第二次抓取可能拿到另一套 DOM，导致同一选择器两个结果。
+- Python 不经过 WebView 的 `render(ctx)`，没有 `ctx.ua`；需要时用 `sv.fetch(url, {'ua': ...})`
+  显式对齐站点配置，或在返回值里写明 UA 依据。
+- JS 侧的 `ctx.ua` 与 `Engine.run().meta.ua` 见 [SCRIPT_API.md](SCRIPT_API.md) §10.2。
 
 ## 常见错误
 

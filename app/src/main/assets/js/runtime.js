@@ -9,8 +9,11 @@
  *
  * 协议（与 docs/NODE_RUNTIME.md 一致）：
  *   RuntimeRequest  {id, op, siteId, url, html, opts:{files,entry,config,net,intent,timeoutMs}}
- *   RuntimeResponse {id, ok, view, logs[], stats, error:{stage,message,stack?,context?}}
+ *   RuntimeResponse {id, ok, view, logs[], stats, capabilities?, degraded?, degradedReasons?,
+ *                    error:{stage,message,stack?,context?}}
  *   error.code 额外用于回退判断：no-node | no-python | degraded | timeout | legacy
+ *   capabilities（fs/http/crypto/worker/dom…）与 degraded 由 NodeRuntime hello/result 透传，
+ *   站点脚本可读 sv.capabilities / sv.has() 降级；设置页状态卡读 node.degraded 显示降级原因。
  */
 (function () {
   'use strict';
@@ -81,14 +84,27 @@
     return false;
   }
 
+  /** Node 进程能力降级（与连续崩溃降级是两件事）：状态卡可见的一行摘要。 */
+  function nodeDegradedSuffix(n) {
+    if (!n || !n.degraded) return '';
+    var rs = n.degradedReasons || [];
+    var caps = [];
+    for (var i = 0; i < rs.length; i++) {
+      var r = rs[i] || {};
+      var v = String(r.capability || '');
+      if (v && caps.indexOf(v) < 0) caps.push(v);
+    }
+    return ' · 降级' + (caps.length ? '（' + caps.join('/') + ' 缺失）' : '');
+  }
+
   function nodeStateText() {
     var s = status();
     var n = s.node || {};
     if (n.pageSize === 16384 || n.pageSupported === false) return '本设备 16KB 页，Node 暂不支持，已用兼容模式';
     if (!n.native) return '本包未带 Node';
-    if (n.ok) return '就绪 · ' + (n.node || '') + ' · ' + (n.startMs || 0) + 'ms';
+    if (n.ok) return '就绪 · ' + (n.node || '') + ' · ' + (n.startMs || 0) + 'ms' + nodeDegradedSuffix(n);
     if (n.state === 'starting') return '启动中…';
-    if (n.state === 'failed') return '失败：' + (n.error || '');
+    if (n.state === 'failed') return '失败：' + (n.error || '') + nodeDegradedSuffix(n);
     return '未启动';
   }
 

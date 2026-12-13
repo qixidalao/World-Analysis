@@ -1,0 +1,29 @@
+PASS  1.1 html 块已渲染（.cb-html）
+PASS  1.2 内联 &lt;b&gt; 保留
+PASS  1.3 内联 &lt;a href&gt; 保留
+PASS  1.4 表格保留
+PASS  1.5 图注 figure/figcaption 保留
+PASS  1.6 html 块默认不限行（无 clamp）
+PASS  1.7 html 块 maxLines 生效（clamp + --lines:2）
+PASS  1.8 richtext 别名可渲染
+PASS  1.9 text 块默认不截断（回归）
+PASS  1.10 text 块 maxLines 仍生效（回归）
+PASS  1.11 sanitize：&lt;script&gt; 已移除
+PASS  1.12 sanitize：onerror 已移除且未执行
+PASS  1.13 sanitize：javascript: href 已移除
+PASS  1.14 全程未执行注入脚本
+PASS  1.15 ctx.ua 可读且等于 script.net.ua
+PASS  1.16 data.meta.ua 与 ctx.ua 一致
+PASS  1.17 长正文默认完整显示（无 clamp/未截断）
+PASS  2.1 无 kind 的 content 显示
+PASS  2.2 纯文本按段落渲染
+PASS  2.3 data-sv-view=content
+PASS  2.4 View.hasView(content)=true
+PASS  2.5 content 里的 HTML 标签保留
+PASS  2.6 content 里的图注保留
+PASS  2.7 content 里的 &lt;script&gt; 被清掉
+PASS  2.8 kind:video 也走 content（无 kind 要求）
+PASS  2.9 顶层 content 也生效
+PASS  2.10 空 content 不伪造页面
+PASS  2.11 View.hasView(空 content)=false
+BLOCK13 BLOCKS PASS: 1 result block(s)

@@ -45,10 +45,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * <p>协议（与 Python 运行时共用语义，见 docs/NODE_RUNTIME.md）：
  * <pre>
  *   Java -> Node : {t:'job', id, op, siteId, url, html, opts:{...}}
- *   Node -> Java : {t:'hello', token, node, abi, pid}
+ *   Node -> Java : {t:'hello', token, node, abi, pid, capabilities, degraded}
  *                  {t:'log', level, job, msg}
  *                  {t:'rpc', id, op, ...args}
- *                  {t:'result', id, ok, view?, logs?, stats?, error?}
+ *                  {t:'result', id, ok, view?, logs?, stats?, error?, capabilities?, degraded?}
  *   Java -> Node : {t:'rpc-result', id, ok, ...}
  * </pre>
  *
@@ -68,7 +68,7 @@ public final class NodeRuntime {
      * 打包时写入的 runtime 资产版本；改了 assets/node 下的文件就加一，触发解压覆盖。
      * 升级检查同时带 APK lastUpdateTime，覆盖安装一定重解压。
      */
-    public static final String RUNTIME_VERSION = "18.20.4-1";
+    public static final String RUNTIME_VERSION = "18.20.4-3";
 
     public static final long DEFAULT_JOB_TIMEOUT_MS = 60_000L;
     public static final long MIN_JOB_TIMEOUT_MS = 5_000L;
@@ -178,7 +178,14 @@ public final class NodeRuntime {
     private volatile long lastResultAtMs = 0;
     private volatile int totalCrashes = 0;
     private volatile String lastCrashReason = "";
+    /** hello 里带回来的能力声明（fs/http/crypto/worker/dom…）与 degraded 原因。 */
+    private volatile String capabilitiesJson = "{}";
+    private volatile boolean nodeDegraded = false;
+    private volatile String degradedReasonsJson = "[]";
     private volatile boolean stopping = false;
+    /* node::Start 在同一进程内只能安全调用一次；禁止二次启动 */
+    private volatile boolean startedEver = false;
+    private volatile String lastStartBlockReason = "";
     private volatile boolean timeoutRestart = true;
 
     private Context app;
@@ -289,6 +296,12 @@ public final class NodeRuntime {
         }
     }
 
+    public boolean hasStartedEver() { return startedEver; }
+
+    public boolean canRestartInProcess() { return !startedEver; }
+
+    public String lastStartBlockReason() { return lastStartBlockReason; }
+
     public void setTimeoutRestart(boolean on) {
         timeoutRestart = on;
     }
@@ -328,11 +341,58 @@ public final class NodeRuntime {
             o.put("crashTotal", totalCrashes);
             o.put("lastCrash", lastCrashReason);
             o.put("jobTimeoutMs", jobTimeoutMs);
-            o.put("error", lastError);
+            try {
+                o.put("capabilities", new JSONObject(capabilitiesJson));
+            } catch (Throwable ignored) {
+                o.put("capabilities", new JSONObject());
+            }
+            o.put("degraded", nodeDegraded);
+            try {
+                o.put("degradedReasons", new JSONArray(degradedReasonsJson));
+            } catch (Throwable ignored) {
+                o.put("degradedReasons", new JSONArray());
+            }
+            /* 状态卡（设置 → 运行时 → Node）只读 lastError；degraded 时把原因放进 error，
+               这样不需要改 UI 也能在状态卡/诊断 JSON 里看到 stage=dom。 */
+            String visibleError = lastError;
+            if (visibleError.isEmpty() && nodeDegraded) {
+                visibleError = "DOM 缺失（degraded，stage=dom）：" + degradedText();
+            }
+            o.put("error", visibleError);
         } catch (Throwable e) {
             return "{\"ok\":false,\"state\":\"failed\",\"error\":\"status 序列化失败\"}";
         }
         return o.toString();
+    }
+
+    /** degraded 原因的可读摘要（用于状态卡 error 行）。 */
+    private String degradedText() {
+        try {
+            JSONArray arr = new JSONArray(degradedReasonsJson);
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject r = arr.optJSONObject(i);
+                if (r == null) continue;
+                if (sb.length() > 0) sb.append("；");
+                sb.append(r.optString("message", r.optString("capability", "")));
+            }
+            return sb.toString();
+        } catch (Throwable e) {
+            return "";
+        }
+    }
+
+    /** RuntimeRouter 汇总状态用：能力声明 / degraded / 原因。 */
+    String capabilitiesJson() {
+        return capabilitiesJson;
+    }
+
+    boolean nodeDegraded() {
+        return nodeDegraded;
+    }
+
+    String degradedReasonsJson() {
+        return degradedReasonsJson;
     }
 
     private long processRssKb() {
@@ -424,6 +484,9 @@ public final class NodeRuntime {
         state = STATE_STARTING;
         lastError = "";
         nodePid = 0;
+        capabilitiesJson = "{}";
+        nodeDegraded = false;
+        degradedReasonsJson = "[]";
         stopping = false;
         helloLatch = new CountDownLatch(1);
         final long t0 = System.currentTimeMillis();
@@ -463,7 +526,8 @@ public final class NodeRuntime {
             public void run() {
                 int code = -1;
                 try {
-                    code = startNode(argv, engineDir, true);
+                    startedEver = true;
+            code = startNode(argv, engineDir, true);
                 } catch (Throwable e) {
                     Log.e(TAG, "node::Start 抛异常", e);
                     lastError = "node::Start 异常: " + e;
@@ -515,6 +579,13 @@ public final class NodeRuntime {
 
     /** 用户主动重启：不计入崩溃。 */
     public void restart(final Context context) {
+        /* P0：node::Start 进程内只能调用一次；已启动过就拒绝，避免带崩 App */
+        if (startedEver) {
+            lastStartBlockReason = "restart-requires-app-restart";
+            Log.w(TAG, "拒绝进程内重启 Node：需重启 App");
+            synchronized (lock) { lastError = "重启 App 才能重启 Node 运行时"; }
+            return;
+        }
         stopping = true;
         stop();
         synchronized (lock) {
@@ -646,6 +717,14 @@ public final class NodeRuntime {
             }
             nodeVersion = o.optString("node", "");
             nodePid = o.optInt("pid", 0);
+            JSONObject caps = o.optJSONObject("capabilities");
+            capabilitiesJson = caps == null ? "{}" : caps.toString();
+            nodeDegraded = o.optBoolean("degraded", false);
+            JSONArray reasons = o.optJSONArray("degradedReasons");
+            degradedReasonsJson = reasons == null ? "[]" : reasons.toString();
+            if (nodeDegraded) {
+                Log.w(TAG, "Node 运行时 degraded（stage=dom）: " + degradedText());
+            }
             state = STATE_READY;
             if (helloLatch != null) helloLatch.countDown();
             Log.i(TAG, "hello: node=" + nodeVersion + " pid=" + nodePid
@@ -701,6 +780,14 @@ public final class NodeRuntime {
                     st.put("ms", System.currentTimeMillis() - p.t0);
                     st.put("rssKb", processRssKb());
                     o.put("stats", st);
+                }
+                /* 能力声明必须出现在每个 job 响应里（含超时/降级路径），脚本据此降级。 */
+                if (!o.has("capabilities")) {
+                    try { o.put("capabilities", new JSONObject(capabilitiesJson)); } catch (Throwable ignored) { }
+                }
+                if (!o.has("degraded")) o.put("degraded", nodeDegraded);
+                if (!o.has("degradedReasons")) {
+                    try { o.put("degradedReasons", new JSONArray(degradedReasonsJson)); } catch (Throwable ignored) { }
                 }
             } catch (Throwable ignored) {
             }
@@ -882,6 +969,9 @@ public final class NodeRuntime {
             o.put("error", err);
             o.put("logs", logs == null ? new JSONArray() : logs);
             o.put("stats", new JSONObject().put("runtime", "node").put("ms", 0));
+            try { o.put("capabilities", new JSONObject(capabilitiesJson)); } catch (Throwable ignored) { }
+            o.put("degraded", nodeDegraded);
+            try { o.put("degradedReasons", new JSONArray(degradedReasonsJson)); } catch (Throwable ignored) { }
         } catch (Throwable ignored) {
         }
         Sink s = sink;

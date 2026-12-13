@@ -322,6 +322,19 @@ textarea.input{height:auto;padding:var(--s3);line-height:1.6;resize:vertical}
 .cb-text.xs{font-size:11px}.cb-text.sm{font-size:12.5px}.cb-text.lg{font-size:14px}
 /* 0.8.1：默认完整显示；只有显式 maxLines（旧别名 lines）才截断 */
 .cb-text.clamp{display:-webkit-box;-webkit-line-clamp:var(--lines,6);-webkit-box-orient:vertical;overflow:hidden}
+/* 0.8.1 富文本块（type:'html'）：正文内联/表格/图注保持可读；同样支持可选 maxLines */
+.cb-html{font:var(--sub);line-height:1.7;color:var(--cb-color,var(--txt2));margin:0 0 var(--s2);overflow-wrap:anywhere}
+.cb-html p{margin:0 0 .7em}
+.cb-html p:last-child{margin-bottom:0}
+.cb-html a{color:var(--accent);text-decoration:underline}
+.cb-html b,.cb-html strong{font-weight:700;color:var(--txt)}
+.cb-html img{max-width:100%;height:auto;border-radius:8px}
+.cb-html table{width:100%;border-collapse:collapse;margin:.5em 0}
+.cb-html th,.cb-html td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+.cb-html figure{margin:.6em 0}
+.cb-html figcaption{font:var(--cap);color:var(--txt3);margin-top:4px}
+.cb-html blockquote{margin:.6em 0;padding:2px 10px;border-left:3px solid var(--line);color:var(--txt3)}
+.cb-html.clamp{display:-webkit-box;-webkit-line-clamp:var(--lines,6);-webkit-box-orient:vertical;overflow:hidden}
 .cb-div{background:var(--line);margin:4px 0}
 .cb-div.dashed{background:none;border-top:1px dashed var(--line)}
 .cb-btn.sm{min-height:36px;font-size:14px}.cb-btn.lg{min-height:52px;font-size:14px}
@@ -498,3 +511,11 @@ td[contenteditable="true"]:focus{background:var(--line)}
 .sv-noview{padding:48px 24px;text-align:center}
 .sv-noview-err{font:600 15px/1.5 inherit;color:var(--txt);margin:0}
 .sv-noview-tip{font:var(--sub);color:var(--txt3);margin:8px 0 0}
+/* 0.8.1：无 render/html/blocks 时 detail.content（或顶层 content）的数据兜底正文 */
+.sv-content{padding:14px 16px 32px;font:var(--sub);line-height:1.8;color:var(--txt2);overflow-wrap:anywhere}
+.sv-content p{margin:0 0 .9em}
+.sv-content img{max-width:100%;height:auto;border-radius:8px}
+.sv-content a{color:var(--accent);text-decoration:underline}
+.sv-content table{width:100%;border-collapse:collapse;margin:.6em 0}
+.sv-content th,.sv-content td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+.sv-content figcaption{font:var(--cap);color:var(--txt3);margin-top:4px}

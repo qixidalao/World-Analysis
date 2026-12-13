@@ -11,6 +11,12 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const uid = () => Math.random().toString(36).slice(2, 9);
 const has = v => v != null && v !== '';
+/* ---------------- 统一 sanitize 规则 ----------------
+   整页 HTML（View.sanitize）和 blocks 的 html 富文本块（UI.sanitizeHtml）共用这一份实现：
+   脚本是可信的，这里兜的是「数据拼进 HTML」时的意外注入。 */
+const SV_BAD_TAGS = { script: 1, object: 1, embed: 1, base: 1, meta: 1, link: 1 };
+const SV_URL_ATTRS = /^(?:href|src|action|formaction|xlink:href|poster|cite|background)$/i;
+const SV_BAD_URL = /^\s*(?:javascript|vbscript|data:text\/html|data:application\/xhtml)/i;
 
 function fmtTime(sec) {
   sec = Math.max(0, Math.floor(sec || 0));
@@ -1114,8 +1120,37 @@ const UI = {
   },
 
   /* ---------- 组件块（脚本预设 UI，docs/02 §2.6） ----------
-     blocks: [{type:'image'|'title'|'text'|'badge'|'chips'|'divider'|'spacer'|'row'|'grid'|'button'|...}]
+     blocks: [{type:'image'|'title'|'text'|'html'|'richtext'|'badge'|'chips'|'divider'|'spacer'|'row'|'grid'|'button'|...}]
      只接受白名单字段；颜色只允许 #hex/rgb()/rgba()/var(--x)。 */
+  /* 统一 sanitize（与 View.sanitize 同一份实现，html 富文本块也走这里）：
+     移除 <script>/<object>/<embed>/<base>/<meta>/<link>、on* 事件、脚本协议 URL；
+     正文需要的内联标签（a/b/strong/em/table/figure/figcaption/img…）全部保留。 */
+  sanitizeHtml(html) {
+    const s = String(html == null ? '' : html);
+    if (!s) return '';
+    let doc = null;
+    try {
+      doc = new DOMParser().parseFromString('<!doctype html><html><body>' + s + '</body></html>', 'text/html');
+    } catch (e) { return ''; }
+    if (!doc || !doc.body) return '';
+    (function walk(node) {
+      Array.prototype.slice.call(node.children || []).forEach(function (el) {
+        const tag = String(el.tagName || '').toLowerCase();
+        if (SV_BAD_TAGS[tag]) { el.remove(); return; }
+        Array.prototype.slice.call(el.attributes || []).forEach(function (a) {
+          const name = String(a.name || '');
+          const low = name.toLowerCase();
+          if (low.indexOf('on') === 0) { el.removeAttribute(name); return; }
+          if (low === 'style' && /expression\s*\(|url\s*\(\s*['"]?\s*(?:javascript|vbscript|data:text\/html)/i.test(a.value)) {
+            el.removeAttribute(name); return;
+          }
+          if (SV_URL_ATTRS.test(low) && SV_BAD_URL.test(a.value)) el.removeAttribute(name);
+        });
+        walk(el);
+      });
+    })(doc.body);
+    return doc.body.innerHTML;
+  },
   _num(v, lo, hi, dflt) {
     v = Number(v);
     if (!isFinite(v)) return dflt;
@@ -1241,7 +1276,9 @@ const UI = {
     scrollarea: 'scroll', messagebox: 'dialog', dateedit: 'date', timeedit: 'time',
     menubar: 'menubar', toolbar: 'toolbar', statusbar: 'statusbar',
     hbox: 'row', vbox: 'vstack', column: 'vstack', gridlayout: 'grid', formlayout: 'form',
-    radiobutton: 'radio', splitter: 'split', checkbox: 'checkbox', dialog: 'dialog'
+    radiobutton: 'radio', splitter: 'split', checkbox: 'checkbox', dialog: 'dialog',
+    /* 富文本：html 是规范名，richtext / rich 是别名（0.8.2 路线 A 反馈） */
+    richtext: 'html', rich: 'html'
   },
   block(b) {
     if (!b || typeof b !== 'object') return '';
@@ -1318,6 +1355,18 @@ const UI = {
           (b.color ? 'color:' + this._color(b.color) + ';' : '') +
           (b.lineHeight ? 'line-height:' + this._num(b.lineHeight, 1, 3, 1.6) : '');
         return this._cbWrap('text', b, `<div class="cb-text ${sz}${b.muted ? ' dim' : ''}${max > 0 ? ' clamp' : ''}" style="${st}">${txt}</div>`);
+      }
+      case 'html': {
+        /* 富文本块：脚本塞任意 HTML，统一 sanitize；maxLines 可选（0/不传=不限行）。
+           b.html 是规范字段，b.text / b.content 作为兼容别名。 */
+        const raw = b.html != null ? b.html : (b.text != null ? b.text : b.content);
+        const safe = this.sanitizeHtml(raw);
+        const rawMax = b.maxLines != null ? b.maxLines : b.lines;
+        const max = rawMax != null ? this._num(rawMax, 0, 60, 0) : 0;
+        const st = (max > 0 ? '--lines:' + max + ';' : '') +
+          (b.color ? 'color:' + this._color(b.color) + ';' : '') +
+          (b.lineHeight ? 'line-height:' + this._num(b.lineHeight, 1, 3, 1.7) : '');
+        return this._cbWrap('html', b, `<div class="cb-html${max > 0 ? ' clamp' : ''}" style="${st}">${safe}</div>`);
       }
       case 'badge':
         return this._cbWrap('badge', b, `<span class="cb-badge">${txt}</span>`);
@@ -2193,7 +2242,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '0.8.1', versionCode: 160, packageName: 'com.rou.parser' };
+App.info = { version: '0.8.2', versionCode: 161, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

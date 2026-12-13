@@ -149,6 +149,8 @@
 | `init` | `` |
 | `source` | `id` |
 | `compile` | `src, id` |
+| `bundleCode` | `files, entry` |
+| `validateBundle` | `files, entry` |
 | `compileBundle` | `files, entry, noValidate` |
 | `configFromSource` | `src, files, entry` |
 | `get` | `id` |

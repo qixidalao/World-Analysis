@@ -75,6 +75,36 @@ export default {
 组件库可选：`ctx.S`（blocks 构建器）、`ctx.UI.C`（HTML 组件函数）、`ctx.blocks()`；
 不用也能跑（纯 HTML 字符串）。完整列表见 [BLOCKS.md](BLOCKS.md) / [COMPONENT_LIBRARY.md](COMPONENT_LIBRARY.md)。
 
+## 1.1 `parse()` 返回字段表（谁读它 / 什么时候生效）
+
+> 0.8.1 容器契约：引擎只读「视图字段」，其余字段都是脚本自己的数据（`ctx.data.xxx`）。
+> 同一份字段表适用于 JS `parse()`、Python `parse()` 与 Node 运行时；区别只在视图由谁产出。
+
+| 字段 | 类型 | 谁读它 | 什么时候生效 |
+|---|---|---|---|
+| `render` | function | 容器（WebView） | 取数成功后调用；Node 运行时改在无头 DOM 里执行，结果归一成 `html`/`blocks` |
+| `html` | string | 容器 | 每次挂载时 sanitize 后注入；有 `render` 时以 `render` 返回值为准 |
+| `css` / `styles` | string / object | 容器 | 每次挂载前注入；换页/换站点清掉同站点旧样式 |
+| `blocks` | array | 容器 `UI.blocks` | 没有 `render` 时直接挂载；`render` 里返回 blocks 则用那份 |
+| `cards` | array | 引擎只做别名归一化；真正读它的是脚本 `render` / 播放器等 | `View.normalizeData` 在挂载前执行：只给 `cards` → 补 `items`；只给 `items` → 补 `cards`；两者都给则原样保留（不覆盖） |
+| `items` | array | 同上，`cards` 的别名 | 同上。只给其一时 `ctx.data.cards === ctx.data.items`（同一引用） |
+| `type` | string | 引擎不读（只有调试摘要统计它） | 0.8.1 不再按 `type` 分发页面；脚本可用它做自己的页面分支（`ctx.data.type`） |
+| `kind` | string | 引擎不读 | 旧的 doc/images/audio/book/player 分流已删除；`content` 不再要求 `kind:'doc'` |
+| `content` | string / array | **引擎兜底**（无 `render`/`html`/`blocks` 时） | 挂载时按顺序取 `detail.content` → 顶层 `content`：HTML 片段 sanitize 后保留链接/加粗/表格/图注，纯文本按行分段；有任何视图字段时**不生效** |
+| `next` | string | 引擎不读 | 需要「下一页」时在 `render` 里自己生成按钮（`ctx.page(next)` / `S.pagination` / `{type:'pagination'}`） |
+| `pagination` | object | 只有 blocks 里的 `{type:'pagination'}` 由 `UI.blocks` 读 | `parse()` 返回值里的同名字段不会自动生成分页器 |
+| `filters` | array | 引擎不读 | 旧筛选栏已移除；脚本自己用 chips/select/button 画，并在点击后 `ctx.page(url)` |
+| `play` | string | 引擎不自动播放；`pages/player.js` 只读**显式传入**的 `params.play` | 在 `render` 里放 `<video controls src=…>`，或 `ctx.go('player', {play, url, title})` |
+| `episodes` | array | 播放器页参数（`ctx.go('player', {episodes})`） | `parse()` 返回值不会自动进播放器；必须显式传 |
+| `related` | array | 播放器页参数（`ctx.go('player', {related})`） | 同上；只认 `{title,pic,desc,url}` 列表 |
+| `tags` | array | 引擎不读 | 脚本自己画 chips，或显式传给播放器；不再自动生成标签行 |
+
+补充：
+
+- `detail.blocks` 不再自动挂载；请把 blocks 放在 `parse()` 返回值顶层，或由 `render()` 返回。
+- 字段表与 `View.mount` 的优先级一致：`render` > `html` > `blocks` > `content` 兜底 > 最小空态。
+- `cards`/`items` 的别名只在**挂载前**做一次；脚本在 `render` 里自己改 `ctx.data` 不会反向影响引擎。
+
 ## 2. JavaScript
 
 ```js
@@ -118,9 +148,9 @@ await sv.app.play('https://example.com/a.m3u8');
 await sv.app.download('https://example.com/a.mp4', 'a.mp4');
 ```
 
-- `sv.fetch` 走宿主 `NetClient`：共享代理/DoH/UA/超时；Cookie 由引擎侧 `Net.headersFor` 注入，
-  站点级 UA/headers 生效；
-- 失败抛 `Error`，`e.code` 可能是 `timeout/dns/tls/connect/http`；
+- `sv.fetch` 走宿主 `NetClient`：共享代理/DoH/UA/超时；Cookie 由引擎自动合并（WebView CookieManager + Node CookieJar，按 eTLD+1 共享），也可用 `headers.Cookie` 显式覆盖；站点级 UA/headers 生效；
+- 全局 `fetch` 已被接管为 `sv.fetch` 的告警代理（`await fetch(url)` 也走同一网络栈，仍建议直接写 `sv.fetch`）；同域默认 300ms 限速、瞬时失败/5xx 重试一次、403 不重试（见 [NODE_RUNTIME.md §6.4](NODE_RUNTIME.md)）；
+- 失败抛 `Error`，`e.code` 可能是 `timeout/dns/tls/connect/http`；HTTP 错误带 `e.status`，403 另有 `e.noRetry/e.cloudflare`；
 - 原生运行时下不要依赖 `window`/`document`；DOM 用 `new DOMParser()`（linkedom 已全局注入）。
 - 在 Node 运行时里 `render(ctx)` 会在无头 DOM 上执行，返回值/`root.innerHTML` 变 `view.html`；
   返回 blocks 时原样回传，由 WebView 用组件库挂载。
@@ -173,12 +203,23 @@ def parse(url, html):
 { type: 'image', url: 'https://example.com/a.jpg', ratio: 1.6, radius: 12, caption: '封面' }
 { type: 'title', text: '标题', size: 'xl' }
 { type: 'text', text: '简介', muted: true, maxLines: 4 }   /* 默认不限行；lines 是旧别名 */
+{ type: 'html', html: '<p>正文 <b>加粗</b> <a href="…">链接</a></p><table>…</table><figure>…<figcaption>图注</figcaption></figure>' }
+{ type: 'richtext', html: '…', maxLines: 6 }              /* html 的别名；限行可选，默认不限 */
 { type: 'chips', items: ['标签1', '标签2'] }
 { type: 'button', text: '▶ 播放', style: 'pri', action: { type: 'detail', url: '…' } }
 ```
 
 `render()` 可以返回 blocks；`parse()` 也可以返回 `{blocks:[...]}`（旧写法仍可直接挂载）。
 扩展包组件还会额外注册类型。
+
+富文本块 `{type:'html', html}`（别名 `richtext` / `rich`）：
+
+- 允许脚本塞任意 HTML；渲染时走与整页 HTML **同一份** `UI.sanitizeHtml`：
+  保留正文需要的内联标签（`a/b/strong/em/table/figure/figcaption/img…`），
+  移除 `<script>/<object>/<embed>/<base>/<meta>/<link>`、`on*` 事件、`javascript:` 等脚本协议 URL；
+- `html` 是规范字段，`text` / `content` 是兼容别名；
+- `maxLines` 可选，0/不写=不限行（与 `text` 块一致），别名 `lines`；
+- 支持 `cssId/className/style` 与通用边距/背景字段（同其它 blocks）。
 
 ## 6. 组件包
 
@@ -212,3 +253,76 @@ throw new Error('页面结构变化');
   脚本自己的 `meta` 字段会保留并与这四项合并。
 - 循环依赖：`console.warn('[sourceverse:bundle] 循环依赖：a.js -> b.js -> a.js')`，
   入口对象上可读 `__cycles`；字符串/注释/模板里的 `import('./a.js')` 不会被改写。
+
+### 9.1 多文件 bundle 语法矩阵（0.8.2）
+
+bundle 里每种写法都必须**要么支持、要么在 `validateBundle` / `compileBundle` 阶段
+抛带文件名与行号的错误**，不会留到运行期静默炸。错误格式：
+`多文件脚本 <file>:<line>：<原因>`。
+
+| 写法 | 结果 | 说明 |
+|---|---|---|
+| `export default { … }` / 命名 `export` | 支持 | 入口对象上的 `parse` 仍必须可调用 |
+| `import x from './a.js'`、`import {a as b}`、`import * as ns`、副作用 `import './a.js'` | 支持 | 只改代码区；字符串/注释/模板里的 `import(...)` 原样保留 |
+| **同一行两条 import** | 支持 | `import {a} from './a'; import {b} from './b';` |
+| `export * from './a.js'` | 支持 | 桶文件；`default` 不随 `*` 导出 |
+| `export {x as y} from './a.js'`、`export * as ns from './a.js'` | 支持 | 再导出 |
+| `import './d.json'` / `import d from './d.json'` / `import {a} from './d.json'` | 支持 | JSON 在打包期解析成对象；非法 JSON 当场报 `d.json:行:列` |
+| `import(pick())` / 嵌套括号动态 import | 支持 | 手写括号匹配，不再只匹配 `import(x)` 单层 |
+| `import.meta.url` / `.filename` / `.dirname` | 支持 | 合成值 `sv-bundle:///<path>`；不是真实网络 URL |
+| `import fs from 'node:fs'`、`node:path` | 支持 | `node:` 前缀等价于 `fs` / `path` |
+| `import {readFile} from 'fs/promises'` | 支持（只读） | `readFile/readdir/stat/access`；`writeFile/mkdir/rm/unlink` 明确报「只读虚拟文件系统」 |
+| 其它 `node:*` / 第三方 bare 模块 | **拒绝（打包期）** | 例：`不支持模块 "node:http"（main.js:1）…` |
+| 顶层 `await` | **拒绝（打包期）** | loader 是同步 `new Function`；请放进 `async function` 或改同步逻辑 |
+| 转换后仍残留的 `import` / `export` 语句 | **拒绝（打包期）** | 带文件行号 |
+| 普通 JS 语法错误 | **拒绝** | 带文件名（`new Function` 无法稳定给行号时按检测结果给行） |
+| 循环依赖 | 支持 + 警告 | `console.warn` + `__cycles` |
+
+> JSON 与 `fs.readFileSync` 读到的是文件表里的原始文本；JSON `import` 得到的是对象
+> （`default` 指向整个对象，对象成员可直接命名导入）。bundle 的虚拟文件系统是只读的。
+
+## 10. 超时预算与 UA 一致性（0.8.1）
+
+### 10.1 超时预算
+
+| 层 | 预算 | 说明 |
+|---|---|---|
+| `Engine.run` 总等待 | `opts.timeout` > `site.net.timeout + 5000` > 脚本 `net.timeout + 5000` > 12000ms | 只约束「引擎等待 + 抓页」；原生运行时也先按这个上限算 dispatch 等待 |
+| `Net.request` 单请求 | `site.net.timeout` / 脚本 `net.timeout`，默认 20s | 网络连接/读取超时 |
+| 原生运行时 job | `Runtime` job 看门狗，默认 60s，设置页 5–300s | Node/Python engine-v2；前端 `Runtime.dispatch` 再留 5s 余量 |
+| **旧 Python 兼容链** | **固定 15s**（调试模式 600s） | `window.Py.dispatch` → `JsBridge.pyDispatch` → `pyTimed` |
+
+关键约束：
+
+- **单次 `parse()` 必须 <15s**。旧 Python 兼容链的 15s 看门狗在 Java 侧硬编码，
+  `site.net.timeout` **不会**透传到它；超时直接返回
+  `{"ok":false,"err":"Python dispatch 超过 15 秒，已放弃等待"}`。
+  确实需要更长解析时，请使用 engine-v2 原生运行时（`runtime:'node' | 'python'`），
+  或在设置页调大运行时 job 超时（旧 Python 兼容链不受影响）。
+- 旧 JS（webview）兼容链没有额外 Java 看门狗，受 `Engine.run` 总等待约束；建议单个 `parse()` <5s。
+- 文档与代码锚点：`docs/SCRIPT_API.md`（本节）↔ `JsBridge.pyTimed`（15s）↔ `Engine.run`（超时优先级）。
+
+### 10.2 UA 一致性
+
+引擎抓「parse 输入 html」时使用的 UA：
+
+| 执行链 | 引擎 UA |
+|---|---|
+| webview 兼容链（JS） | `script.net.ua \|\| site.ua` |
+| python 兼容链 | `site.ua`（未配置则系统默认） |
+| engine-v2 原生运行时 | `site.ua \|\| site.net.ua` |
+
+**`parse(url, html)` 收到的 html 由引擎 UA 决定。** 脚本自己抓页时如果换了 UA，
+同一选择器可能遇到另一套 DOM（命中/落空都可能），这是「同一选择器两套结果」的常见原因。
+
+读取方式：
+
+- JS `render(ctx)`：`ctx.ua` 就是本次抓页的 UA 覆盖值（空串 = 未覆盖、系统默认）；
+  同一值也在 `ctx.data.meta.ua`。
+- Node `render(ctx)` 与 WebView 一致：`ctx.ua` = 本次抓页 UA（`opts.net.ua`，即 `site.ua || site.net.ua`；空串 = 未覆盖、系统默认），
+  与 `sv.fetch` 使用的 UA 同源；`ctx.data.meta.ua` 也可读。两侧语义见 `View.makeCtx` 与 `bootstrap.js:ctxUaFor`，
+  断言见 `qa/tmp/nodenet-caps-ua.mjs`。
+- 所有执行链：`Engine.run()` 返回 `meta.ua`；成功结果 `data.meta` 会带
+  `{ status, finalUrl, redirects, webview, ua }`（脚本自己的 `meta` 字段保留并合并）。
+- Python：`sv.fetch(url, {'ua': ...})` 默认用站点 `net.ua`（与引擎抓页一致）；
+  自定义 `ua` 前先确认目标页是否按 UA 返不同 DOM。

@@ -159,7 +159,9 @@ INFO js/pages/editor-test.js is an optional self-test page
 |---|---|---|
 | `init()` | — | 初始化引擎 |
 | `compile(src,id)` | 源码、站点 | 编译 JS |
-| `compileBundle(files,entry,noValidate)` | 文件表、入口 | 多文件打包 |
+| `bundleCode(files,entry)` | 文件表、入口 | 生成打包源码；语法矩阵检查/改写（0.8.2） |
+| `validateBundle(files,entry)` | 文件表、入口 | 只编译不执行；不支持写法带 文件:行号 报错 |
+| `compileBundle(files,entry,noValidate)` | 文件表、入口 | 多文件打包 + 运行入口 |
 | `configFromSource(src,files,entry)` | 源码 | 解析 CONFIG |
 | `get(id)` | 站点 | 取模块 |
 | `invalidate(id)` | 站点 | 清编译缓存 |
@@ -249,6 +251,7 @@ App.tabs['home'] = function (root) { ... };
 - `set_config/config_of`
 - `parse/fetch_and_parse/detail`
 - `check/run_source`
+- `check_entry`（0.8.2：入口 AST 门禁，不执行代码）
 - `dispatch`
 - REPL 相关函数
 

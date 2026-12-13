@@ -121,6 +121,23 @@ untrusted 抓来的远端页面（tryit）            脚本 ✓   原生桥 ✗
 site      站点返回的 embed（doc）            脚本 ✗（需显式 allowScripts）  原生桥 ✗
 ```
 
+## 4.2 站点 view.html：统一 sanitize + CSP
+
+Node/Python 运行时返回的 `view.html` 与 WebView 旧引擎一样是**数据视图**，不是可执行页面：
+
+```text
+Node 侧 assets/node/sanitize.js 在返回前统一净化：
+  去 <script>/<object>/<embed>/<base>/<meta>/<link>、所有 on* 事件、
+  javascript:/vbscript:/data:text/html 协议 URL、style 里的 expression()/javascript: url()
+规则与 WebView 侧 core.js UI.sanitizeHtml 同一份；挂载前 WebView 还会再过一遍（双保险）
+```
+
+- 推荐宿主加载 `view.html` 时注入 CSP：`script-src 'none'; base-uri 'none'; frame-src 'none'`，
+  图片/媒体只放 `https:`/`data:`；完整 meta 与理由见 [NODE_RUNTIME.md §7.2](NODE_RUNTIME.md)。
+- CSP 是纵深防御，不改变信任模型：站点脚本仍可 `sv.fetch`、读 `filesDir`，只运行信任脚本。
+- 不把「sanitize 过」说成「XSS 不可能」：URL/属性规则是兜底，脚本自己仍要 `esc()`。
+- 验证：`node qa/tmp/nodenet-dom-sanitize.mjs`（sanitize 规则/parity/CSP 文档断言）。
+
 ## 5. 公共 Downloads
 
 ```text

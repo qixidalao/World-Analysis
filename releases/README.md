@@ -1,5 +1,16 @@
 ﻿# 发布包
 
+## 0.8.2 / 161
+
+- 引擎纯容器收口：修复多文件 Python 站点在兼容模式下被误判「Python 脚本为空」（`engine.js` 只判 `site.script`，现改判 `script || files`）。
+- `blocks` 新增 `html`/`richtext` 富文本块（`maxLines` 可选）；`detail.content` 对所有 detail 生效（HTML 保链接/加粗/表格/图注，纯文本按段渲染），不再要求 `kind`。
+- 统一 sanitize：`View.sanitize` 委托 `UI.sanitizeHtml`，Node 侧 `assets/node/sanitize.js` 规则与之逐字一致。
+- `ctx.ua` 与 `data.meta.ua` 双端对齐（WebView 与 Node 同源）。
+- JS 多文件 `bundleCode` 语法矩阵确定性化：JSON import、`node:fs`/`fs/promises`（只读）、`import.meta`、再导出、嵌套动态 import 支持；顶层 `await`、未知模块、残留 import 打包期报错并给文件行号。
+- Python 多级包：入口门禁改 AST/callable（纯 re-export 可通过）、pyc 失效清理、PEP420 同名包优先级、子模块 UTF-16、非 ASCII 站点 id 折叠。
+- Node 运行时：`node::Start` 进程内单次语义（二次重启拒绝并提示重启 App，修复真机闪退）；全局 `fetch` 转 `sv.fetch`；Cookie eTLD+1；同域 300ms 限速与退避；403/404 不重试；DOM 缺失降级；`capabilities` 声明。
+- 文档：`NODE_RUNTIME.md` 网络边界/DOM 降级/CSP、`SECURITY.md` sanitize 与 CSP、`SCRIPT_API`/`PYTHON_API` 字段表与超时/UA 说明。
+
 ## SourceVerse 0.8.1 / 160
 
 **纯容器（引擎不再提供任何现成页面）+ 静默失败清零（13 项）合并发布。** 两条 0.8.1 线

@@ -1137,7 +1137,9 @@ public class JsBridge {
     private static final java.util.concurrent.ExecutorService PY_TIMEOUT_POOL =
             java.util.concurrent.Executors.newCachedThreadPool();
 
-    /** 给 Python 解析/运行加 15s 看门狗；超时只放弃等待，解释器线程可能仍在跑。 */
+    /** 给 Python 解析/运行加 15s 看门狗；超时只放弃等待，解释器线程可能仍在跑。
+     *  契约见 docs/SCRIPT_API.md §10：单次 parse 必须 <15s；站点 net.timeout 只约束
+     *  网络请求/引擎等待，不会放大这里的固定预算（调试模式下放宽到 600s）。 */
     private String pyTimed(java.util.concurrent.Callable<String> c, String label) {
         java.util.concurrent.Future<String> f = PY_TIMEOUT_POOL.submit(c);
         try {

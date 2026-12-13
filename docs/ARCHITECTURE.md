@@ -41,8 +41,12 @@ WebView SPA
   1. `data.render`（脚本 `export default.render(ctx)`）→ 调用并把返回的 `{html,css}` /
      blocks / HTML 字符串 sanitize 后挂载，再 `View.bind` 自动绑定事件；
   2. 没有 `render` 但有 `data.html` / `data.blocks`（Python 脚本 / Node 侧 view）→ 直接挂载；
-  3. 三者都没有 → `View.empty()` 只画最小空态「该站点未实现页面 / 脚本未提供 render(ctx)」，
+  2.5. 都没有但有 `detail.content` / 顶层 `content` → 数据兜底（HTML 片段 sanitize，纯文本按行分段；
+      不要求 `kind:'doc'`，也不生成任何页面模板）；
+  3. 以上都没有 → `View.empty()` 只画最小空态「该站点未实现页面 / 脚本未提供 render(ctx)」，
      **不会**回退任何引擎模板，也不会再发第二次请求做通用抽取。
+  整页 HTML 与 blocks 的 `{type:'html'}` 富文本块共用 `UI.sanitizeHtml` 一份 sanitize 实现
+  （`core.js`），`View.sanitize` 只做委托。
   挂载前 `View.host` 负责取数（`Engine.run` → 缓存 → 错误/离线/失效态），
   挂载后滚动位置、错误边界、下拉刷新仍由容器负责；
 - `browse.js`（浏览 Tab）/`list.js`/`detail.js` 都是同一种宿主：取数 → 挂脚本视图。
@@ -108,6 +112,9 @@ JS 只保留门面（详见 [CACHE](CACHE.md)）。
   `engine.dispatch`；`engine.py` 的路径/导入逻辑（0.7.1 多级包/PEP420）原样保留。
 - 宿主能力：`sv.fetch`（NetClient，共享 Cookie/UA/代理/超时）、`sv.log`、`sv.fs`（filesDir 沙箱）、
   `sv.cache`（Kotlin CacheService）、`sv.info`、`sv.app`；Node/Python 同名同语义。
+  Node 侧额外统一网络边界（见 [NODE_RUNTIME.md](NODE_RUNTIME.md) §6.4）：全局 `fetch` 接管为 `sv.fetch`、
+  Cookie 按 eTLD+1 共享、同域 300ms 限速、瞬时失败重试一次、403 不重试；`hello/result` 带
+  `capabilities`/`degraded`，DOM 缺失时状态卡可见并显式 `stage=dom`。
 - DOM：Node 注入 linkedom `DOMParser`，`render(ctx)` 在无头 document 上执行；
   返回 `{html,css}`/字符串时回传 `view.html`，返回 blocks 时回传 `view.blocks`，
   由 WebView 的 `view.js` 统一挂载（引擎不做任何默认页面）。
@@ -120,7 +127,7 @@ JS 只保留门面（详见 [CACHE](CACHE.md)）。
 - JS：默认 Node 原生运行时（真 ESM/require）；`webview` 回退仍用 `new Function` 打包模块
 - Python：Chaquopy CPython 3.14；多文件站点按相对路径落盘，`backend.parse` / `frontend.view` 等子包可直接 import
 - 规则：CSS 选择器（仍走 WebView 规则执行器，只产出数据，不自带页面）
-- 页面契约：`render(ctx)` 返回 `{html,css}` / blocks / HTML 字符串；没有 render 只显示最小空态
+- 页面契约：`render(ctx)` 返回 `{html,css}` / blocks / HTML 字符串；只有 `detail.content`（无 kind 要求）时按正文兜底，否则显示最小空态；blocks 富文本用 `{type:'html'}`（`richtext` 别名），可与整页 HTML 共用 `UI.sanitizeHtml`
 
 ## 扩展包
 

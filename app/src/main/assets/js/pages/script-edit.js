@@ -1728,9 +1728,17 @@ const RULE_FORM = [
         /* 保存只做静态语法校验，绝不执行用户脚本（自动保存也会走这里）。 */
         try { validateCurrent(); } catch (e) { showErr('保存失败：' + e.message); return false }
       }
-      if (type === 'py' && !/def\s+parse\s*\(/.test(text)) {
-        showErr('保存失败：入口文件缺少 parse(url, html) 函数');
-        return false;
+      if (type === 'py') {
+        /* 0.8.2：纯 re-export 入口（from backend.api import parse）合法，不能再用
+           /def parse\\(/ 文本门禁误杀。JS 侧只做宽松形状检查；真正的 AST / callable
+           校验在 engine.py 的 check_entry / set_files / _require_parse。 */
+        const okPy = (window.ImportPack && typeof ImportPack.pyEntryLooksLikeParse === 'function')
+          ? ImportPack.pyEntryLooksLikeParse(text)
+          : /(?:^|\n)\s*(?:async\s+)?def\s+parse\s*\(|(?:^|\n)\s*parse\s*(?::[^=\n]+)?=(?!=)|(?:^|\n)\s*from\s+[.\w]+\s+import\s+(?:[^\n#]*\bparse\b|\*)/.test(text);
+        if (!okPy) {
+          showErr('保存失败：入口未导出 parse(url, html)（需 def parse / parse = ... / from x import parse）');
+          return false;
+        }
       }
       /* py 语法校验：缩进错误（Tab/空格混用、def 后未缩进）是最常见的坑，保存前直接拦下 */
       if (type === 'py' && window.Native && window.Native.pyCheck) {

@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-13T04:15:59.026Z",
+  "at": "2026-12-13T12:28:51.671Z",
   "summary": {
     "btnHeight": 0,
     "fontSize": 0,
@@ -2261,103 +2261,103 @@
       },
       {
         "file": "ui.css",
-        "line": 328,
+        "line": 341,
         "sel": ".cb-btn.danger",
         "value": "#e5484d22"
       },
       {
         "file": "ui.css",
-        "line": 328,
+        "line": 341,
         "sel": ".cb-btn.danger",
         "value": "#ff7b72"
       },
       {
         "file": "ui.css",
-        "line": 328,
+        "line": 341,
         "sel": ".cb-btn.danger",
         "value": "#e5484d55"
       },
       {
         "file": "ui.css",
-        "line": 342,
+        "line": 355,
         "sel": ".cb-notice.info",
         "value": "#4a90d91f"
       },
       {
         "file": "ui.css",
-        "line": 342,
+        "line": 355,
         "sel": ".cb-notice.info",
         "value": "#9cc8ff"
       },
       {
         "file": "ui.css",
-        "line": 342,
+        "line": 355,
         "sel": ".cb-notice.info",
         "value": "#4a90d944"
       },
       {
         "file": "ui.css",
-        "line": 343,
+        "line": 356,
         "sel": ".cb-notice.warn",
         "value": "#f5a52418"
       },
       {
         "file": "ui.css",
-        "line": 343,
+        "line": 356,
         "sel": ".cb-notice.warn",
         "value": "#ffd08a"
       },
       {
         "file": "ui.css",
-        "line": 343,
+        "line": 356,
         "sel": ".cb-notice.warn",
         "value": "#f5a52444"
       },
       {
         "file": "ui.css",
-        "line": 344,
+        "line": 357,
         "sel": ".cb-notice.err",
         "value": "#e5484d18"
       },
       {
         "file": "ui.css",
-        "line": 344,
+        "line": 357,
         "sel": ".cb-notice.err",
         "value": "#ff9b9b"
       },
       {
         "file": "ui.css",
-        "line": 344,
+        "line": 357,
         "sel": ".cb-notice.err",
         "value": "#e5484d44"
       },
       {
         "file": "ui.css",
-        "line": 345,
+        "line": 358,
         "sel": ".cb-notice.ok",
         "value": "#22c55e18"
       },
       {
         "file": "ui.css",
-        "line": 345,
+        "line": 358,
         "sel": ".cb-notice.ok",
         "value": "#8ee8b0"
       },
       {
         "file": "ui.css",
-        "line": 345,
+        "line": 358,
         "sel": ".cb-notice.ok",
         "value": "#22c55e44"
       },
       {
         "file": "ui.css",
-        "line": 374,
+        "line": 387,
         "sel": ".cb-switch i::after",
         "value": "#fff"
       },
       {
         "file": "ui.css",
-        "line": 455,
+        "line": 468,
         "sel": ".cb[data-tip]:hover::after",
         "value": "#000d"
       }

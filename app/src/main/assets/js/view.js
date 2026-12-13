@@ -12,11 +12,6 @@ const View = (function () {
   'use strict';
 
   const VIEW_CSS_ID = 'site-view-css';
-  /* 返回 HTML 里一律移除的标签：它们能直接执行代码或改变文档基址 */
-  const BAD_TAGS = { script: 1, object: 1, embed: 1, base: 1, meta: 1, link: 1 };
-  /* 这些属性里的 URL 不允许脚本协议 */
-  const URL_ATTRS = /^(?:href|src|action|formaction|xlink:href|poster|cite|background)$/i;
-  const BAD_URL = /^\s*(?:javascript|vbscript|data:text\/html|data:application\/xhtml)/i;
 
   function qa(sel, root) {
     try { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); } catch (e) { return []; }
@@ -32,32 +27,11 @@ const View = (function () {
 
   /* ---------------- 1) sanitize ---------------- */
   /* 脚本是可信的（与 App 同上下文），这里的目的是兜住「数据被拼进 HTML」时的
-     意外注入：返回的整页 HTML 里不执行 <script>、不保留 on*、不放脚本协议 URL。 */
+     意外注入：返回的整页 HTML 里不执行 <script>、不保留 on*、不放脚本协议 URL。
+     规则只在 core.js 的 UI.sanitizeHtml 维护一份；blocks 的 html 富文本块也用它。 */
   function sanitize(html) {
-    const s = String(html == null ? '' : html);
-    if (!s) return '';
-    let doc = null;
-    try {
-      doc = new DOMParser().parseFromString('<!doctype html><html><body>' + s + '</body></html>', 'text/html');
-    } catch (e) { return ''; }
-    if (!doc || !doc.body) return '';
-    (function walk(node) {
-      Array.prototype.slice.call(node.children || []).forEach(function (el) {
-        const tag = String(el.tagName || '').toLowerCase();
-        if (BAD_TAGS[tag]) { el.remove(); return; }
-        Array.prototype.slice.call(el.attributes || []).forEach(function (a) {
-          const name = String(a.name || '');
-          const low = name.toLowerCase();
-          if (low.indexOf('on') === 0) { el.removeAttribute(name); return; }
-          if (low === 'style' && /expression\s*\(|url\s*\(\s*['"]?\s*(?:javascript|vbscript|data:text\/html)/i.test(a.value)) {
-            el.removeAttribute(name); return;
-          }
-          if (URL_ATTRS.test(low) && BAD_URL.test(a.value)) el.removeAttribute(name);
-        });
-        walk(el);
-      });
-    })(doc.body);
-    return doc.body.innerHTML;
+    if (window.UI && typeof UI.sanitizeHtml === 'function') return UI.sanitizeHtml(html);
+    return '';
   }
 
   /* ---------------- 2) 样式 ---------------- */
@@ -88,13 +62,38 @@ const View = (function () {
   }
 
   /* ---------------- 3) 视图判定 ---------------- */
-  /* 脚本「声明了页面」的三种形态；没有声明就只能是空态。 */
+  /* 脚本「声明了页面」的形态；没有声明时还有 content 兜底，再没有就是空态。 */
+  function viewBody(d) {
+    if (!d || typeof d !== 'object') return '';
+    const det = (d.detail && typeof d.detail === 'object') ? d.detail : null;
+    const v = (det && det.content != null) ? det.content : d.content;
+    if (v == null) return '';
+    if (Array.isArray(v)) return v.map(function (x) { return typeof x === 'string' ? x : ''; }).join('\n');
+    if (typeof v === 'string') return v;
+    if (typeof v === 'number') return String(v);
+    return '';
+  }
+  function hasContent(d) {
+    return !!viewBody(d).trim();
+  }
+  /* 旧脚本只给 detail.content（或顶层 content）时也要能看：
+     不要求 kind，不再走 doc/images/... 分流。HTML 片段走统一 sanitize（保留链接/加粗/表格/图注），
+     纯文本按行分成段落。只产出最小正文，不生成任何引擎页面模板。 */
+  function contentView(d) {
+    const text = viewBody(d);
+    if (!text.trim()) return '';
+    const body = /<[a-z][\s\S]*>/i.test(text) ? sanitize(text) : text.split(/\r?\n/).map(function (line) {
+      const t = line.trim();
+      return t ? '<p>' + esc(t) + '</p>' : '';
+    }).join('');
+    return '<div class="sv-content">' + body + '</div>';
+  }
   function hasView(d) {
     if (!d || typeof d !== 'object') return false;
     if (typeof d.render === 'function') return true;
     if (typeof d.html === 'string' && d.html.trim()) return true;
     if (Array.isArray(d.blocks) && d.blocks.length) return true;
-    return false;
+    return hasContent(d);
   }
   /* cards / items 互为别名：脚本写哪一个都能被 ctx.data 读到（不再有死字段）。 */
   function normalizeData(d) {
@@ -224,6 +223,10 @@ const View = (function () {
       html: o.html || '',
       site: o.site || null,
       siteId: o.siteId || '',
+      /* 本次抓取 parse 输入 html 时使用的 UA（引擎覆盖值）。
+         空串 = 未覆盖，走系统默认；脚本自己 sv.fetch / Net.request 时用它对齐，
+         避免「引擎一个 UA、脚本另一个 UA」抓到两套 DOM。 */
+      ua: String(o.ua != null ? o.ua : ((o.data && o.data.meta && o.data.meta.ua) || '')),
       intent: o.intent || '',
       data: o.data || {},
       UI: window.UI || null,
@@ -282,12 +285,12 @@ const View = (function () {
     try { return (UI && UI.blocks) ? UI.blocks(list || []) : ''; }
     catch (e) { logErr('blocks: ' + ((e && e.message) || e)); return ''; }
   }
-  function setHtml(root, html, o, ctx) {
+  function setHtml(root, html, o, ctx, mode) {
     root.innerHTML = sanitize(html);
-    root.dataset.svView = 'html';
+    root.dataset.svView = mode || 'html';
     injectCss(o && o.css);
     bind(root, ctx);
-    return { mounted: true, mode: 'html' };
+    return { mounted: true, mode: mode || 'html' };
   }
   function setBlocks(root, list, o, ctx) {
     root.innerHTML = '<div class="cb-wrap">' + blocksHtml(list) + '</div>';
@@ -338,6 +341,9 @@ const View = (function () {
     if (typeof d.render !== 'function') {
       if (typeof d.html === 'string' && d.html.trim()) return setHtml(root, d.html, d, ctx);
       if (Array.isArray(d.blocks) && d.blocks.length) return setBlocks(root, d.blocks, d, ctx);
+      /* 无 render/html/blocks 时的数据兜底：detail.content / 顶层 content 也能看 */
+      const cv = contentView(d);
+      if (cv) return setHtml(root, cv, d, ctx, 'content');
       return { mounted: false, mode: 'none' };
     }
     let r;

@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.util.Log;
 import android.webkit.WebView;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.concurrent.atomic.AtomicInteger;
@@ -237,6 +238,12 @@ public final class RuntimeRouter implements NodeRuntime.Sink, NodeRuntime.CrashL
             JSONObject node;
             try {
                 node = new JSONObject(NodeRuntime.get().statusJson());
+            try {
+                node.put("startedEver", NodeRuntime.get().hasStartedEver());
+                node.put("canRestartInProcess", NodeRuntime.get().canRestartInProcess());
+                String _blk = NodeRuntime.get().lastStartBlockReason();
+                if (_blk != null && _blk.length() > 0) node.put("lastStartBlockReason", _blk);
+            } catch (Throwable ignored) { }
             } catch (Throwable e) {
                 node = new JSONObject().put("ok", false).put("native", false)
                         .put("state", "failed").put("error", String.valueOf(e));
@@ -259,6 +266,19 @@ public final class RuntimeRouter implements NodeRuntime.Sink, NodeRuntime.CrashL
             out.put("lastRoute", lastRoute);
             out.put("lastError", lastError);
             out.put("pageSize", NodeRuntime.pageSize());
+            /* Node 进程级能力/降级（与 crashStreak 的「连续崩溃降级」是两件事）。
+               状态卡可读 node.degraded / node.capabilities；这里同时给顶层镜像，方便诊断 JSON。 */
+            try {
+                out.put("capabilities", new JSONObject(NodeRuntime.get().capabilitiesJson()));
+            } catch (Throwable ignored) {
+                out.put("capabilities", new JSONObject());
+            }
+            out.put("nodeDegraded", NodeRuntime.get().nodeDegraded());
+            try {
+                out.put("degradedReasons", new JSONArray(NodeRuntime.get().degradedReasonsJson()));
+            } catch (Throwable ignored) {
+                out.put("degradedReasons", new JSONArray());
+            }
         } catch (Throwable e) {
             return "{\"ok\":false,\"error\":\"status failed: " + e + "\"}";
         }

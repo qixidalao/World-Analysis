@@ -1121,8 +1121,12 @@ function importSitePack(text) {
           try {
             if (window.Engine && typeof Engine.validate === 'function') Engine.validate(script, 'import-pack');
           } catch (e) { throw new Error("JS 语法错误：" + e.message); }
-        } else if (!/def\s+parse\s*\(/.test(script)) {
-          throw new Error("Python 脚本缺少 def parse(url, html)");
+        } else {
+          /* 0.8.2：接受纯 re-export / parse 赋值入口；最终由 Python AST 门禁复核。 */
+          const okPy = (window.ImportPack && typeof ImportPack.pyEntryLooksLikeParse === 'function')
+            ? ImportPack.pyEntryLooksLikeParse(script)
+            : /(?:^|\n)\s*(?:async\s+)?def\s+parse\s*\(|(?:^|\n)\s*parse\s*(?::[^=\n]+)?=(?!=)|(?:^|\n)\s*from\s+[.\w]+\s+import\s+(?:[^\n#]*\bparse\b|\*)/.test(script);
+          if (!okPy) throw new Error("Python 入口未导出 parse(url, html)（需 def parse / parse = ... / from x import parse）");
         }
       }
       const id = (filePack && filePack.record.id) || String(it.id || name).replace(/[^A-Za-z0-9_\u4e00-\u9fa5-]+/g, "_").slice(0, 48) || ("site_" + idx);

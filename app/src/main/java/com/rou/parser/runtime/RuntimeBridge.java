@@ -3,6 +3,7 @@ package com.rou.parser.runtime;
 import android.content.Context;
 import android.os.Build;
 import android.util.Log;
+import android.webkit.CookieManager;
 import android.webkit.WebView;
 
 import com.rou.parser.NetClient;
@@ -16,7 +17,10 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * HostBridge —— engine-v2 的宿主能力统一入口。
@@ -79,6 +83,10 @@ public final class RuntimeBridge {
             resPut(res, infoJson());
         } else if ("http".equals(o)) {
             fetchInto(req, res);
+        } else if ("cookies".equals(o)) {
+            resPut(res, cookiesFor(req.optString("url", "")));
+        } else if ("cookies-set".equals(o)) {
+            resPut(res, cookiesSet(req.optString("url", ""), req.optJSONArray("cookies")));
         } else if ("log".equals(o)) {
             log(req.optString("site", ""), req.optString("level", "info"), req.optString("msg", ""));
             resPut(res, "{\"ok\":true}");
@@ -151,6 +159,154 @@ public final class RuntimeBridge {
             resPut(res, out);
         } catch (Throwable e) {
             resPut(res, error("fetch 失败: " + e, "fetch"));
+        }
+    }
+
+    /* ---------------- Cookie（WebView CookieManager ⇄ Node CookieJar） ---------------- */
+
+    /* 常见多级后缀：与 bootstrap.js 的 MULTI_LABEL_SUFFIX 保持同一组，两侧 eTLD+1 规则一致。 */
+    private static final String[] MULTI_LABEL_SUFFIX = {
+            "com.cn", "net.cn", "org.cn", "gov.cn", "edu.cn", "ac.cn",
+            "com.hk", "com.tw", "com.mo", "com.sg", "com.my",
+            "co.uk", "org.uk", "ac.uk", "gov.uk", "me.uk", "net.uk",
+            "co.jp", "ne.jp", "or.jp", "ac.jp", "go.jp",
+            "com.au", "net.au", "org.au", "edu.au", "gov.au",
+            "co.kr", "or.kr", "ne.kr",
+            "com.br", "net.br", "org.br",
+            "com.tr", "com.ru", "co.in", "net.in", "org.in", "co.nz", "net.nz", "org.nz",
+            "com.mx", "com.ar", "com.co", "com.pe", "com.ve", "com.ua", "co.il", "com.sa", "com.eg"
+    };
+
+    /** URL 的 host（小写、去首尾点）；解析失败返回空串。 */
+    private static String hostOfUrl(String url) {
+        try {
+            java.net.URI u = new java.net.URI(url == null ? "" : url);
+            String h = u.getHost();
+            if (h == null) return "";
+            h = h.toLowerCase(Locale.US);
+            while (h.startsWith(".")) h = h.substring(1);
+            while (h.endsWith(".")) h = h.substring(0, h.length() - 1);
+            return h;
+        } catch (Throwable e) {
+            return "";
+        }
+    }
+
+    private static boolean isIpLiteral(String host) {
+        if (host == null || host.isEmpty()) return false;
+        if (host.indexOf(':') >= 0) return true;
+        return host.matches("\\d{1,3}(?:\\.\\d{1,3}){3}");
+    }
+
+    /** eTLD+1：www/edge.v2ex.com → v2ex.com；与 bootstrap.js 的 registrableDomain 同规则。 */
+    static String registrableDomain(String host) {
+        String h = host == null ? "" : host.trim().toLowerCase(Locale.US);
+        while (h.startsWith(".")) h = h.substring(1);
+        while (h.endsWith(".")) h = h.substring(0, h.length() - 1);
+        if (h.isEmpty() || "localhost".equals(h) || isIpLiteral(h)) return h;
+        String[] labels = h.split("\\.");
+        if (labels.length <= 2) return h;
+        String last2 = labels[labels.length - 2] + "." + labels[labels.length - 1];
+        for (String s : MULTI_LABEL_SUFFIX) {
+            if (s.equals(last2)) return labels[labels.length - 3] + "." + last2;
+        }
+        return last2;
+    }
+
+    /** 解析 Cookie 头（"a=1; b=2"）成有序表；同名先到先得。 */
+    private static LinkedHashMap<String, String> parseCookiePairs(String raw) {
+        LinkedHashMap<String, String> map = new LinkedHashMap<String, String>();
+        String s = raw == null ? "" : raw;
+        for (String part : s.split(";")) {
+            int i = part.indexOf('=');
+            if (i <= 0) continue;
+            String name = part.substring(0, i).trim();
+            if (name.isEmpty() || map.containsKey(name)) continue;
+            map.put(name, part.substring(i + 1).trim());
+        }
+        return map;
+    }
+
+    private static String joinCookiePairs(LinkedHashMap<String, String> map) {
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, String> e : map.entrySet()) {
+            if (sb.length() > 0) sb.append("; ");
+            sb.append(e.getKey()).append('=').append(e.getValue());
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Cookie 读取按 eTLD+1 共享（至少同父域）：除 URL 本身的 Cookie 外，并入可注册域根
+     * （v2ex.com）的 Cookie，解决「v2ex.com 登录 → edge.v2ex.com 丢会话」。
+     * CookieManager 只会返回 domain 属性匹配的 Cookie，host-only 的父域 Cookie 靠这一步补齐。
+     */
+    private static String cookieForUrl(CookieManager cm, String url) {
+        String u = url == null ? "" : url;
+        LinkedHashMap<String, String> map = parseCookiePairs(cm.getCookie(u));
+        String host = hostOfUrl(u);
+        String etld = registrableDomain(host);
+        if (!etld.isEmpty() && !etld.equals(host) && !isIpLiteral(etld)) {
+            try {
+                LinkedHashMap<String, String> parent =
+                        parseCookiePairs(cm.getCookie("https://" + etld + "/"));
+                for (Map.Entry<String, String> e : parent.entrySet()) {
+                    if (!map.containsKey(e.getKey())) map.put(e.getKey(), e.getValue());
+                }
+            } catch (Throwable ignored) {
+                /* 父域读取失败不影响本次请求 */
+            }
+        }
+        return joinCookiePairs(map);
+    }
+
+    /**
+     * 读取某个 URL 的 WebView Cookie（按标准域匹配 + eTLD+1 父域补齐）。Node 侧 sv.fetch 在
+     * 请求前调用，把浏览器里已登录的会话带进 Node；失败返回 ok=false，不影响请求。
+     * CookieManager 内部会切到 UI 线程，允许从 rou-node-rpc 线程调用。
+     */
+    private static String cookiesFor(String url) {
+        try {
+            CookieManager cm = CookieManager.getInstance();
+            cm.setAcceptCookie(true);
+            String cookie = cookieForUrl(cm, url == null ? "" : url);
+            return new JSONObject().put("ok", true).put("cookie", cookie == null ? "" : cookie).toString();
+        } catch (Throwable e) {
+            return error("cookies 读取失败: " + e, "cookies");
+        }
+    }
+
+    /**
+     * 把 sv.fetch 响应里的 Set-Cookie 写回 WebView CookieManager，让 WebView 与 Node
+     * 共享同一份登录态（例如 Node 里 POST 登录后，页面不再要求重新登录）。
+     * 子域上的 host-only Cookie 会补上 eTLD+1 的 Domain，保证父域/兄弟子域也能带上
+     * （与 Node CookieJar 的 eTLD+1 共享语义一致）；__Host- 前缀按规范保持 host-only。
+     */
+    private static String cookiesSet(String url, JSONArray list) {
+        try {
+            CookieManager cm = CookieManager.getInstance();
+            cm.setAcceptCookie(true);
+            String u = url == null ? "" : url;
+            String host = hostOfUrl(u);
+            String etld = registrableDomain(host);
+            boolean canShare = !etld.isEmpty() && !etld.equals(host) && !isIpLiteral(etld);
+            int n = 0;
+            if (list != null) {
+                for (int i = 0; i < list.length(); i++) {
+                    String c = list.optString(i, "");
+                    if (c == null || c.trim().isEmpty()) continue;
+                    String low = c.toLowerCase(Locale.US);
+                    if (canShare && !low.startsWith("__host-") && low.indexOf("domain=") < 0) {
+                        c = c + "; Domain=" + etld;
+                    }
+                    cm.setCookie(u, c);
+                    n++;
+                }
+            }
+            try { cm.flush(); } catch (Throwable ignored) { }
+            return new JSONObject().put("ok", true).put("count", n).toString();
+        } catch (Throwable e) {
+            return error("cookies 写入失败: " + e, "cookies");
         }
     }
 

@@ -30,6 +30,7 @@
 | `blocks`（数组） | 组件库组件树，见 [BLOCKS.md](BLOCKS.md) |
 | HTML 字符串 | 等价于 `{ html }` |
 | `{ blocks, css }` | 组件树 + 样式 |
+| `content`（数据兜底） | 没有 `render`/`html`/`blocks` 时，`detail.content` 或顶层 `content` 会被渲染：HTML 片段 sanitize，纯文本按行分段 |
 | 不返回（`undefined`） | 兼容写法：脚本已直接往 `ctx.root` 里画；引擎只补绑事件（异步重绘用 `ctx.mount()`） |
 
 ```js
@@ -55,6 +56,10 @@ export default {
 脚本未提供 render(ctx)
 ```
 
+> 例外：`detail.content` / 顶层 `content` 是 0.8.1 的数据兜底——没有视图字段时会渲染成正文
+> （HTML 片段走统一 sanitize，保留链接/加粗/表格/图注；纯文本按行分段），**不再要求 `kind:'doc'`**。
+> 其它旧结构（`cards` 列表、`play`、`episodes`…）仍不会被引擎自动排版。
+
 > 旧结构里的 `cards` / `items` 仍会互为别名（`View.normalizeData`），
 > 脚本在 `render` 里读 `ctx.data.cards` 或 `ctx.data.items` 都一样。
 
@@ -67,12 +72,13 @@ export default {
 | `typeof data.render === 'function'` | 构造 `ctx` → `r = await data.render(ctx)` → 按 `{html,css}` / blocks / 字符串挂载 → `View.bind(el, ctx)` |
 | 没有 `render`，有 `data.html` | sanitize 后挂载 → `View.bind` |
 | 没有 `render`，有 `data.blocks` | `UI.blocks(data.blocks)` 后挂载 → `View.bind` |
-| 三者都没有 | `View.empty(el)`：最小空态（标题 +「脚本未提供 render(ctx)」）；不发请求、不套任何模板 |
+| 没有 `render`/`html`/`blocks`，有 `detail.content` 或顶层 `content` | 数据兜底：HTML 片段 sanitize、纯文本按行分段后挂载（`data-sv-view="content"`） |
+| 以上都没有 | `View.empty(el)`：最小空态（标题 +「脚本未提供 render(ctx)」）；不发请求、不套任何模板 |
 
 - `render` 返回 `undefined`：视为脚本已直接写 `ctx.root`，只补 `View.bind`（兼容写法，**不**做 sanitize）。
 - 挂载前会注入 `data.css` / `data.styles` / render 返回的 `css`；换页/换站点清掉同站点旧样式。
 - 自动绑定规则见 §3，sanitize 规则见 §4。
-- `View.hasView(data)` 等价于 `render || html || blocks`；容器和单测都用它判断空态。
+- `View.hasView(data)` 等价于 `render || html || blocks || content 兜底`；容器和单测都用它判断空态。
 - `View.host` 负责取数（`Engine.run` → 缓存 → 错误/离线/失效态）与滚动恢复，`View.mount` 只管页面本体。
 
 ---
@@ -91,6 +97,7 @@ export default {
 | `ctx.site` | object \| null | 站点记录（`DB.site(siteId)`） |
 | `ctx.siteId` | string | 站点 id |
 | `ctx.data` | object | `parse()` 的返回值本身（`cards`/`items` 已互为别名） |
+| `ctx.ua` | string | 本次抓「parse 输入 html」用的 UA 覆盖值；空串 = 未覆盖、系统默认。与 `ctx.data.meta.ua` 相同（0.8.1） |
 | `ctx.intent` | string | 引擎的运行提示：`home` / `list` / `detail` / `search` / `parse`；**只作提示，引擎不据此决定页面** |
 
 ### 2.2 导航与动作
@@ -167,6 +174,8 @@ export default {
   - 移除 `javascript:` / `vbscript:` / `data:text/html` 的 `href/src/action`；
   - `style` 里的 `expression()` / `url(javascript:…)` 会被丢弃；
   - `<img>/<video>/<audio>/<source>/<iframe>/<style>` 保留（视频可用 `<video controls src=…>`）。
+- blocks 的富文本块 `{type:'html', html}`（别名 `richtext`/`rich`）走**同一份** `UI.sanitizeHtml`，
+  所以正文里的链接/加粗/表格/图注会保留，`<script>`/`on*`/`javascript:` 一样被清掉。
 - 兼容模式（`render` 直接画 `ctx.root`）由脚本自己写 DOM，引擎无法介入 sanitize；
   新脚本请优先**返回** `{html,css}`。
 
@@ -256,6 +265,7 @@ export default {
 |---|---|
 | `parse()` 返回 `{type:'list', cards:[...]}` 就指望列表页 | `render(ctx)` 返回自己排版的 `{html,css}` |
 | `parse()` 返回 `{type:'detail', detail:{...}}` 就指望详情页 | 同上；详情/选集/播放都自己画 |
+| `detail.content`（旧正文） | 仍可直接显示（容器兜底，不要求 `kind`）；要富文本/表格/图注请用 `render` 返回 `{type:'html'}` 块或 `{html}` |
 | `detail.blocks` | `render()` 返回 `blocks`（或 `parse()` 返回 `blocks` 仍可直接挂载） |
 | `{html, css}` 直接返回（Python/旧 JS） | 仍支持；会被 sanitize 后挂载 |
 | 脚本自己写 `ctx.root.innerHTML` | 仍支持（兼容）；新脚本建议返回 `{html}` 或 blocks |

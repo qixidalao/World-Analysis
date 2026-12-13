@@ -1,4 +1,4 @@
-﻿# node_prep.ps1 — 准备 engine-v2 的 Node 运行时资产（可离线复用已下载文件）
+# node_prep.ps1 — 准备 engine-v2 的 Node 运行时资产（可离线复用已下载文件）
 #
 # 做四件事：
 #   1) 下载 nodejs-mobile v18.20.4 的 Android 预编译包（官方 release，含 libnode.so per ABI）；
@@ -8,6 +8,7 @@
 #
 # 产出目录（默认 build\node，由 build.ps1 -WithNode 使用，不入库）：
 #   build\node\assets\node\bootstrap.js
+#   build\node\assets\node\sanitize.js
 #   build\node\assets\node\lib\linkedom.cjs
 #   build\node\assets\node\lib\nhp.cjs
 #   build\node\assets\node\samples\*.html   （可选，来自 -SampleDir）
@@ -146,7 +147,8 @@ $assets = Join-Path $OutDir 'assets\node'
 New-Item -ItemType Directory -Force $assets, (Join-Path $assets 'lib') | Out-Null
 # 仓库自带的通用 demo（无私有站点内容）；随后再用 -SampleDir/-SiteScript 覆盖
 $srcAssets = Join-Path $root 'app\src\main\assets\node'
-Copy-Item (Join-Path $srcAssets 'bootstrap.js') $assets -Force
+# 顶层 .js 全拷（bootstrap.js 的 require('./sanitize.js') 等模块依赖必须一起进 build 资产）
+Get-ChildItem $srcAssets -Filter *.js -File | Copy-Item -Destination $assets -Force
 foreach ($sub in @('samples', 'sites')) {
     $srcSub = Join-Path $srcAssets $sub
     if (Test-Path $srcSub) {

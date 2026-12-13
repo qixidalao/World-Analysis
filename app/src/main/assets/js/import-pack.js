@@ -5,7 +5,8 @@
  *   2) zip：目录里的文件自动成为 files，入口取 index.js / index.py 或 manifest；
  *   3) sourceverse-sites/1 包里的每个站点可以带 files + entry。
  *
- * 只做静态校验（JS 只编译不执行；Python 只查入口 parse），不跑用户代码。
+ * 只做静态校验（JS 只编译不执行；Python 入口只做宽松形状检查，AST/callable 以
+ * engine.py 的 check_entry / set_files / _require_parse 为准），不跑用户代码。
  * 供 newscript.js 的导入 UI 使用；Node 里可直接 require 做回归断言。
  */
 (function (root) {
@@ -79,6 +80,21 @@
     return String(s || '').replace(/[^A-Za-z0-9_\u4e00-\u9fa5-]+/g, '_').slice(0, 48);
   }
 
+  /* Python 入口静态门禁（0.8.2）。
+     JS 侧拿不到 Python AST，这里只做宽松的「可能导出 parse」形状检查，
+     不再用 /def parse\\(/ 误杀纯 re-export：from backend.api import parse
+     本来就是合法入口。真正的 AST / callable 校验在 engine.py
+     （check_entry / set_files / _require_parse），导入后第一次 dispatch 复核。 */
+  function pyEntryLooksLikeParse(src) {
+    const s = String(src == null ? '' : src);
+    if (/(?:^|\n)\s*(?:async\s+)?def\s+parse\s*\(/.test(s)) return true;
+    if (/(?:^|\n)\s*parse\s*(?::[^=\n]+)?=(?!=)/.test(s)) return true;
+    if (/(?:^|\n)\s*from\s+[.\w]+\s+import\s+(?:[^\n#]*\bparse\b|\*)/.test(s)) return true;
+    if (/(?:^|\n)\s*from\s+[.\w]+\s+import\s*\([\s\S]{0,300}?\bparse\b/.test(s)) return true;
+    if (/(?:^|\n)\s*import\s+[A-Za-z_][\w.]*\s+as\s+parse\b/.test(s)) return true;
+    return false;
+  }
+
   /* 由 files+entry 组装一条站点记录（不写 DB）。返回 {ok, record, files, entry} / {ok:false,error}。 */
   function siteFromFiles(meta, rawFiles, entryHint, typeHint) {
     meta = meta || {};
@@ -103,8 +119,8 @@
         } catch (e) { return { ok: false, error: 'JS 语法错误：' + e.message }; }
       }
     } else {
-      if (!/def\s+parse\s*\(/.test(files[entry] || '')) {
-        return { ok: false, error: 'Python 入口缺少 def parse(url, html)' };
+      if (!pyEntryLooksLikeParse(files[entry] || '')) {
+        return { ok: false, error: 'Python 入口未导出 parse(url, html)（需 def parse / parse = ... / from x import parse；最终以 Python AST 门禁为准）' };
       }
     }
 
@@ -248,6 +264,7 @@
   const API = {
     safeRel: safeRel,
     normFiles: normFiles,
+    pyEntryLooksLikeParse: pyEntryLooksLikeParse,
     pickEntry: pickEntry,
     siteFromFiles: siteFromFiles,
     readZip: readZip,

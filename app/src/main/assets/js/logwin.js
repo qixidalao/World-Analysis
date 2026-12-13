@@ -50,6 +50,15 @@
     function p(n) { return (n < 10 ? '0' : '') + n; }
     return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
   }
+  function levelLabel(v) {
+    var map = { '': '全部级别', info: 'info', warn: 'warn', err: 'err', py: 'py', custom: 'custom', ok: 'ok' };
+    return map[String(v == null ? '' : v)] || '全部级别';
+  }
+  function setLevel(v) {
+    LW.filter = String(v == null ? '' : v);
+    if (LW.level) LW.level.textContent = levelLabel(LW.filter) + ' ▾';
+  }
+
   function normLevel(v) {
     var s = String(v == null ? '' : v).toLowerCase();
     return (s === 'info' || s === 'warn' || s === 'err' || s === 'py' || s === 'ok' || s === 'custom') ? s : 'info';
@@ -142,9 +151,7 @@
       '<div class="lw-hd" id="lw-hd"><b>日志</b><span class="lw-site" id="lw-site"></span>' +
       '<button class="lw-x" id="lw-x" type="button" aria-label="关闭">✕</button></div>' +
       '<div class="lw-tools">' +
-      '<select id="lw-level"><option value="">全部级别</option><option value="info">info</option>' +
-      '<option value="warn">warn</option><option value="err">err</option><option value="py">py</option>' +
-      '<option value="custom">custom</option><option value="ok">ok</option></select>' +
+      '<button class="lw-b" id="lw-level" type="button" aria-haspopup="listbox">全部级别 ▾</button>' +
       '<input id="lw-q" type="search" placeholder="搜索关键字…">' +
       '<button class="lw-b on" id="lw-auto" type="button">自动滚动</button>' +
       '<button class="lw-b" id="lw-copy" type="button">复制</button>' +
@@ -162,7 +169,17 @@
     LW.foot = el.querySelector('#lw-foot');
 
     el.querySelector('#lw-x').onclick = close;
-    LW.level.onchange = function () { LW.filter = this.value; render(); };
+    LW.level.onclick = function () {
+      UI.picker({
+        title: '日志级别', value: LW.filter, anchor: LW.level,
+        options: [
+          { value: '', label: '全部级别' }, { value: 'info', label: 'info' },
+          { value: 'warn', label: 'warn' }, { value: 'err', label: 'err' },
+          { value: 'py', label: 'py' }, { value: 'custom', label: 'custom' }, { value: 'ok', label: 'ok' }
+        ],
+        onPick: function (v) { setLevel(v); render(); }
+      });
+    };
     LW.q.oninput = function () { LW.search = String(this.value || ''); render(); };
     LW.auto.onclick = function () {
       LW.logAuto = !LW.logAuto;
@@ -298,18 +315,18 @@
       LW.siteId = cur;
       loadState();
       LW.filter = ''; LW.search = ''; LW.logAuto = true;
-      LW.level.value = ''; LW.q.value = '';
+      setLevel(''); LW.q.value = '';
       LW.auto.classList.add('on');
     }
     if (opts.floating === true || opts.floating === false) LW.floating = opts.floating === true;
     if (opts.height != null) LW.height = clamp(opts.height, 0.15, 1);
     if (opts.filter != null) {
       LW.filter = String(opts.filter || '');
-      LW.level.value = LW.filter;
+      setLevel(LW.filter);
     }
     if (opts.level != null && opts.filter == null) {
       var lv = String(opts.level || '');
-      if (LEVELS.indexOf(lv) >= 0) { LW.filter = lv; LW.level.value = lv; }
+      if (LEVELS.indexOf(lv) >= 0) { setLevel(lv); }
     }
     if (opts.search != null) { LW.search = String(opts.search || ''); LW.q.value = LW.search; }
     if (opts.open === false) return true;

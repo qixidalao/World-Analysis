@@ -43,6 +43,10 @@ Step '设计规范门禁' {
   & node scripts/lint-design.js --strict
 }
 
+Step '原生下拉门禁（0.6.8）' {
+  & node scripts/lint-native-select.js
+}
+
 if ($Shots) {
   Step '界面快照（headless Edge）' {
     & node qa/ui-shot.mjs $Viewports

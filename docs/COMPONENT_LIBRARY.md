@@ -14,7 +14,17 @@ app/src/main/assets/js/component-lib.js
 UI.C            // 函数库
 Components      // 同 UI.C
 UI.injectStyles // 注入自定义 CSS
+UI.picker       // 应用内下拉选择器（0.6.8，替代原生 select）
 ```
+
+## 开发者约定（0.6.8 起，必读）
+
+**写新 UI 前先查组件库；能用库组件，就不许写原生控件。**
+
+- 下拉/选择器一律用 `UI.picker`（或声明式 `{ type:'select' }`，渲染层已走 picker）；
+- 禁止 `document.createElement('select')`、`<select>`（`scripts/lint-native-select.js` 会在 `qa-all` 里 FAIL 并指出文件行号）；
+- 弹层优先 `UI.sheet`/`UI.dialog`，按钮用 `UI.C.button`/`Kit.button`，颜色/圆角/字号只用 `var(--token)`；
+- 同类控件先 grep `component-lib.js`/`core.js` 的 `UI.*`，没有再新增组件，并在本文件登记。
 
 所有组件都接受：
 
@@ -120,6 +130,54 @@ C.code('print("Hello")\nprint("World")', {
 ```
 
 不会执行代码，只展示和复制；文档页里的普通 `<pre>` 仍会自动生成行号、语言标签、复制和长代码折叠。
+
+## UI.picker（应用内下拉选择器）
+
+原生 `<select>` 在 Android WebView 里会弹出系统白底菜单，和主题完全不一致。0.6.8 起统一用
+`UI.picker`：底部应用内面板（`UI.sheet` + 主题 tokens）、遮罩、选中高亮、可访问性、长列表搜索。
+
+```js
+const value = await UI.picker({
+  title: '选择级别',
+  value: 'info',
+  options: [
+    { value: 'info', label: 'info' },
+    { value: 'warn', label: 'warn', hint: '只显示警告' },
+    { value: 'err',  label: 'err'  }
+  ],
+  anchor: document.getElementById('level-btn'),
+  onPick: (v, opt) => console.log('选中', v, opt)
+});
+if (value == null) { /* 用户按 Esc / 点遮罩取消 */ }
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| `title` | 面板标题，同时作为 `aria-label` |
+| `value` | 当前值（字符串） |
+| `options` | `[{ value, label, hint? }]`；也接受字符串/数字数组 |
+| `anchor` | 触发元素（用于记录来源；面板在底部弹出，不依赖锚点定位） |
+| `onPick` | 选中/取消回调 `(value, option)`；取消时 `value=null` |
+| `align` | 预留（`left/right/center`）；当前统一底部面板 |
+| `searchThreshold` | 选项数 ≥ 此值（默认 12）自动显示搜索框 |
+| `search` | `false` 可强制不显示搜索框 |
+| `placeholder` | 搜索框占位文案 |
+
+**返回值**：两种都支持——`UI.picker()` 返回 `Promise<value|null>`；同时会调用 `onPick(value, option)`。
+取消（Esc / 点遮罩 / 系统关闭）resolve `null`。
+
+**可访问性**：列表 `role="listbox"`、选项 `role="option"` + `aria-selected`；`Esc` 关闭；
+`ArrowUp/ArrowDown` 移动高亮、`Enter` 选中；打开时聚焦搜索框（有搜索）或列表；遮罩点击关闭。
+
+**长列表**：超过 12 项出现搜索框，实时过滤 label/value/hint；列表最多 52vh 高，可滚动。
+无匹配显示「没有匹配项」。
+
+**声明式块**：`{ type:'select', title, value, options }` 仍可用；渲染层现在输出按钮 + 隐藏 input，
+选择后触发 `change`（隐藏 input 的 `.value` 可读），不再产生原生 select。
+
+![UI.picker 截图位：底部应用内面板，选中项左侧 accent 圆点/勾，顶部搜索框](images/picker-0.6.8.png)
+
+> 截图占位：后续真机截图放 `docs/images/picker-0.6.8.png`。
 
 ## blocks 用法
 

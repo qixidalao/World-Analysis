@@ -953,6 +953,111 @@ const UI = {
     this._sheetOpt = null;
   },
 
+  /* 应用内下拉选择器（0.6.8）：替代原生 select 元素。
+     参数：{ title, value, options:[{value,label,hint}], anchor, onPick, align,
+             searchThreshold=12, placeholder }
+     返回 Promise<value|null>；同时支持 onPick(value, option) 回调。
+     面板走 UI.sheet（主题 tokens、遮罩、底部弹出），listbox 可键盘操作，Esc/遮罩关闭返回 null。 */
+  picker(o = {}) {
+    const opts = o || {};
+    const list = (opts.options || []).map(function (x) {
+      if (x == null) return { value: '', label: '' };
+      if (typeof x === 'string' || typeof x === 'number') return { value: String(x), label: String(x) };
+      return {
+        value: String(x.value == null ? (x.label == null ? '' : x.label) : x.value),
+        label: String(x.label == null ? (x.value == null ? '' : x.value) : x.label),
+        hint: x.hint == null ? '' : String(x.hint)
+      };
+    });
+    const title = String(opts.title || '请选择');
+    const current = opts.value == null ? '' : String(opts.value);
+    const showSearch = opts.search !== false && list.length >= (opts.searchThreshold || 12);
+    const sheet = $('#sheet');
+    const mask = $('.mask', sheet);
+    let done = false, resolveFn = null, active = Math.max(0, list.findIndex(x => x.value === current));
+    const promise = new Promise(function (res) { resolveFn = res; });
+    const obs = ('MutationObserver' in window) ? new MutationObserver(function () {
+      if (!sheet.classList.contains('on')) finish(null, true);
+    }) : null;
+
+    function finish(v, fromObserver) {
+      if (done) return;
+      done = true;
+      try { obs && obs.disconnect(); } catch (e) { }
+      document.removeEventListener('keydown', onKey, true);
+      if (!fromObserver && sheet.classList.contains('on')) UI.closeSheet();
+      if (typeof opts.onPick === 'function') {
+        try { opts.onPick(v, list.find(x => x.value === v) || null); } catch (e) { }
+      }
+      if (resolveFn) resolveFn(v);
+    }
+    function onKey(e) {
+      if (e.key === 'Escape') { e.preventDefault(); finish(null); return; }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if (!list.length) return;
+        e.preventDefault();
+        active = clamp(active + (e.key === 'ArrowDown' ? 1 : -1), 0, list.length - 1);
+        highlight();
+      } else if (e.key === 'Enter') {
+        const it = list[active];
+        if (it) { e.preventDefault(); finish(it.value); }
+      }
+    }
+    function highlight() {
+      const box = $('#pk-list');
+      if (!box) return;
+      Array.prototype.forEach.call(box.querySelectorAll('.pk-item'), function (b, i) {
+        b.classList.toggle('on', i === active);
+        b.setAttribute('aria-selected', i === active ? 'true' : 'false');
+        if (i === active && b.scrollIntoView) { try { b.scrollIntoView({ block: 'nearest' }); } catch (e) { } }
+      });
+    }
+    function draw() {
+      const box = $('#pk-list');
+      if (!box) return;
+      const q = String(($('#pk-q') && $('#pk-q').value) || '').trim().toLowerCase();
+      const filtered = list.filter(function (x) {
+        return !q || (x.label + ' ' + x.hint + ' ' + x.value).toLowerCase().indexOf(q) >= 0;
+      });
+      if (!filtered.length) {
+        box.innerHTML = '<div class="pk-empty">没有匹配项</div>';
+        return;
+      }
+      if (active >= filtered.length) active = filtered.length - 1;
+      if (active < 0) active = 0;
+      box.innerHTML = filtered.map(function (x, i) {
+        const on = x.value === current || i === active;
+        return '<button type="button" class="pk-item' + (x.value === current ? ' on' : '') + '"' +
+          ' role="option" aria-selected="' + (x.value === current ? 'true' : 'false') + '"' +
+          ' data-pk-v="' + esc(x.value) + '" data-pk-i="' + i + '">' +
+          '<span class="pk-chk" aria-hidden="true">' + (x.value === current ? '✓' : '') + '</span>' +
+          '<span class="pk-l">' + esc(x.label) + (x.hint ? '<span class="pk-h">' + esc(x.hint) + '</span>' : '') + '</span>' +
+          '</button>';
+      }).join('');
+      Array.prototype.forEach.call(box.querySelectorAll('.pk-item'), function (b) {
+        b.onclick = function () { finish(b.getAttribute('data-pk-v')); };
+      });
+      highlight();
+    }
+
+    const html = '<div class="sheet-hd">' + esc(title) + '</div>' +
+      (showSearch ? '<div class="pk-search"><input class="input" id="pk-q" type="search" placeholder="' + esc(opts.placeholder || '搜索…') + '" aria-label="搜索选项" autocomplete="off"></div>' : '') +
+      '<div class="pk-list" id="pk-list" role="listbox" tabindex="0" aria-label="' + esc(title) + '"></div>';
+    UI.sheet(html, {
+      onOpen: function () {
+        draw();
+        const q = $('#pk-q');
+        const box = $('#pk-list');
+        if (q) q.oninput = draw;
+        if (q) q.focus(); else if (box) box.focus();
+        document.addEventListener('keydown', onKey, true);
+        if (obs) obs.observe(sheet, { attributes: true, attributeFilter: ['class'] });
+        if (mask) mask.onclick = function () { finish(null); };
+      }
+    });
+    return promise;
+  },
+
   dialog(o = {}) {
     const d = $('#dialog');
     d.innerHTML = `<div class="mask"></div><div class="box">
@@ -1472,13 +1577,17 @@ const UI = {
         return this._cbWrap('input', b, `<input class="cb-input" type="${it}" value="${esc(b.value || '')}" placeholder="${esc(b.placeholder || '')}"${b.disabled ? ' disabled' : ''}>`);
       }
       case 'select': {
-        const opts = (b.options || []).map(function (o) {
+        /* 0.6.8：不再渲染原生 select 元素，改为按钮 + UI.picker（隐藏 input 保留 .value/change 语义） */
+        const arr = (b.options || []).map(function (o) {
           const x = typeof o === 'string' ? { value: o, text: o } : (o || {});
-          const v = x.value == null ? (x.text || '') : x.value;
-          const sel = String(v) === String(b.value == null ? '' : b.value) ? ' selected' : '';
-          return `<option value="${esc(v)}"${sel}>${esc(x.text || x.label || v)}</option>`;
-        }).join('');
-        return this._cbWrap('select', b, `<select class="cb-select"${b.disabled ? ' disabled' : ''}>${opts}</select>`);
+          return { value: String(x.value == null ? (x.text || '') : x.value), label: String(x.text || x.label || x.value || '') };
+        });
+        const cur = String(b.value == null ? (arr[0] ? arr[0].value : '') : b.value);
+        const curLabel = (arr.filter(x => x.value === cur)[0] || arr[0] || {}).label || '';
+        return this._cbWrap('select', b,
+          `<input type="hidden" class="cb-select" value="${esc(cur)}" data-cb-select-json="${esc(JSON.stringify(arr))}">` +
+          `<button type="button" class="cb-select-btn" data-cb-select-btn data-cb-select-title="${esc(b.title || b.label || '请选择')}"${b.disabled ? ' disabled' : ''}>` +
+          `<span class="cb-select-t">${esc(curLabel)}</span><span class="cb-select-arw" aria-hidden="true">▾</span></button>`);
       }
       case 'switch':
         return this._cbWrap('switch', b, `<label class="cb-switch"><input type="checkbox"${b.checked ? ' checked' : ''}${b.disabled ? ' disabled' : ''}><i></i>${b.text ? `<span>${esc(b.text)}</span>` : ''}</label>`);
@@ -1698,6 +1807,28 @@ const UI = {
       });
     }
     this._blockCtx = ctx || {};
+    /* 0.6.8：块级 select 也用应用内 picker（隐藏 input 保留 value/change 语义） */
+    $$('[data-cb-select-btn]', root).forEach(function (btn) {
+      btn.onclick = function () {
+        const input = btn.parentNode && btn.parentNode.querySelector('input.cb-select');
+        if (!input) return;
+        let arr = [];
+        try { arr = JSON.parse(input.getAttribute('data-cb-select-json') || '[]'); } catch (e) { arr = []; }
+        UI.picker({
+          title: btn.getAttribute('data-cb-select-title') || '请选择',
+          value: input.value,
+          anchor: btn,
+          options: arr,
+          onPick: function (v) {
+            input.value = v;
+            const hit = arr.filter(function (x) { return String(x.value) === String(v); })[0];
+            const t = btn.querySelector('.cb-select-t');
+            if (t && hit) t.textContent = hit.label;
+            try { input.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) { }
+          }
+        });
+      };
+    });
     /* Qt 风格控件：splitter 拖动、spinbox 加减 */
     $$('[data-split]', root).forEach(function (sp) {
       const bar = sp.querySelector('.cb-split-bar');
@@ -2076,7 +2207,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '0.6.7', versionCode: 133, packageName: 'com.rou.parser' };
+App.info = { version: '0.6.8', versionCode: 135, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

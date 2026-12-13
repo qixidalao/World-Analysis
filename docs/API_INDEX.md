@@ -2,6 +2,14 @@
 
 > **状态：历史/内部。** 历史模块索引。当前请看 [通用 API](API_REFERENCE.md) 与 [代码模块](CODE_MODULES.md)。
 
+## `UI.picker`（0.6.8，应用内下拉）
+
+- 文件：`js/core.js`（UI 对象方法）
+- 签名：`UI.picker({ title, value, options:[{value,label,hint?}], anchor, onPick, align, searchThreshold=12 })`
+- 返回：`Promise<value|null>`；同时回调 `onPick(value, option)`
+- 说明：应用内底部面板、`role=listbox`/`aria-selected`、Esc/遮罩关闭、≥12 项自动搜索；
+  替代所有原生 `select`。文档：[COMPONENT_LIBRARY.md](COMPONENT_LIBRARY.md#uipicker应用内下拉选择器)
+
 
 > 由 `scripts/module-inventory.py` + `scripts/module-api-index.py` 生成。
 

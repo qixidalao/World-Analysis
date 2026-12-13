@@ -1,7 +1,7 @@
 {
-  "versionName": "0.6.7",
-  "versionCode": 133,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.6.7/SourceVerse-0.6.7-arm64.apk",
-  "notes": "0.6.7 方向调整：放弃断点调试，产品只保留通用日志/诊断浮窗。删除设置→开发者选项里的全部调试器项（含旧死开关「站点日志与控制台入口」「默认悬浮置顶」）、站点页「调试」FAB、CDP/settrace 断点/步进/调用栈/变量/求值 UI，以及 JS 侧 Native.cdp* 调用；release 启动不再启用 WebView 调试 socket。新增日志窗 API：ctx.log / SV.log / ctx.console / SV.console / SV.log.open|close|clear；参数 level/data/floating/height/filter/search/open/site；悬浮窗可拖动缩放、位置尺寸按站点记忆，抽屉高度 height；级别筛选、关键字搜索、复制到剪贴板、2000 条缓冲/UI 最多渲染 600 条。Python log('msg','warn') 通过标记行复用同一个 Log，print 仍为 py。SV.debugger/ctx.debugger 仅兼容为打开日志窗；0.6.6 的捕获模式代码随调试器一并移除。",
+  "versionName": "0.6.8",
+  "versionCode": 135,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.6.8/SourceVerse-0.6.8-arm64.apk",
+  "notes": "0.6.8：新增组件库下拉 UI.picker，替换全仓原生 select。UI.picker({title,value,options,anchor,onPick}) 使用 UI.sheet + 主题 tokens 的应用内底部面板，支持 role=listbox/aria-selected、Esc/遮罩关闭、选中高亮、≥12 项自动搜索、Promise<value|null> 与 onPick 回调双返回。日志窗级别筛选、抓取诊断站点选择、声明式 select block、编辑器高级模式文件选择全部改走 picker；S.select 标记 deprecated（渲染层已是 picker）。qa-all 新增 lint-native-select：pages 与 js 根目录出现原生 select/createElement(select) 即 FAIL。文档 COMPONENT_LIBRARY（签名/参数/返回/可访问性/截图位）、API_INDEX 与开发者约定同步。",
   "at": "2026-12-13"
 }

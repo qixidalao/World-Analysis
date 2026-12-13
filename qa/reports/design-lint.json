@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-13T00:34:24.642Z",
+  "at": "2026-12-13T00:50:43.386Z",
   "summary": {
     "btnHeight": 0,
     "fontSize": 0,
@@ -2213,151 +2213,151 @@
       },
       {
         "file": "ui.css",
-        "line": 146,
+        "line": 163,
         "sel": "#dialog .mask",
         "value": "#000b"
       },
       {
         "file": "ui.css",
-        "line": 152,
+        "line": 169,
         "sel": "/* ---------- Toast C-12 ---------- */#toast",
         "value": "#000d"
       },
       {
         "file": "ui.css",
-        "line": 207,
+        "line": 224,
         "sel": ".switch i",
         "value": "#8fa0ac"
       },
       {
         "file": "ui.css",
-        "line": 238,
+        "line": 255,
         "sel": ".term .e",
         "value": "#ff8a65"
       },
       {
         "file": "ui.css",
-        "line": 240,
+        "line": 257,
         "sel": "/* 固定深底：不要用 -ink（浅色主题会变暗） */ .term .dim",
         "value": "#6b7883"
       },
       {
         "file": "ui.css",
-        "line": 245,
+        "line": 262,
         "sel": "/* ---------- 通用小件 ---------- */ .phg",
         "value": "#1b242d"
       },
       {
         "file": "ui.css",
-        "line": 245,
+        "line": 262,
         "sel": "/* ---------- 通用小件 ---------- */ .phg",
         "value": "#131b22"
       },
       {
         "file": "ui.css",
-        "line": 302,
+        "line": 319,
         "sel": ".cb-hero-d",
         "value": "#dbe4e8"
       },
       {
         "file": "ui.css",
-        "line": 310,
+        "line": 327,
         "sel": ".cb-btn.danger",
         "value": "#e5484d22"
       },
       {
         "file": "ui.css",
-        "line": 310,
+        "line": 327,
         "sel": ".cb-btn.danger",
         "value": "#ff7b72"
       },
       {
         "file": "ui.css",
-        "line": 310,
+        "line": 327,
         "sel": ".cb-btn.danger",
         "value": "#e5484d55"
       },
       {
         "file": "ui.css",
-        "line": 324,
+        "line": 341,
         "sel": ".cb-notice.info",
         "value": "#4a90d91f"
       },
       {
         "file": "ui.css",
-        "line": 324,
+        "line": 341,
         "sel": ".cb-notice.info",
         "value": "#9cc8ff"
       },
       {
         "file": "ui.css",
-        "line": 324,
+        "line": 341,
         "sel": ".cb-notice.info",
         "value": "#4a90d944"
       },
       {
         "file": "ui.css",
-        "line": 325,
+        "line": 342,
         "sel": ".cb-notice.warn",
         "value": "#f5a52418"
       },
       {
         "file": "ui.css",
-        "line": 325,
+        "line": 342,
         "sel": ".cb-notice.warn",
         "value": "#ffd08a"
       },
       {
         "file": "ui.css",
-        "line": 325,
+        "line": 342,
         "sel": ".cb-notice.warn",
         "value": "#f5a52444"
       },
       {
         "file": "ui.css",
-        "line": 326,
+        "line": 343,
         "sel": ".cb-notice.err",
         "value": "#e5484d18"
       },
       {
         "file": "ui.css",
-        "line": 326,
+        "line": 343,
         "sel": ".cb-notice.err",
         "value": "#ff9b9b"
       },
       {
         "file": "ui.css",
-        "line": 326,
+        "line": 343,
         "sel": ".cb-notice.err",
         "value": "#e5484d44"
       },
       {
         "file": "ui.css",
-        "line": 327,
+        "line": 344,
         "sel": ".cb-notice.ok",
         "value": "#22c55e18"
       },
       {
         "file": "ui.css",
-        "line": 327,
+        "line": 344,
         "sel": ".cb-notice.ok",
         "value": "#8ee8b0"
       },
       {
         "file": "ui.css",
-        "line": 327,
+        "line": 344,
         "sel": ".cb-notice.ok",
         "value": "#22c55e44"
       },
       {
         "file": "ui.css",
-        "line": 352,
+        "line": 373,
         "sel": ".cb-switch i::after",
         "value": "#fff"
       },
       {
         "file": "ui.css",
-        "line": 433,
+        "line": 454,
         "sel": ".cb[data-tip]:hover::after",
         "value": "#000d"
       }

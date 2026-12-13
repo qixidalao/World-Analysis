@@ -132,16 +132,26 @@
       text: '用站点自己的 UA / Cookie / 代理抓一次页面，判断"解析不到卡片"是被风控、还是站点改版、还是脚本选择器没匹配上。只读，不改任何数据。'
     }));
 
-    /* 站点选择 */
-    var siteSel = document.createElement('select');
+    /* 站点选择：应用内 picker，不再用原生 select */
+    var siteSel = document.createElement('button');
+    siteSel.type = 'button';
     siteSel.className = 'input';
-    sites.forEach(function (s) {
-      var o = document.createElement('option');
-      o.value = s.id;
-      o.textContent = (s.name || s.id) + (s.id === curSite ? '（当前）' : '');
-      if (s.id === curSite) o.selected = true;
-      siteSel.appendChild(o);
-    });
+    siteSel.setAttribute('aria-haspopup', 'listbox');
+    siteSel.dataset.value = curSite;
+    function siteLabel(id) {
+      var hit = sites.filter(function (x) { return x.id === id; })[0];
+      return (hit && (hit.name || hit.id)) || id || '选择站点';
+    }
+    function drawSiteSel() { siteSel.textContent = siteLabel(siteSel.dataset.value) + ' ▾'; }
+    drawSiteSel();
+    siteSel.onclick = function () {
+      if (!sites.length) { UI.toast('还没有站点'); return; }
+      UI.picker({
+        title: '选择站点', value: siteSel.dataset.value, anchor: siteSel,
+        options: sites.map(function (x) { return { value: x.id, label: (x.name || x.id), hint: x.id === curSite ? '当前站点' : x.id }; }),
+        onPick: function (v) { siteSel.dataset.value = v; drawSiteSel(); }
+      });
+    };
     body.appendChild(Kit.el('div', 'st-grp', { text: '站点' }));
     var selWrap = Kit.el('div', 'd1-pad');
     selWrap.appendChild(siteSel);
@@ -154,7 +164,7 @@
     inp.type = 'url';
     inp.placeholder = '要抓取的列表页地址';
     var s0 = null;
-    try { s0 = DB.site(siteSel.value); } catch (e) { }
+    try { s0 = DB.site(siteSel.dataset.value); } catch (e) { }
     inp.value = (s0 && s0.site) || '';
     var inpWrap = Kit.el('div', 'd1-pad');
     inpWrap.appendChild(inp);
@@ -184,7 +194,7 @@
     async function go() {
       var url = String(inp.value || '').trim();
       if (!url) { UI.toast('先填 URL'); return; }
-      var sid = siteSel.value;
+      var sid = siteSel.dataset.value;
       var site = null;
       try { site = DB.site(sid); } catch (e) { }
       run.disabled = true;

@@ -39,6 +39,7 @@
   S.callout = (text, o) => mk('callout', Object.assign({ text: str(text) }, o || {}));
 
   S.input = (value, o) => mk('input', Object.assign({ value: str(value) }, o || {}));
+  /* deprecated（0.6.8）：仍生成 select block，但渲染层已改为 UI.picker，不再产生原生下拉。 */
   S.select = (value, options, o) => mk('select', Object.assign({ value: str(value), options: options || [] }, o || {}));
   S.switch = (checked, o) => mk('switch', Object.assign({ checked: !!checked }, o || {}));
   S.textarea = (value, o) => mk('textarea', Object.assign({ value: str(value) }, o || {}));

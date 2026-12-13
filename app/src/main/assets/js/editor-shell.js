@@ -988,9 +988,6 @@ function toggleComment() {
         var curFile = currentFileName();
         if (!fnames.length) fnames = [curFile];
         if (fnames.indexOf(curFile) < 0) fnames.unshift(curFile);
-        var fileOptions = fnames.map(function (f) {
-          return '<option value="' + esc(f) + '"' + (f === curFile ? ' selected' : '') + '>' + esc(f) + '</option>';
-        }).join('');
         var layer = document.createElement('div');
         layer.className = 'cm-adv';
         /* 交互审核 P0：全屏编辑器是 1300，这里原来 120 会被完全盖住，点了没反应 */
@@ -1014,7 +1011,7 @@ function toggleComment() {
           '<div class="cm-adv-bar">' +
           '<b class="cm-adv-title">高级编辑</b><span class="cm-adv-sub">结构折叠 · 点折叠卡展开</span>' +
           '<div class="cm-adv-actions"><button type="button" data-cm-fold class="btn ghost">折叠</button><button type="button" data-cm-cancel class="btn ghost">取消</button><button type="button" data-cm-save class="btn pri">保存</button></div></div>' +
-          '<div class="cm-adv-subbar"><select class="cm-adv-file" data-cm-file>' + fileOptions + '</select><span class="cm-adv-dirty" data-cm-dirty>● 未保存</span>' +
+          '<div class="cm-adv-subbar"><button type="button" class="cm-adv-file" data-cm-file data-value="' + esc(curFile) + '">' + esc(curFile) + ' ▾</button><span class="cm-adv-dirty" data-cm-dirty>● 未保存</span>' +
           '<button type="button" class="mini" data-cm-undo>撤销</button><button type="button" class="mini" data-cm-redo>重做</button><button type="button" class="mini" data-cm-find>查找</button><button type="button" class="mini" data-cm-history>历史</button><button type="button" class="mini" data-cm-api>API</button></div>' +
           '<div data-cm-host style="flex:1;min-height:0;overflow:auto"></div>';
         document.body.appendChild(layer);
@@ -1146,22 +1143,26 @@ function toggleComment() {
         function backHook() { requestClose(); return true; }
         window.__pageBack = backHook;
         var fileSel = layer.querySelector('[data-cm-file]');
-        if (fileSel) fileSel.onchange = function () {
-          var target = this.value;
-          if (!target || target === curFile) return;
-          var doSwitch = function () {
-            var files = (opt.getFiles && opt.getFiles()) || {};
-            files[curFile] = view.state.doc.toString();
-            if (typeof opt.onFilesChange === 'function') opt.onFilesChange(files);
-            closeNow();
-            if (opt.fileTabs && typeof opt.fileTabs.onSelect === 'function') opt.fileTabs.onSelect(target);
-            setTimeout(function () { openAdvancedEditor(); }, 420);
-          };
-          if (!cmDirty) { doSwitch(); return; }
-          fileSel.value = curFile;
-          UI.dialog({
-            title: '切换文件', msg: '先保存当前修改，再切换到 ' + target + '？',
-            okText: '保存并切换', onOk: doSwitch
+        if (fileSel) fileSel.onclick = function () {
+          UI.picker({
+            title: '选择文件', value: fileSel.dataset.value || curFile, anchor: fileSel,
+            options: fnames.map(function (f) { return { value: f, label: f }; }),
+            onPick: function (target) {
+              if (!target || target === curFile) return;
+              var doSwitch = function () {
+                var files = (opt.getFiles && opt.getFiles()) || {};
+                files[curFile] = view.state.doc.toString();
+                if (typeof opt.onFilesChange === 'function') opt.onFilesChange(files);
+                closeNow();
+                if (opt.fileTabs && typeof opt.fileTabs.onSelect === 'function') opt.fileTabs.onSelect(target);
+                setTimeout(function () { openAdvancedEditor(); }, 420);
+              };
+              if (!cmDirty) { doSwitch(); return; }
+              UI.dialog({
+                title: '切换文件', msg: '先保存当前修改，再切换到 ' + target + '？',
+                okText: '保存并切换', onOk: doSwitch
+              });
+            }
           });
         };
         var foldBtn = layer.querySelector('[data-cm-fold]');

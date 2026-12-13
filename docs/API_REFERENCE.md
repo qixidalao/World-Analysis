@@ -747,15 +747,12 @@ urlPattern 匹配链接
 
 ---
 
-## 12. `devtools` 协议
+## 12. `devtools` 协议（文档页悬浮入口）
 
-默认关闭，跟随：
+0.6.7 起没有「开发者选项 → 站点日志与控制台入口」开关；文档页的调试悬浮入口**只由脚本决定**。
+（这与站点页的日志窗是两套：日志窗用 `SV.log` / `ctx.log`，见 [DEBUG-LOG.md](DEBUG-LOG.md)。）
 
-```text
-设置 → 开发者选项 → 站点日志与控制台入口
-```
-
-解析器可显式开启：
+解析器显式开启：
 
 ```js
 detail.devtools = true;
@@ -772,7 +769,7 @@ detail.devtools = { enabled: true, floating: false };
 规则：
 
 ```text
-不写 devtools → 跟随开发者选项
+不写 devtools → 不显示
 devtools: true → 开启
 floating 默认 true → 固定右侧悬浮，滚动不消失
 floating: false → 随正文滚动
@@ -789,7 +786,7 @@ blocks 文本会转义
 style 过滤 javascript:/expression()
 attrs 过滤 on*
 tryit iframe 不加 allow-same-origin
-release 不接受 intent JS 注入；CDP 默认关闭
+release 不接受 intent JS 注入；0.6.7 起不再提供 CDP/断点调试，WebView 调试 socket 在 release 默认关闭
 ```
 
 不要假设：
@@ -898,7 +895,7 @@ Engine 会跳过网络请求，直接调用 `parse(url, ' ')`。要求安装含 
 | 组件套了两层 | 自定义组件重复 wrapper | 用 `UI.C` 或 blocks 注册 |
 | 下一章节失败 | 请求/解析器返回空 | 看站点日志；实现 `parse_chapter` |
 | 尝试一下空白 | 示例页无 `textareaCode` 或 selector 错 | 检查 `tryit.selector` |
-| 调试入口消失 | 已离开文档页 / 开发者选项关闭 | 检查设置和 `devtools` |
+| 调试入口消失 | 已离开站点页 / 脚本没调用 | 用 `SV.log()` / `ctx.log()` 打开日志窗 |
 
 ---
 

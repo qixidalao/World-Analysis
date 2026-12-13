@@ -20,7 +20,7 @@ title: 源界 · SourceVerse 文档
 ## 开发
 
 - [脚本 API](SCRIPT_API.md)
-- [内置调试器（DevTools）](DEVTOOLS.md)
+- [日志/诊断浮窗](DEBUG-LOG.md)（断点调试已下线）
 - [通用 API](API_REFERENCE.md)
 - [组件库](COMPONENT_LIBRARY.md)
 - [自定义布局](CUSTOM_LAYOUT.md)
@@ -69,11 +69,11 @@ THINKING_LESSONS.md / AGENT_COORDINATION.md / BALANCE.md / DSH_COMPASS.md
 
 ## 当前版本
 
-**0.6.4 / versionCode 130**
+**0.6.7 / versionCode 133**
 
-- [下载 arm64](https://github.com/qixidalao/World-Analysis/releases/download/v0.6.4/SourceVerse-0.6.4-arm64.apk)
-- [下载 x86_64](https://github.com/qixidalao/World-Analysis/releases/download/v0.6.4/SourceVerse-0.6.4-x86_64.apk)
-- [下载 lean](https://github.com/qixidalao/World-Analysis/releases/download/v0.6.4/SourceVerse-0.6.4-lean.apk)
+- [下载 arm64](https://github.com/qixidalao/World-Analysis/releases/download/v0.6.7/SourceVerse-0.6.7-arm64.apk)
+- [下载 x86_64](https://github.com/qixidalao/World-Analysis/releases/download/v0.6.7/SourceVerse-0.6.7-x86_64.apk)
+- [下载 lean](https://github.com/qixidalao/World-Analysis/releases/download/v0.6.7/SourceVerse-0.6.7-lean.apk)
 
 ## 安全提示
 

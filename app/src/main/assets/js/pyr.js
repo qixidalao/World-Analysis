@@ -133,13 +133,22 @@ const Py = {
   },
 
   /* Python 侧 print/stdout：engine.dispatch 把输出回传在 out 里，
-     这里逐行 Log.add('py', line, {site}) → 内置调试面板「日志」tab 按站点、按级别显示。
-     只负责搬运，脱敏仍由 Log.redact 统一处理。 */
+     这里逐行 Log.add('py', line, {site})；0.6.7 起 Python log() 用标记行回传原级别，
+     两者都进同一个日志窗（按站点、按级别显示）。只负责搬运，脱敏仍由 Log.redact 统一处理。 */
   _emitOut(site, out) {
     if (!out) return;
     const s = String(site == null || site === '' ? ((window.App && App.siteId) || '') : site);
+    const MARK = '\x01SVLOG\x01';
     String(out).split(/\r?\n/).forEach((line) => {
       if (!line) return;
+      /* 0.6.7：Python log('msg','warn') 的标记行 → 原级别写进同一个 Log；其余 print 仍为 py。 */
+      if (line.indexOf(MARK) === 0) {
+        try {
+          const j = JSON.parse(line.slice(MARK.length));
+          Log.add(String(j.l || 'info'), String(j.m || ''), { site: s });
+        } catch (e) { }
+        return;
+      }
       try { Log.add('py', line, { site: s }); } catch (e) { }
     });
   },
@@ -183,7 +192,7 @@ const Py = {
       .then((j) => {
         if (!j.ok) return { ok: false, err: j.err };
         const box = j.data || {};
-        /* Python 脚本的 print 输出：逐行进内置调试面板的「日志」tab（即使解析失败也要显示） */
+        /* Python 脚本的 print 输出：逐行进日志窗（即使解析失败也要显示） */
         this._emitOut(String(site), box.out);
         if (box.ok === false) return { ok: false, err: box.error || '解析失败', trace: box.trace };
         return { ok: true, data: box.data };

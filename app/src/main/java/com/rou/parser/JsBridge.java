@@ -83,6 +83,15 @@ public class JsBridge {
     private final java.util.concurrent.atomic.AtomicLong cdpInjectId =
             new java.util.concurrent.atomic.AtomicLong(900000000L);
 
+    /* 0.6.6 捕获-即恢复看门狗：页面被 Debugger 暂停后 2s 内没有 resume/step 就强制恢复。
+       面板和页面在同一个 WebView 里，真暂停会让面板也冻住；JS 侧虽然命中即 resume，
+       但若 CDP 注入/回包异常，只有原生侧兜底才能保证页面绝不永久卡死。 */
+    private final Handler cdpMain = new Handler(Looper.getMainLooper());
+    private volatile boolean cdpPauseArmed = false;
+    private final Runnable cdpWatchdog = new Runnable() {
+        @Override public void run() { forceResumeFromWatchdog(); }
+    };
+
     JsBridge(MainActivity act, WebView web) {
         this.act = act;
         this.web = web;
@@ -1171,6 +1180,10 @@ public class JsBridge {
             if (cur != null) { cdp = null; try { cur.close(); } catch (Throwable ignore) { } }
             CdpClient c = new CdpClient(new CdpClient.Listener() {
                 @Override public void onMessage(String text) {
+                    if (text != null) {
+                        if (text.indexOf("\"Debugger.paused\"") >= 0) armCdpWatchdog();
+                        else if (text.indexOf("\"Debugger.resumed\"") >= 0) clearCdpWatchdog();
+                    }
                     CdpClient x = cdp;
                     if (x != null) cdpInject(x, text);
                 }
@@ -1204,6 +1217,11 @@ public class JsBridge {
         if (c == null || !c.isOpen()) return jsonFail("cdp-closed", "调试通道未连接");
         try {
             c.send(text);
+            /* resume 取消看门狗；step 是“还在暂停窗口内”，重新武装 2s 等下一次命中 */
+            if (text != null) {
+                if (text.indexOf("Debugger.resume") >= 0) clearCdpWatchdog();
+                else if (text.indexOf("Debugger.step") >= 0) armCdpWatchdog();
+            }
             return "{\"ok\":true}";
         } catch (Throwable e) {
             return jsonFail("cdp-send", "发送失败：" + e.getMessage());
@@ -1218,6 +1236,7 @@ public class JsBridge {
     }
 
     void cdpCloseInternal() {
+        clearCdpWatchdog();
         CdpClient c = cdp;
         cdp = null;
         try { if (c != null) c.close(); } catch (Throwable ignore) { }
@@ -1241,6 +1260,35 @@ public class JsBridge {
         } catch (Throwable e) {
             return jsonFail("cdp-state", String.valueOf(e));
         }
+    }
+
+    /** 收到 Debugger.paused 后武装 2s 看门狗；页面一旦自己发 resume/step 就取消。 */
+    private void armCdpWatchdog() {
+        cdpPauseArmed = true;
+        try {
+            cdpMain.removeCallbacks(cdpWatchdog);
+            cdpMain.postDelayed(cdpWatchdog, 2000);
+        } catch (Throwable e) { Log.w(TAG, "cdp watchdog arm 失败: " + e); }
+    }
+
+    private void clearCdpWatchdog() {
+        cdpPauseArmed = false;
+        try { cdpMain.removeCallbacks(cdpWatchdog); } catch (Throwable ignore) { }
+    }
+
+    /** 2s 兜底：直接发 Debugger.resume 并把「被强制恢复」事件注入页面。 */
+    private void forceResumeFromWatchdog() {
+        if (!cdpPauseArmed) return;
+        cdpPauseArmed = false;
+        CdpClient c = cdp;
+        if (c == null || !c.isOpen()) return;
+        try {
+            c.send("{\"id\":" + cdpInjectId.incrementAndGet() + ",\"method\":\"Debugger.resume\",\"params\":{}}");
+            Log.w(TAG, "CDP 暂停 2s 未恢复，已强制 Debugger.resume");
+        } catch (Throwable e) {
+            Log.w(TAG, "watchdog resume 失败: " + e);
+        }
+        cdpInject(c, "{\"__cdpForcedResume\":\"timeout\"}");
     }
 
     /** 把 CDP 事件注入页面；用 Runtime.evaluate 而不是 WebView.evaluateJavascript。

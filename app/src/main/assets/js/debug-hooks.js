@@ -1,17 +1,17 @@
-/* debug-hooks.js — 调试基础设施：日志采集钩子 + 站点页判定 + 旧接口兼容桩
+/* debug-hooks.js — 日志采集钩子 + 站点页判定 + 旧接口兼容桩
  *
- * 0.6.2 起：原「悬浮日志面板」（devconsole.js）已并入内置调试面板（devtools.js）的
- * 「日志」tab。本文件不再渲染任何 DOM、不占屏幕、不吞触摸，只做四件事：
+ * 0.6.7 起：断点/暂停调试已从产品移除，只保留通用日志/诊断浮窗（logwin.js）。
+ * 本文件不再渲染任何 DOM、不占屏幕、不吞触摸，只做四件事：
  *
  *   1) 钩 console.log/info/warn/error → Log.add(..., {site: 当前站点})，
- *      JS 日志统一进调试面板的日志 tab；带重入保护，Log.add 自己打的那行不会二次入库。
+ *      JS 日志统一进日志窗；带重入保护，Log.add 自己打的那行不会二次入库。
  *   2) 包装 Log.add，把每条新记录广播给订阅者（DebugHooks.subscribe）——
- *      devtools.js 用它在日志 tab 里实时追加；Python print（pyr.js 的 Log.add('py')）同样经过。
+ *      logwin.js 用它在日志窗里实时追加；Python print（pyr.js 的 Log.add('py')）同样经过。
  *   3) 提供站点页判定 DebugHooks.isSitePage()（browse Tab 根 / 站点内容页），
- *      调试面板的 FAB 与脚本 API 都用它做作用域门禁，只按页面类型判断、不认具体站点。
+ *      日志窗 API 用它做作用域门禁，只按页面类型判断、不认具体站点。
  *   4) 旧接口兼容桩：window.DevDebug / SV.mark / ctx.mark / __SV_LINE__ /
- *      阶段调试（自动断点/时间线）的 UI 随浮层一起下线，这里保留不抛错的空实现，
- *      避免历史脚本调用 ctx.mark('A') 时报错；mark 改为写一条 info 日志，在日志 tab 可见。
+ *      阶段调试（自动断点/时间线）的 UI 随调试器一起下线，这里保留不抛错的空实现，
+ *      避免历史脚本调用 ctx.mark('A') 时报错；mark 改为写一条 info 日志，在日志窗可见。
  *
  * 站点页白名单（0.5.4 起沿用）：browse Tab 根，或栈顶为
  * list / detail / search / doc / player / book / images / audio。
@@ -112,7 +112,7 @@
     } catch (e) { }
 
     /* 2) console.* 钩子：保留原控制台行为；只在重入深度为 0 时入库。
-         始终采集（不依赖面板是否打开），这样打开日志 tab 能看到之前的输出。 */
+         始终采集（不依赖日志窗是否打开），这样打开日志窗能看到之前的输出。 */
     var lvMap = { log: 'info', info: 'info', warn: 'warn', error: 'err' };
     ['log', 'info', 'warn', 'error'].forEach(function (fn) {
       var orig = console[fn];
@@ -133,7 +133,7 @@
 
   /* ---------------- 旧接口兼容 ---------------- */
   /* 「走到哪」标记：旧面板把它显示在「位置」行；现在改为一条 info 日志，
-     在调试面板的日志 tab 里可见。返回 { name, t, site }，不抛错。 */
+     在日志窗里可见。返回 { name, t, site }，不抛错。 */
   function mark(name) {
     var site = curSite();
     H.lastMark = {

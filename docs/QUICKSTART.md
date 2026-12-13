@@ -308,13 +308,12 @@ https://github.com/qixidalao/World-Analysis
 包含：
 
 ```text
-站点日志与控制台入口
-默认悬浮置顶
 MCP 服务（外部 AI 调用）
 MCP 完全权限
 ```
 
-默认关闭。
+默认关闭。0.6.7 起没有调试器/日志面板开关；站点页日志窗由脚本 API 呼出
+（`SV.log()` / `ctx.log()` / `SV.console()`，见 [DEBUG-LOG.md](DEBUG-LOG.md)）。
 
 ### MCP 快速配置
 

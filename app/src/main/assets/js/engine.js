@@ -114,8 +114,7 @@ const Engine = {
     let obj;
     try {
       s += '\n;if(!__rouDefault)__rouDefault={};if(!__rouDefault.config&&typeof CONFIG!==\'undefined\')__rouDefault.config=CONFIG;return __rouDefault;';
-      /* 给编译后的用户脚本一个稳定 URL：DevTools / Debugger.setBreakpointByUrl
-         能按 sv-user-<siteId>.js 定位，Sources 里也能直接看到这个文件。 */
+      /* 给编译后的用户脚本一个稳定 URL（仅用于日志/诊断定位，不再用于断点） */
       try {
         var _safeId = String(id == null ? '' : id).replace(/[^\w.-]/g, '_');
         s += '\n//# sourceURL=sv-user-' + _safeId + '.js';

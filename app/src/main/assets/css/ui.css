@@ -199,8 +199,8 @@ html.resume-bar-on #pageview{padding-bottom:calc(var(--tabbar-h,60px) + 96px)}
 .row .t{flex:1;min-width:0}
 .row .t .nm{font:var(--body);color:var(--txt)}
 .row .t .ds{font:var(--cap);color:var(--txt3);margin-top:2px;line-height:1.4}
-.row .v{font:var(--sub);color:var(--txt3);max-width:46%;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.row .arw{color:var(--txt3);font-size:17px;margin-left:-2px}
+.row .v{flex:0 0 auto;font:var(--sub);color:var(--txt3);max-width:46%;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .arw{flex:0 0 auto;color:var(--txt3);font-size:17px;margin-left:-2px}
 .row.danger .nm{color:var(--err-ink)}
 .row.tap:active{background:var(--surface2)}
 .switch{width:44px;height:26px;border-radius:99px;background:var(--surface2);position:relative;flex:0 0 auto;

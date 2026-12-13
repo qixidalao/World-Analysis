@@ -85,13 +85,6 @@
         onChange: function (v) { state.onlyErr = v === 'err'; state.selected = {}; draw(); }
       }));
 
-      if (DB.cfg().dev && DB.cfg().dev.siteTools) toolbar.appendChild(Kit.button({
-        label: '站点控制台', variant: 'ghost',
-        onClick: function () {
-          App.go('site-console', { site: state.site && state.site !== '__global' ? state.site : (App.siteId || '') });
-        }
-      }));
-
       toolbar.appendChild(Kit.button({
         label: '复制全部', variant: 'ghost',
         onClick: function () {

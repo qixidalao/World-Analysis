@@ -1,7 +1,7 @@
 {
-  "versionName": "0.6.4",
-  "versionCode": 130,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.6.4/SourceVerse-0.6.4-arm64.apk",
-  "notes": "0.6.4：修复调试面板「点源码行设不了断点、日志被误清空」。真因：断点点击绑在每行 .ln 的 click 上，但行高只有 16px、行号列只有 38px，真机手指微动会被滚动容器判成 scroll，tap 经常不产生 click；取消断点时先把 bs[line] 覆盖成 {on:false} 再读 id，CDP removeBreakpoint 永远拿不到句柄。修复：源码区改为整行大目标 pointerdown/up（位移>8px 或长按>700ms 视为滚动/长按，不设点；行号列/文本 pointer-events:none，事件目标恒为整行；click 兜底防老 WebView），行号列 min-width:44px、行高 22px、touch-action:manipulation；设/消断点即时红点 + 状态栏「断点 N 已设置/已取消」+ toast；断点立即写入 sv.devtools.breaks.<站点>，关面板重开仍在；取消时按保存的 breakpointId 真正 remove。清空日志只允许日志栏「清空」按钮，且新增二次确认；点源码行只 toggle 断点，绝不清日志。",
+  "versionName": "0.6.7",
+  "versionCode": 133,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.6.7/SourceVerse-0.6.7-arm64.apk",
+  "notes": "0.6.7 方向调整：放弃断点调试，产品只保留通用日志/诊断浮窗。删除设置→开发者选项里的全部调试器项（含旧死开关「站点日志与控制台入口」「默认悬浮置顶」）、站点页「调试」FAB、CDP/settrace 断点/步进/调用栈/变量/求值 UI，以及 JS 侧 Native.cdp* 调用；release 启动不再启用 WebView 调试 socket。新增日志窗 API：ctx.log / SV.log / ctx.console / SV.console / SV.log.open|close|clear；参数 level/data/floating/height/filter/search/open/site；悬浮窗可拖动缩放、位置尺寸按站点记忆，抽屉高度 height；级别筛选、关键字搜索、复制到剪贴板、2000 条缓冲/UI 最多渲染 600 条。Python log('msg','warn') 通过标记行复用同一个 Log，print 仍为 py。SV.debugger/ctx.debugger 仅兼容为打开日志窗；0.6.6 的捕获模式代码随调试器一并移除。",
   "at": "2026-12-13"
 }

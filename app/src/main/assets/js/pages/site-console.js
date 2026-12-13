@@ -63,12 +63,7 @@
       setTimeout(function () { row.classList.remove('press') }, 650);
     }, { passive: true });
 
-    if (!(DB.cfg().dev && DB.cfg().dev.siteTools) && !(params && params.from === 'doc')) {
-      body.appendChild(Kit.el('div', 'st-note', {
-        text: '站点控制台默认关闭。请在 设置 → 开发者选项 → 站点日志与控制台入口 开启，或由站点解析脚本返回 devtools:true。'
-      }));
-      return;
-    }
+    /* 0.6.7：不再有“站点日志与控制台入口”全局开关；入口只来自站点脚本 devtools 或站点页/日志页。 */
 
     function clearScreen() {
       if (!selected) return;

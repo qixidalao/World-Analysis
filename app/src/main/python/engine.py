@@ -14,6 +14,32 @@ import json, importlib, importlib.util, os, sys, traceback
 
 _VALID = ('home', 'list', 'detail')
 
+# 0.6.7 通用日志通道：Python 脚本里的 log('msg','warn') 通过 stdout 标记行回传，
+# pyr.js 解析标记后写入同一个 Log（与 JS 的 SV.log / ctx.log 同一套存储/UI）。
+_SVLOG_MARK = '\x01SVLOG\x01'
+
+
+def _sv_log(msg, level='info'):
+    """脚本内 log('msg', 'warn')：单行 500 字符上限，level 仅接受 info/warn/err/custom/py/ok。"""
+    lv = str(level or 'info').lower()
+    if lv not in ('info', 'warn', 'err', 'custom', 'py', 'ok'):
+        lv = 'info'
+    try:
+        if isinstance(msg, str):
+            text = msg
+        else:
+            text = json.dumps(msg, ensure_ascii=False, default=str)
+    except Exception:
+        text = str(msg)
+    text = ' '.join(str(text or '').split())
+    if len(text) > 500:
+        text = text[:500] + '…'
+    try:
+        print(_SVLOG_MARK + json.dumps({'l': lv, 'm': text}, ensure_ascii=False))
+    except Exception:
+        pass
+
+
 # 用户脚本目录（由 Java 在 Python.start 之后调用 set_user_dir 注入）
 USER_DIR = ''
 _CONFIGS = {}
@@ -229,6 +255,7 @@ def _exec_source(path, modname, bindir=''):
     src = _clean_source(_decode_source(raw))
     m = types.ModuleType(modname)
     m.__file__ = path
+    m.__dict__['log'] = _sv_log
     sys.modules[modname] = m
     exec(compile(src, path, 'exec'), m.__dict__)
     return m
@@ -267,8 +294,13 @@ def _load(script):
         if mod in sys.modules:
             m = sys.modules[mod]
             importlib.reload(m)
-            return m
-        return importlib.import_module(mod)
+        else:
+            m = importlib.import_module(mod)
+        try:
+            m.log = _sv_log
+        except Exception:
+            pass
+        return m
     except Exception as e:
         if last_err is not None:
             raise last_err
@@ -635,7 +667,17 @@ def _dbg_pause(frame):
     _DBG['depth'] = _dbg_depth(frame)
     _DBG['mode'] = 'continue'
     _dbg_write(snap)
+    # 0.6.6：暂停等待命令最多 30s。面板/通道异常时自动放行，绝不把 parse 线程永久挂住。
+    _deadline = _dbg_time.time() + 30
     while _DBG['enabled']:
+        if _dbg_time.time() > _deadline:
+            try:
+                _dbg_write({'event': 'log',
+                            'message': 'pause timeout (30s), auto resume'})
+            except Exception:
+                pass
+            _DBG['mode'] = 'continue'
+            return
         cmd = _dbg_read_cmd()
         if cmd:
             c = cmd.get('cmd')

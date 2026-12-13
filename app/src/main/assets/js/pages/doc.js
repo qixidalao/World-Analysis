@@ -158,21 +158,19 @@
     outline.className = 'doc-outline';
     body.appendChild(outline);
     /* 终端 / 站点日志 / 站点控制台入口。
-       解析器可用 detail.devtools = true 或 { enabled:true, floating:false } 显式打开；
-       不写时完全跟随“设置 → 开发者选项 → 站点日志与控制台入口”（默认关闭）。
+       由站点脚本决定：detail.devtools = true 或 { enabled:true, floating:false }；
+       不再有全局“站点日志与控制台入口”设置（0.6.7 删除死配置）。
        入口默认 fixed 悬浮在页面右上角，滚动正文不会消失；floating:false 可改为随正文。 */
     (function addDevDock() {
-      const globalDev = !!(DB.cfg().dev && DB.cfg().dev.siteTools);
       const raw = d.devtools != null ? d.devtools : (d.devTools != null ? d.devTools : d.dev);
       const dev = raw === true ? { enabled: true } : (raw && typeof raw === 'object' ? raw : {});
-      const enabled = globalDev || dev.enabled === true || dev.terminal === true || dev.logs === true || dev.console === true;
+      const enabled = dev.enabled === true || dev.terminal === true || dev.logs === true || dev.console === true;
       const termCfg = d.terminal || (d.doc && d.doc.terminal);
       let langs = termCfg ? (Array.isArray(termCfg) ? termCfg : (termCfg.langs || ['py', 'js'])) : [];
       langs = langs.filter(function (x) { return x === 'py' || x === 'js'; });
       const showTerm = !!termCfg || enabled;
       if (!showTerm && !enabled) return;
-      const floatDefault = !(DB.cfg().dev && DB.cfg().dev.siteToolsFloat === false);
-      const floating = dev.floating === undefined ? floatDefault : dev.floating !== false;
+      const floating = dev.floating === undefined ? true : dev.floating !== false;
       const dock = document.createElement('div');
       dock.className = 'doc-dev-dock' + (floating ? '' : ' inline');
       const parts = ['<span class="doc-dev-label">调试</span>'];

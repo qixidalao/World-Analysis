@@ -222,9 +222,11 @@ public class MainActivity extends Activity {
         /* 只有 debug 构建、或本机私有设置显式打开时才允许 chrome://inspect。
          * release 默认关闭：开着 devtools 等于给同机任意进程一个往页面注入 JS 的通道。 */
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
-            boolean enable = webViewDebugEnabled();
+            /* 0.6.7：产品不再提供断点调试入口；debug 构建保留调试能力，release 一律关闭
+               （即使旧版本曾把 webview_debug 写进设置，也不再加上调试 socket）。 */
+            boolean enable = isDebuggable();
             WebView.setWebContentsDebuggingEnabled(enable);
-            Log.i(TAG, "WebView 调试 " + (enable ? "已开启（debug/显式设置）" : "关闭（release 默认）"));
+            Log.i(TAG, "WebView 调试 " + (enable ? "已开启（debug 构建）" : "关闭（release 默认）"));
         }
 
         web.setWebChromeClient(new WebChromeClient() {

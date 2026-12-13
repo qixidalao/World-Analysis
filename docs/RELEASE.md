@@ -1,5 +1,127 @@
 # 发布记录
 
+## SourceVerse 0.6.7 / 133
+
+方向调整：**放弃断点调试**（页面内暂停必然冻结；页面外方案需独立进程/跨进程桥，成本高），
+只保留**通用日志/诊断浮窗**。
+
+删除（从产品里移除，不是隐藏）：
+  · 设置 → 开发者选项里所有调试器项：内置调试器（DevTools）总开关、打开调试面板，以及已死的
+    「站点日志与控制台入口」「默认悬浮置顶」；settings-about 的 WebView 调试入口也删除；
+  · 站点页「调试」FAB、源码面板、断点红点、继续/暂停/步过/步入/步出、调用栈/变量/求值 tab；
+  · JS 侧 Native.cdpSetEnabled / cdpOpen / cdpSend 调用；release 构建启动时不再启用
+    WebView.setWebContentsDebuggingEnabled（仅 debuggable 测试包保留）；
+  · 文档：DEBUGGER.md 删除，由 DEBUG-LOG.md 取代；DEVTOOLS/VIEW-API/SCRIPT_API/PYTHON_API 同步。
+
+新增通用日志 API（JS / Python 语义一致）：
+  · 视图脚本：ctx.log('msg', { level, data, floating, height, filter, search, open, site })；
+    ctx.console(opts) / ctx.console('msg') 兼容别名；
+  · 任意 JS 站点脚本：SV.log('msg') / SV.log('msg','warn') / SV.log('msg',{level:'err',data:{...}})；
+    SV.log.open(opts) / SV.log.close() / SV.log.clear()；SV.console 同上；
+  · Python：log('msg', 'warn')（engine.py 注入，经 \x01SVLOG 标记回传）；print() 仍自动进日志窗（py）；
+  · 非站点页/非当前站点：返回 false + toast，不弹窗；不再有 FAB、设置页入口、CDP 通道。
+
+日志窗能力：
+  · 级别筛选（全部/info/warn/err/py/ok/custom）、关键字搜索、按站点隔离；
+  · 悬浮模式可拖动/右下角缩放，位置尺寸按站点记在 sv.logwin.<站点id>；抽屉模式 height 0..1；
+  · 复制当前筛选结果到剪贴板（[HH:MM:SS] [level] msg）；清空需二次确认；
+  · 关闭期间日志照常进缓冲；环形 2000 条，UI 最多渲染最近 600 条（筛选/搜索作用于全部）；
+  · 旧 SV.debugger/ctx.debugger 兼容为打开日志窗，断点参数忽略。
+
+离线自证（qa/tmp/logwin-067.mjs，真实 index.html）32 项 PASS：
+  · 设置页无任何调试器项、站点页无 FAB、不暴露 window.DevTools；
+  · SV.log/ctx.log 写入并打开；warn/err/custom/data 级别与结构化字段正确；
+  · 级别筛选、关键字搜索、复制、关闭期间写入重开可见；
+  · floating:true 悬浮可拖动、false 抽屉 40%、按站点记忆、另一站点回默认 45%；
+  · Python \x01SVLOG 标记写入同一 Log；清空后无残留。
+
+说明：0.6.6 未单独发版；其「捕获-即恢复」代码已随 0.6.7 的调试器删除一并移除。
+
+SHA-256（delivery/SourceVerse-0.6.7/）：
+
+```text
+855390DD58DB96B4FA9ED5C61423386DC5E7BC6C5537C6CDBE7192021E7A6C4D  SourceVerse-0.6.7-arm64.apk
+65C25A7DDE21862E5E57C49512A8FEF9CB13FFCA511CE21939B78785846CB02C  SourceVerse-0.6.7-x86_64.apk
+2E9DB0B8C7A507C5C9328645C87E61FFB8F9CBE2D146B661E433A0B16DACB889  SourceVerse-0.6.7-lean.apk
+```
+
+## SourceVerse 0.6.6 / 132（未单独发版，已并入 0.6.7；捕获调试已删除）
+
+修复：调试面板点「暂停」后**整页和面板一起卡死**（用户真机截图确认）。
+
+根因（架构层）：
+  · 面板和站点页面在**同一个 WebView**；`Debugger.pause` / 断点命中会让 V8 挂起整个 JS 线程，
+    面板的按钮事件也排不到队列 —— 只有页面外的 CDP 客户端能解开。旧实现命中后 `renderPaused()` 等用户
+    点继续/步过，等于把页面永久挂住。
+
+修复（捕获-即恢复）：
+  1) 点「暂停」= 捕获一次：命中后抓 函数名/行号/调用栈/局部变量 + **快照时间戳**，然后**立即 Debugger.resume**；
+     状态栏「已捕获 · fn · 第 N 行（已自动继续） · 快照 HH:MM:SS.mmm」，页面保持可交互。
+  2) 「下一步 / 步入 / 步出」= 短暂 pause 取得执行点 → 发真实 `Debugger.step*` → 下一条语句命中时抓快照
+     → 立即 resume；两次点击之间页面是活的。用户断点命中同样抓快照后自动继续。
+  3) 原生 2s 看门狗（JsBridge）：收到 paused 后 2s 内页面没有自己 resume/step，Java 强制发 `Debugger.resume`
+     并注入 `__cdpForcedResume`，面板提示「已强制恢复」；JS 侧 resume 失败则 `cdpClose()` 断开 CDP
+     （V8 在调试器断开时自动恢复），**绝不允许页面永久卡死**。
+  4) 顶部常驻「捕获模式：页面保持可交互，命中断点后自动继续」；变量/调用栈 tab 顶部标注命中快照时间戳；
+     不再用「已暂停」这种让人以为可以慢慢看变量的措辞。
+  5) Python settrace：暂停循环（engine.py）补 30s 超时放行，UI 文案与 JS 侧一致（「Python 已捕获 … 快照」）；
+     页面本来就不冻，仍可用命令步进。
+  6) 脚本下拉重做：默认只列站点脚本 `sv-user-*.js`（按站点分组、当前站点默认选中）；引擎/库脚本默认隐藏，
+     工具栏「引擎脚本」开关才显示「引擎脚本（高级）」分组（`core.js · 引擎` 等友好名）；未解析时显示
+     「（等待站点脚本…）」；Python 站点显示 `<站点>.py · Python 站点`。
+
+离线自证（qa/tmp/devtools-066.mjs，真实 index.html + Native CDP 桩）：
+  · 暂停 → 捕获行号/变量/时间戳 + 已自动继续；随后 DOM 更新与 click 派发均成功（页面未卡死）
+  · 连点 3 次「下一步」→ 捕获行号递增 3 次，每次点击之间页面可交互，paused=false（无长暂停）
+  · resume 失败 → cdpClose 强制断开 + 状态「已强制恢复」+ toast，页面仍可交互
+  · 下拉：默认 1 个 sv-user-* / 无引擎分组；开开关后 4 个引擎项（· 引擎）；未解析显示占位
+  · 回归：bp-repro 18 项、devtools-065 11 项仍全 PASS；node --check、qa-all、check-docs、audit-encoding 全 PASS
+
+限制：真机验收由发布负责人按 qa/HANDOFF-0.6.6.md 复验（本轮不碰设备）。
+同页面内仍无法「暂停后慢慢看/改变量」，那需要页面外控制端（0.7.x 路线）。
+
+SHA-256（delivery/SourceVerse-0.6.6/）：
+
+```text
+4739FE4B2B93701C1D289895F7A92E326F73ACA32889B956370323903652B98C  SourceVerse-0.6.6-arm64.apk
+52997D50AA1DD4BC044EED69094656B9420C64973A97DA7DA6B03D45068630E0  SourceVerse-0.6.6-x86_64.apk
+33A98C1997612469E18867DEE8EBC3363996ED6DF20C4BBEC796CAC96234DF3A  SourceVerse-0.6.6-lean.apk
+```
+
+## SourceVerse 0.6.5 / 131
+
+新增：调试面板「刷新」（强制重新解析当前站点）与「跳到行」。
+
+背景（release 真机断点验证卡点）：
+  · 断点落在注释行（第 11 行）永远不命中；想改到第 14 行又被像素换算误差点不中；
+  · 切 tab（home→browse）走缓存，没有新的 GET，无法制造一次真正的重新解析。
+
+改动：
+  1) 工具栏「刷新」按钮（#dt-refetch）：`Engine.invalidate(站点)` 清掉已编译模块；
+     优先当前页面 reload 钩子，其次复用站点页现有 `App._browseReload()`（= `load(true)`，
+     忽略缓存重新抓取），最后兜底 `App.refresh()`；并在站点日志写一条 `manual refetch · <站点>`，
+     状态栏「已触发重新解析」。真机可据此确认确实发生了一次新的 fetch/parse。
+  2) 工具栏「行号」输入框 + 「跳转」（回车同效）：源码滚到该行并高亮（`.jump`），
+     状态栏「已跳到第 N 行（点该行设/消断点）」，方便在大脚本里按行号精确下断点，不依赖像素换算。
+  3) 面板 API：`DevTools.refetch()` / `DevTools.gotoLine(n)`；`DevTools.state()` 增 `jumpLine`。
+  4) 文档 DEVTOOLS/DEBUGGER 同步；版本 0.6.5 / 131，8 处版本镜像 + 2 份发布记录，audit-info.ps1 保持 BOM。
+
+离线自证（qa/tmp/devtools-065.mjs，真实 index.html + Native CDP 桩 + 真实 browse 渲染路径）：
+  · 点「刷新」→ Engine.invalidate(站点) 被调用、Engine.run 新增 1 次、日志出现 manual refetch、状态「已触发重新解析」
+  · 输入 24 + 跳转 → 第 24 行 `.jump` 高亮且在 #dt-src 视口内、state.jumpLine=24、状态「已跳到第 24 行」
+  · 输入 40 + 回车 → 同样高亮/滚动
+  · 其余回归：bp-repro 18 项断言仍全 PASS；node --check、qa-all、check-docs、audit-encoding 全 PASS
+
+限制：真机验收由发布负责人按 qa/HANDOFF-0.6.5.md 复验（本轮不碰设备）。
+
+SHA-256（delivery/SourceVerse-0.6.5/）：
+
+```text
+CB26B15C515928C51D1A633528F18ABF95B127D3FEBA3D9251BF17EB86688AC2  SourceVerse-0.6.5-arm64.apk
+90869DC6F1D98DA877651EAA0E41F8C193F5ECA61D0B853D4F07CAF0B1F57750  SourceVerse-0.6.5-x86_64.apk
+395B1D49AEA1D79F2C913D6993A80C05D2AE2481DD629D3BA3072F2D4CCD115F  SourceVerse-0.6.5-lean.apk
+```
+
 ## SourceVerse 0.6.4 / 130
 
 修复：调试面板里**点源码行设不了断点**，并且出现「点行号把日志清空」。

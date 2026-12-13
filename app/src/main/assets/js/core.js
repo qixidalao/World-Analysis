@@ -35,7 +35,7 @@ function ago(ts) {
 }
 const now = () => Date.now();
 
-/* 简易时间戳日志（P-18 数据源，环形 500 条；落盘见 DB） */
+/* 简易时间戳日志（P-18 数据源，环形 2000 条；落盘见 DB） */
 const Log = {
   buf: [],
   /* 日志脱敏：URL query 中的 token/key/password/cookie 与 Authorization 值不落盘 */
@@ -54,7 +54,7 @@ const Log = {
     else if (opt && typeof opt === 'object' && opt.site != null) site = String(opt.site);
     else if (window.App && App.siteId) site = String(App.siteId);
     const rec = { t: now(), lv: level, msg: this.redact(msg), site: String(site || '').slice(0, 80) };
-    this.buf.push(rec); if (this.buf.length > 500) this.buf.shift();
+    this.buf.push(rec); if (this.buf.length > 2000) this.buf.shift();
     try { if (DB.cfg().logPersist === true) DB.pushLog(rec) } catch (e) { }
     /* 同步打到 console：真机上 adb logcat 能看到 "CONSOLE" 行，便于联调 */
     try { console.log('[' + level + (rec.site ? ' ' + rec.site : '') + '] ' + rec.msg) } catch (e) { }
@@ -1659,6 +1659,21 @@ const UI = {
         else App.go('list', { site: App.siteId, url: url });
       },
       toast: (m) => { try { UI.toast(String(m)); } catch (e) { } },
+      log: (msg, opts) => {
+        try { return (window.LogWin && LogWin.log) ? LogWin.log(msg, Object.assign({ site: App.siteId }, opts || {})) : false; }
+        catch (e) { return false; }
+      },
+      console: (a, b) => {
+        try {
+          if (!window.LogWin) return false;
+          if (typeof a === 'string') return LogWin.log(a, typeof b === 'string' ? { site: App.siteId, level: b } : Object.assign({ site: App.siteId }, b || {}));
+          return LogWin.open(Object.assign({ site: App.siteId }, a || {}));
+        } catch (e) { return false; }
+      },
+      debugger: (opts) => {
+        try { return (window.LogWin && LogWin.open) ? LogWin.open(Object.assign({ site: App.siteId }, opts || {})) : false; }
+        catch (e) { return false; }
+      },
       focus: (id) => { const e = this._byId(id); if (e && e.focus) e.focus(); },
       scrollTo: (id) => { const e = this._byId(id); if (e && e.scrollIntoView) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
       emit: (id, type, detail) => { const e = this._byId(id); if (e) e.dispatchEvent(new CustomEvent('cb-' + type, { detail: detail })); },
@@ -2061,7 +2076,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '0.6.4', versionCode: 130, packageName: 'com.rou.parser' };
+App.info = { version: '0.6.7', versionCode: 133, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

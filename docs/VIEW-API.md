@@ -115,82 +115,60 @@ parse(url, html) {
 
 ---
 
-## 7. 调试：内置调试面板（含日志 tab）
+## 7. 日志/诊断浮窗（0.6.7 起）
 
-0.6.2 起，原「悬浮日志面板」已并入**内置调试面板**：脚本里一行调用打开面板的**日志 tab**，不再有独立浮层；JS 的 `console.*` 与 Python 的 `print()` 都在这一个面板里看。断点/单步/变量/调用栈/求值/日志/诊断因此只有一个入口。
+0.6.7 已移除断点调试（JS CDP / Python settrace、暂停/步进/调用栈/变量/求值、站点页 FAB、设置里的调试器开关）。
+现在只有**纯日志窗**，无断点、无暂停，页面永不冻结。详细参数与 UI 见 [DEBUG-LOG.md](DEBUG-LOG.md)。
 
 ### 7.1 入口
 
 | 位置 | 写法 |
 |---|---|
-| 视图脚本 `render(ctx)` | `ctx.debugger(opts)` / `ctx.debugger.open(opts)` |
-| 任意 JS 站点脚本（`parse` 内、任意函数内） | `SV.debugger(opts)` |
-| 旧接口（兼容别名，固定打开日志 tab） | `ctx.console(opts)` / `SV.console(opts)` / `UI.console(opts)` |
+| 视图脚本 `render(ctx)` | `ctx.log('msg', opts)` / `ctx.console(opts)` |
+| 任意 JS 站点脚本 | `SV.log('msg', levelOrOpts)` / `SV.console(opts)` |
+| 旧接口（兼容别名） | `ctx.debugger(opts)` / `SV.debugger(opts)` / `UI.console()` — 只打开日志窗，断点参数忽略 |
 
 ```js
 export default {
   render(ctx) {
-    ctx.debugger({ tab: 'log' });                     /* 打开日志 tab */
-    ctx.debugger({ tab: 'stack', breakpoint: 538 });  /* 打开调用栈并下断点 */
-    /* …在 ctx.root 里画页面… */
+    ctx.log('页面开始渲染');                       /* 记一条 info 并打开 */
+    ctx.log('请求参数', { level: 'info', data: { url, page: 2 } });
+    ctx.console({ floating: true, height: 0.4 });  /* 悬浮窗 */
+    ctx.console({ level: 'err' });                 /* 只看 err */
   }
 };
-
-function debugHere() {
-  SV.debugger();                                  /* 恢复本站点上次的 tab（首次=日志） */
-  SV.debugger({ tab: 'vars', backend: 'py' });    /* 变量 tab；backend 与站点类型不符时忽略 */
-  SV.console();                                   /* 兼容别名 = 打开日志 tab */
-}
 ```
 
-### 7.2 `debugger(opts)` 参数
+### 7.2 参数
 
 | 参数 | 说明 |
 |---|---|
-| `tab` | `'log'`（别名 `'console'`）/ `'stack'` / `'vars'`（变量）/ `'eval'` / `'diag'`；不传 = 恢复该站点上次的 tab，首次为 `log` |
-| `breakpoint` / `line` | 可选行号：打开面板时在源码里设一个断点（JS = 面板源码行号，含引擎包装 2 行；Python = 脚本文本行号） |
-| `backend` | 可选 `'js'` / `'py'`；只在与站点脚本类型一致时生效，否则 toast 后按自动判定 |
-| `site` | 可选站点 id；不传 = 当前站点 |
-| `level` | 兼容旧参数：单级别（`info`/`warn`/`err`/`py`/`ok`）时设为日志过滤，其它值忽略 |
-| `lines` / `pin` | 兼容旧参数，已无对应 UI（日志上限 500 行、面板全屏无自由位置），接收但忽略 |
+| `level` | `info` / `warn` / `err` / `py` / `ok` / `custom`；默认 `info` |
+| `data` | 任意对象，追加为单行 JSON；总长 500 字符截断 |
+| `floating` | `true` 悬浮窗（可拖动/缩放，按站点记忆位置尺寸）；`false` 底部抽屉（默认） |
+| `height` | `0..1`，抽屉高度；默认 `0.45`，`>=0.98` 全屏 |
+| `filter` / `level`（console） | 打开时预设级别筛选 |
+| `search` | 打开时预设关键字 |
+| `open` | `false` 只记日志不弹窗 |
+| `site` | 只能是当前站点；传其它站点返回 `false` + toast |
 
-返回 `true` = 已打开；`false` = 当前不在站点页、被作用域门禁拒绝。`SV.debugger` 另带 `.open(opts)` / `.close()` / `.isOpen()` / `.state()`。
+返回 `true` = 已记录/打开；`false` = 非站点页或站点不符（只 toast，不弹窗）。
 
-### 7.3 日志 tab
+### 7.3 显示与通用能力
 
-- 数据源：`Log.bySite(当前站点)`，实时刷新；按级别分色：`info` 蓝、`warn` 黄、`err` 红、`py` 橙、`ok` 绿；
-- **JS**：`console.log/info/warn/error` → `Log.add`（分别记为 `info` / `info` / `warn` / `err`），始终采集——打开面板之前产生的日志也能看到；
-- **Python**：一次 `Py.dispatch` 的 `print()` / stdout / stderr 由 `pyr.js` 逐行 `Log.add('py', …)`；编辑器「测试运行」同样捕获；
-- 工具：**清空**（内存 + 落盘副本）、**复制**、**自动滚动**开关、**级别过滤**、未读计数（面板关着时 FAB 上也显示）；
-- 两路都过 `Log.redact`，URL 里的 token / Authorization / Cookie 不会落日志。
+- 级别筛选（全部/info/warn/err/py/ok/custom）+ 关键字搜索，按当前站点隔离；
+- 复制当前筛选结果为文本到剪贴板（`[HH:MM:SS] [level] msg` 每行一条）；
+- 关闭期间日志照常进缓冲（环形 2000 条），重开可见；UI 最多渲染最近 600 条；
+- 清空只清内存当前站点记录（二次确认），不影响已落盘副本；
+- 窗口形态/位置/高度按站点记在 `sv.logwin.<站点id>`；
+- 没有 FAB、没有设置页入口、没有未读角标。
 
-### 7.4 显示范围与自动弹出
+### 7.4 与「站点控制台」页面的区别
 
-- **只在站点页面可用**：`browse` Tab 根，或栈顶为 `list / detail / search / doc / player / book / images / audio`；主页、设置、脚本管理、日志、终端、文件系统、**编辑器**一律拒绝；
-- 非站点页调用 `ctx.debugger()` / `SV.debugger()` / 三个 console 别名：只 toast「调试面板只在站点页面可用」，**不打开面板**；
-- **默认绝不自动弹**：面板只由 1) 脚本显式调用、2) 用户点站点页右下角「调试」、3) 断点命中（页面已被暂停，必须露出面板）打开；日志写入本身不会打开面板；
-- 内置调试器未开启时，脚本显式调用会尝试自动开启并 toast 说明；没有 CDP 通道（如 lean 包）时面板仍打开，日志可用，JS 断点不可用。
-
-### 7.5 面板状态记忆
-
-按站点分别记忆（`localStorage: sv.devtools.ui.<站点id>`）：
-
-- 当前 tab、折叠/最小化、日志自动滚动、日志级别过滤；
-- 源码视图与日志视图的滚动位置（面板是全屏的，没有自由窗口坐标）。
-
-再次打开同一站点时恢复；`SV.debugger({tab:…})` 显式传参会覆盖记忆值。折叠状态也会记录，
-但脚本/FAB 显式打开时面板一定展开（否则点了没反应）。
-
-### 7.6 与「站点控制台」页面的区别
-
-| | 内置调试面板（本文） | 站点控制台页面（`pages/site-console.js`） |
+| | 日志窗（本文） | 站点控制台页面（`pages/site-console.js`） |
 |---|---|---|
-| 入口 | 脚本 `ctx.debugger()` / `SV.debugger()`、站点页 FAB | 主页长按 / 设置-开发者 / 日志页 |
-| 形态 | 全屏面板：源码 + 日志/调用栈/变量/求值/诊断 tab | 整页跳转 |
-| 能力 | JS CDP / Python settrace 行断点、单步、变量、调用栈、帧内求值、日志 | 看日志 + 跑 `home` / `search` / `parse` 命令 |
+| 入口 | 脚本 `ctx.log()` / `SV.log()` / `SV.console()` | 文档页 devtools 入口 / 设置-开发者→当前站点 |
+| 形态 | 悬浮窗或底部抽屉，不跳页 | 整页跳转 |
+| 能力 | 看/搜/复制本站点日志 | 看日志 + 跑 `home` / `search` / `parse` 命令 |
 
-两者读写同一份 `Log`。调试断点用本面板，复现请求用站点控制台。
-
-### 7.7 阶段调试器（已下线）
-
-0.6.2 起，随悬浮面板一起移除「自动断点 + 阶段时间线」调试条（它是没有 CDP 时的近似手段）。现在用面板里的真实行断点；`ctx.mark('A')` / `SV.mark('A')` 仍可用，会写一条 `★ mark A` 的 info 日志，在日志 tab 里可见。
+两者读写同一份 `Log`。

@@ -615,9 +615,6 @@ function clearCache(tileNode) {
       UI.row({ icon: '✎', title: '编辑脚本', desc: '修改该站点的解析脚本', arrow: true, act: 'edit' }),
       UI.row({ icon: '⚙', title: '站点配置', desc: '查看站点参数与运行状态', arrow: true, act: 'cfg' })
     ];
-    if (DB.cfg().dev && DB.cfg().dev.siteTools) {
-      rowsArr.push(UI.row({ icon: '🖥', title: '站点控制台', desc: '只看该站点的日志，运行 home/search/parse 调试', arrow: true, act: 'console' }));
-    }
     rowsArr.push(
       UI.row({
         icon: '★', title: '设为默认站点',

@@ -850,19 +850,23 @@ if (typeof d.render !== "function") {
     go: function (u) { if (u) App.go("detail", { url: u, site: siteId }); },
     page: function (u) { if (u) loadUrl(u); },
     refetch: function (u) { loadUrl(u || (url || curUrl), true); },
-    /* 调试面板（0.6.2）：ctx.debugger(opts) 打开内置调试面板。
-       opts.tab = 'log'|'console'|'vars'|'stack'；opts.breakpoint / line = 行号；
-       opts.backend = 'js'|'py'；不传站点 = 当前站点。
-       非站点页调用被拒绝并 toast，不会自动弹出。 */
-    debugger: (window.DevTools && typeof window.DevTools.scriptApi === 'function')
-      ? window.DevTools.scriptApi(siteId)
-      : function () { return false; },
-    /* 兼容别名：ctx.console() 现在=打开调试面板的日志 tab（不再有独立浮层）；
-       .open() / .toggle() / .close() / .add() 等旧方法保留。 */
-    console: (window.DevTools && typeof window.DevTools.consoleApi === 'function')
-      ? window.DevTools.consoleApi(siteId)
+    /* 通用日志窗（0.6.7）：ctx.log() 记一条并按需打开；ctx.console() 兼容别名。
+       不再有断点/CDP；非站点页调用被拒绝并 toast。 */
+    log: function (msg, opts) {
+      try { return (window.LogWin && typeof window.LogWin.log === 'function') ? window.LogWin.log(msg, Object.assign({ site: siteId }, opts || {})) : false; }
+      catch (e) { return false; }
+    },
+    console: (window.LogWin && typeof window.LogWin.consoleApi === 'function')
+      ? window.LogWin.consoleApi(siteId)
       : function () { },
-    /* 调试标记：ctx.mark('A') 记一条 ★ mark 日志，在调试面板的日志 tab 可见 */
+    /* 旧脚本兼容：ctx.debugger(opts) 现在只打开日志窗（无断点能力） */
+    debugger: function (opts) {
+      try {
+        return (window.LogWin && typeof window.LogWin.open === 'function')
+          ? window.LogWin.open(Object.assign({ site: siteId }, opts || {})) : false;
+      } catch (e) { return false; }
+    },
+    /* 调试标记：ctx.mark('A') 记一条 ★ mark 日志，在日志窗可见 */
     mark: function (name) {
       try { return (window.DebugHooks && typeof DebugHooks.mark === 'function') ? DebugHooks.mark(String(name)) : null; }
       catch (e) { return null; }

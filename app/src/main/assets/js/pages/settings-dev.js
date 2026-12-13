@@ -8,95 +8,6 @@
     root.appendChild(body);
 
     var cfg = DB.cfg().dev || {};
-    body.appendChild(Kit.section('站点调试'));
-    body.appendChild(Kit.switchRow({
-      title: '站点日志与控制台入口',
-      desc: '在文档页顶部显示当前站点的日志、控制台入口；默认关闭',
-      on: cfg.siteTools === true,
-      onChange: function (on) {
-        DB.setCfg({ dev: Object.assign({}, DB.cfg().dev || {}, { siteTools: !!on }) });
-        UI.toast(on ? '已开启站点调试入口' : '已关闭站点调试入口');
-      }
-    }));
-    body.appendChild(Kit.switchRow({
-      title: '默认悬浮置顶',
-      desc: '入口固定在文档页右上角，不随正文滚动消失；解析脚本可单独覆盖',
-      on: cfg.siteToolsFloat !== false,
-      onChange: function (on) {
-        DB.setCfg({ dev: Object.assign({}, DB.cfg().dev || {}, { siteToolsFloat: !!on }) });
-        UI.toast(on ? '入口默认悬浮置顶' : '入口改为随正文滚动');
-      }
-    }));
-    body.appendChild(Kit.el('div', 'st-note', {
-      text: '站点脚本可在 parse() 的 detail 里返回 devtools: true，或 devtools: { enabled: true, floating: false }。' +
-        '不写 devtools 时完全跟随这里的开关；脚本显式开启时默认悬浮，floating:false 可改为随正文滚动。'
-    }));
-
-    body.appendChild(Kit.section('内置调试器（真断点）'));
-    var cdpOn = false;
-    try { cdpOn = !!(window.Native && Native.cdpEnabled && Native.cdpEnabled()); } catch (e) { }
-    var cdpRow = Kit.row({
-      title: '内置调试器（DevTools）',
-      desc: 'App 内断点/单步/变量/调用栈：JS 走 CDP，Python 走 sys.settrace；默认关闭',
-      right: cdpOn ? '已开启' : '关闭',
-      arrow: true
-    });
-    cdpRow.onclick = function () {
-      var on = false;
-      try { on = !!(window.Native && Native.cdpEnabled && Native.cdpEnabled()); } catch (e) { }
-      if (!on) {
-        UI.sheet('<div class="sheet-hd">开启内置调试器？</div>' +
-          '<div class="st-note"><b style="color:#FF7A5C">风险提示：</b>调试会话能读取/修改当前站点页面数据、localStorage、站点脚本与数据库内容；' +
-          'Python 调试会显著变慢。默认关闭，只在需要时临时开启，用完请关闭。</div>' +
-          '<div class="st-note">开启后：站点页右下角出现「调试」按钮；JS 站点用 CDP 真断点，Python 站点用 settrace 真断点。' +
-          'FAB 只跟开关和页面类型有关；release 包首次开启后若提示「调试通道未就绪」，重启 App 一次再点即可（debug 构建立即可用）。</div>' +
-          '<div class="btn-row"><button class="btn" data-dt-on>开启</button><button class="btn ghost" data-dt-cancel>取消</button></div>', {
-          onOpen: function (pb) {
-            var yes = pb.querySelector('[data-dt-on]'), no = pb.querySelector('[data-dt-cancel]');
-            if (no) no.onclick = function () { UI.closeSheet(); };
-            if (yes) yes.onclick = function () {
-              try {
-                var r = JSON.parse((Native.cdpSetEnabled && Native.cdpSetEnabled(true)) || '{}');
-                if (!r.ok) { UI.toast('开启失败：' + (r.error || r.err || '')); return; }
-                if (window.DevTools) DevTools.setEnabled(true, true);
-                var vEl1 = cdpRow.querySelector('.v');
-                if (vEl1) vEl1.textContent = '已开启';
-                UI.closeSheet();
-                /* release 首次开启：WebView 调试 socket 可能要重启 App 才建立（debug 恒开、立即可用）。
-                   探活失败就明确提示重启；探活成功则直接可用。 */
-                var ready = false;
-                try { ready = !!(window.DevTools && DevTools.channelReady && DevTools.channelReady().ready); } catch (e) { }
-                if (r.debuggable === true || ready) UI.toast('已开启：站点页右下角出现「调试」');
-                else UI.toast('已开启，重启 App 后生效（完全退出后重新打开）');
-              } catch (e) { UI.toast('开启失败：' + (e.message || e)); }
-            };
-          }
-        });
-        return;
-      }
-      try {
-        if (window.DevTools) DevTools.setEnabled(false, true);
-        if (window.Native && Native.cdpSetEnabled) Native.cdpSetEnabled(false);
-        var vEl2 = cdpRow.querySelector('.v');
-        if (vEl2) vEl2.textContent = '关闭';
-        UI.toast('内置调试器已关闭（socket / trace 已销毁）');
-      } catch (e) { UI.toast('关闭失败：' + (e.message || e)); }
-    };
-    body.appendChild(cdpRow);
-    body.appendChild(Kit.row({
-      title: '打开调试面板',
-      desc: '站点页右下角「调试」；脚本里 ctx.debugger({tab:"log"}) / SV.debugger() 也能直接打开。最小化后连接保持，命中断点会自动弹出',
-      right: '打开',
-      onClick: function () {
-        if (window.DevTools && DevTools.enabled()) DevTools.open();
-        else UI.toast('先开启内置调试器');
-      }
-    }));
-    body.appendChild(Kit.el('div', 'st-note', {
-      text: '面板含「日志」tab：站点 JS console.log/warn/error 与 Python print 都在这里看（按 info/warn/err/py 分色，' +
-        '可清空/复制/自动滚动）。旧 SV.console()/ctx.console()/UI.console() 保留为兼容别名，等价于打开日志 tab。'
-    }));
-
     body.appendChild(Kit.section('MCP 服务（外部 AI 调用）'));
     var mcpCfg = cfg.mcp || {};
     var mcpPort = Number(mcpCfg.port) || 8765;
@@ -320,14 +231,5 @@
       }
     }));
 
-    body.appendChild(Kit.section('当前站点'));
-    var site = App.siteId ? DB.site(App.siteId) : null;
-    body.appendChild(Kit.row({
-      title: site ? (site.name || site.id) : '没有活动站点',
-      desc: '打开独立日志 / 解析控制台',
-      right: '打开',
-      arrow: !!site,
-      onClick: site ? function () { App.go('site-console', { site: site.id }); } : null
-    }));
   };
 })();

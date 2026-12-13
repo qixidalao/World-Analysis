@@ -11,17 +11,20 @@ Engine.run(siteId, url)
 
 失败返回 `{ ok:false, error, trace }`。
 
-## 0. 调试：内置调试面板（含日志 tab）
+## 0. 日志：通用日志/诊断浮窗（0.6.7 起）
 
-0.6.2 起原悬浮日志面板已并入内置调试面板；脚本一行调用打开面板（**不跳页面**）：
+0.6.7 已移除断点调试；脚本用日志 API 打开纯日志窗（**不跳页面、不暂停页面**）：
 
-- 任意 JS 站点脚本：`SV.debugger(opts)`，`opts = { tab, breakpoint, line, backend, site }`；
-- 视图脚本 `render(ctx)`：`ctx.debugger(opts)`；
-- 旧接口兼容别名：`SV.console(...)` / `UI.console(...)` / `ctx.console(...)` = 打开日志 tab（不再有独立浮层）；
-- `console.log/warn/error` 与 Python `print()` 都进日志 tab（info/warn/err/py 分色）；
-- 非站点页调用被拒绝并 toast「调试面板只在站点页面可用」；日志写入不会自动弹面板。
+- 任意 JS 站点脚本：`SV.log('msg')` / `SV.log('msg','warn')` / `SV.log('msg',{level:'err',data:{...}})`；
+  `SV.log.open(opts)` / `SV.log.close()` / `SV.log.clear()`；
+- 视图脚本 `render(ctx)`：`ctx.log('msg', opts)`；`ctx.console(opts)` 兼容别名；
+- `opts = { level, data, floating, height, filter, search, open, site }`；
+  `floating:true` 悬浮窗、`false` 底部抽屉（默认）；`height 0..1`；显式形态按站点记住；
+- `console.log/warn/error` 与 Python `print()` 自动进日志窗（info/warn/err/py 分色）；
+  Python 还提供 `log('msg','warn')`，与 JS 共用同一 `Log`；
+- 非站点页/非当前站点调用返回 `false` 并 toast，不弹窗；设置页不再有调试器开关或「打开面板」入口。
 
-详见 [VIEW-API 第 7 节](VIEW-API.md)；双后端断点用法见 [DEBUGGER.md](DEBUGGER.md)。
+详见 [VIEW-API 第 7 节](VIEW-API.md) 与 [DEBUG-LOG.md](DEBUG-LOG.md)。
 
 ## 1. 返回结构
 

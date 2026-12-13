@@ -64,14 +64,7 @@
     otherRows.appendChild(row({ title: '文档中心', desc: '快速上手 · 高级用法 · 扩展包 · 脚本 API · 模块 · 终端 · FAQ', right: '打开', arrow: true, act: 'docs' }));
     otherRows.appendChild(row({ title: '反馈与问题', desc: 'QQ 群 452480715 · GitHub Issues', right: '联系', arrow: true, act: 'feedbackHelp' }));
     otherRows.appendChild(row({ title: '项目主页', desc: 'GitHub 仓库 · 在线文档', right: '打开', arrow: true, act: 'gh' }));
-    var webDebugOn = false;
-    try { webDebugOn = !!(window.Native && Native.webDebugOn && Native.webDebugOn()); } catch (e) { }
-    var webDebugRow = row({
-      title: 'WebView 调试（USB / chrome://inspect）',
-      desc: '电脑 Chrome 可连本机 WebView：断点 / 单步 / 变量 / 调用栈；默认关闭，debug 构建恒开',
-      right: webDebugOn ? '已开启' : '关闭', arrow: true, act: 'webdebug'
-    });
-    otherRows.appendChild(webDebugRow);
+
     body.appendChild(otherRows);
 
     var foot = Kit.el('div', 'st-about-foot', {
@@ -244,48 +237,6 @@ function checkCloud() {
         UI.toast('检查更新失败：' + ((e && e.message) || '网络不可用'));
       });
 
-    };
-
-    if (webDebugRow) webDebugRow.onclick = function () {
-      if (!window.Native || !Native.webDebug) { UI.toast('当前安装包不支持调试开关'); return; }
-      var on = false;
-      try { on = !!Native.webDebugOn(); } catch (e) { }
-      if (!on) {
-        UI.sheet('<div class="sheet-hd">开启 WebView 远程调试？</div>' +
-          '<div class="st-note"><b style="color:#FF7A5C">安全提示：</b>开启后，任何通过 USB/ADB 连接本机的主机都能用 Chrome ' +
-          'chrome://inspect 调试本 App 的 WebView，可以读取页面数据、localStorage、站点脚本和数据库内容。' +
-          '只在自己的电脑上临时使用，用完立即关闭。</div>' +
-          '<div class="st-note">电脑步骤：<br>1) 手机开「开发者选项 → USB 调试」并连接电脑<br>' +
-          '2) <code>adb forward tcp:9222 localabstract:webview_devtools_remote_&lt;pid&gt;</code><br>' +
-          '3) 电脑 Chrome 打开 <code>chrome://inspect</code> → inspect<br>' +
-          '4) Sources 里选 <code>sv-user-&lt;站点id&gt;.js</code> 下断点、单步、看 Scope / Call Stack</div>' +
-          '<div class="st-note">debug 构建恒开；release 默认关闭，开启后重启仍生效。</div>' +
-          '<div class="btn-row"><button class="btn" data-webdebug-on>开启</button><button class="btn ghost" data-webdebug-cancel>取消</button></div>', {
-          onOpen: function (pb) {
-            var yes = $('[data-webdebug-on]', pb), no = $('[data-webdebug-cancel]', pb);
-            if (no) no.onclick = function () { UI.closeSheet(); };
-            if (yes) yes.onclick = function () {
-              try {
-                var r = JSON.parse(Native.webDebug(true) || '{}');
-                webDebugRow.querySelector('.v').textContent = r.debuggable ? '已开启（debug）' : '已开启';
-                UI.closeSheet();
-                UI.toast(r.ok ? (r.debuggable ? 'WebView 调试已开启（debug 构建恒开）' : 'WebView 调试已开启；重启 App 后仍生效') : '开启失败');
-              } catch (e) { UI.toast('开启失败：' + (e.message || e)); }
-            };
-          }
-        });
-        return;
-      }
-      try {
-        var off = JSON.parse(Native.webDebug(false) || '{}');
-        if (off.enabled) {
-          webDebugRow.querySelector('.v').textContent = '已开启（debug）';
-          UI.toast('debug 构建无法关闭 WebView 调试；release 包可关闭');
-        } else {
-          webDebugRow.querySelector('.v').textContent = '关闭';
-          UI.toast('WebView 调试已关闭（建议重启 App）');
-        }
-      } catch (e) { UI.toast('关闭失败：' + (e.message || e)); }
     };
 
     var lk = $('[data-act=lic]', body);

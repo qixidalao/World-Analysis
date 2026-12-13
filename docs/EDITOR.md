@@ -111,7 +111,23 @@ Python 脚本：第三方/标准库要 import。保存时若检测到用了 lxml
              例如 lxml. 补 import lxml.html，bs4. 补 from bs4 import BeautifulSoup。
 ```
 
-## 6. 未做 / 二期
+## 6. 站点编辑器工作区（文件树 + 标签，0.8.3）
+
+站点编辑器（`pages/script-edit.js`）和共享外壳（`editor-shell.js`）按工作区模型协作：
+
+- **标签区只显示已打开文件**：首次进入只打开入口文件（`site.entry` → `files.json`/`site.json`
+  的 `entry` → `index.*`）；其余文件在文件树里按需打开。
+- **文件树可折叠**：目录行显示名称 + 递归子文件数；默认只展开入口目录链；展开状态写入
+  `sv.editor.tree.<siteId>`，重开恢复。
+- **新建文件夹支持嵌套路径**（如 `backend/parse`）；空目录用 `backend/parse/.keep` 占位，
+  UI 与文件计数不显示 `.keep`；目录内有真实文件后占位移除。
+- **长按标签 500ms**：关闭 / 关闭其他 / 关闭全部 / 复制路径；dirty 标签先确认；
+  关闭最后一个标签显示空态（从文件树重新打开）。标签列表与激活项写入
+  `sv.editor.tabs.<siteId>`，重开恢复。
+- 新建文件后自动打开标签；删除目录二次确认后连子文件一起删除，并同步关闭相关标签。
+- 详细操作见 `docs/EDITOR-FILES.md`；自动化断言见 `qa/tmp/editor-tree-workspace.mjs`。
+
+## 7. 未做 / 二期
 
 
 - 真正的增量分词（行级状态机 + 收敛判定）：实测整篇分词 400 行仅 0.6ms（JS）/ 3ms（Python），

@@ -763,3 +763,28 @@ body.code-editor-open #toast{z-index:var(--z-toast)}
 .ed-scroll:active{color:var(--accent-ink);border-color:var(--accent)}
 @media(min-width:700px){.ed-scroll{display:none}}
 .ed-status .ed-problem{margin-left:6px;flex:0 0 auto;height:20px;padding:0 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface2);color:var(--txt3);font:10px var(--sans);cursor:pointer}.ed-status .ed-problem.bad{color:var(--danger,#ff6b6b);border-color:currentColor}
+
+/* ---------- 站点编辑器：可折叠文件树 / 空标签态 ---------- */
+.ed-tree{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r-s);overflow-y:auto;overflow-x:hidden;max-height:52vh;margin:var(--s2) 0 var(--s3);background:color-mix(in srgb,var(--surface) 96%,transparent)}
+.ed-trow{display:flex;align-items:center;gap:6px;min-height:38px;box-sizing:border-box;padding:0 10px;border-bottom:1px solid color-mix(in srgb,var(--line) 55%,transparent);color:var(--txt2);font-size:12.5px;cursor:pointer;user-select:none;-webkit-user-select:none}
+.ed-trow:last-child{border-bottom:0}
+.ed-trow:active{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.ed-troot{background:color-mix(in srgb,var(--surface2) 90%,transparent);font-weight:600}
+.ed-troot.on{color:var(--accent-ink)}
+.ed-tdir .ed-tname{font-weight:600;color:var(--txt)}
+.ed-tarw{flex:0 0 14px;text-align:center;color:var(--txt3);font-size:11px}
+.ed-tico{flex:0 0 auto;font-size:12.5px;line-height:1}
+.ed-tname{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono)}
+.ed-tcount{flex:0 0 auto;color:var(--txt3);font-size:11px;font-family:var(--mono)}
+.ed-tfile .ed-tname{color:var(--txt)}
+.ed-tfile.on{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent-ink)}
+.ed-tfile.entry .ed-tname{color:var(--accent-ink)}
+.ed-topen{flex:0 0 auto;color:var(--accent-ink);font-size:11px;line-height:1}
+.ed-tactive{flex:0 0 auto;padding:0 6px;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:var(--r-full);color:var(--accent-ink);font-size:11px;line-height:18px}
+.ed-tree-empty{padding:14px 10px;color:var(--txt3);font-size:11px}
+.ed-empty{display:flex;height:100%;flex-direction:column;align-items:center;justify-content:center;gap:var(--s3);padding:var(--s5) var(--s4);text-align:center;color:var(--txt2)}
+.ed-empty-ico{font-size:34px;line-height:1}
+.ed-empty-t{font:var(--h2);color:var(--txt)}
+.ed-empty-d{font:var(--cap);color:var(--txt3)}
+/* 标签很多时“文件”按钮固定在右侧，避免横向滚动后找不到文件树入口 */
+.ed-filebar .ed-filemenu{position:sticky;right:0;z-index:2;background:var(--surface2)}

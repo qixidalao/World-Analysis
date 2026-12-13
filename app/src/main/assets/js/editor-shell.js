@@ -29,6 +29,71 @@
 
     const filename = opt.filename || 'index.js';
     let lang = opt.lang || 'js';
+    /* 标签长按（500ms）打开关闭菜单；横向滚动 > 8px 取消，避免误触。
+       这是文件标签专用手势：编辑器正文/文件树各有自己的长按实现。 */
+    function bindTabLongPress(el, fn) {
+      let timer = null, fired = false, lastFire = 0, sx = 0, sy = 0;
+      const clear = function () { if (timer) { clearTimeout(timer); timer = null; } };
+      const start = function (e) {
+        if (e && typeof e.button === 'number' && e.button !== 0) return;
+        fired = false;
+        clear();
+        const p = e && e.touches && e.touches[0];
+        sx = p ? p.clientX : (e && e.clientX) || 0;
+        sy = p ? p.clientY : (e && e.clientY) || 0;
+        timer = setTimeout(function () {
+          timer = null; fired = true; lastFire = Date.now();
+          setTimeout(function () { fired = false; }, 650);
+          fn();
+        }, 500);
+      };
+      const move = function (e) {
+        const p = e && e.touches && e.touches[0];
+        const x = p ? p.clientX : (e && e.clientX) || 0;
+        const y = p ? p.clientY : (e && e.clientY) || 0;
+        if (Math.abs(x - sx) > 8 || Math.abs(y - sy) > 8) clear();
+      };
+      el.addEventListener('touchstart', start, { passive: true });
+      el.addEventListener('touchmove', move, { passive: true });
+      el.addEventListener('touchend', clear, { passive: true });
+      el.addEventListener('touchcancel', clear, { passive: true });
+      el.addEventListener('mousedown', start);
+      el.addEventListener('mousemove', move);
+      el.addEventListener('mouseup', clear);
+      el.addEventListener('mouseleave', clear);
+      /* 桌面调试：右键等价长按（触屏长按本身已能触发） */
+      el.addEventListener('contextmenu', function (e) {
+        e.preventDefault();
+        if (Date.now() - lastFire < 800) return;
+        clear();
+        fired = true; lastFire = Date.now();
+        setTimeout(function () { fired = false; }, 650);
+        fn();
+      });
+      el.addEventListener('click', function (e) {
+        if (!fired) return;
+        fired = false;
+        e.stopPropagation();
+        e.preventDefault();
+      }, true);
+    }
+    function revealActiveTab() {
+      const el = filebar.querySelector('.ed-filetab.on');
+      if (!el) return;
+      try {
+        const bar = filebar.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        if (r.left < bar.left) filebar.scrollLeft += r.left - bar.left - 8;
+        else if (r.right > bar.right) filebar.scrollLeft += r.right - bar.right + 8;
+      } catch (e) { }
+    }
+    function markActiveTabDirty() {
+      const el = filebar.querySelector('.ed-filetab.on');
+      if (!el || el.querySelector('.dot')) return;
+      const dot = document.createElement('i');
+      dot.className = 'dot';
+      el.insertBefore(dot, el.firstChild);
+    }
     function renderFileBar() {
       filebar.innerHTML = '';
       if (opt.fileTabs && typeof opt.fileTabs.files === 'function') {
@@ -41,11 +106,16 @@
           const tab = document.createElement('button');
           tab.type = 'button';
           tab.className = 'ed-filetab' + (n === active ? ' on' : '');
+          tab.dataset.file = n;
+          tab.title = n;
+          tab.setAttribute('aria-label', n + (dirty[n] ? '（未保存）' : ''));
           if (dirty[n]) tab.appendChild(document.createElement('i')).className = 'dot';
           if (n === entry) tab.appendChild(document.createTextNode('★ '));
           tab.appendChild(document.createTextNode(n));
-          tab.addEventListener('click', function () { if (tabs.onSelect) tabs.onSelect(n); });
-          if (typeof bindLongPress === 'function' && tabs.onLongPress) bindLongPress(tab, function () { tabs.onLongPress(n); });
+          tab.addEventListener('click', function () {
+            if (tabs.onSelect) tabs.onSelect(n);
+          });
+          if (tabs.onLongPress) bindTabLongPress(tab, function () { tabs.onLongPress(n); });
           filebar.appendChild(tab);
         });
         if (tabs.onTree) {
@@ -60,6 +130,8 @@
         state.dataset.edFileState = '1';
         state.textContent = autoOn ? '自动保存' : '手动保存';
         filebar.appendChild(state);
+        revealActiveTab();
+        setTimeout(revealActiveTab, 0);
       } else {
         filebar.innerHTML = '<span class="star">★</span><b>' + esc(filename) + '</b><small data-ed-file-state>就绪</small>';
       }
@@ -101,6 +173,7 @@
     }
     function notify() {
       dirty = true;
+      markActiveTabDirty();
       caret();
       const valueNow = getValue();
       if (opt.onChange) { try { opt.onChange(valueNow); } catch (e) { } }

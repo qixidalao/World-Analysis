@@ -11,7 +11,7 @@
  *   RuntimeRequest  {id, op, siteId, url, html, opts:{files,entry,config,net,intent,timeoutMs}}
  *   RuntimeResponse {id, ok, view, logs[], stats, capabilities?, degraded?, degradedReasons?,
  *                    error:{stage,message,stack?,context?}}
- *   error.code 额外用于回退判断：no-node | no-python | degraded | timeout | legacy
+ *   error.code 额外用于回退判断：no-node | no-python | degraded | timeout | legacy | restart-requires-app-restart
  *   capabilities（fs/http/crypto/worker/dom…）与 degraded 由 NodeRuntime hello/result 透传，
  *   站点脚本可读 sv.capabilities / sv.has() 降级；设置页状态卡读 node.degraded 显示降级原因。
  */
@@ -200,15 +200,40 @@
     });
   }
 
+  /**
+   * 重启运行时。P0：Node 的 node::Start 进程内只能调用一次，已启动过时返回
+   * {ok:false, code:'restart-requires-app-restart'}；UI 应改为「重启 App 生效」。
+   */
   function restart(kind) {
+    statusCache.at = 0;
     try {
-      if (Native && typeof Native.runtimeRestart === 'function') Native.runtimeRestart(kind);
-      degradedNotified = false;
-      statusCache.at = 0;
-      return true;
+      var n = native();
+      if (n && typeof n.runtimeRestart === 'function') {
+        var raw = n.runtimeRestart(kind);
+        if (raw) {
+          try {
+            var r = JSON.parse(raw);
+            if (r && typeof r === 'object') {
+              if (r.ok) degradedNotified = false;
+              statusCache.at = 0;
+              return r;
+            }
+          } catch (e) { }
+        }
+        return { ok: true };
+      }
     } catch (e) {
-      return false;
+      return { ok: false, code: 'bridge', error: { stage: 'bridge', message: String((e && e.message) || e) } };
     }
+    return { ok: false, code: 'bridge', error: { stage: 'bridge', message: '重启接口不可用' } };
+  }
+
+  /** P0：一键重启 App（Node 恢复的唯一方式；新进程 = 新的一次 node::Start）。 */
+  function restartApp() {
+    try {
+      if (Native && typeof Native.restartApp === 'function') { Native.restartApp(); return true; }
+    } catch (e) { }
+    return false;
   }
 
   function diagnostics() {
@@ -254,7 +279,7 @@
     if (degradedNotified) return;
     degradedNotified = true;
     try { Log.err('Node 连续崩溃 3 次，已临时降级为旧 JS 引擎：' + String(reason || '')); } catch (e) { }
-    try { UI.toast('Node 连续崩溃 3 次，已降级为旧 JS 引擎；可在 设置 → 开发者选项 重启 Node'); } catch (e) { }
+    try { UI.toast('Node 连续崩溃 3 次，已降级为旧 JS 引擎；Node 进程内不能重启，请重启 App 恢复'); } catch (e) { }
     statusCache.at = 0;
   };
 
@@ -295,6 +320,7 @@
     dispatch: dispatch,
     selftest: selftest,
     restart: restart,
+    restartApp: restartApp,
     diagnostics: diagnostics,
     emitLogs: emitLogs,
     logError: logError,

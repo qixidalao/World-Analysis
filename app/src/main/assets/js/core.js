@@ -1277,7 +1277,7 @@ const UI = {
     menubar: 'menubar', toolbar: 'toolbar', statusbar: 'statusbar',
     hbox: 'row', vbox: 'vstack', column: 'vstack', gridlayout: 'grid', formlayout: 'form',
     radiobutton: 'radio', splitter: 'split', checkbox: 'checkbox', dialog: 'dialog',
-    /* 富文本：html 是规范名，richtext / rich 是别名（0.8.2 路线 A 反馈） */
+    /* 富文本：html 是规范名，richtext / rich 是别名（0.8.3 路线 A 反馈） */
     richtext: 'html', rich: 'html'
   },
   block(b) {
@@ -2242,7 +2242,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '0.8.2', versionCode: 161, packageName: 'com.rou.parser' };
+App.info = { version: '0.8.3', versionCode: 162, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

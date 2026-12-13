@@ -250,21 +250,39 @@
       onClick: function () { runRuntimeSelftest(); }
     }));
     runtimeRows.appendChild(Kit.row({
-      title: '重启 Node',
-      desc: '崩溃后恢复；会重新解压检查 + 重新握手，不影响 App',
-      right: '重启',
+      title: 'Node 重启（需重启 App）',
+      desc: 'node::Start 进程内只能调用一次；已启动过时不再进程内重启，点按后提供「重启 App」',
+      right: '重启 App',
       onClick: function () {
         var s = Runtime.status(true);
         if (s.node && !s.node.native) { UI.toast('本包未带 Node'); return; }
-        Runtime.restart('node');
-        UI.toast('Node 正在重启…');
-        setTimeout(refreshRuntimeRows, 800);
-        setTimeout(refreshRuntimeRows, 2200);
+        var r = Runtime.restart('node');
+        if (r && r.ok) {
+          UI.toast(r.message || 'Node 首次启动中…');
+          setTimeout(refreshRuntimeRows, 800);
+          setTimeout(refreshRuntimeRows, 2200);
+          return;
+        }
+        if (r && r.code === 'restart-requires-app-restart') {
+          UI.sheet('<div class="sheet-hd">重启 Node 需重启 App</div>' +
+            '<div class="st-note">node::Start 在同一进程内只能安全调用一次；二次调用会在 node::InitializeOncePerProcess 崩溃（真机已复现 App 闪退）。点下面的按钮会重启 App（约 1 秒后自动重新打开），Node 随之全新启动。</div>' +
+            '<div class="d1-pad"><button class="btn pri block" data-rt-restart-app>立即重启 App</button></div>', {
+            onOpen: function (pb) {
+              var b = pb.querySelector('[data-rt-restart-app]');
+              if (b) b.onclick = function () {
+                UI.closeSheet();
+                if (!Runtime.restartApp()) UI.toast('重启 App 失败：请从最近任务划掉后重新打开');
+              };
+            }
+          });
+          return;
+        }
+        UI.toast((r && (r.message || (r.error && r.error.message))) || '重启失败');
       }
     }));
     runtimeRows.appendChild(Kit.row({
       title: '请求超时（看门狗）',
-      desc: '单个 Node 请求超过该时间判定失败并自动重启事件循环',
+      desc: '单个 Node 请求超过该时间判定失败并关闭连接；Node 不自动重启（需重启 App）',
       right: '修改',
       arrow: true,
       onClick: openTimeoutPicker
@@ -303,7 +321,8 @@
             : '本包未带 Node（lean 包）；纯 JS 站点会回退兼容模式，需要 Node 请装全量包')
           : 'node ' + (n.node || '-') + ' · ' + (n.abi || '-') + ' · ' + (n.ok ? ('就绪 ' + (n.startMs || 0) + 'ms') : (n.state || '未启动')) +
             ' · RSS ' + Math.round((n.rssKb || 0) / 1024) + 'MB · 崩溃 ' + (n.crashTotal || 0) + ' 次' +
-            (s.degraded ? ' · 已降级' : '');
+            (s.degraded ? ' · 已降级' : '') +
+            (n.startedEver ? ' · 重启需重启 App' : '');
       }
       var pd = rtPyRow.querySelector('.ds');
       if (pd) {
@@ -312,10 +331,12 @@
           : (p.linked ? ('未启动 / ' + (p.error || '')) : '本包未内置 Python');
       }
       rtNote.textContent = s.degraded
-        ? 'Node 连续崩溃 3 次，已临时降级为兼容模式；点「重启 Node」恢复。'
+        ? 'Node 连续崩溃 3 次，已临时降级为兼容模式；Node 进程内不能重启，请重启 App 恢复。'
         : (n.pageSize === 16384 || n.pageSupported === false)
           ? '本设备 16KB 页：libnode.so 暂不支持，已自动使用兼容模式（站点照常可用）。'
-          : '默认兼容模式（与 0.7.1 一致）；站点设 runtime=node 时用 Node 执行，失败会自动回退并提示。';
+          : (n.startedEver && n.canRestartInProcess === false)
+            ? 'Node 已启动过：node::Start 进程内只能调用一次，重启 Node 必须重启 App（开发选项里可一键重启）。'
+            : '默认兼容模式（与 0.7.1 一致）；站点设 runtime=node 时用 Node 执行，失败会自动回退并提示。';
       try { if (Native && Native.runtimeConfig) Native.runtimeConfig(JSON.stringify({ jobTimeoutMs: Number((DB.cfg().runtime || {}).jobTimeoutMs) || 60000 })); } catch (e) { }
     }
 
@@ -354,6 +375,8 @@
           ['Java 堆', Math.round((n.heapKb || 0) / 1024) + ' MB'],
           ['崩溃次数', String(n.crashTotal || 0) + (n.lastCrash ? '（最近：' + n.lastCrash + '）' : '')],
           ['连续崩溃', String(s.crashStreak || 0) + ' / 3' + (s.degraded ? '（已降级）' : '')],
+          ['已启动过', n.startedEver ? '是（node::Start 已调用 ' + (n.startCalls || 1) + ' 次）' : '否'],
+          ['进程内重启', n.canRestartInProcess ? '支持' : '不支持（重启 App 生效）'],
           ['端口 / PID', (n.port || '—') + ' / ' + (n.pid || '—')],
           ['页大小', String(n.pageSize || s.pageSize || 4096) + ' B' + (((n.pageSize || s.pageSize) === 16384) ? '（16KB 页：Node 不加载，已用兼容模式）' : '')],
           ['16KB 页支持', (n.pageSupported === false) ? '否（自动兼容模式）' : '是'],

@@ -3,6 +3,7 @@ package com.rou.parser;
 import android.content.Context;
 import com.rou.parser.runtime.NodeRuntime;
 import com.rou.parser.runtime.RuntimeRouter;
+import android.app.AlarmManager;
 import android.app.DownloadManager;
 import android.app.Dialog;
 import android.graphics.drawable.ColorDrawable;
@@ -162,13 +163,53 @@ public class JsBridge {
         }
     }
 
-    /** 重启某个原生运行时（node）。python 解释器进程内常驻，不可重启。 */
+    /** 重启某个原生运行时（node）。返回 JSON：已启动过时 {ok:false, code:'restart-requires-app-restart'}。 */
     @JavascriptInterface
-    public void runtimeRestart(String kind) {
+    public String runtimeRestart(String kind) {
         try {
-            RuntimeRouter.get().restart(kind);
+            return RuntimeRouter.get().restart(kind);
         } catch (Throwable e) {
             Log.w(TAG, "runtimeRestart 失败: " + e);
+            try {
+                return new JSONObject().put("ok", false).put("code", "restart-failed")
+                        .put("message", "重启失败: " + e).toString();
+            } catch (Throwable ignored) {
+                return "{\"ok\":false,\"code\":\"restart-failed\"}";
+            }
+        }
+    }
+
+    /**
+     * P0：Node 的 node::Start 进程内只能调用一次，重启 Node 必须重启 App。
+     * 用 AlarmManager 预约 800ms 后拉起新任务，再结束当前进程；新进程是一次全新的 node::Start。
+     */
+    @JavascriptInterface
+    public void restartApp() {
+        try {
+            final MainActivity a = act;
+            if (a == null) return;
+            Intent i = a.getPackageManager().getLaunchIntentForPackage(a.getPackageName());
+            if (i == null) {
+                Log.w(TAG, "restartApp: 找不到 launch intent");
+                return;
+            }
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent pi = PendingIntent.getActivity(a, 0, i,
+                    PendingIntent.FLAG_CANCEL_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            AlarmManager am = (AlarmManager) a.getSystemService(Context.ALARM_SERVICE);
+            if (am != null) {
+                am.set(AlarmManager.RTC, System.currentTimeMillis() + 800L, pi);
+            } else {
+                a.startActivity(i);
+            }
+            new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    android.os.Process.killProcess(android.os.Process.myPid());
+                }
+            }, 1200L);
+        } catch (Throwable e) {
+            Log.w(TAG, "restartApp 失败: " + e);
         }
     }
 

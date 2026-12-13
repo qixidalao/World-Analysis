@@ -48,6 +48,8 @@ const TEXT_EXT = /\.(js|mjs|cjs|py)$/i;
 let scanned = 0;
 for (const f of tracked) {
   if (!TEXT_EXT.test(f)) continue;
+  /* 门禁脚本自身包含用于检测的正则字面量，跳过 */
+  if (/^scripts\/audit-/.test(f)) continue;
   let s;
   try { s = fs.readFileSync(path.join(root, f), 'utf8'); } catch { continue; }
   scanned++;

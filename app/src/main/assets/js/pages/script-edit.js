@@ -32,6 +32,11 @@ const RULE_FORM = [
     let files = {}, entry = '', activeFile = '', treeSel = '';
     let folders = Array.isArray(site.folders) ? site.folders.slice() : [];
     let treeDir = '';
+    /* 标签区 = 已打开文件集合（VS Code 工作区模型），不是 files 全量。
+       首次进入只打开入口文件；之后按站点记忆（sv.editor.tabs.<siteId>）。 */
+    let openFiles = [];
+    /* 文件树展开状态：按站点记忆（sv.editor.tree.<siteId>），首次只展开入口目录链。 */
+    let treeExpanded = {}, treeExpandedLoaded = false;
     let src = '';
     let rule = null;
     let mode = 'code';
@@ -40,14 +45,14 @@ const RULE_FORM = [
       const ext = type === 'py' ? 'py' : 'js';
       if (site.files && Object.keys(site.files).length) {
         files = Object.assign({}, site.files);
-        entry = (site.entry && files[site.entry]) ? site.entry : Object.keys(files)[0];
+        entry = resolveEntry(files, site.entry, ext);
       } else {
         const nm = 'index.' + ext;
         files[nm] = sourceOf(site) || Engine.template(type);
         entry = nm;
       }
-      activeFile = entry;
-      src = files[activeFile];
+      initOpenTabs();
+      src = activeFile ? (files[activeFile] || '') : '';
     } else {
       src = sourceOf(site) || Engine.template('rule');
       const r = ruleFromScript(src);
@@ -86,10 +91,76 @@ const RULE_FORM = [
       if (ceShell && ceShell.refreshTabs) ceShell.refreshTabs();
     }
 
+    /* ---------- 标签区：已打开文件集合（按站点记忆） ---------- */
+    function tabsKey() { return 'sv.editor.tabs.' + id }
+    function treeKey() { return 'sv.editor.tree.' + id }
+    function loadTabsState() {
+      try {
+        var raw = localStorage.getItem(tabsKey());
+        if (!raw) return null;
+        var o = JSON.parse(raw);
+        return (o && Array.isArray(o.open)) ? o : null;
+      } catch (e) { return null }
+    }
+    function saveTabsState() {
+      try { localStorage.setItem(tabsKey(), JSON.stringify({ open: openFiles.slice(), active: activeFile || '' })); } catch (e) { }
+    }
+    function isKeep(n) { return String(n || '').split('/').pop() === '.keep' }
+    function visibleFileNames(map) {
+      map = map || files;
+      return Object.keys(map).filter(function (n) { return !isKeep(n) }).sort();
+    }
+    /* 入口解析：site.entry → files.json/site.json 里的 entry → index.* → 第一个文件 */
+    function resolveEntry(map, declared, ext) {
+      map = map || {};
+      if (declared && map[declared]) return declared;
+      var found = '';
+      ['files.json', 'site.json'].some(function (m) {
+        var txt = map[m];
+        if (typeof txt !== 'string') return false;
+        try {
+          var o = JSON.parse(txt);
+          if (o && typeof o.entry === 'string' && map[o.entry]) { found = o.entry; return true; }
+        } catch (e) { }
+        return false;
+      });
+      if (found) return found;
+      var names = visibleFileNames(map);
+      var idx = ['index.' + ext, 'index.mjs', 'index.cjs', 'index.js', 'index.py'];
+      for (var i = 0; i < idx.length; i++) { if (map[idx[i]] && !isKeep(idx[i])) return idx[i]; }
+      return names[0] || '';
+    }
+    function initOpenTabs() {
+      var names = visibleFileNames();
+      var saved = loadTabsState();
+      var open = [], act = '';
+      if (saved) {
+        if (saved.open.length === 0) { open = []; act = ''; }
+        else {
+          open = saved.open.filter(function (n) { return names.indexOf(n) >= 0 });
+          if (open.length) act = open.indexOf(saved.active) >= 0 ? saved.active : open[0];
+          else { open = entry ? [entry] : []; act = entry || ''; }
+        }
+      } else {
+        open = entry ? [entry] : [];
+        act = entry || '';
+      }
+      openFiles = open;
+      activeFile = act;
+      saveTabsState();
+    }
+    function ensureOpen(n) {
+      if (!n || !files[n] || isKeep(n)) return;
+      if (openFiles.indexOf(n) < 0) openFiles.push(n);
+    }
     function switchFile(n) {
-      if (!files[n] || n === activeFile) return;
+      if (!files[n] || isKeep(n)) return;
+      ensureOpen(n);
+      if (n === activeFile) { saveTabsState(); renderStrip(); return; }
       syncActive();
-      activeFile = n; src = files[n]; renderStrip(); renderMode();
+      activeFile = n; src = files[n] || '';
+      saveTabsState();
+      renderStrip(); renderMode();
     }
     function fileNameOk(n) {
       n = String(n || '');
@@ -127,6 +198,31 @@ const RULE_FORM = [
       if (ext === 'css') return '/* 新建文件 */\n';
       return '// 新建文件\n';
     }
+    function normPath(p) {
+      return String(p == null ? '' : p).replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
+        .split('/').filter(function (x) { return x && x !== '.' }).join('/');
+    }
+    function folderNameOk(n) {
+      var p = normPath(n);
+      if (!p || p.length > 96 || p.indexOf('..') >= 0) return false;
+      return p.split('/').every(function (x) { return /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,48}$/.test(x) });
+    }
+    function fileIcon(n) {
+      var ext = String(n || '').split('.').pop().toLowerCase();
+      if (ext === 'py') return '🐍';
+      if (ext === 'js' || ext === 'mjs' || ext === 'cjs') return '📜';
+      if (ext === 'json') return '🧾';
+      if (ext === 'md') return '📝';
+      if (ext === 'css') return '🎨';
+      if (ext === 'html') return '🌐';
+      return '📄';
+    }
+    function addPathChain(set, p) {
+      p = normPath(p);
+      if (!p) return;
+      var parts = p.split('/'), acc = '';
+      parts.forEach(function (x) { acc = acc ? acc + '/' + x : x; set[acc] = true; });
+    }
     function dirOf(n) {
       var p = String(n || '');
       var i = p.lastIndexOf('/');
@@ -139,23 +235,85 @@ const RULE_FORM = [
     }
     function allFolders() {
       var set = {};
-      folders.forEach(function (d) { var p = String(d || '').replace(/^\/+|\/+$/g, ''); if (p) set[p] = true; });
-      Object.keys(files).forEach(function (n) {
-        var parts = n.split('/');
-        parts.pop();
-        var acc = '';
-        parts.forEach(function (x) { if (!x) return; acc = acc ? acc + '/' + x : x; set[acc] = true; });
-      });
+      folders.forEach(function (d) { addPathChain(set, d); });
+      Object.keys(files).forEach(function (n) { addPathChain(set, dirOf(n)); });
       return set;
     }
     function ensureFolder(d) {
-      var p = String(d || '').replace(/^\/+|\/+$/g, '');
+      var p = normPath(d);
       if (p && folders.indexOf(p) < 0) folders.push(p);
     }
-    function newFile() {
-      var cur = treeDir || dirOf(activeFile);
+    function dropKeep(d) {
+      var p = normPath(d);
+      if (!p) return;
+      var k = p + '/.keep';
+      if (Object.prototype.hasOwnProperty.call(files, k)) delete files[k];
+    }
+    function countFilesUnder(d) {
+      d = normPath(d);
+      var n = 0;
+      visibleFileNames().forEach(function (f) {
+        if (!d || f.indexOf(d + '/') === 0) n++;
+      });
+      return n;
+    }
+    function folderExists(d) {
+      d = normPath(d);
+      if (!d) return false;
+      if (allFolders()[d]) return true;
+      if (Object.prototype.hasOwnProperty.call(files, d)) return true;
+      return Object.keys(files).some(function (n) { return n.indexOf(d + '/') === 0 });
+    }
+    function folderChildDirs(dir) {
+      var fs = allFolders();
+      return Object.keys(fs).filter(function (d) { return parentOf(d) === dir }).sort();
+    }
+    function folderFiles(dir) {
+      return visibleFileNames().filter(function (n) { return dirOf(n) === dir });
+    }
+    /* ---------- 文件树展开状态（按站点记忆） ---------- */
+    function loadTreeExpanded() {
+      try {
+        var raw = localStorage.getItem(treeKey());
+        if (!raw) return null;
+        var o = JSON.parse(raw);
+        return (o && Array.isArray(o.expanded)) ? o.expanded : null;
+      } catch (e) { return null }
+    }
+    function saveTreeExpanded() {
+      try {
+        var list = Object.keys(treeExpanded).filter(function (k) { return treeExpanded[k] });
+        localStorage.setItem(treeKey(), JSON.stringify({ expanded: list, v: 1 }));
+      } catch (e) { }
+    }
+    function defaultTreeExpanded() {
+      var set = {};
+      var d = dirOf(entry);
+      while (d) { set[d] = true; d = parentOf(d); }
+      return set;
+    }
+    function ensureTreeState() {
+      if (treeExpandedLoaded) return;
+      treeExpandedLoaded = true;
+      var saved = loadTreeExpanded();
+      if (saved) {
+        saved.forEach(function (p) { p = normPath(p); if (p) treeExpanded[p] = true; });
+      } else {
+        treeExpanded = defaultTreeExpanded();
+      }
+    }
+    function dismissSheets() {
+      var s = document.getElementById('sheet');
+      if (!s) return;
+      try { UI._sheetStack = []; UI._sheetOpt = null; } catch (e) { }
+      s.classList.remove('on');
+      var body = s.querySelector ? s.querySelector('.pbody') : null;
+      if (body) body.innerHTML = '';
+    }
+    function newFile(atDir) {
+      var cur = normPath(atDir == null ? treeDir : atDir);
       UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">新建文件</div>' +
-        '<div class="d1-note">当前目录：' + esc(cur || '站点根目录 /') + '</div>' +
+        '<div class="d1-note">位置：' + esc(cur || '站点根目录 /') + '</div>' +
         '<input class="input" data-fn placeholder="文件名，例如 util.js">' +
         '<div class="d1-steprow"><button class="btn ghost" data-c>取消</button><button class="btn pri" data-ok>创建</button></div></div>', {
         onOpen: function (pb) {
@@ -169,86 +327,242 @@ const RULE_FORM = [
             if (files[full]) { UI.toast('文件已存在'); return }
             syncActive();
             files[full] = newFileTemplate(full);
-            if (cur) ensureFolder(cur);
-            activeFile = full; src = files[full]; treeSel = full; dirtyFiles[full] = true;
-            UI.closeSheet(); renderStrip(); renderMode(); setDirty(true); save(true);
+            var p = cur;
+            while (p) { ensureFolder(p); dropKeep(p); p = parentOf(p); }
+            activeFile = full; ensureOpen(full); src = files[full] || ''; treeSel = full; dirtyFiles[full] = true;
+            saveTabsState();
+            dismissSheets(); renderStrip(); renderMode(); setDirty(true); save(true);
+            if (cur) { treeDir = cur; treeExpanded[cur] = true; saveTreeExpanded(); }
+            openFileTree();
           };
         }
       });
     }
-    function newFolder() {
-      var cur = treeDir || dirOf(activeFile);
+    function newFolder(atDir) {
+      var base = normPath(atDir == null ? treeDir : atDir);
       UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">新建文件夹</div>' +
-        '<div class="d1-note">建在当前目录：' + esc(cur || '站点根目录 /') + '</div>' +
-        '<input class="input" data-fn placeholder="文件夹名，例如 lib">' +
+        '<div class="d1-note">位置：' + esc(base || '站点根目录 /') + ' · 可直接写嵌套路径，如 backend/parse</div>' +
+        '<input class="input" data-fn placeholder="文件夹名或嵌套路径">' +
         '<div class="d1-steprow"><button class="btn ghost" data-c>取消</button><button class="btn pri" data-ok>创建</button></div></div>', {
         onOpen: function (pb) {
           var inp = $('[data-fn]', pb); inp.focus();
           $('[data-c]', pb).onclick = function () { UI.closeSheet() };
           $('[data-ok]', pb).onclick = function () {
-            var n = String(inp.value || '').trim();
-            if (!n || n.indexOf('/') >= 0) { UI.toast('只填文件夹名，不写路径'); return }
-            var full = cur ? cur + '/' + n : n;
-            if (allFolders()[full]) { UI.toast('文件夹已存在'); return }
+            var raw = normPath(String(inp.value || '').trim());
+            if (!raw) { UI.toast('请输入文件夹名'); return }
+            /* 带 / 视为从站点根目录起的完整路径；不带 / 建在当前目录下。 */
+            var full = raw.indexOf('/') >= 0 ? raw : (base ? base + '/' + raw : raw);
+            full = normPath(full);
+            if (!folderNameOk(full)) { UI.toast('文件夹名不合法'); return }
+            if (folderExists(full)) { UI.toast('文件夹已存在'); return }
             ensureFolder(full);
-            UI.closeSheet(); setDirty(true); save(true);
+            var p = full;
+            while (p) { dropKeep(p); p = parentOf(p); }
+            /* 空目录占位：站点 files 是“路径→内容”map，用 .keep 保证空目录能落盘；
+               UI / 标签 / 文件计数都不显示 .keep。 */
+            if (countFilesUnder(full) === 0) files[full + '/.keep'] = '';
+            var q = full;
+            while (q) { treeExpanded[q] = true; q = parentOf(q); }
+            saveTreeExpanded();
+            treeDir = full;
+            dismissSheets(); setDirty(true); save(true);
             UI.toast('已创建文件夹：' + full);
+            openFileTree();
           };
         }
       });
     }
-    function openFileTree() {
-      var cur = treeDir || dirOf(activeFile);
-      var fs = allFolders();
-      var children = Object.keys(fs).filter(function (d) { return parentOf(d) === cur; }).sort();
-      var directFiles = Object.keys(files).filter(function (n) { return dirOf(n) === cur; }).sort();
-      var rows = '';
-      if (cur) {
-        rows += '<div class="row tap" data-up><div class="t"><div class="nm">↑ 上一级</div><div class="ds">' + esc(parentOf(cur) || '站点根目录 /') + '</div></div><div class="arw">›</div></div>';
+    function deleteFolder(d) {
+      d = normPath(d);
+      if (!d) return;
+      var inside = visibleFileNames().filter(function (n) { return n.indexOf(d + '/') === 0 });
+      if (visibleFileNames().length <= inside.length) { UI.toast('至少保留一个文件'); return }
+      UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">删除文件夹</div>' +
+        '<div class="d1-note">' + esc(d) + (inside.length ? ' 下有 ' + inside.length + ' 个文件，会一起删除，不可恢复。' : ' 是空文件夹。') + '</div>' +
+        '<div class="d1-steprow"><button class="btn ghost" data-c>取消</button><button class="btn pri" data-ok>删除</button></div></div>', {
+        onOpen: function (pb) {
+          $('[data-c]', pb).onclick = function () { UI.closeSheet() };
+          $('[data-ok]', pb).onclick = function () {
+            var left = visibleFileNames().filter(function (n) { return n.indexOf(d + '/') !== 0 });
+            if (!left.length) { UI.toast('至少保留一个文件'); return }
+            dismissSheets();
+            var activeDeleted = !!activeFile && activeFile.indexOf(d + '/') === 0;
+            var idx = openFiles.indexOf(activeFile);
+            var near = idx >= 0 ? (openFiles[idx + 1] || openFiles[idx - 1] || '') : '';
+            Object.keys(files).forEach(function (n) {
+              if (n.indexOf(d + '/') === 0) { delete files[n]; delete dirtyFiles[n]; }
+            });
+            folders = folders.filter(function (p) { return p !== d && p.indexOf(d + '/') !== 0 });
+            openFiles = openFiles.filter(function (n) { return n.indexOf(d + '/') !== 0 });
+            Object.keys(treeExpanded).forEach(function (k) {
+              if (k === d || k.indexOf(d + '/') === 0) delete treeExpanded[k];
+            });
+            saveTreeExpanded();
+            if (!files[entry] || entry.indexOf(d + '/') === 0) {
+              entry = left[0];
+            }
+            if (activeDeleted || !activeFile || (activeFile && !files[activeFile])) {
+              activeFile = (near && files[near]) ? near : (openFiles[0] || '');
+            }
+            src = activeFile ? (files[activeFile] || '') : '';
+            saveTabsState();
+            /* 父目录若因此变空，用 .keep 保住它（空目录也要存在）。 */
+            var par = parentOf(d);
+            if (treeDir === d || treeDir.indexOf(d + '/') === 0) treeDir = par;
+            if (par) {
+              ensureFolder(par);
+              if (countFilesUnder(par) === 0) files[par + '/.keep'] = '';
+            }
+            renderStrip(); renderMode(); setDirty(true); save(true);
+            openFileTree();
+            UI.toast('已删除文件夹：' + d);
+          };
+        }
+      });
+    }
+    function openDirMenu(d) {
+      d = normPath(d);
+      UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">' + esc(d) + '</div><div class="rows">' +
+        '<div class="row tap" data-m="newfile"><div class="t"><div class="nm">在此新建文件</div><div class="ds">' + esc(d) + '/…</div></div><div class="arw">›</div></div>' +
+        '<div class="row tap" data-m="newfolder"><div class="t"><div class="nm">在此新建文件夹</div><div class="ds">支持继续嵌套</div></div><div class="arw">›</div></div>' +
+        '<div class="row tap danger" data-m="del"><div class="t"><div class="nm">删除文件夹</div><div class="ds">有子文件会二次确认并一起删除</div></div><div class="arw">›</div></div>' +
+        '</div></div>', {
+        onOpen: function (pb) {
+          $$('[data-m]', pb).forEach(function (el) {
+            el.onclick = function () {
+              var m = el.dataset.m;
+              if (m === 'newfile') { newFile(d); return }
+              if (m === 'newfolder') { newFolder(d); return }
+              if (m === 'del') { deleteFolder(d); return }
+            };
+          });
+        }
+      });
+    }
+    function treeRowsHTML(dir, depth) {
+      var out = '';
+      folderChildDirs(dir).forEach(function (d) {
+        var expanded = !!treeExpanded[d];
+        var count = countFilesUnder(d);
+        out += '<div class="ed-trow ed-tdir' + (expanded ? ' open' : '') + '" role="button" tabindex="0" data-dir="' + esc(d) + '" data-depth="' + depth + '" style="padding-left:' + (10 + depth * 12) + 'px">' +
+          '<span class="ed-tarw">' + (expanded ? '▾' : '▸') + '</span>' +
+          '<span class="ed-tico">' + (expanded ? '📂' : '📁') + '</span>' +
+          '<span class="ed-tname">' + esc(d.split('/').pop()) + '</span>' +
+          '<span class="ed-tcount">' + count + ' 个文件</span></div>';
+        if (expanded) out += treeRowsHTML(d, depth + 1);
+      });
+      folderFiles(dir).forEach(function (n) {
+        var opened = openFiles.indexOf(n) >= 0;
+        var on = n === activeFile;
+        out += '<div class="ed-trow ed-tfile' + (opened ? ' opened' : '') + (on ? ' on' : '') + (n === entry ? ' entry' : '') + '" role="button" tabindex="0" data-file="' + esc(n) + '" data-depth="' + depth + '" style="padding-left:' + (10 + depth * 12) + 'px">' +
+          '<span class="ed-tico">' + fileIcon(n) + '</span>' +
+          '<span class="ed-tname">' + (n === entry ? '★ ' : '') + esc(n.split('/').pop()) + '</span>' +
+          (opened ? '<span class="ed-topen" title="已打开">●</span>' : '') +
+          (on ? '<span class="ed-tactive">当前</span>' : '') + '</div>';
+      });
+      return out;
+    }
+    function bindTreeLongPress(el, fn) {
+      var timer = null, fired = false, sx = 0, sy = 0;
+      function clear() { if (timer) { clearTimeout(timer); timer = null; } }
+      function start(e) {
+        if (e && typeof e.button === 'number' && e.button !== 0) return;
+        fired = false; clear();
+        var p = e && e.touches && e.touches[0];
+        sx = p ? p.clientX : (e && e.clientX) || 0;
+        sy = p ? p.clientY : (e && e.clientY) || 0;
+        timer = setTimeout(function () {
+          timer = null; fired = true;
+          setTimeout(function () { fired = false; }, 650);
+          fn();
+        }, 500);
       }
-      children.forEach(function (d) {
-        rows += '<div class="row tap" data-folder="' + esc(d) + '"><div class="t"><div class="nm">📁 ' + esc(d.split('/').pop()) + '</div><div class="ds">文件夹</div></div><div class="arw">›</div></div>';
-      });
-      directFiles.forEach(function (n) {
-        var base = n.split('/').pop();
-        rows += '<div class="row tap" data-f="' + esc(n) + '"><div class="t"><div class="nm">' + (n === entry ? '★ ' : '') + esc(base) + '</div>' +
-          '<div class="ds">' + (n === activeFile ? '当前文件' : '文件') + '</div></div><div class="arw">›</div></div>';
-      });
-      if (!rows) rows = '<div class="st-note" style="padding:12px 0">这个目录还是空的。</div>';
+      function move(e) {
+        var p = e && e.touches && e.touches[0];
+        var x = p ? p.clientX : (e && e.clientX) || 0;
+        var y = p ? p.clientY : (e && e.clientY) || 0;
+        if (Math.abs(x - sx) > 10 || Math.abs(y - sy) > 10) clear();
+      }
+      el.addEventListener('touchstart', start, { passive: true });
+      el.addEventListener('touchmove', move, { passive: true });
+      el.addEventListener('touchend', clear, { passive: true });
+      el.addEventListener('touchcancel', clear, { passive: true });
+      el.addEventListener('mousedown', start);
+      el.addEventListener('mousemove', move);
+      el.addEventListener('mouseup', clear);
+      el.addEventListener('mouseleave', clear);
+      el.addEventListener('click', function (e) { if (!fired) return; fired = false; e.stopPropagation(); e.preventDefault(); }, true);
+    }
+    function openFileTree() {
+      syncActive();
+      ensureTreeState();
+      saveTreeExpanded();
       UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">站点文件</div>' +
-        '<div class="d1-note">当前目录：' + esc(cur || '站点根目录 /') + ' · 入口 ' + esc(entry) + '</div>' +
-        '<div class="rows">' + rows + '</div>' +
+        '<div class="d1-note">入口 <span class="mono">' + esc(entry || '—') + '</span> · 点目录展开/收起，点文件在标签区打开，长按目录可新建/删除</div>' +
+        '<div class="d1-steprow"><button class="btn ghost" data-t="expand">全部展开</button>' +
+        '<button class="btn ghost" data-t="collapse">全部收起</button></div>' +
         '<div class="d1-steprow"><button class="btn ghost" data-t="newfile">新建文件</button>' +
         '<button class="btn ghost" data-t="newfolder">新建文件夹</button></div>' +
+        '<div class="ed-tree" data-tree-box></div>' +
         '<div class="d1-steprow"><button class="btn ghost" data-t="workdir">打开站点工作目录</button>' +
         '<button class="btn pri" data-t="close">关闭</button></div></div>', {
         onOpen: function (pb) {
+          function paint() {
+            var box = $('[data-tree-box]', pb);
+            if (!box) return;
+            var rootRow = '<div class="ed-trow ed-troot' + (treeDir ? '' : ' on') + '" role="button" tabindex="0" data-root="1">' +
+              '<span class="ed-tico">🏠</span><span class="ed-tname">站点根目录 /</span>' +
+              '<span class="ed-tcount">' + countFilesUnder('') + ' 个文件</span></div>';
+            box.innerHTML = rootRow + (treeRowsHTML('', 0) || '<div class="ed-tree-empty">这个站点还没有文件。</div>');
+            $('[data-root]', pb).onclick = function () { treeDir = ''; paint(); };
+            $$('.ed-trow', pb).forEach(function (el) {
+              el.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+              });
+              if (el.dataset.root) return;
+              if (el.dataset.dir) {
+                var d = el.dataset.dir;
+                el.onclick = function () {
+                  treeDir = d;
+                  treeExpanded[d] = !treeExpanded[d];
+                  saveTreeExpanded();
+                  paint();
+                };
+                bindTreeLongPress(el, function () { treeDir = d; openDirMenu(d); });
+              } else if (el.dataset.file) {
+                var n = el.dataset.file;
+                el.onclick = function () { UI.closeSheet(); switchFile(n); };
+                bindTreeLongPress(el, function () { openFileMenu(n); });
+              }
+            });
+          }
           $('[data-t="close"]', pb).onclick = function () { UI.closeSheet() };
-          $('[data-t="newfile"]', pb).onclick = function () { UI.closeSheet(); newFile(); };
-          $('[data-t="newfolder"]', pb).onclick = function () { UI.closeSheet(); newFolder(); };
+          $('[data-t="expand"]', pb).onclick = function () {
+            var fs = allFolders();
+            Object.keys(fs).forEach(function (d) { treeExpanded[d] = true });
+            saveTreeExpanded(); paint();
+          };
+          $('[data-t="collapse"]', pb).onclick = function () {
+            treeExpanded = {};
+            saveTreeExpanded(); paint();
+          };
+          $('[data-t="newfile"]', pb).onclick = function () { newFile(treeDir) };
+          $('[data-t="newfolder"]', pb).onclick = function () { newFolder(treeDir) };
           $('[data-t="workdir"]', pb).onclick = function () {
             save(true);
             var ws = {};
             try { ws = JSON.parse((window.Native && Native.siteWorkspace ? Native.siteWorkspace(id, type) : '') || '{}') } catch (e) { }
-            UI.closeSheet();
+            dismissSheets();
             if (ws && ws.ok && ws.path) App.go('files', { path: ws.path });
             else { UI.toast('当前安装包不支持站点工作目录'); App.go('files'); }
           };
-          $$('[data-up]', pb).forEach(function (el) {
-            el.onclick = function () { treeDir = parentOf(cur); UI.closeSheet(); openFileTree(); };
-          });
-          $$('[data-folder]', pb).forEach(function (el) {
-            el.onclick = function () { treeDir = el.dataset.folder; UI.closeSheet(); openFileTree(); };
-          });
-          $$('[data-f]', pb).forEach(function (el) {
-            el.onclick = function () { switchFile(el.dataset.f); UI.closeSheet(); };
-          });
+          paint();
         }
       });
     }
     function openFileMenu(n) {
       const isEntry = n === entry;
-      const only = Object.keys(files).length <= 1;
+      const only = visibleFileNames().length <= 1;
       UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">' + esc(n) + '</div><div class="rows">' +
         '<div class="row tap" data-m="entry"><div class="t"><div class="nm">' + (isEntry ? '已是入口文件' : '设为入口文件') + '</div><div class="ds">运行和测试使用这个文件</div></div><div class="arw">★</div></div>' +
         '<div class="row tap" data-m="rename"><div class="t"><div class="nm">重命名</div></div><div class="arw">›</div></div>' +
@@ -259,18 +573,27 @@ const RULE_FORM = [
           $$('[data-m]', pb).forEach(function (el) {
             el.onclick = function () {
               const m = el.dataset.m;
-              UI.closeSheet();
+              dismissSheets();
               if (m === 'entry') {
                 if (!/\bparse\s*[:(]/.test(String(files[n] || ''))) { UI.toast('入口文件必须有 parse(url, html)'); return }
                 entry = n; renderStrip(); setDirty(true); UI.toast('已设为入口'); return;
               }
               if (m === 'del') {
                 if (only) { UI.toast('至少保留一个文件'); return }
+                var dir = dirOf(n);
+                var idx = openFiles.indexOf(n);
+                var near = idx >= 0 ? (openFiles[idx + 1] || openFiles[idx - 1] || '') : '';
                 delete files[n]; delete dirtyFiles[n];
-                if (entry === n) entry = Object.keys(files)[0];
-                if (activeFile === n) activeFile = entry;
-                src = files[activeFile] || '';
-                renderStrip(); renderMode(); setDirty(true);
+                openFiles = openFiles.filter(function (x) { return x !== n });
+                if (entry === n) entry = visibleFileNames()[0] || Object.keys(files)[0] || '';
+                if (activeFile === n || !files[activeFile]) {
+                  activeFile = (near && files[near]) ? near : (openFiles[0] || '');
+                }
+                src = activeFile ? (files[activeFile] || '') : '';
+                if (dir && allFolders()[dir] && countFilesUnder(dir) === 0) files[dir + '/.keep'] = '';
+                saveTabsState();
+                renderStrip(); renderMode(); setDirty(true); save(true);
+                openFileTree();
                 return;
               }
               if (m === 'dup') {
@@ -279,7 +602,8 @@ const RULE_FORM = [
                 const ext = dot > 0 ? n.slice(dot) : '';
                 let k = stem + '_copy' + ext;
                 let i = 2; while (files[k]) k = stem + '_copy' + (i++) + ext;
-                files[k] = files[n]; activeFile = k; src = files[k]; dirtyFiles[k] = true;
+                files[k] = files[n]; activeFile = k; ensureOpen(k); src = files[k]; dirtyFiles[k] = true;
+                saveTabsState();
                 renderStrip(); renderMode(); setDirty(true); return;
               }
               if (m === 'rename') {
@@ -295,12 +619,112 @@ const RULE_FORM = [
                       files[nn] = files[n]; delete files[n];
                       if (dirtyFiles[n]) { dirtyFiles[nn] = true; delete dirtyFiles[n]; }
                       if (entry === n) entry = nn;
+                      openFiles = openFiles.map(function (x) { return x === n ? nn : x });
                       if (activeFile === n) { activeFile = nn; src = files[nn]; }
-                      UI.closeSheet(); renderStrip(); renderMode(); setDirty(true);
+                      if (dirOf(nn)) ensureFolder(dirOf(nn));
+                      saveTabsState();
+                      UI.closeSheet(); renderStrip(); renderMode(); setDirty(true); save(true);
+                      openFileTree();
                     };
                   }
                 });
               }
+            };
+          });
+        }
+      });
+    }
+    function discardTabEdits(n) {
+      var savedSite = DB.site(id) || {};
+      var savedFiles = savedSite.files || {};
+      if (Object.prototype.hasOwnProperty.call(savedFiles, n)) files[n] = savedFiles[n];
+      else delete files[n];
+      delete dirtyFiles[n];
+    }
+    function syncDirtyFlag() {
+      var any = false;
+      Object.keys(dirtyFiles).forEach(function (k) { if (dirtyFiles[k] === true) any = true; });
+      setDirty(any);
+    }
+    function applyCloseTabs(kind, n) {
+      syncActive();
+      var wasActive = activeFile === n;
+      if (kind === 'one') {
+        var idx = openFiles.indexOf(n);
+        if (idx < 0) return;
+        var near = openFiles[idx + 1] || openFiles[idx - 1] || '';
+        openFiles.splice(idx, 1);
+        if (wasActive) {
+          activeFile = openFiles.length ? ((near && files[near]) ? near : openFiles[0]) : '';
+        }
+        if (activeFile && !files[activeFile]) activeFile = openFiles[0] || '';
+        src = activeFile ? (files[activeFile] || '') : '';
+        saveTabsState();
+        renderStrip();
+        if (wasActive) renderMode();
+        return;
+      }
+      if (kind === 'others') {
+        if (!files[n]) return;
+        syncActive();
+        openFiles = [n];
+        activeFile = n;
+      } else {
+        openFiles = [];
+        activeFile = '';
+      }
+      src = activeFile ? (files[activeFile] || '') : '';
+      saveTabsState();
+      renderStrip(); renderMode();
+    }
+    function confirmCloseTabs(kind, n) {
+      var targets = kind === 'one' ? [n] : (kind === 'others'
+        ? openFiles.filter(function (x) { return x !== n })
+        : openFiles.slice());
+      if (!targets.length) { UI.toast(kind === 'all' ? '没有已打开的标签' : '没有其他标签可关闭'); return }
+      var dirtyTargets = targets.filter(function (x) { return dirtyFiles[x] === true });
+      var run = function () { applyCloseTabs(kind, n) };
+      if (!dirtyTargets.length) { run(); return }
+      var names = dirtyTargets.slice(0, 3).join('、') + (dirtyTargets.length > 3 ? ' 等 ' + dirtyTargets.length + ' 个' : '');
+      UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">有未保存修改</div>' +
+        '<div class="d1-note">' + esc(names) + ' 还有没保存的修改（标签上有 dirty 标记）。关闭后这些改动会丢失。</div>' +
+        '<div class="d1-steprow"><button class="btn ghost" data-x="cancel">取消</button>' +
+        '<button class="btn ghost" data-x="drop">不保存关闭</button>' +
+        '<button class="btn pri" data-x="save">保存并关闭</button></div></div>', {
+        onOpen: function (pb) {
+          $('[data-x="cancel"]', pb).onclick = function () { UI.closeSheet() };
+          $('[data-x="drop"]', pb).onclick = function () {
+            UI.closeSheet();
+            dirtyTargets.forEach(discardTabEdits);
+            syncDirtyFlag();
+            run();
+          };
+          $('[data-x="save"]', pb).onclick = function () {
+            UI.closeSheet();
+            if (save(true) === false) return;
+            run();
+          };
+        }
+      });
+    }
+    function openTabMenu(n) {
+      UI.sheet('<div class="d1-pad"><div class="d1-sheet-h">' + esc(n) + '</div><div class="rows">' +
+        '<div class="row tap" data-m="close"><div class="t"><div class="nm">关闭</div><div class="ds">关闭这个标签，文件仍保留在文件树</div></div><div class="arw">›</div></div>' +
+        '<div class="row tap" data-m="others"><div class="t"><div class="nm">关闭其他</div><div class="ds">只保留当前标签</div></div><div class="arw">›</div></div>' +
+        '<div class="row tap" data-m="all"><div class="t"><div class="nm">关闭全部</div><div class="ds">回到空态，从文件树重新打开</div></div><div class="arw">›</div></div>' +
+        '<div class="row tap" data-m="copy"><div class="t"><div class="nm">复制路径</div><div class="ds mono">' + esc(n) + '</div></div><div class="arw">⧉</div></div>' +
+        '</div></div>', {
+        onOpen: function (pb) {
+          $$('[data-m]', pb).forEach(function (el) {
+            el.onclick = function () {
+              var m = el.dataset.m;
+              UI.closeSheet();
+              if (m === 'copy') {
+                if (typeof copyText === 'function') copyText(n, '已复制路径');
+                else UI.toast(n);
+                return;
+              }
+              confirmCloseTabs(m === 'close' ? 'one' : m, n);
             };
           });
         }
@@ -476,10 +900,20 @@ const RULE_FORM = [
     }
 
     /* ---------- 编辑器 ---------- */
+    function showEmptyEditor() {
+      holder.innerHTML = '<div class="ed-empty">' +
+        '<div class="ed-empty-ico">🗂</div>' +
+        '<div class="ed-empty-t">没有打开的文件</div>' +
+        '<div class="ed-empty-d">从左侧文件树打开一个文件</div>' +
+        '<button class="btn pri" data-empty-tree>打开文件树</button></div>';
+      var b = $('[data-empty-tree]', holder);
+      if (b) b.onclick = function () { openFileTree(); };
+    }
     function buildEditor() {
       if (bar) bar.style.display = 'none';
       if (ceShell) { try { ceShell.destroy(); } catch (e) { } ceShell = null; ceEd = null; }
       holder.innerHTML = '';
+      if (type !== 'rule' && !activeFile) { showEmptyEditor(); return; }
       const lang = type === 'rule' ? 'json' : fileLang(activeFile);
       if (window.EditorShell) {
         ceShell = window.EditorShell(holder, {
@@ -489,14 +923,14 @@ const RULE_FORM = [
           draftKey: 'script-' + id + '-' + activeFile,
           getFiles: function () { return files; },
           fileTabs: {
-            files: function () { return Object.keys(files); },
+            files: function () { return openFiles.filter(function (n) { return !!files[n] && !isKeep(n) }); },
             active: function () { return activeFile; },
             entry: function () { return entry; },
             dirty: function () { return dirtyFiles; },
             onSelect: function (n) { switchFile(n); },
             onAdd: function () { openFileTree(); },
             onTree: function () { openFileTree(); },
-            onLongPress: function (n) { openFileMenu(n); }
+            onLongPress: function (n) { openTabMenu(n); }
           },
           onBack: function () {
             if (dirty) { confirmUnsaved(); return; }
@@ -520,11 +954,15 @@ const RULE_FORM = [
           onOpenFile: function (name, start, len) {
             if (!Object.prototype.hasOwnProperty.call(files, name)) return;
             if (ceShell) files[activeFile] = ceShell.getValue();
+            ensureOpen(name);
             if (name !== activeFile) {
               activeFile = name;
               src = files[name] || '';
+              saveTabsState();
               renderStrip();
               renderMode();
+            } else {
+              saveTabsState();
             }
             setTimeout(function () { if (ceShell) ceShell.select(start || 0, len || 0); }, 80);
           },
@@ -674,8 +1112,9 @@ const RULE_FORM = [
             $('[data-cc]', pb).onclick = function () { UI.closeSheet() };
             $('[data-cg]', pb).onclick = function () {
               if (!files[cfgName]) files[cfgName] = newFileTemplate(cfgName);
-              activeFile = cfgName; src = files[activeFile];
+              activeFile = cfgName; ensureOpen(cfgName); src = files[activeFile];
               dirtyFiles[activeFile] = true;
+              saveTabsState();
               UI.closeSheet(); renderStrip(); renderMode(); setDirty(true);
               UI.toast('编辑 CONFIG 后保存，再点 ⚙');
             };

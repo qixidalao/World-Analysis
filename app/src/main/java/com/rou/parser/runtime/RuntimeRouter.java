@@ -162,7 +162,7 @@ public final class RuntimeRouter implements NodeRuntime.Sink, NodeRuntime.CrashL
                 return;
             }
             if (degraded) {
-                deliverError(cbId, "degraded", "Node 连续崩溃 3 次，已临时降级为旧 JS 引擎；可在设置页重启 Node 后重试");
+                deliverError(cbId, "degraded", "Node 连续崩溃 3 次，已临时降级为旧 JS 引擎；Node 进程内不能重启，请重启 App 恢复（或继续使用兼容模式）");
                 return;
             }
             NodeRuntime.get().submitRequest(requestJson, cbId);
@@ -207,12 +207,22 @@ public final class RuntimeRouter implements NodeRuntime.Sink, NodeRuntime.CrashL
         dispatch(kind, req.toString(), cbId);
     }
 
-    public void restart(String kind) {
-        if ("node".equalsIgnoreCase(kind)) {
-            crashStreak.set(0);
-            degraded = false;
-            NodeRuntime.get().restart(app);
+    /**
+     * 重启某个原生运行时。
+     * <p>P0：Node 的 {@code node::Start} 在进程内只能调用一次，因此已启动过时不重启，
+     * 直接返回 {@code {ok:false, code:'restart-requires-app-restart'}}；UI 改为「重启 App 生效」。
+     * 只有从未启动过时才允许首次启动。
+     */
+    public String restart(String kind) {
+        String k = kind == null ? "" : kind.trim().toLowerCase();
+        if ("node".equals(k)) {
+            /* 不清 crashStreak/degraded：进程内已无法真正重启，状态要如实保留给状态卡。 */
+            return NodeRuntime.get().restart(app);
         }
+        if ("python".equals(k)) {
+            return "{\"ok\":false,\"code\":\"not-supported\",\"message\":\"Python 解释器进程内常驻，不可重启；重启 App 生效\"}";
+        }
+        return "{\"ok\":false,\"code\":\"unknown-runtime\",\"message\":\"未知运行时: " + k + "\"}";
     }
 
     /** 设置页：{jobTimeoutMs, timeoutRestart}。 */

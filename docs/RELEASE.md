@@ -1,6 +1,6 @@
 ﻿# 发布记录
 
-## 0.8.2 / 161
+## 0.8.3 / 161
 
 - 引擎纯容器收口：修复多文件 Python 站点在兼容模式下被误判「Python 脚本为空」（`engine.js` 只判 `site.script`，现改判 `script || files`）。
 - `blocks` 新增 `html`/`richtext` 富文本块（`maxLines` 可选）；`detail.content` 对所有 detail 生效（HTML 保链接/加粗/表格/图注，纯文本按段渲染），不再要求 `kind`。

@@ -1,0 +1,20 @@
+# block5-node-runtime  2026-12-13T13:37:12.365Z
+# node=v24.18.0 exe=C:/Users/one/apkdev/node-runtime/node18/node.exe
+# assets=C:\Users\one\apkdev\wt-081\build\node\assets\node
+
+--- P0 单次启动（Java 门禁 + 源码顺序） ---
+PASS  P0 单次启动（Java 门禁 + 源码顺序）
+
+--- 1/2/3 fetch+Cookie+限速重试 ---
+PASS  1/2/3 fetch+Cookie+限速重试  (pass=31 fail=0)
+
+--- 4/5 DOM degraded + sanitize/CSP ---
+PASS  4/5 DOM degraded + sanitize/CSP  (pass=33 fail=0)
+
+--- 6/7 capabilities + ctx.ua ---
+PASS  6/7 capabilities + ctx.ua  (pass=28 fail=0)
+
+--- 官方 host 回归（协议/宿主能力/DOM/render） ---
+PASS  官方 host 回归（协议/宿主能力/DOM/render）
+
+RESULT: ALL PASS（7 项网络/安全边界 + P0 单次启动）

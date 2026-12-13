@@ -53,7 +53,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * </pre>
  *
  * <p>失败隔离：Node 线程崩溃/退出只会让本类进入 EXITED/FAILED，调用方拿到错误 JSON；
- * App 进程与 WebView 不受影响。重启走 {@link #restart(Context)}。
+ * App 进程与 WebView 不受影响。
+ *
+ * <p><b>P0 单次启动</b>：nodejs-mobile 18.20.4 的 {@code node::Start} 在同一进程内只能调用一次
+ * （二次调用崩在 {@code node::InitializeOncePerProcess}）。因此启动统一经 {@link NodeStartGate}
+ * 放行；已启动/已崩溃后 {@link #restart(Context)} 返回 {@code restart-requires-app-restart}，
+ * 崩溃与 watchdog 超时也只关闭连接、不再自动重启 —— 重启必须重启 App（新进程）。
+ * 真正的进程内重启需要独立 {@code :node} 进程 + IPC，列为 0.8.3。
  */
 public final class NodeRuntime {
 
@@ -185,6 +191,7 @@ public final class NodeRuntime {
     private volatile boolean stopping = false;
     /* node::Start 在同一进程内只能安全调用一次；禁止二次启动 */
     private volatile boolean startedEver = false;
+    private volatile int startCalls = 0;
     private volatile String lastStartBlockReason = "";
     private volatile boolean timeoutRestart = true;
 
@@ -298,7 +305,10 @@ public final class NodeRuntime {
 
     public boolean hasStartedEver() { return startedEver; }
 
-    public boolean canRestartInProcess() { return !startedEver; }
+    /** P0：node::Start 进程内只能调用一次，因此永远不支持进程内重启。 */
+    public boolean canRestartInProcess() { return false; }
+
+    public int startCalls() { return startCalls; }
 
     public String lastStartBlockReason() { return lastStartBlockReason; }
 
@@ -341,6 +351,11 @@ public final class NodeRuntime {
             o.put("crashTotal", totalCrashes);
             o.put("lastCrash", lastCrashReason);
             o.put("jobTimeoutMs", jobTimeoutMs);
+            /* P0 单次启动状态：状态卡据 startedEver/canRestartInProcess 显示「重启 App 生效」。 */
+            o.put("startedEver", startedEver);
+            o.put("canRestartInProcess", false);
+            o.put("startCalls", startCalls);
+            o.put("lastStartBlockReason", lastStartBlockReason);
             try {
                 o.put("capabilities", new JSONObject(capabilitiesJson));
             } catch (Throwable ignored) {
@@ -473,6 +488,13 @@ public final class NodeRuntime {
     }
 
     private boolean doStart() {
+        /* P0：node::Start 在同一进程内只能安全调用一次；已启动过（ready/crashed/exited）
+           一律拒绝再次进入，否则会崩在 node::InitializeOncePerProcess。 */
+        if (!NodeStartGate.canStart(startedEver)) {
+            lastStartBlockReason = "restart-requires-app-restart";
+            fail("Node 进程内只能启动一次；重启 App 才能重启 Node 运行时");
+            return false;
+        }
         if (!sNativeOk) {
             fail("本安装包未打入 Node 运行时（libnode.so / librou_node.so）");
             return false;
@@ -526,8 +548,7 @@ public final class NodeRuntime {
             public void run() {
                 int code = -1;
                 try {
-                    startedEver = true;
-            code = startNode(argv, engineDir, true);
+                    code = startNode(argv, engineDir, true);
                 } catch (Throwable e) {
                     Log.e(TAG, "node::Start 抛异常", e);
                     lastError = "node::Start 异常: " + e;
@@ -543,6 +564,16 @@ public final class NodeRuntime {
                 }
             }
         }, "rou-node-main");
+        /* 唯一放行点：登记后立刻置 startedEver，之后任何路径都不能再调 node::Start。 */
+        int startNo = NodeStartGate.beginStart(startedEver);
+        if (startNo < 0) {
+            lastStartBlockReason = "restart-requires-app-restart";
+            stop();
+            fail("Node 进程内只能启动一次；重启 App 才能重启 Node 运行时");
+            return false;
+        }
+        startedEver = true;
+        startCalls = startNo;
         nodeThread.setDaemon(true);
         nodeThread.start();
 
@@ -577,34 +608,65 @@ public final class NodeRuntime {
         return true;
     }
 
-    /** 用户主动重启：不计入崩溃。 */
-    public void restart(final Context context) {
-        /* P0：node::Start 进程内只能调用一次；已启动过就拒绝，避免带崩 App */
-        if (startedEver) {
-            lastStartBlockReason = "restart-requires-app-restart";
-            Log.w(TAG, "拒绝进程内重启 Node：需重启 App");
-            synchronized (lock) { lastError = "重启 App 才能重启 Node 运行时"; }
-            return;
-        }
-        stopping = true;
-        stop();
-        synchronized (lock) {
-            state = STATE_IDLE;
-            lastError = "";
-        }
-        final Context c = context != null ? context : app;
-        Thread t = new Thread(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    ensureStarted(c);
-                } catch (Throwable e) {
-                    Log.w(TAG, "restart 失败: " + e);
+    /**
+     * 重启语义（P0，真机二次 restart 闪退）：node::Start 进程内只能调用一次。
+     *
+     * <ul>
+     *   <li>从未启动 → 允许首次启动（原行为），返回 {ok:true, started:true}；</li>
+     *   <li>已启动 / 已崩溃 / 已退出 → <b>拒绝</b>，返回
+     *       {ok:false, code:'restart-requires-app-restart', ...}，不调用 node::Start；</li>
+     * </ul>
+     * 恢复只能由用户重启 App（新进程 = 新的一次 node::Start）。
+     */
+    public String restart(final Context context) {
+        try {
+            String blocked = NodeStartGate.restartBlockCode(startedEver);
+            if (!blocked.isEmpty()) {
+                lastStartBlockReason = blocked;
+                synchronized (lock) {
+                    lastError = "重启 App 才能重启 Node 运行时";
                 }
+                Log.w(TAG, "拒绝进程内重启 Node（node::Start 只能调用一次），请重启 App");
+                return new JSONObject()
+                        .put("ok", false)
+                        .put("code", blocked)
+                        .put("message", "重启 App 才能重启 Node 运行时（node::Start 进程内只能调用一次，二次调用会原生崩溃）")
+                        .put("startedEver", true)
+                        .put("canRestartInProcess", false)
+                        .put("startCalls", startCalls)
+                        .toString();
             }
-        }, "rou-node-restart");
-        t.setDaemon(true);
-        t.start();
+            final Context c = context != null ? context : app;
+            Thread t = new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        ensureStarted(c);
+                    } catch (Throwable e) {
+                        Log.w(TAG, "restart 失败: " + e);
+                    }
+                }
+            }, "rou-node-restart");
+            t.setDaemon(true);
+            t.start();
+            return new JSONObject()
+                    .put("ok", true)
+                    .put("started", true)
+                    .put("message", "Node 首次启动中")
+                    .put("startedEver", false)
+                    .put("canRestartInProcess", false)
+                    .toString();
+        } catch (Throwable e) {
+            try {
+                return new JSONObject().put("ok", false)
+                        .put("code", "restart-failed")
+                        .put("message", "重启失败: " + e)
+                        .put("startedEver", startedEver)
+                        .put("canRestartInProcess", false).toString();
+            } catch (Throwable ignored) {
+                return "{\"ok\":false,\"code\":\"restart-failed\",\"message\":\"重启失败\"}";
+            }
+        }
     }
 
     public void stop() {
@@ -900,24 +962,28 @@ public final class NodeRuntime {
                 if (p == null) return;
                 JSONArray logs = p.logs;
                 deliverErrorWithLogs(cbId, id, "job 超时（" + (jobTimeoutMs / 1000) + "s）", "timeout", logs);
-                /* 同步死循环时 Node 事件循环已经卡死：结束连接，让 Node 退出，下一次请求重新拉起。 */
+                /* 同步死循环时 Node 事件循环已经卡死：只关闭连接 / 标记 EXITED。
+                   P0：绝不在这里再调 node::Start（进程内二次启动必崩），重启 App 才恢复。 */
                 if (timeoutRestart && isReady()) {
-                    Log.w(TAG, "job 超时，重启 Node 以恢复事件循环");
+                    Log.w(TAG, "job 超时：关闭 Node 连接；进程内不能二次启动，重启 App 生效");
                     Thread t = new Thread(new Runnable() {
                         @Override
                         public void run() {
                             try {
                                 stopping = true;
                                 stop();
-                                synchronized (lock) { state = STATE_IDLE; }
-                                ensureStarted(app);
+                                synchronized (lock) {
+                                    state = STATE_EXITED;
+                                    lastStartBlockReason = "restart-requires-app-restart";
+                                    lastError = "Node job 超时；进程内不能二次启动 node::Start，重启 App 生效";
+                                }
                             } catch (Throwable e) {
-                                Log.w(TAG, "超时重启失败: " + e);
+                                Log.w(TAG, "超时清理失败: " + e);
                             } finally {
                                 stopping = false;
                             }
                         }
-                    }, "rou-node-timeout-restart");
+                    }, "rou-node-timeout-stop");
                     t.setDaemon(true);
                     t.start();
                 }

@@ -23,7 +23,7 @@
 3. 兼容模式关闭后按类型自动：`py → python`、`rule → webview`（规则执行器仍在 WebView）、其他 → `node`；
 4. **失败自动回退**：显式选了 `node`/`python` 但运行时不可用或解析失败（含首次启动失败）→ 本次请求自动回退旧引擎并 toast 明确原因（16KB 页 / lean 无 Node / 无 Python / 连续崩溃 / 其他错误），不白屏、不空列表；
 5. **16KB 页设备**：启动时读页大小，≥16384 时**不加载 libnode.so**，状态卡显示「本设备 16KB 页，Node 暂不支持，已用兼容模式」；
-6. **连续崩溃降级**：Node 连续 3 次崩溃后置 `degraded`，本次请求自动回退 legacy 并提示；重启 Node 后恢复。
+6. **连续崩溃降级**：Node 连续 3 次崩溃后置 `degraded`，本次请求自动回退 legacy 并提示；**重启 App 后恢复**（Node 进程内不能重启，见 §5.2）。
 
 「兼容模式（旧 JS 引擎）」开关：设置 → 运行时，**默认开启**；关闭后未显式指定 runtime 的 JS 站点默认走 Node。
 
@@ -48,6 +48,7 @@
 app/src/main/cpp/rou_node.cpp                 JNI 外壳（node::Start / ABI / stdout→logcat）
 app/src/main/java/com/rou/parser/runtime/
   NodeRuntime.java                            Node 线程/loopback/握手/watchdog/解压/RSS/崩溃计数
+  NodeStartGate.java                          Node 单次启动门禁（node::Start 进程内只允许一次，可主机单测）
   PageSizeGate.java                           16KB 页门禁（纯 Java，可主机单测）
   RuntimeBridge.java                          sv.fetch/log/fs/cache/info/app 的宿主实现
   RuntimeRouter.java                          统一派发、状态、3 次崩溃降级、诊断 JSON
@@ -176,7 +177,8 @@ Java -> Node : {t:'rpc-result', id, ok, ...}
 ```
 
 - job 失败不杀 Node；Node 崩溃/退出只让 `NodeRuntime` 进 `FAILED/EXITED`；
-- watchdog 超时：本次请求按失败回传；若事件循环疑似卡死，关闭连接并自动重启（默认开，`timeoutRestart`）；
+- watchdog 超时：本次请求按失败回传；若事件循环疑似卡死，只关闭连接并置 `EXITED`，
+  **不再自动调用 `ensureStarted()` / 二次 `node::Start`**（`timeoutRestart` 仅控制是否关连接）；
 - 协议错误（非 JSON 行/未知消息）记日志并忽略，不影响后续请求。
 
 ### 5.1 退出语义（0.8.1 修复）
@@ -185,7 +187,36 @@ Java -> Node : {t:'rpc-result', id, ok, ...}
 - 现在 `bootstrap.js` 的退出路径只有 `shutdown()`：清宿主 RPC 定时器 → `sock.end()/destroy()`，
   libuv 事件循环排空后 `node::Start` 自然返回，`rou-node-main` 线程结束；App 进程不受影响。
 - nodejs-mobile 18.20.4 的公开头文件只暴露 `node::Stop(Environment*)`，拿不到 `Environment*`，
-  因此本工程不使用 native 硬停；Java 的 `stop()`/超时重启只关连接，靠事件循环自然退出。
+  因此本工程不使用 native 硬停；Java 的 `stop()`/超时清理只关连接，靠事件循环自然退出。
+
+### 5.2 Node 单次启动语义（P0：真机二次 restart 闪退）
+
+**结论：`node::Start` 在同一进程内只能安全调用一次；重启 Node 必须重启 App。**
+
+- **真机复现**（0.8.1 debug 带 Node，设备 `ibkva6c6uchaskkz`）：
+  1. `Runtime.restart("node")` → `state=ready`，`startMs≈255`；
+  2. `Runtime.dispatch("node",{op:"ping"})` → `{"ok":true,"view":{"pong":…}}`；
+  3. 再调 `Runtime.restart("node")` → CDP 断开、App 进程消失回到桌面；`pidof com.rou.parser` 为空，
+     tombstone `libnode.so (node::InitializeOncePerProcess(...))` / `libnode.so (node::Start(int,char**)+)`。
+- **根因**：`node::Start` 进程内只能调用一次；nodejs-mobile 18.20.4 只暴露 `node::Stop(Environment*)`，
+  JNI 拿不到 `Environment*`。旧 `restart()` 只是再起线程再调 `node::Start`，没有真正 Stop。
+- **修复**：
+  - `runtime/NodeStartGate.java`：唯一放行点；`beginStart(startedEver)` 在已启动时返回 `-1`，
+    `startCalls()` 用于断言「二次 restart 后仍只调用了一次 `node::Start`」；
+  - `NodeRuntime.doStart()`：入口 `NodeStartGate.canStart(startedEver)` 守卫；`beginStart(...)` 在
+    `nodeThread.start()` **之前**把 `startedEver` 置真；全工程只有这一处调用 `node::Start`；
+  - 已启动/已崩溃/已退出后 `restart()` 返回
+    `{"ok":false,"code":"restart-requires-app-restart","startedEver":true,"canRestartInProcess":false}`，
+    **不进入 `node::Start`**；从未启动时仍允许首次启动；
+  - 连续 3 次崩溃降级逻辑保留，但每次崩溃后**不再尝试启动**；watchdog 超时也只关连接（见 §5.3）；
+  - 状态卡：`Runtime.status().node` 新增 `startedEver` / `canRestartInProcess`（恒为 `false`）/
+    `startCalls` / `lastStartBlockReason` / `crashTotal`；设置 → 开发者选项的入口改为
+    「Node 重启（需重启 App）」，点按弹「立即重启 App」（`Native.restartApp()`：AlarmManager
+    800ms 后拉起新任务 + 结束当前进程；新进程 = 新的一次 `node::Start`）。
+- **后续（0.8.3）**：真正的进程内重启需要把 Node 放到独立 `:node` 进程（AIDL/Messenger 或
+  local socket IPC），主进程只做代理；或换用暴露并保存 `Environment*` 的 nodejs-mobile 版本，
+  才能安全 `node::Stop()` 后再次 `node::Start`。当前版本不做，UI 不给「进程内重启」假象。
+- 门禁：`qa/tmp/block5-p0-restart.mjs`（纯 Java `NodeStartGate` 单测 + 源码顺序断言）。
 - 门禁：`scripts/lint-node-exit.js`（assets 禁止 `process.exit`；cpp 出现 `node::Start` 时必须
   有 native `node::Stop(` 或 bootstrap 的干净 shutdown 路径），已接入 `scripts/qa-all.ps1`。
 
@@ -287,13 +318,14 @@ def parse(url, html):
 
 设置 → 运行时（`settings-main`）与 设置 → 开发者选项（`settings-dev`）：
 
-- **Node 状态卡**（详情用 `UI.sheet`）：状态/版本/ABI/启动耗时/进程 RSS/Java 堆/崩溃次数/连续崩溃/端口 PID/页大小/资产目录；进程能力降级（DOM 缺失）显示为「降级（dom 缺失）」，诊断 JSON 带 `node.degraded` / `node.capabilities` / `node.degradedReasons`；
+- **Node 状态卡**（详情用 `UI.sheet`）：状态/版本/ABI/启动耗时/进程 RSS/Java 堆/崩溃次数/连续崩溃/**已启动过/进程内重启（不支持，重启 App 生效）**/端口 PID/页大小/资产目录；进程能力降级（DOM 缺失）显示为「降级（dom 缺失）」，诊断 JSON 带 `node.degraded` / `node.capabilities` / `node.degradedReasons` / `node.startedEver` / `node.startCalls`；
 - **Python 状态卡**：版本/ABI/用户脚本目录/协议说明；
 - **运行自检**：走 `selftest` 协议，逐项显示 PASS/FAIL（require、DOMParser、node-html-parser、sv 注入、fs 沙箱、cache 读写、info RPC…）；
 - **兼容模式（旧 JS 引擎）**：默认开启（与 0.7.1 完全一致）；关闭后未显式指定 runtime 的 JS 站点默认走 Node；
 - **16KB 页**：状态卡显示页大小与「Node 暂不支持，已用兼容模式」；
 - **失败回退**：显式 Node 失败时 toast 原因并自动回退（同站点 10 分钟去重）；
-- **重启 Node**：关闭连接 → 重新解压检查/握手；不影响 App；
+- **重启 Node（需重启 App）**：Node 已启动过时进程内拒绝重启并返回 `restart-requires-app-restart`；
+  UI 提供「立即重启 App」（`Native.restartApp()`，约 1 秒后自动重新打开）；不影响其他页面数据；
 - **请求超时**：`UI.picker` 选 15s/30s/60s/2min/5min；
 - **复制诊断 JSON**：`Native.runtimeDiagnostics()` = 状态 + 最近 200 条宿主日志 + 设备信息 + Python 信息；
 - **lean 包**：Node 卡显示「本包未带 Node」，自检 Node 项不可用，其余功能正常；
@@ -330,8 +362,8 @@ def parse(url, html):
 | 打开站点报「本包未带 Node」 | `adb shell dumpsys package com.rou.parser | grep versionName`；设置 → 运行时 | 安装 arm64/x86_64 全量包；lean 包正常行为 |
 | `libnode.so 加载失败` | `adb logcat -s RouNode` + 状态卡页大小 | 16 KB 页设备无法加载（已知）；其他记录完整异常 |
 | 首次解析慢 | 状态卡「启动耗时」；logcat `首次/升级解压 Node assets` | 首启解压 + 1–3s 握手；再次应 ≤1.5s |
-| 超时 | 设置 → 请求超时；日志窗 `node` 分类 | 调大超时；watchdog 会自动重启事件循环 |
-| 连续崩溃降级 | 状态卡连续崩溃/最近崩溃 | 看诊断 JSON 的 `lastCrash`/`stack`；重启 Node |
+| 超时 | 设置 → 请求超时；日志窗 `node` 分类 | 调大超时；watchdog 只关连接，重启 App 恢复事件循环 |
+| 连续崩溃降级 | 状态卡连续崩溃/最近崩溃 | 看诊断 JSON 的 `lastCrash`/`stack`；**重启 App** 恢复（进程内不能重启 Node） |
 | `sv.fetch` 401/403 | 诊断 JSON 的 net headers；站点 UA/Cookie | 站点级 UA/headers 是否配置；Cookie 是否被清除 |
 | Python 站点 import 失败 | 日志窗 `py` 分类 + traceback | 0.7.1 多级包规则：UTF-8 子模块、入口清单；`sv` 已注入 builtins |
 | 设置页 Python 显示未启动 | 安装包是否 `-WithPython` | lean/无 Python 包正常 |
@@ -373,7 +405,7 @@ powershell ... -Debuggable -WithNode -NodeAbi arm64-v8a -WithPython -PyAbi arm64
 > 全程「怎么点 → 期望 → 失败抓什么」。
 
 1. **页大小**：`adb shell getconf PAGE_SIZE` → 期望 `4096`。若 `16384`：Node 包加载失败属已知风险，记机型/系统版本，改用 lean。
-2. **Node 启动**：设置 → 运行时 → 点「Node 运行时」→ 详情显示 `就绪`、`18.20.4`、`arm64-v8a`、启动耗时 ≤3s；点「重启 Node」→ 状态短暂 `starting` 后回 `就绪`。
+2. **Node 启动**：设置 → 运行时 → 点「Node 运行时」→ 详情显示 `就绪`、`18.20.4`、`arm64-v8a`、启动耗时 ≤3s；点「Node 重启（需重启 App）」→ 弹「重启 Node 需重启 App」→「立即重启 App」→ App 自动重开且 Node 回到 `就绪`（**绝不能出现第二次 `node::Start` 崩溃**）。
    失败抓：状态卡 + 「复制诊断 JSON」+ `adb logcat -d -s RouNode RouRuntime`。
 3. **自检**：设置 → 运行时 → 「运行时自检」→ Node 全部 ✓（require/DOM/sv 注入/fs/cache/info）。
    失败抓：自检结果截图 + 诊断 JSON。
@@ -382,8 +414,9 @@ powershell ... -Debuggable -WithNode -NodeAbi arm64-v8a -WithPython -PyAbi arm64
 5. **分类切换**：点首页分类/「更多」→ 期望列表页正常；返回首页不白屏。失败抓：该请求 URL + 诊断 JSON。
 6. **详情/播放**：点卡片进详情 → 期望标题/封面/播放源；点播放 → 播放器起播。失败抓：详情页截图 + 日志窗。
 7. **错误页**：找一个会 404 的地址（或在站点里改坏选择器）→ 期望出现错误态卡片，不闪退；日志窗有 `node/fetch` 或 `node/parse` 记录。
-8. **超时/重启**：设置 → 请求超时改为 15 秒；打开一个慢站点 → 期望 15s 后错误态；状态卡显示最近崩溃/连续崩溃不累加到 3；重启后恢复。
-9. **崩溃隔离**：连续触发 3 次 Node 失败（例如断网后反复进站点）→ 期望第 3 次后 toast「已降级为旧 JS 引擎」，App 不闪退；重启 Node 后回 node。
+8. **超时/重启**：设置 → 请求超时改为 15 秒；打开一个慢站点 → 期望 15s 后错误态；状态卡显示最近崩溃/连续崩溃不累加到 3；**重启 App 后恢复**（进程内不能重启 Node）。
+9. **崩溃隔离**：连续触发 3 次 Node 失败（例如断网后反复进站点）→ 期望第 3 次后 toast「已降级为旧 JS 引擎」，App 不闪退；**重启 App** 后回 node（进程内不允许重启 Node）。
+10. **单次启动回归（P0）**：ready 状态下点两次「Node 重启（需重启 App）」→ 第二次只弹「立即重启 App」，`Runtime.status().node.startCalls` 始终为 1；`pidof com.rou.parser` 不消失、无 tombstone。
 10. **Python 站点**：打开 `runtime=python` 的多文件站点（0.7.1 样例）→ 期望首页有条目、日志窗无 `ModuleNotFoundError`、`sv` 可用。
 11. **兼容模式**：默认开启（与 0.7.1 一致）→ 打开任意 JS 站点行为不变；关闭后默认走 Node；
     站点显式 `runtime=node` 时即使兼容模式开启也用 Node；失败自动回退并 toast。

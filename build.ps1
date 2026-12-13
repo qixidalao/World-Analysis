@@ -16,6 +16,8 @@ param(
     [int]$MinSdk      = 23,
     [int]$TargetSdk   = 34,
     [string]$OutName  = 'RouParser.apk',
+    # 可选：签名 keystore（默认 keys\apkdev.jks；本机 QA 常用 qa\shadow\keys\apkdev.jks）
+    [string]$KeystorePath = '',
     # 可选：把 Chaquopy Python 运行时打进 APK（默认关闭，关闭时构建行为与以前完全一致）
     # 前置：先跑 pyruntime\fetch.ps1 下载工件
     [switch]$WithPython,
@@ -23,7 +25,15 @@ param(
     [string]$PyVersion = '3.11',
     # 仅供本机 QA：显式产出 debuggable 包，允许 am start -e js / CDP；
     # 默认 false，release 包不接受 intent 注入。
-    [switch]$Debuggable
+    [switch]$Debuggable,
+    # 可选：把 nodejs-mobile 的 Node 运行时打进 APK（engine-v2；默认关闭，关闭时行为与以前一致）
+    # 前置：不需要手动下载，node_prep.ps1 会从 GitHub release 取 v18.20.4 并缓存到 <ApkDev>\node-runtime
+    [switch]$WithNode,
+    [string]$NodeAbi   = 'arm64-v8a',
+    # 可选：本地 QA 时把真实样例/站点脚本塞进 APK（默认空 = 只带仓库里的通用 demo 资产，
+    # 这样构建产物不含私有站点内容；需要真机验证真实站点时再显式传这两个参数）
+    [string]$NodeSampleDir = '',
+    [string]$NodeSiteScript = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -42,7 +52,7 @@ $apksigner = Join-Path $sdk 'build-tools\35.0.0\apksigner.bat'
 $aapt2     = Join-Path $sdk 'build-tools\35.0.0\aapt2.exe'
 $androidJar = Join-Path $sdk 'platforms\android-35\android.jar'
 $javac     = Join-Path $jdk 'bin\javac.exe'
-$keystore  = Join-Path $ApkDev 'keys\apkdev.jks'
+$keystore  = if ($KeystorePath) { $KeystorePath } else { Join-Path $ApkDev 'keys\apkdev.jks' }
 $ksAlias   = 'apkdev'
 $ksPass    = $env:APKDEV_KS_PASS
 
@@ -95,6 +105,24 @@ if ($WithPython) {
         --app (Join-Path $root 'app\src\main\python') --abi $PyAbi --py $PyVersion
     if ($LASTEXITCODE) { throw "build_pyassets.py 失败 ($LASTEXITCODE)" }
     if (-not (Test-Path (Join-Path $pyAssets 'build.json'))) { throw '缺少 assets/chaquopy/build.json' }
+}
+
+# ---- 可选：Node 运行时资产与 JNI（-WithNode） ----
+$nodeAssets = $null
+$nodeLibs   = $null
+if ($WithNode) {
+    Write-Host '[node] 准备 Node 运行时（下载/strip/bundle/JNI）' -ForegroundColor Cyan
+    $prep = Join-Path $root 'scripts\node_prep.ps1'
+    $prepArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $prep,
+        '-Abi', $NodeAbi, '-OutDir', (Join-Path $build 'node'))
+    if ($NodeSampleDir -and (Test-Path $NodeSampleDir)) { $prepArgs += @('-SampleDir', $NodeSampleDir) }
+    if ($NodeSiteScript -and (Test-Path $NodeSiteScript)) { $prepArgs += @('-SiteScript', $NodeSiteScript) }
+    & powershell @prepArgs
+    if ($LASTEXITCODE) { throw "node_prep.ps1 失败 ($LASTEXITCODE)" }
+    $nodeAssets = Join-Path $build 'node\assets\node'
+    $nodeLibs   = Join-Path $build 'node\lib'
+    if (-not (Test-Path (Join-Path $nodeAssets 'bootstrap.js'))) { throw '缺少 build\node\assets\node\bootstrap.js' }
+    if (-not (Test-Path (Join-Path $nodeLibs "$NodeAbi\libnode.so"))) { throw "缺少 build\node\lib\$NodeAbi\libnode.so" }
 }
 
 $res    = Join-Path $root 'app\src\main\res'
@@ -222,6 +250,27 @@ try {
     if ($WithPython) {
         Write-Host '  [py] Python 资产/so 交给 add_entries.py 追加（强制 STORED）'
     }
+    if ($WithNode) {
+        # .so 用 deflate（manifest 里 extractNativeLibs=true，安装时解压）；zipalign -p 只影响 STORED 条目，无冲突
+        $nodeFiles = @()
+        $nodeFiles += @(Get-ChildItem $nodeAssets -Recurse -File)
+        $nodeFiles += @(Get-ChildItem $nodeLibs -Recurse -File)
+        $added = 0
+        foreach ($f in $nodeFiles) {
+            if ($f.FullName.StartsWith($nodeAssets, [StringComparison]::OrdinalIgnoreCase)) {
+                $rel = 'assets/node/' + $f.FullName.Substring($nodeAssets.Length + 1).Replace('\', '/')
+            } else {
+                $rel = 'lib/' + $f.FullName.Substring($nodeLibs.Length + 1).Replace('\', '/')
+            }
+            $old = $zip.GetEntry($rel)
+            if ($old) { $old.Delete() }
+            [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                $zip, $f.FullName, $rel,
+                [System.IO.Compression.CompressionLevel]::Optimal)
+            $added++
+        }
+        Write-Host ('  [node] 追加条目: ' + $added + ' 个（lib/' + $NodeAbi + ' + assets/node）')
+    }
 } finally { $zip.Dispose() }
 
 if ($WithPython) {
@@ -252,6 +301,14 @@ try {
         $pyJni = @($chk.Entries | Where-Object { $_.FullName -eq "lib/$PyAbi/libchaquopy_java.so" })
         $pyBootCompressed = ($pyBoot.Count -gt 0 -and $pyBoot[0].CompressedLength -ne $pyBoot[0].Length)
     }
+    if ($WithNode) {
+        $ndLib  = @($chk.Entries | Where-Object { $_.FullName -eq "lib/$NodeAbi/libnode.so" })
+        $ndJni  = @($chk.Entries | Where-Object { $_.FullName -eq "lib/$NodeAbi/librou_node.so" })
+        $ndCxx  = @($chk.Entries | Where-Object { $_.FullName -eq "lib/$NodeAbi/libc++_shared.so" })
+        $ndBoot = @($chk.Entries | Where-Object { $_.FullName -eq 'assets/node/bootstrap.js' })
+        $ndDom  = @($chk.Entries | Where-Object { $_.FullName -eq 'assets/node/lib/linkedom.cjs' })
+        $ndNhp  = @($chk.Entries | Where-Object { $_.FullName -eq 'assets/node/lib/nhp.cjs' })
+    }
 } finally { $chk.Dispose() }
 if ($bad.Count) { throw ('zip 条目名仍含反斜杠: ' + $bad[0].FullName) }
 if (-not $dex.Count) { throw 'APK 里没有 classes.dex' }
@@ -267,6 +324,16 @@ if ($WithPython) {
     if (-not $pyLib.Count)  { throw ("APK 里没有 lib/<abi>/libpython3.*.so") }
     if ($pyBootCompressed)  { throw 'assets/chaquopy/bootstrap.imy 被压缩了（Chaquopy 需要 STORED）' }
 }
+if ($WithNode) {
+    if (-not $ndLib.Count)  { throw "APK 里没有 lib/$NodeAbi/libnode.so" }
+    if (-not $ndJni.Count)  { throw "APK 里没有 lib/$NodeAbi/librou_node.so" }
+    if (-not $ndCxx.Count)  { throw "APK 里没有 lib/$NodeAbi/libc++_shared.so（libnode 的运行时依赖）" }
+    if (-not $ndBoot.Count) { throw 'APK 里没有 assets/node/bootstrap.js' }
+    if (-not $ndDom.Count)  { throw 'APK 里没有 assets/node/lib/linkedom.cjs' }
+    if (-not $ndNhp.Count)  { throw 'APK 里没有 assets/node/lib/nhp.cjs' }
+    Write-Host ('  [node] libnode.so 原始 {0:N1} MB / 包内 {1:N1} MB；libc++_shared {2:N2} MB' -f `
+        ($ndLib[0].Length / 1MB), ($ndLib[0].CompressedLength / 1MB), ($ndCxx[0].Length / 1MB))
+}
 
 Write-Host '[6/6] apksigner' -ForegroundColor Cyan
 $out = Join-Path $root $OutName
@@ -276,6 +343,9 @@ if (Test-Path $out) { Remove-Item $out -Force }
     --out $out "$build\aligned.apk"
 if ($LASTEXITCODE) { throw "apksigner 失败 ($LASTEXITCODE)" }
 
-& $apksigner verify -v $out | Select-Object -First 4
+$verifyOut = & $apksigner verify -v $out 2>&1
+$verifyCode = $LASTEXITCODE
+$verifyOut | Select-Object -First 4
+if ($verifyCode) { throw "apksigner verify 失败 ($verifyCode)" }
 $size = '{0:N0} KB' -f ((Get-Item $out).Length / 1KB)
 Write-Host "OK  ->  $out  ($size)" -ForegroundColor Green

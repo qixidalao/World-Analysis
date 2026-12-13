@@ -224,6 +224,98 @@
     }));
     renderMcp();
 
+    /* ---------------- engine-v2：Node 运行时（spike） ---------------- */
+    body.appendChild(Kit.section('Node 运行时（engine-v2 spike）'));
+    var nodeOut = Kit.el('div', 'st-note');
+    var nodeCbSeq = '0';
+    function nodeStatus() {
+      try {
+        if (!window.Native || typeof Native.nodeStatus !== 'function') {
+          return { ok: false, state: 'no-bridge', error: '当前安装包没有 Node 桥' };
+        }
+        return JSON.parse(Native.nodeStatus() || '{}');
+      } catch (e) {
+        return { ok: false, state: 'error', error: String((e && e.message) || e) };
+      }
+    }
+    function renderNode() {
+      var st = nodeStatus();
+      var stateText = st.ok ? '运行中' : (st.native ? '未启动' : '本包未带 Node');
+      nodeOut.innerHTML = '<b>' + esc(stateText) + '</b><br>' +
+        'state：' + esc(st.state || '-') + ' · node：' + esc(st.node || '-') + '<br>' +
+        'abi：' + esc(st.abi || '-') + ' · pid：' + esc(String(st.pid || '-')) + ' · port：' + esc(String(st.port || '-')) + '<br>' +
+        'assets：<code>' + esc(st.dir || '-') + '</code>' +
+        (st.error ? '<br>错误：' + esc(st.error) : '');
+      var code = nodeOut.querySelectorAll('code');
+      for (var i = 0; i < code.length; i++) {
+        code[i].onclick = function () { UI.copyText(this.textContent, '已复制路径'); };
+      }
+    }
+    window.__nodeCb = function (cbId, json) {
+      if (cbId !== nodeCbSeq) return;
+      var r;
+      try { r = JSON.parse(json); } catch (e) { r = { ok: false, error: String(e) }; }
+      if (!r.ok) {
+        var err = (r.error && (r.error.message || r.error)) || '未知错误';
+        nodeOut.innerHTML = '<b>失败</b>：' + esc(String(err)) +
+          (r.error && r.error.stack ? '<br><code>' + esc(String(r.error.stack).slice(0, 600)) + '</code>' : '');
+        renderNode();
+        return;
+      }
+      var d = r.data || {};
+      var steps = d.steps || {};
+      var nhp = steps.nhp || {};
+      var dom = steps.linkedom || {};
+      var site = (steps.site || {}).summary || {};
+      nodeOut.innerHTML = '<b>解析成功</b> · node ' + esc((d.versions && d.versions.node) || '-') + ' · ' + esc(String(d.ms)) + 'ms<br>' +
+        'node-html-parser：' + esc(String(nhp.count)) + ' 条（' + esc(String(nhp.ms)) + 'ms，HTML ' + esc(String(nhp.htmlBytes)) + 'B）<br>' +
+        'linkedom：' + esc(String(dom.count)) + ' 条（' + esc(String(dom.ms)) + 'ms）<br>' +
+        '站点脚本 parse()：' + esc(site.type || '-') + ' · ' + esc(String(site.items || 0)) + ' 条 · ' + esc(String(site.sections || 0)) + ' 分区' +
+        (site.title ? '<br>标题：' + esc(site.title) : '');
+      renderNode();
+    };
+    body.appendChild(Kit.row({
+      title: 'Node 引擎状态',
+      desc: '真 Node（nodejs-mobile 18.20.4）跑在独立线程；与宿主走 127.0.0.1 JSON-Lines 桥，不经过 WebView 的 JS 引擎',
+      right: '刷新',
+      onClick: function () { renderNode(); }
+    }));
+    body.appendChild(Kit.row({
+      title: '预热 Node（后台启动）',
+      desc: '解压 assets/node → filesDir，起 Node 线程并完成握手；首次约 1–3 秒',
+      right: '启动',
+      onClick: function () {
+        if (!window.Native || typeof Native.nodeStart !== 'function') { UI.toast('当前安装包没有 Node 桥'); return; }
+        try { Native.nodeStart(); } catch (e) { UI.toast('启动失败：' + e.message); return; }
+        UI.toast('Node 正在启动…');
+        setTimeout(renderNode, 600);
+        setTimeout(renderNode, 2500);
+      }
+    }));
+    body.appendChild(Kit.row({
+      title: '用 Node 解析真实 HTML',
+      desc: '读 App 私有目录里的 rou-home.html，node-html-parser + linkedom 各解析一次，再执行站点脚本 parse()；结果回传本页',
+      right: '运行',
+      onClick: function () {
+        nodeCbSeq = 'nd' + Date.now().toString(36);
+        nodeOut.innerHTML = '解析中…（首次会先启动 Node）';
+        try {
+          Native.nodeJob('demo', JSON.stringify({
+            htmlPath: 'samples/rou-home.html',
+            fallbackHtmlPath: 'samples/demo.html',
+            scriptPath: 'sites/site.mjs',
+            fallbackScriptPath: 'sites/demo.mjs',
+            url: 'https://example.com/home',
+            selector: 'main a[href^="/v/"]'
+          }), nodeCbSeq);
+        } catch (e) {
+          nodeOut.innerHTML = '<b>桥调用失败</b>：' + esc(e.message);
+        }
+      }
+    }));
+    body.appendChild(nodeOut);
+    renderNode();
+
     body.appendChild(Kit.section('文档（远程）'));
     body.appendChild(Kit.row({
       title: '远程文档中心',

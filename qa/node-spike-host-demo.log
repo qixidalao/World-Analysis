@@ -1,0 +1,36 @@
+# 宿主(bridge) 127.0.0.1:54779  assets=C:\Users\one\apkdev\wt-node\build\node-demo\assets\node
+# node=v18.20.4 exe=C:\Users\one\apkdev\node-runtime\node18\node.exe
+PASS  hello: node=18.20.4 v8=? abi=host-x64 pid=11620 cwd=C:\Users\one\apkdev\wt-node\build\tmp\rou-node-spike-K0T4ro\node-runtime
+PASS  握手令牌匹配
+      [node i] node 18.20.4 ready, root=C:\Users\one\apkdev\wt-node\build\tmp\rou-node-spike-K0T4ro\node-runtime
+
+--- job: selftest ---
+PASS  require("fs")  (true)
+PASS  require("path")  (true)
+PASS  require("http")  (true)
+PASS  require("net")  (true)
+PASS  require("crypto")  (6b2e81e2be3b698c)
+PASS  require("child_process")  (spawn 可用（能否 exec 受 SELinux 限制）)
+PASS  require("worker_threads")  (true)
+PASS  globalThis.fetch  (true)
+PASS  WebAssembly  (true)
+PASS  fs 读 App 私有目录  (15282 bytes @ C:\Users\one\apkdev\wt-node\build\tmp\rou-node-spike-K0T4ro\node-runtime)
+PASS  fs 写 App 私有目录  (node-ok 17971297)
+PASS  os.tmpdir()  (C:\Users\one\apkdev\wt-node\build\tmp)
+PASS  process.versions  (node=18.20.4 v8=10.2.154.26-node.37 uv=1.44.2)
+PASS  platform/arch  (win32/x64 abi=host-x64)
+PASS  runtime-version  (host-test)
+PASS  宿主 RPC info（Node→Java 方向）  (C:\Users\one\apkdev\wt-node\build\tmp\rou-node-spike-K0T4ro\node-runtime)
+
+--- job: demo（真实 HTML + 站点脚本） ---
+      nhp      : selector=main a[href^="/v/"] count=8 ms=7 html=866B
+      linkedom : count=8 ms=5 title="Node 引擎示例页"
+      site     : {"type":"list","title":"示例站点 · 最新","items":8,"sections":0,"heroes":0,"episodes":0,"tags":0,"warnings":0,"stats":{"items":8},"sample":[{"title":"示例条目 01","url":"https://example.com/v/1001"},{"title":"示例条目 02","url":"https://example.com/v/1002"},{"title":"示例条目 03","url":"https://example.com/v/1003"}]}
+PASS  node-html-parser 解析出条目 > 0  (8)
+PASS  linkedom 与 node-html-parser 计数一致  (8 vs 8)
+PASS  站点脚本 parse() 返回 home/list  (list)
+PASS  站点脚本解析出条目 > 0  (8)
+      demo 总耗时=108ms
+      [child exit] 0
+
+RESULT: ALL PASS

@@ -1,0 +1,32 @@
+{
+  "nhp": 8,
+  "dom": 8,
+  "site": {
+    "type": "list",
+    "title": "示例站点 · 最新",
+    "items": 8,
+    "sections": 0,
+    "heroes": 0,
+    "episodes": 0,
+    "tags": 0,
+    "warnings": 0,
+    "stats": {
+      "items": 8
+    },
+    "sample": [
+      {
+        "title": "示例条目 01",
+        "url": "https://example.com/v/1001"
+      },
+      {
+        "title": "示例条目 02",
+        "url": "https://example.com/v/1002"
+      },
+      {
+        "title": "示例条目 03",
+        "url": "https://example.com/v/1003"
+      }
+    ]
+  },
+  "ms": 108
+}

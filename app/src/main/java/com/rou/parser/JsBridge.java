@@ -1,6 +1,7 @@
 package com.rou.parser;
 
 import android.content.Context;
+import com.rou.parser.runtime.NodeRuntime;
 import android.app.DownloadManager;
 import android.app.Dialog;
 import android.graphics.drawable.ColorDrawable;
@@ -99,6 +100,95 @@ public class JsBridge {
         this.web = web;
         this.term = new TermBridge(act, web);
         this.pip = new PipBridge(act, web);
+        attachNodeRuntime();
+    }
+
+    /* ---------------- engine-v2：Node 运行时（spike） ----------------
+       只做两件事：把结果 evaluate 回页面（window.__nodeCb）；其余逻辑都在 runtime.NodeRuntime。 */
+    private void attachNodeRuntime() {
+        try {
+            NodeRuntime.get().attach(act.getApplicationContext());
+            NodeRuntime.get().setSink(new NodeRuntime.Sink() {
+                @Override public void onResult(final String cbId, final String json) {
+                    final WebView w = JsBridge.this.web;
+                    if (w == null) return;
+                    w.post(new Runnable() {
+                        @Override public void run() {
+                            try {
+                                w.evaluateJavascript("window.__nodeCb&&window.__nodeCb(" +
+                                        JSONObject.quote(cbId == null ? "" : cbId) + "," +
+                                        JSONObject.quote(json == null ? "{}" : json) + ");", null);
+                            } catch (Throwable ignored) { }
+                        }
+                    });
+                }
+            });
+        } catch (Throwable e) {
+            Log.w(TAG, "Node 运行时挂接失败: " + e);
+        }
+    }
+
+    @JavascriptInterface
+    public String nodeStatus() {
+        try {
+            return NodeRuntime.get().statusJson();
+        } catch (Throwable e) {
+            Log.w(TAG, "nodeStatus 失败: " + e);
+            try {
+                JSONObject o = new JSONObject();
+                o.put("ok", false);
+                o.put("state", "failed");
+                o.put("error", String.valueOf(e));
+                return o.toString();
+            } catch (Throwable ignored) {
+                return "{\"ok\":false,\"state\":\"failed\",\"error\":\"nodeStatus failed\"}";
+            }
+        }
+    }
+
+    /** 预热：不阻塞 JavaBridge/UI 线程，起一条线程等握手。 */
+    @JavascriptInterface
+    public void nodeStart() {
+        try {
+            final android.content.Context c = act.getApplicationContext();
+            Thread t = new Thread(new Runnable() {
+                @Override public void run() {
+                    try { NodeRuntime.get().ensureStarted(c); } catch (Throwable ignored) { }
+                }
+            }, "rou-node-prewarm");
+            t.setDaemon(true);
+            t.start();
+        } catch (Throwable e) {
+            Log.w(TAG, "nodeStart 失败: " + e);
+        }
+    }
+
+    /** op: selftest / demo / nhp / linkedom / site；argsJson 为 JSON 对象。结果走 window.__nodeCb(cbId, json)。 */
+    @JavascriptInterface
+    public void nodeJob(String op, String argsJson, String cbId) {
+        try {
+            NodeRuntime.get().submit(op, argsJson, cbId);
+        } catch (Throwable e) {
+            Log.w(TAG, "nodeJob 失败: " + e);
+            final WebView w = web;
+            if (w == null) return;
+            final String id = cbId == null ? "" : cbId;
+            try {
+                JSONObject o = new JSONObject();
+                o.put("t", "result");
+                o.put("ok", false);
+                o.put("error", String.valueOf(e));
+                final String payload = o.toString();
+                w.post(new Runnable() {
+                    @Override public void run() {
+                        try {
+                            w.evaluateJavascript("window.__nodeCb&&window.__nodeCb(" +
+                                    JSONObject.quote(id) + "," + JSONObject.quote(payload) + ");", null);
+                        } catch (Throwable ignored) { }
+                    }
+                });
+            } catch (Throwable ignored) { }
+        }
     }
 
     /** Activity 销毁时断开，避免往已销毁的 WebView 回调。 */

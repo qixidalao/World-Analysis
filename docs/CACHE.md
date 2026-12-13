@@ -80,3 +80,50 @@ Engine.run(...)                   ← 网络，成功后空闲时写盘
 ## 8. 二期（未做）
 
 压缩（CompressionStream/Worker）、语义分块（detail info/play/episodes）、DOM diff + 滚动锚点、原生文件分片缓存（>2MB/显式离线）。
+
+## 9. 缓存分层清单与清理语义（0.6.10）
+
+0.6.9 及以前，「缓存」其实是 6 层，分散在不同入口；设置页的「存储 · 1.7 KB」只统计了
+localStorage，所以装了脚本、抓过网页之后仍然是 1.7 KB，清完也不归零。0.6.10 统一到
+`app/src/main/assets/js/cache-clear.js`（`window.CacheClear`）。
+
+| # | 层 | 位置 / key | 容量 | 清空入口 |
+|---|---|---|---|---|
+| 1 | 页面正文（落盘） | IndexedDB `sv-cache` / `pages`+`meta`，key `site\|url` | 80MB / 600 条 | `CacheStore.clear()` |
+| 2 | 页面正文（旧本地） | localStorage `rouparser.cache.page.<site>.<url>` | 旧版残留，启动清扫 | `DB.clearCache(['page'])` |
+| 3 | 视频分片 | IndexedDB `rou_hls_v1` / `seg`，key 为真实分片 URL | `play.cache` MB（默认 128） | `CacheClear` 的 HLS 清理 |
+| 4 | 远程文档 | localStorage `sv.docv1.*`（正文 + `idx`；`base`/`autoFollow` 保留） | 文档数 × 体积 | `DocsRemote.clear()` / `CacheClear` |
+| 5 | 脚本编译模块 | 内存 `Engine._mods` | 每站点 1 份 | `Engine.invalidateAll()` |
+| 6 | WebView HTTP | WebView 原生磁盘/内存缓存（图片/HTML/JS） | 系统管理，JS 不可测 | `Native.clearWebViewCache()` → `web.clearCache(true)` |
+
+另有两处**不是缓存、清缓存不会动**的存储：
+
+- localStorage `rouparser.*`：站点/脚本/配置/收藏/历史/下载记录/日志/备份；
+- App 私有目录 `files/`：已下载文件、截图、主页/背景图、Python 运行时。
+  它们与缓存分开统计（`Native.storageStats`），「清日志」只清日志，「下载」页才删下载。
+
+### 9.1 统计口径
+
+`CacheClear.stats()` 返回各层真实字节并求和：
+
+- localStorage 层：`new Blob([value]).size` 实测 UTF-8 字节 + key 字节；
+- IndexedDB 页面：写入时 `charCount × 2` 的整条字节数（meta `z`）；
+- HLS：分片 `ArrayBuffer.byteLength` 求和；
+- 文档：正文键实测字节（不含 `sv.docv1.base` / `autoFollow`）；
+- 模块：只报个数（内存对象无法按字节计）。
+
+`navigator.storage.estimate().usage` 另作「浏览器实测总占用」展示（含 IndexedDB + CacheStorage，
+不含 WebView 原生 HTTP 缓存与私有目录）。设置根「存储」行与主页缓存格都读同一份合计，
+所以清空后立刻显示 `0 B`。
+
+### 9.2 主动清理 vs TTL 自然过期
+
+- **主动清理**（按钮/MCP）：清空索引 Map、最近 2 页解码对象、写队列、IndexedDB 事务，
+  `gen++` 作废在途写；随后 1.5s 内 `CacheStore.put` 直接丢弃（防回填窗口），
+  期间 `App.cachePagePut` 也不会退回 localStorage。清完广播
+  `App.dataChanged(['sites','cache','all'])`，并作废 `App._covered`、置主页 dirty、栈内页 stale。
+- **TTL 过期**（`browseCache` 分钟，默认 30）：`CacheStore.pruneExpired(ttlMs)` 与
+  `App.cachePageGet` 在命中过期条目时**真正删除** index + `pages` + `meta`，
+  旧 localStorage 正文读过期时也删键。过期条目不再永久占空间、也不会被当成新缓存算回来。
+- 清空后继续浏览会重新抓取并按需缓存，这是新数据，不是旧条目的「复活」。
+

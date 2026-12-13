@@ -1,82 +1,26 @@
 (function () {
   var K = window.SettingsKit || {};
 
-  /* 清理只走 DB.clearCache：严格限定 rouparser.cache.*，避免分类规则过宽误删其它键。
+  /* 0.6.10：清缓存统一走 CacheClear（cache-clear.js），一次清掉
+       localStorage rouparser.cache.*、IndexedDB sv-cache、HLS 分片、
+       sv.docv1 文档正文、Engine 模块缓存、WebView HTTP 缓存。
+     旧实现只调 DB.clearCache，HLS/文档/模块缓存会留下来 →「清理不掉」。
      旧版 data.js（热修复错配）没有 clearCache 时宁可不清理，也不退回宽泛的 K.clearCats。 */
-  function clearCache(cats) {
+  function clearCache(parts) {
     try {
+      if (window.CacheClear && CacheClear.clear) return CacheClear.clear(parts);
       try { if (window.Native && Native.clearWebViewCache) Native.clearWebViewCache(); } catch (e) { }
-    if (DB && typeof DB.clearCache === 'function') return DB.clearCache(cats);
+      if (DB && typeof DB.clearCache === 'function') return DB.clearCache(parts);
+      try { if (window.Engine && Engine.invalidateAll) Engine.invalidateAll(); } catch (e) { }
     } catch (e) {
       try { Log.err('清理缓存失败: ' + (e.message || e)); } catch (x) { }
     }
-    return { n: 0, freed: 0 };
+    return { freed: 0, before: { total: 0 }, after: { total: 0 } };
   }
 
   /* 清出空间后立刻重试之前因配额失败的写入（DB 内部按 dirty 队列重放） */
   function flushPending() {
     try { if (DB && typeof DB.flush === 'function') DB.flush(); } catch (e) { }
-  }
-
-  /* HLS 分片在 IndexedDB（player.js 的 rou_hls_v1/seg），不在 localStorage。
-     打开失败/没有 store 时按 0 处理，不阻塞 localStorage 清理。 */
-  function hlsCacheStats() {
-    return new Promise(function (resolve) {
-      var done = false;
-      function finish(n) { if (!done) { done = true; resolve(n); } }
-      try {
-        var rq = indexedDB.open('rou_hls_v1', 1);
-        rq.onupgradeneeded = function () {
-          var db = rq.result;
-          if (!db.objectStoreNames.contains('seg')) db.createObjectStore('seg', { keyPath: 'k' });
-        };
-        rq.onerror = function () { finish({ count: 0, bytes: 0 }) };
-        rq.onsuccess = function () {
-          var db = rq.result;
-          try {
-            var tx = db.transaction('seg', 'readonly');
-            var st = tx.objectStore('seg');
-            var count = 0, bytes = 0;
-            st.openCursor().onsuccess = function (e) {
-              var cur = e.target.result;
-              if (cur) {
-                count++;
-                bytes += (cur.value && cur.value.size) || 0;
-                cur.continue();
-              }
-            };
-            tx.oncomplete = function () { finish({ count: count, bytes: bytes }) };
-            tx.onerror = function () { finish({ count: 0, bytes: 0 }) };
-          } catch (e) { finish({ count: 0, bytes: 0 }) }
-        };
-      } catch (e) { finish({ count: 0, bytes: 0 }) }
-      setTimeout(function () { finish({ count: 0, bytes: 0 }) }, 3000);
-    });
-  }
-
-  function clearHlsSegments() {
-    return new Promise(function (resolve) {
-      var done = false;
-      function finish(n) { if (!done) { done = true; resolve(n); } }
-      try {
-        var rq = indexedDB.open('rou_hls_v1', 1);
-        rq.onupgradeneeded = function () {
-          var db = rq.result;
-          if (!db.objectStoreNames.contains('seg')) db.createObjectStore('seg', { keyPath: 'k' });
-        };
-        rq.onerror = function () { finish(0) };
-        rq.onsuccess = function () {
-          var db = rq.result;
-          try {
-            var tx = db.transaction('seg', 'readwrite');
-            tx.objectStore('seg').clear();
-            tx.oncomplete = function () { finish(1) };
-            tx.onerror = function () { finish(0) };
-          } catch (e) { finish(0) }
-        };
-      } catch (e) { finish(0) }
-      setTimeout(function () { finish(0) }, 3000);
-    });
   }
 
   function healthText() {
@@ -97,125 +41,75 @@
     return '';
   }
 
-  function renderSettingsStorage(root) {
-    var t = K.storageTotals();
-    var total = Math.max(1, t.total);
-    var colOf = {};
-    K.CATS.forEach(function (c) { colOf[c[0]] = c[2]; });
+  /* 本地存储（配置/站点/日志/包/其它）：清空缓存不会删除，单列灰条 */
+  var PERSIST_CATS = [
+    ['pkg', '包', 'var(--accent)'],
+    ['log', '日志', 'var(--err)'],
+    ['other', '配置/站点/其它', 'var(--surface2)']
+  ];
 
-    var bar = K.CATS.map(function (c) {
+  function renderPersist(body, persistBytes, persistKeys) {
+    body.appendChild(Kit.section('本地存储（不会被清空缓存删除）'));
+    var t = K.storageTotals();
+    var total = Math.max(0, t.total - persistBytes);
+    var colOf = {};
+    PERSIST_CATS.forEach(function (c) { colOf[c[0]] = c[2]; });
+    var bar = PERSIST_CATS.map(function (c) {
       var b = t[c[0]] || 0;
       if (!b) return '';
-      return '<i style="width:' + (b / total * 100).toFixed(2) + '%;background:' + colOf[c[0]] + '"></i>';
+      return '<i style="width:' + (b / Math.max(1, total) * 100).toFixed(2) + '%;background:' + colOf[c[0]] + '"></i>';
     }).join('');
-
-    var legend = K.CATS.map(function (c) {
+    var legend = PERSIST_CATS.map(function (c) {
       var b = t[c[0]] || 0;
       return '<div class="st-lg"><i class="dt" style="background:' + colOf[c[0]] + '"></i>' +
         '<span class="nm">' + esc(c[1]) + '</span>' +
-        '<span class="v">' + K.fmtSize(b) + ' · ' + (t.total ? Math.round(b / t.total * 100) : 0) + '%</span></div>';
+        '<span class="v">' + K.fmtSize(b) + ' · ' + (total ? Math.round(b / total * 100) : 0) + '%</span></div>';
     }).join('');
+    body.appendChild(Kit.el('div', 'st-grp', { text: '本地存储 · ' + K.fmtSize(total) + '（' + persistKeys + ' 个键）' }));
+    body.appendChild(Kit.el('div', 'st-bar', { html: bar }));
+    body.appendChild(Kit.el('div', 'st-lg-wrap', { html: legend }));
+    body.appendChild(Kit.el('div', 'st-note', {
+      text: '按 localStorage 各键的 UTF-8 字节数实测（WebView 配额约 5 MB）。脚本、站点、收藏、历史、设置、日志都在这一层，' +
+        '清空缓存不会删除；只有「清日志」会清日志。'
+    }));
+  }
 
+  function renderSettingsStorage(root) {
     root.innerHTML = '';
     root.appendChild(Kit.topbar({ title: '存储' }));
 
     var body = Kit.el('div');
-    body.appendChild(Kit.el('div', 'st-grp', { text: '占用 · ' + K.fmtSize(t.total) + '（' + t.keys + ' 个键）' }));
-    body.appendChild(Kit.el('div', 'st-bar', { html: bar }));
-    body.appendChild(Kit.el('div', 'st-lg-wrap', { html: legend }));
-    var hNote = healthText();
+    var totalEl = Kit.el('div', 'st-grp', { text: '缓存占用 · 统计中…' });
+    totalEl.setAttribute('data-cache-total', '1');
+    body.appendChild(totalEl);
+
+    var rows = Kit.el('div', 'rows');
+    body.appendChild(rows);
     body.appendChild(Kit.el('div', 'st-note', {
-      text: '按 localStorage 各键的 UTF-8 字节数估算（WebView 配额约 5 MB）。当前只统计 localStorage；files 私有目录在下方单独统计，HLS 分片在 IndexedDB；“其它”为配置/收藏/历史/进度/备份。' +
-        (hNote ? ' ' + hNote : '')
+      text: '缓存合计 = localStorage 页面键 + IndexedDB sv-cache + HLS 分片 + 远程文档。' +
+        '「清空全部缓存」后这里立刻归零；之后新浏览的内容会按需重新缓存。'
     }));
 
-    body.appendChild(Kit.el('div', 'st-grp', { text: 'App 私有文件' }));
-    var filesNote = Kit.el('div', 'st-note', { text: '统计中…' });
-    body.appendChild(filesNote);
-    try {
-      if (window.Native && typeof Native.storageStats === 'function') {
-        var st = JSON.parse(Native.storageStats()) || {};
-        if (st.ok) {
-          var d = st.dirs || {};
-          filesNote.textContent = '下载 ' + K.fmtSize(d.downloads || 0) +
-            ' · 截图 ' + K.fmtSize(d.screenshots || 0) +
-            ' · Python ' + K.fmtSize(d.py || 0) +
-            ' · 主页/背景 ' + K.fmtSize((d.home || 0) + (d.bg || 0)) +
-            '；私有文件合计 ' + K.fmtSize(st.files || 0) +
-            '，可用 ' + K.fmtSize(st.free || 0) +
-            '。公共 Download/SourceVerse 里的已导出文件不在此统计。';
-        } else filesNote.textContent = '私有目录统计失败';
-      } else filesNote.textContent = '当前环境没有 Native.storageStats';
-    } catch (e) { filesNote.textContent = '私有目录统计失败：' + (e.message || e); }
-
-    var hlsNote = Kit.el('div', 'st-note', { text: 'HLS 分片统计中…' });
-    body.appendChild(hlsNote);
-    hlsCacheStats().then(function (h) {
-      hlsNote.textContent = 'HLS 分片：' + K.fmtSize(h.bytes || 0) + ' · ' + (h.count || 0) +
-        ' 个（IndexedDB rou_hls_v1/seg；“清视频”会一并清除）';
-    }).catch(function () { hlsNote.textContent = 'HLS 分片统计失败'; });
-
-    body.appendChild(Kit.el('div', 'st-grp', { text: '清理' }));
     var clearWrap = Kit.el('div', 'st-btnwrap');
     clearWrap.appendChild(Kit.button({
       label: '清理全部缓存', variant: 'danger',
       onClick: function () {
-        var cs = null;
-        try { cs = (DB && typeof DB.cacheStats === 'function') ? DB.cacheStats() : null; } catch (e) { }
-        var bytes = cs ? cs.total : ((t.img || 0) + (t.video || 0) + (t.page || 0));
-        UI.dialog({
-          title: '清理全部缓存',
-          msg: '将清理图片 / 视频 / 页面缓存，共可释放 ' + K.fmtSize(bytes) +
-            '（只删 rouparser.cache.* 键，不动站点/脚本/草稿/收藏/历史）；日志与已装模块记录保留。不可恢复。',
-          okText: '清理', cancelText: '取消', danger: true,
-          onOk: function () {
-            Promise.resolve(clearCache(['img', 'video', 'page'])).then(function (r) {
-              r = r || { n: 0, freed: 0 };
-              flushPending();
-              Log.ok('清理全部缓存 ' + r.n + ' 项 · ' + K.fmtSize(r.freed));
-              UI.toast('已清缓存');
-              App.refresh();
-            });
-          }
-        });
+        CacheClear.stats().then(function (s) {
+          var bytes = s ? s.total : 0;
+          UI.dialog({
+            title: '清空全部缓存',
+            msg: '将清空：页面缓存（IndexedDB + 本地页面键）、视频分片（HLS）、图片/WebView HTTP 缓存、' +
+              '远程文档正文、已编译脚本模块缓存，共 ' + K.fmtSize(bytes) + '。' +
+              '不动站点/脚本/草稿/收藏/历史/设置/日志/已装模块，也不删下载文件。不可恢复。',
+            okText: '清空', cancelText: '取消', danger: true,
+            onOk: function () { runClear(['img', 'video', 'page', 'hls', 'docs', 'engine', 'webview'], '全部缓存'); }
+          });
+        }, function () { runClear(['img', 'video', 'page', 'hls', 'docs', 'engine', 'webview'], '全部缓存'); });
       }
     }));
     body.appendChild(clearWrap);
 
     var subWrap = Kit.el('div', 'st-btnwrap');
-    subWrap.appendChild(Kit.button({
-      label: '清图片', variant: 'ghost',
-      onClick: function () {
-        Promise.resolve(clearCache(['img'])).then(function (r) {
-          r = r || { n: 0, freed: 0 };
-          flushPending();
-          Log.ok('清理图片缓存 ' + r.n + ' 项 · ' + K.fmtSize(r.freed));
-          UI.toast('已清图片');
-          App.refresh();
-        });
-      }
-    }));
-    subWrap.appendChild(Kit.button({
-      label: '清视频', variant: 'ghost',
-      onClick: function () {
-        UI.dialog({
-          title: '清视频缓存',
-          msg: '将清空 localStorage 视频缓存，并清除 HLS 分片（IndexedDB rou_hls_v1）。下次播放需重新下载分片；站点/脚本/收藏不受影响。不可恢复。',
-          okText: '清理', cancelText: '取消', danger: true,
-          onOk: function () {
-            Promise.resolve(clearCache(['video'])).then(function (r) {
-              r = r || { n: 0, freed: 0 };
-              flushPending();
-              return clearHlsSegments().then(function (ok) {
-                Log.ok('清理视频缓存 ' + r.n + ' 项 · ' + K.fmtSize(r.freed) + ' · HLS=' + (ok ? '已清' : '无/失败'));
-                UI.toast(ok ? '已清视频缓存与 HLS 分片' : '已清视频缓存（HLS 无或失败）');
-                App.refresh();
-              });
-            });
-          }
-        });
-      }
-    }));
     subWrap.appendChild(Kit.button({
       label: '清日志', variant: 'ghost',
       onClick: function () {
@@ -233,17 +127,101 @@
       }
     }));
     body.appendChild(subWrap);
-    body.appendChild(Kit.el('div', 'st-note', {
-      text: '“清理全部缓存”只清 rouparser.cache.*（图片 / 视频 / 页面），保留日志、草稿、站点与已装模块记录。'
-    }));
 
-    body.appendChild(Kit.el('div', 'st-grp', { text: '导出' }));
+    /* 本地存储分区由 fill() 异步填充（统计完缓存后再算持久层） */
+    var persistBox = Kit.el('div');
+    body.appendChild(persistBox);
+
+    function runClear(parts, label) {
+      Promise.resolve(clearCache(parts)).then(function (r) {
+        r = r || {};
+        flushPending();
+        var freed = r.freed || Math.max(0, ((r.before && r.before.total) || 0) - ((r.after && r.after.total) || 0));
+        Log.ok('清理' + (label || parts.join('/')) + ' · ' + K.fmtSize(freed));
+        UI.toast('已清' + (label || '缓存') + ' · ' + K.fmtSize(freed));
+        App.refresh();
+      }).catch(function (e) {
+        UI.toast('清理失败：' + ((e && e.message) || e));
+        App.refresh();
+      });
+    }
+
+    function cacheRow(title, desc, bytes, count, parts, extra) {
+      var right = K.fmtSize(bytes || 0) + (count ? ' · ' + count + ' 项' : '') + (extra ? ' · ' + extra : '');
+      return Kit.row({
+        title: title, desc: desc, right: right, arrow: true,
+        onClick: function () {
+          UI.dialog({
+            title: '清理' + title, msg: '将清空' + title + '（' + right + '）。' + (extra === '系统管理' ? 'WebView 缓存由系统统计，清理后不可恢复。' : '不可恢复。'),
+            okText: '清理', cancelText: '取消', danger: true,
+            onOk: function () { runClear(parts, title); }
+          });
+        }
+      });
+    }
+
+    function fill() {
+      return CacheClear.stats().then(function (s) {
+        var n = (s.ls.keys || 0) + (s.store.count || 0) + (s.hls.count || 0) + (s.docs.keys || 0) + (s.engine.count ? 1 : 0);
+        totalEl.textContent = '缓存占用 · ' + K.fmtSize(s.total) + '（' + n + ' 项）';
+        rows.innerHTML = '';
+        var ttl = Number((DB.cfg() || {}).browseCache);
+        var ttlText = isFinite(ttl) && ttl > 0 ? ttl + ' 分钟' : '不缓存';
+        rows.appendChild(cacheRow('页面缓存',
+          'IndexedDB sv-cache 页面正文 + 本地页面键 · TTL ' + ttlText,
+          (s.ls.page || 0) + (s.store.bytes || 0), (s.store.count || 0), ['page']));
+        rows.appendChild(cacheRow('视频分片（HLS）',
+          'IndexedDB rou_hls_v1/seg · 播放缓存上限 ' + ((DB.cfg().play || {}).cache || 128) + ' MB',
+          (s.ls.video || 0) + (s.hls.bytes || 0), s.hls.count || 0, ['video', 'hls']));
+        rows.appendChild(cacheRow('图片缓存',
+          '本地图片键 + WebView HTTP 缓存（图片/HTML/JS）',
+          s.ls.img || 0, 0, ['img', 'webview'], '系统管理'));
+        rows.appendChild(cacheRow('文档缓存',
+          '远程文档正文 sv.docv1.*（保留镜像偏好/自动跟随开关）',
+          s.docs.bytes || 0, s.docs.keys || 0, ['docs']));
+        rows.appendChild(cacheRow('脚本模块（内存）',
+          'Engine 已编译模块；清空后下次打开按需重编译，不影响脚本内容',
+          0, s.engine.count || 0, ['engine']));
+        var persistBytes = s.ls.bytes || 0;
+        var persistKeys = Math.max(0, (K.storageTotals().keys || 0) - (s.ls.keys || 0));
+        persistBox.innerHTML = '';
+        renderPersist(persistBox, persistBytes, persistKeys);
+        return s;
+      }).catch(function () {
+        totalEl.textContent = '缓存占用 · 统计失败';
+      });
+    }
+
+    /* App 私有文件 */
+    body.appendChild(Kit.section('App 私有文件'));
+    var filesNote = Kit.el('div', 'st-note', { text: '统计中…' });
+    body.appendChild(filesNote);
+    try {
+      if (window.Native && typeof Native.storageStats === 'function') {
+        var st = JSON.parse(Native.storageStats()) || {};
+        if (st.ok) {
+          var d = st.dirs || {};
+          filesNote.textContent = '下载 ' + K.fmtSize(d.downloads || 0) +
+            ' · 截图 ' + K.fmtSize(d.screenshots || 0) +
+            ' · Python ' + K.fmtSize(d.py || 0) +
+            ' · 主页/背景 ' + K.fmtSize((d.home || 0) + (d.bg || 0)) +
+            '；私有文件合计 ' + K.fmtSize(st.files || 0) +
+            '，可用 ' + K.fmtSize(st.free || 0) +
+            '。公共 Download/SourceVerse 里的已导出文件不在此统计；下载文件清缓存不会删除。';
+        } else filesNote.textContent = '私有目录统计失败';
+      } else filesNote.textContent = '当前环境没有 Native.storageStats';
+    } catch (e) { filesNote.textContent = '私有目录统计失败：' + (e.message || e); }
+
+    var hNote = healthText();
+    if (hNote) body.appendChild(Kit.el('div', 'st-note', { text: hNote }));
+
+    body.appendChild(Kit.section('导出'));
     var exportRow = Kit.el('div', 'btn-row');
     exportRow.appendChild(Kit.button({
       label: '导出日志',
       onClick: function () {
-        var rows = K.logsMerged();
-        if (!rows.length) return UI.toast('暂无日志');
+        var rows2 = K.logsMerged();
+        if (!rows2.length) return UI.toast('暂无日志');
         K.copyText(K.logsText(), '已复制日志');
       }
     }));
@@ -268,15 +246,16 @@
     body.appendChild(estEl);
     if (navigator.storage && navigator.storage.estimate) {
       navigator.storage.estimate().then(function (e) {
-        estEl.textContent = 'WebView 总占用约 ' + K.fmtSize(e.usage || 0) +
+        estEl.textContent = '浏览器实测总占用约 ' + K.fmtSize(e.usage || 0) +
           (e.quota ? ' / 配额 ' + K.fmtSize(e.quota) : '') +
-          '；包含 IndexedDB 分片与浏览器缓存，不包含 files 已装包。';
+          '；含 IndexedDB 页面/分片与 CacheStorage，不含 WebView 原生 HTTP 缓存与私有文件。';
       }, function () { estEl.textContent = ''; });
     } else {
       estEl.textContent = '';
     }
 
     root.appendChild(body);
+    fill();
   }
 
   var page = function (root) {

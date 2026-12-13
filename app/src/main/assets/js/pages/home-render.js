@@ -327,7 +327,14 @@
     try {
       const refreshCacheTile = function () {
         const t = box.querySelector('[data-tile="cache"] .cnt');
-        if (t) t.textContent = fmtSize(cacheBytes());
+        if (!t) return;
+        /* 以 CacheClear 的合计为准（页面/分片/文档/图片都算），回退到旧同步估算 */
+        if (window.CacheClear && CacheClear.stats) {
+          CacheClear.stats().then(function (s) { t.textContent = fmtSize((s && s.total) || 0); },
+            function () { t.textContent = fmtSize(cacheBytes()); });
+          return;
+        }
+        t.textContent = fmtSize(cacheBytes());
       };
       if (window.CacheStore && CacheStore.warm) {
         CacheStore.warm().then(refreshCacheTile, function () { });
@@ -355,74 +362,25 @@
     });
   }
 
-  /* 缓存格：直接清理（docs/07 功能卡：点进对应页；缓存格直接清理并 Toast）
-     注意顺序：CacheStore.clear() 与文档缓存都是异步/多步的，必须等全部完成再重算大小，
-     否则会出现"提示已清理 100.9 KB，格子里还是 100.9 KB"的幽灵缓存。 */
-function cacheBreakdown() {
-  const out = { ls: 0, store: 0, docs: 0, detail: [] };
-  try {
-    const pre = DB.NS + "cache.";
-    for (let i2 = 0; i2 < localStorage.length; i2++) {
-      const k = localStorage.key(i2); if (!k) continue;
-      const v = localStorage.getItem(k) || "";
-      if (k.indexOf(pre) === 0) out.ls += (k.length + v.length) * 2;
-      else if (k.indexOf("sv.docv1.") === 0 && k !== "sv.docv1.base" && k !== "sv.docv1.autoFollow") out.docs += (k.length + v.length) * 2;
-    }
-  } catch (e) { }
-  try { if (window.CacheStore && CacheStore.stats) out.store = CacheStore.stats().diskBytes || 0; } catch (e) { }
-  return out;
-}
+  /* 缓存格：直接清理（docs/07 功能卡：点进对应页；缓存格直接清理并 Toast） */
 function fmtSize2(n) { try { return K.fmtSize(n); } catch (e) { return n + " B"; } }
-/* 彻底清缓存：localStorage 缓存键 + sv.docv1 文档正文 + IndexedDB sv-cache（含整库删除）+ WebView HTTP 缓存 */
+/* 彻底清缓存：localStorage 缓存键 + sv.docv1 文档正文 + IndexedDB sv-cache
+   + HLS 分片 + Engine 模块缓存 + WebView HTTP 缓存。
+   0.6.10 起统一走 CacheClear（cache-clear.js）：它负责等所有异步层清完再返回，
+   并广播 App.dataChanged(['sites','cache','all'])；旧实现漏了 HLS/文档/模块缓存，
+   所以用户看到「清了 100 KB，缓存格还是 100 KB」。 */
 function clearCache(tileNode) {
-  const before = cacheBreakdown();
   const cnt = $(".cnt", tileNode);
   if (cnt) cnt.textContent = "清理中…";
-  const jobs = [];
-  /* 1) localStorage：DB 缓存键 + 文档正文键 */
-  jobs.push(Promise.resolve().then(function () {
-    let n = 0;
-    try {
-      const pre = DB.NS + "cache.";
-      const ks = [];
-      for (let i3 = 0; i3 < localStorage.length; i3++) {
-        const k = localStorage.key(i3); if (!k) continue;
-        if (k.indexOf(pre) === 0) ks.push(k);
-        else if (k.indexOf("sv.docv1.") === 0 && k !== "sv.docv1.base" && k !== "sv.docv1.autoFollow") ks.push(k);
-      }
-      ks.forEach(function (k) { try { localStorage.removeItem(k); n++; } catch (e) { } });
-    } catch (e) { }
-    return n;
-  }));
-  /* 2) DB.clearCache（内含 CacheStore.clear） */
-  jobs.push(Promise.resolve().then(function () { try { return (DB && DB.clearCache) ? DB.clearCache(["img", "video", "page"]) : null; } catch (e) { return null; } }));
-  /* 3) 把整个 IndexedDB sv-cache 删掉重建：清库比清 store 更彻底，避免残留元数据 */
-  jobs.push(new Promise(function (res) {
-    try {
-      if (!window.indexedDB) return res("no-idb");
-      const req = indexedDB.deleteDatabase("sv-cache");
-      req.onsuccess = function () { res("deleted"); };
-      req.onerror = function () { res("error"); };
-      req.onblocked = function () { res("blocked"); };
-      setTimeout(function () { res("timeout"); }, 2500);
-    } catch (e) { res("throw"); }
-  }));
-  /* 4) WebView 自身 HTTP 缓存 */
-  try { if (window.Native && Native.clearWebViewCache) Native.clearWebViewCache(); } catch (e) { }
-  try { if (window.App) App._covered = null; } catch (e) { }
-  Promise.all(jobs).then(function () {
-    return new Promise(function (r) { setTimeout(r, 400); });
-  }).then(function () {
-    const after = cacheBreakdown();
-    if (cnt) cnt.textContent = fmtSize2(after.ls + after.store + after.docs);
-    const freed = Math.max(0, (before.ls + before.store + before.docs) - (after.ls + after.store + after.docs));
-    let msg = "已清理 " + fmtSize2(freed);
-    if (after.ls + after.store + after.docs > 0) {
-      msg += " · 剩 LS " + fmtSize2(after.ls) + " / 索引库 " + fmtSize2(after.store) + " / 文档 " + fmtSize2(after.docs);
-    }
-    UI.toast(msg, 3600);
-    Log.ok("[清缓存] 前 " + (before.ls + before.store + before.docs) + "B → 后 " + (after.ls + after.store + after.docs) + "B（LS " + after.ls + " / 索引库 " + after.store + " / 文档 " + after.docs + "）");
-    /* 统一刷新入口：主页缓存数字/统计卡立即归零（只重绘一次） */
+  const job = (window.CacheClear && CacheClear.clear)
+    ? CacheClear.clear(["img", "video", "page", "hls", "docs", "engine", "webview"])
+    : Promise.resolve().then(function () { return (DB && DB.clearCache) ? DB.clearCache(["img", "video", "page"]) : null; });
+  Promise.resolve(job).then(function (r) {
+    const after = r && r.after ? r.after.total : cacheBytes();
+    if (cnt) cnt.textContent = fmtSize2(after);
+    const freed = r && isFinite(r.freed) ? r.freed : 0;
+    UI.toast("已清理 " + fmtSize2(freed) + (after > 0 ? " · 剩 " + fmtSize2(after) : ""), 3200);
+    Log.ok("[清缓存] 释放 " + freed + "B · 余 " + after + "B（页面/分片/文档/图片/模块/WebView）");
     try { if (window.App && App.dataChanged) App.dataChanged('cache'); } catch (e) { }
   }).catch(function (e) {
     if (cnt) cnt.textContent = fmtSize2(cacheBytes());

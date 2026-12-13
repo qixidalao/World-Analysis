@@ -13,6 +13,8 @@ Android Java
 WebView SPA
   core.js        App / UI / Log / 路由
   data.js        DB / 配置
+  cache-store.js 页面缓存 v4（IndexedDB sv-cache）
+  cache-clear.js 缓存总账（各层统计 / 一键清理 / TTL 清扫）
   net.js         原生请求桥
   engine.js      JS / 规则解析
   pages/*        页面
@@ -38,6 +40,7 @@ Python (可选)
 - 当前站点：DB `lastSite` / `defaultSite`
 - 启用站点：`sites[].enabled !== false`
 - 主页缓存：`browseCache`
+- 缓存清理：`CacheClear.clear()` / `clearSite()`（各层见 [CACHE](CACHE.md) §9）
 - 缓存失效：`App.invalidateHome`（旧入口，只清 home/browse 覆盖层）
 - 数据变更刷新：`App.dataChanged(kinds)`，唯一入口；契约见 [DATA-REFRESH-CONTRACT](DATA-REFRESH-CONTRACT.md)
 

@@ -187,9 +187,28 @@
           }
         }
       } catch (e) { }
-      return { n: n, bytes: chars * 2 };
+      /* 0.6.10：页面正文主要在 IndexedDB（CacheStore），旧统计只数 localStorage，
+         于是「站点页缓存 0 项」但实际有几 MB 落盘缓存。 */
+      let storeCount = 0, storeBytes = 0;
+      try {
+        if (window.CacheStore && CacheStore.siteStats) {
+          const s = CacheStore.siteStats(id) || {};
+          storeCount = s.count || 0; storeBytes = s.bytes || 0;
+        }
+      } catch (e) { }
+      return { n: n, bytes: chars * 2, storeCount: storeCount, storeBytes: storeBytes };
     }
     function clearCache() {
+      /* 站点级：localStorage 页面键 + IndexedDB 落盘 + 该站点的 Engine 模块缓存 */
+      try {
+        if (window.CacheClear && CacheClear.clearSite) {
+          CacheClear.clearSite(id).then(function (r) {
+            UI.toast('已清理 · ' + fmtSize((r && r.freed) || 0));
+            render();
+          }, function () { UI.toast('清理失败'); });
+          return;
+        }
+      } catch (e) { }
       const ns = DB.NS + 'cache.' + id + '.';
       const ks = [];
       try {
@@ -296,15 +315,19 @@
       const cacheT = Kit.el('div', 't');
       cacheT.appendChild(Kit.el('div', 'nm', { text: '站点页面缓存' }));
       cacheT.appendChild(Kit.el('div', 'ds', {
-        text: c.n + ' 项 · 约 ' + fmtSize(c.bytes) + '（按 localStorage 字符数估算）'
+        text: (c.n + (c.storeCount || 0)) + ' 项 · 约 ' + fmtSize(c.bytes + (c.storeBytes || 0)) +
+          '（localStorage + IndexedDB 落盘）'
       }));
       cacheRow.appendChild(cacheT);
-      const cc = Kit.button({ label: '清理', variant: 'ghost', disabled: !c.n, onClick: clearCache });
+      const cc = Kit.button({
+        label: '清理', variant: 'ghost', disabled: !(c.n + (c.storeCount || 0)), onClick: clearCache
+      });
       cacheRow.appendChild(cc);
       cacheRows.appendChild(cacheRow);
       body.appendChild(cacheRows);
       body.appendChild(Kit.el('div', 'd1-note', {
-        text: '封面图与视频分片缓存尚未落盘（WebView 端未实现），这里只能统计页面 JSON 缓存。'
+        text: '这里清的是该站点的页面缓存（localStorage + IndexedDB）与该站点的脚本编译缓存；' +
+          '视频分片按 URL 存、图片走 WebView 系统缓存，请到 设置 → 存储 里「清视频 / 清图片」。'
       }));
 
       const danger = Kit.el('div', 'd1-actrow d1-dangerrow');

@@ -968,9 +968,10 @@
           {
             name: 'clearCache',
             sig: 'DB.clearCache(cats?)',
-            doc: '按类清缓存：img/video/page（默认全清），返回 {n,freed}',
+            doc: '按类清 localStorage 缓存 + IndexedDB 页面缓存：img/video/page，返回 Promise<{n,freed}>。' +
+              '全量清缓存（含 HLS/文档/模块/WebView）请用 CacheClear.clear()',
             params: [{ name: 'cats', type: 'Array?', doc: "['img','video','page']" }],
-            ret: 'object',
+            ret: 'Promise<object>',
             example: "DB.clearCache(['img', 'video'])"
           },
           {
@@ -1708,6 +1709,55 @@
             params: [],
             ret: 'object',
             example: 'Log.info(CacheStore.stats().diskBytes)'
+          },
+          {
+            name: 'pruneExpired',
+            sig: 'CacheStore.pruneExpired(ttlMs)',
+            doc: 'TTL 自然过期清扫：把超过 ttlMs 的页面从索引与 IndexedDB 真正删掉（默认 30 分钟口径由 browseCache 决定）',
+            params: [{ name: 'ttlMs', type: 'number', doc: '过期毫秒数' }],
+            ret: 'Promise<{removed,bytes}>',
+            example: 'CacheStore.pruneExpired(30 * 60000)'
+          },
+          {
+            name: 'remove',
+            sig: 'CacheStore.remove(site, url)',
+            doc: '删单页缓存（索引 + 落盘 + 内存）',
+            params: [{ name: 'site', type: 'string', doc: '站点 id' }, { name: 'url', type: 'string', doc: '页面地址' }],
+            ret: 'Promise<boolean>',
+            example: "CacheStore.remove(App.siteId, url)"
+          }
+        ]
+      },
+
+      /* ================= CacheClear（缓存总账，0.6.10） ================= */
+      {
+        name: 'CacheClear',
+        kind: 'js',
+        doc: '缓存分层统计与一键清理：页面(IndexedDB+localStorage)、HLS 分片、文档正文、Engine 模块、WebView HTTP 缓存',
+        members: [
+          {
+            name: 'stats',
+            sig: 'CacheClear.stats()',
+            doc: '各层真实字节求和：{ls,store,hls,docs,engine,total}',
+            params: [],
+            ret: 'Promise<object>',
+            example: 'CacheClear.stats().then(function (s) { Log.info(s.total) })'
+          },
+          {
+            name: 'clear',
+            sig: 'CacheClear.clear(parts?)',
+            doc: '一次清掉多层；parts 缺省 = 全部。返回 {freed,before,after,db,hls,docs,engine,webview}，并广播 App.dataChanged',
+            params: [{ name: 'parts', type: 'Array?', doc: "['img','video','page','hls','docs','engine','webview']" }],
+            ret: 'Promise<object>',
+            example: "CacheClear.clear(['page', 'hls', 'docs'])"
+          },
+          {
+            name: 'clearSite',
+            sig: 'CacheClear.clearSite(site)',
+            doc: '站点级：该站点 localStorage 页面键 + CacheStore.purgeSite + Engine.invalidate',
+            params: [{ name: 'site', type: 'string', doc: '站点 id' }],
+            ret: 'Promise<{freed}>',
+            example: 'CacheClear.clearSite(App.siteId)'
           }
         ]
       },

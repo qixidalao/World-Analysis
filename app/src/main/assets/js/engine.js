@@ -446,6 +446,12 @@ const Engine = {
     return mod;
   },
   invalidate(id) { delete this._mods[id] },
+  /* 清空所有已编译模块（清缓存 = 连脚本编译缓存一起清；下次按需重编译） */
+  invalidateAll() {
+    const n = Object.keys(this._mods || {}).length;
+    this._mods = {};
+    return n;
+  },
 
   /* 硬解规则（docs/02 §1.5.1）：用 DOMParser + CSS 选择器执行，无需 Java/Jsoup */
   ruleModule(site) {

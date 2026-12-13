@@ -1,7 +1,7 @@
 {
-  "versionName": "0.6.9",
-  "versionCode": 136,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.6.9/SourceVerse-0.6.9-arm64.apk",
-  "notes": "0.6.9：日志窗新增「最小化」。标题栏「—」按钮：悬浮形态收成约 88x36 胶囊（未读数字 badge，无未读显示 ≡），抽屉形态收成底部 44px 细条（日志 · N 条 · 站点名）；再点恢复原形态/位置/滚动位置并清零未读。最小化只占自身小区域，页面正常操作，日志继续进缓冲并累计未读。胶囊 role=button、aria-label、Enter/Space 展开。状态按站点存 sv.logwin.min.<站点id>，重开仍收起。SV.log.open() 从最小化先展开并清记忆；SV.log(msg) 自动打开尊重记忆；SV.log.close() 是关闭不是最小化。",
+  "versionName": "0.6.10",
+  "versionCode": 137,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.6.10/SourceVerse-0.6.10-arm64.apk",
+  "notes": "0.6.10：修复「缓存清理不掉 / 缓存又出问题」。新增 CacheClear 缓存总账：一次清空 = 页面缓存（IndexedDB sv-cache + 本地页面键）+ 视频分片（IndexedDB rou_hls_v1）+ 图片/WebView HTTP 缓存 + 远程文档正文（sv.docv1，保留镜像偏好）+ 已编译脚本模块（Engine._mods）；等所有层清完再返回，随后 App.dataChanged(['sites','cache','all']) 让主页/浏览/设置同步刷新并立刻归零，清空前发出的请求在 1.5s 防回填窗口内不会写回。设置-存储改为各层真实字节分项显示（页面/视频/图片/文档/脚本模块），每项可单独清理；设置根「存储」与主页缓存格读同一份合计，不再只算 localStorage（所以不再是永远 1.7 KB）。TTL 过期条目现在会真正删除，不再永久占空间。",
   "at": "2026-12-13"
 }

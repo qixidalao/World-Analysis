@@ -30,6 +30,9 @@ defaultSite（启用中）
 - 0 关闭
 - 列表/详情页共用
 - 强刷/站点变更会失效
+- 缓存分 6 层（页面 IndexedDB/本地页面键、HLS 分片、文档正文、Engine 模块、WebView HTTP）；
+  统计与清空统一走 `CacheClear`，过期条目由 `CacheStore.pruneExpired` 真删。
+  详见 [CACHE](CACHE.md) §9。
 
 ## 设置同步
 

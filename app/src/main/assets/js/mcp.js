@@ -538,7 +538,11 @@
       var stats = {};
       try { stats = DB.cacheStats() || {}; } catch (e) { }
       if (args.clear === true) {
-        try { DB.clearCache(args.cats && args.cats.length ? args.cats : undefined); } catch (e) { }
+        /* 与设置页一致：CacheClear 会把 HLS/文档/模块/WebView 一起清掉 */
+        try {
+          if (window.CacheClear && CacheClear.clear) CacheClear.clear(args.cats && args.cats.length ? args.cats : undefined);
+          else DB.clearCache(args.cats && args.cats.length ? args.cats : undefined);
+        } catch (e) { }
       }
       return { cleared: args.clear === true, stats: stats };
     }

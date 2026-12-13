@@ -299,6 +299,9 @@ const App = {
         const e = await CacheStore.get(site, url, this.cacheSig(site));
         if (e && e.d) {
           if (!isFinite(ttl) || Date.now() - (e.at || 0) <= ttl * 60000) return e.d;
+          /* TTL 过期：真正删掉（索引 + 落盘 + 内存），否则它会永远占着
+             「存储」数字，用户看到的就是「缓存清不掉 / 过期了还占空间」。 */
+          try { await CacheStore.remove(site, url); } catch (err) { }
           return null;
         }
       }
@@ -313,7 +316,11 @@ const App = {
       const raw = localStorage.getItem(DB.NS + this.cachePageKey(site, url));
       const c = raw ? JSON.parse(raw) : null;
       if (!c || !c.d) return null;
-      if (isFinite(ttl) && Date.now() - c.at > ttl * 60000) return null;
+      if (isFinite(ttl) && Date.now() - c.at > ttl * 60000) {
+        /* 旧 localStorage 正文过期：清掉键，不再当兜底读出来「复活」 */
+        try { localStorage.removeItem(DB.NS + this.cachePageKey(site, url)); } catch (e) { }
+        return null;
+      }
       return c.d;
     } catch (e) { return null; }
   },
@@ -335,6 +342,8 @@ const App = {
         let ok = false;
         try { ok = (await CacheStore.put(site, url, d, this.cacheSig(site))) !== false; } catch (e) { ok = false; }
         if (ok) return;
+        /* 主动清理后的防回填窗口：不要退回 localStorage，否则等于换一层又写回来 */
+        try { if (CacheStore.isHeld && CacheStore.isHeld()) return; } catch (e) { }
       }
       localStorage.setItem(DB.NS + this.cachePageKey(site, url), JSON.stringify({ at: Date.now(), d: d }));
     } catch (e) { }
@@ -2207,7 +2216,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '0.6.9', versionCode: 136, packageName: 'com.rou.parser' };
+App.info = { version: '0.6.10', versionCode: 137, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

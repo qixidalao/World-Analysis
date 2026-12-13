@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
   var K = window.SettingsKit || {};
 
 
@@ -96,7 +96,19 @@
     runtimeRows.appendChild(row('Python', '解释器 · 模块 · sys.path', pyOk ? pyVer : '未接入 · shell/JS 可用', function () { App.go('settings.py'); }));
     runtimeRows.appendChild(row('扩展包', '语法 · 组件 · 主题 · 解析器', (window.Packs ? Packs.list().filter(function (x) { return x.enabled; }).length : 0) + ' 个启用', function () { App.go('settings.packs'); }));
     runtimeRows.appendChild(row('下载记录', '文件 · 大小 · 时间 · 分享', DB.downloads().length + ' 条', function () { App.go('downloads'); }));
-    runtimeRows.appendChild(row('存储', '占用 · 清理 · 导出', K.fmtSize(t.total), function () { App.go('settings.storage'); }));
+    var storageRow = row('存储', '缓存占用 · 本地存储 · 清理 · 导出', K.fmtSize(t.total), function () { App.go('settings.storage'); });
+    storageRow.setAttribute('data-storage-row', '1');
+    runtimeRows.appendChild(storageRow);
+    /* 0.6.10：这行以前只显示 localStorage 总量（配置/站点/日志），不含 IndexedDB 页面缓存 /
+       HLS 分片 / 文档缓存，所以永远是 1.7 KB 且清完不归零。改成缓存合计（异步真实统计）。 */
+    try {
+      if (window.CacheClear && CacheClear.stats) {
+        CacheClear.stats().then(function (s) {
+          var v = storageRow.querySelector('.v');
+          if (v) v.textContent = K.fmtSize((s && s.total) || 0);
+        }, function () { });
+      }
+    } catch (e) { }
     runtimeRows.appendChild(row('导出备份', '站点 · 配置 · 收藏 · 历史 → JSON', '导出', exportBackup));
     runtimeRows.appendChild(row('导入备份', '粘贴备份 JSON 恢复本地数据', '导入', importBackup));
     runtimeRows.appendChild(row('开发者选项', '站点日志 · 控制台 · 悬浮入口', '设置', function () { App.go('settings.dev'); }));

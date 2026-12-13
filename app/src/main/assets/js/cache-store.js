@@ -47,6 +47,10 @@
   let writing = false;
 /* 代际号：clear() 自增，让所有在途的 flush 结果作废（见 flush 里的 myGen 判断） */
 let gen = 0;
+  /* 主动清理后的防回填窗口：清空后短时间内（默认 1.5s）拒绝新写入，
+     把「清空前发出、清空后才返回」的请求（分页预取/在途 Engine）挡在门外。
+     这不是 TTL，只影响用户点「清空缓存」后的瞬间；正常浏览不受影响。 */
+  let holdUntil = 0;
   let loaded = false;
 
   function LS() { return window.localStorage; }
@@ -207,6 +211,7 @@ let gen = 0;
   function ensureIndex() {
     if (loaded) return loadPromise || Promise.resolve();
     if (loadPromise) return loadPromise;
+    const myGen = gen;   /* clear() 期间在途的索引回填必须作废，否则清完 stats 又冒出幽灵字节 */
     loadPromise = (async function () {
       try {
         const db = await openDB();
@@ -219,6 +224,7 @@ let gen = 0;
             r.onerror = function () { resolve([]); };
           } catch (e) { resolve([]); }
         });
+        if (myGen !== gen) { index.clear(); decoded.clear(); loaded = false; loadPromise = null; return; }
         metas.forEach(function (m) {
           index.set(m.k, { s: m.s, a: m.a || 0, z: m.z || 0, h: m.h || 0, seg: m.seg === 'q' ? 'q' : 'p' });
         });
@@ -231,6 +237,7 @@ let gen = 0;
             r.onerror = function () { resolve([]); };
           } catch (e) { resolve([]); }
         });
+        if (myGen !== gen) { index.clear(); decoded.clear(); loaded = false; loadPromise = null; return; }
         const pageSet = new Set(pageKeys.map(String));
         for (const k of Array.from(index.keys())) if (!pageSet.has(k)) index.delete(k);
         for (const k of pageKeys) if (!index.has(String(k))) deletePair(String(k));
@@ -364,9 +371,62 @@ let gen = 0;
       } catch (e) { }
       return null;
     },
-    /* 启动预热索引：首读不用等 meta 全量回填 */
+    /* 是否处于「主动清理后的防回填窗口」：调用方不要在此期间退回 localStorage 写 */
+    isHeld() { return Date.now() < holdUntil; },
+
+    /* 启动预热索引：首读不用等 meta 全量回填。
+       顺手做一次 TTL 清扫：过期条目只「读不到」但一直占空间，是
+       「缓存数字只涨不降 / 清完过一会又回来」的另一半原因。 */
     async warm() {
-      try { await ensureIndex(); return true; } catch (e) { return false; }
+      try {
+        await ensureIndex();
+        try {
+          const ttl = Number(window.DB && DB.cfg && DB.cfg().browseCache);
+          if (isFinite(ttl) && ttl > 0) await CacheStore.pruneExpired(ttl * 60000);
+        } catch (e) { }
+        return true;
+      } catch (e) { return false; }
+    },
+    /* TTL 自然过期 → 真正从 index + IndexedDB 删除（不删最近 3 页，避免刚刷新就丢） */
+    async pruneExpired(ttlMs) {
+      const ttl = Number(ttlMs);
+      if (!isFinite(ttl) || ttl <= 0) return { removed: 0, bytes: 0 };
+      await ensureIndex();
+      const deadline = Date.now() - ttl;
+      const db = await openDB();
+      let rows = [];
+      if (db) {
+        rows = await new Promise(function (resolve) {
+          try {
+            const tx = db.transaction([ST_META], 'readonly');
+            const r = tx.objectStore(ST_META).getAll();
+            r.onsuccess = function () { resolve(r.result || []); };
+            r.onerror = function () { resolve([]); };
+          } catch (e) { resolve([]); }
+        });
+      }
+      const dead = [];
+      rows.forEach(function (m) {
+        if (!m || !m.k) return;
+        if (isRecent(m.k)) return;
+        const at = Number(m.a) || 0;
+        if (at < deadline) dead.push(m);
+      });
+      /* index 里可能有 meta 扫描不到的条目（另一标签页刚写）：也一起清 */
+      index.forEach(function (v, k) {
+        if (isRecent(k)) return;
+        if ((v.a || 0) < deadline && !dead.some(function (m) { return m.k === k; })) {
+          dead.push({ k: k, z: v.z || 0 });
+        }
+      });
+      let bytes = 0;
+      for (const m of dead) {
+        bytes += Number(m.z) || 0;
+        index.delete(m.k);
+        decoded.delete(m.k);
+        try { await deletePair(m.k); } catch (e) { }
+      }
+      return { removed: dead.length, bytes: bytes };
     },
     async get(site, url, sig) {
       await ensureIndex();
@@ -397,6 +457,8 @@ let gen = 0;
 
     async put(site, url, d, sig) {
       if (!d || d.cache === false) return false;
+      /* 主动清理后的防回填窗口：清空前发出的请求，清空后返回时不再写回 */
+      if (Date.now() < holdUntil) return false;
       await ensureIndex();
       let data = d;
       let size = sizeOf(data);
@@ -424,9 +486,23 @@ let gen = 0;
       } catch (e) { }
     },
 
-  async clear() {
+    /* 单条删除：TTL 过期 / 脚本签名变化时同步清索引与内存，避免 stats 继续算它 */
+    async remove(site, url) {
+      const k = keyOf(site, url);
+      index.delete(k);
+      decoded.delete(k);
+      const i = queue.findIndex(function (q) { return q.k === k; });
+      if (i >= 0) queue.splice(i, 1);
+      try { await deletePair(k); } catch (e) { }
+      return true;
+    },
+
+  async clear(holdMs) {
     gen++;                     /* 先作废在途写入，再清内存与库 */
+    holdUntil = Date.now() + (isFinite(Number(holdMs)) ? Math.max(0, Number(holdMs)) : 1500);
     index.clear(); decoded.clear(); queue.length = 0;
+    /* 清空期间可能有一个 ensureIndex 在途：让下一次调用重新读库 */
+    loaded = false; loadPromise = null;
     try {
       const all = Object.keys(LS());
       all.forEach(function (k) { if (k.indexOf(LEGACY_PREFIX) === 0) LS().removeItem(k); });

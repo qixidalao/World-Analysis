@@ -1,5 +1,49 @@
 # 发布包
 
+## SourceVerse 0.6.10 / 137
+
+修复：缓存清理不掉 / 缓存又出问题。
+
+真因：
+  · 设置根「存储」和存储页以前只统计 localStorage（配置/站点/日志），不含 IndexedDB 页面缓存、
+    HLS 分片、文档正文、WebView HTTP 缓存 —— 所以装了脚本、抓过网页后仍是 1.7 KB，清完也不归零；
+  · 「清理全部缓存」只清 localStorage 页面键 + IndexedDB sv-cache + WebView 缓存，
+    漏掉 HLS 分片（上限默认 128 MB）、sv.docv1 文档正文、Engine 已编译脚本模块；
+  · TTL 过期条目只「读不到」但不删，永久占空间；
+  · 清空后浏览页分页预取/在途请求返回又把旧条目写回，看起来像「清完又回来」。
+
+改动：
+  · 新增 `js/cache-clear.js`（`window.CacheClear`）作为缓存总账：
+    一次清空 = 页面缓存（IndexedDB sv-cache + 本地页面键）+ 视频分片（rou_hls_v1）+
+    图片/WebView HTTP 缓存 + 远程文档正文（sv.docv1，保留镜像偏好/自动跟随开关）+
+    已编译脚本模块（Engine._mods）；等异步层全部完成再返回真实释放量。
+  · 设置-存储改为各层真实字节求和并分项显示（页面缓存 / 视频分片 / 图片缓存 / 文档缓存 /
+    脚本模块），每项可单独清理；本地存储（站点/脚本/收藏/历史/日志）单列并注明不会被清空缓存删除。
+  · 设置根「存储」行与主页缓存格改读同一份缓存合计，清空后立刻 0 B。
+  · 清空完成广播 `App.dataChanged(['sites','cache','all'])`，并作废 `_covered`、置主页 dirty、
+    栈内页 stale → 主页/浏览页重新抓取而不是继续用旧 DOM。
+  · `CacheStore`：`gen++` 作废在途写 + 1.5s 防回填窗口；`clear()` 清索引/decoded/队列；
+    新增 `pruneExpired(ttlMs)` 真正删除过期条目、`remove(site,url)`、`isHeld()`。
+  · 站点级清理（脚本详情 / 设置-站点）改走 `CacheClear.clearSite()`，不再只删 localStorage。
+  · 文档：`docs/CACHE.md` 新增「缓存分层清单与清理语义」；`docs/DATA-REFRESH-CONTRACT.md`
+    5.3 改为统一入口。
+
+离线自证（`qa/tmp/cache-0610.mjs`，真实 index.html + 真实 IndexedDB，Native 桥为桩）23 项 PASS：
+  · 写入 5 层种子（localStorage 5 条 / sv-cache 5 条 / HLS 3 片 / 文档 1 篇 / 模块 1 个）；
+  · 点「清理全部缓存」后五层全 0，CacheClear.stats().total=0，释放约 20.7 KB；
+  · 设置根「存储」0 B、存储页「缓存占用 0 B（0 项）」、主页缓存格 0 B；
+  · 清后 1s 无自动回填，切主页再回来仍 0；第二轮写入→清空仍 0（幂等）；
+  · TTL 31 分钟前的条目被 pruneExpired 真删；清后旧页面缓存读不到；
+  · 配置/站点/日志/文档镜像偏好保留。
+
+SHA-256（delivery/SourceVerse-0.6.10/）：
+
+```text
+1127FAA3246BB9E25C373077F216317726F64EA9DEE709F071AA298ACEA78D2D  SourceVerse-0.6.10-arm64.apk
+569CB64B4E345E3B1D70BA4B242067A34CB7F7ADE4D0FBAFA554F5391B2A993F  SourceVerse-0.6.10-x86_64.apk
+F3115522DA3F96F55A3647C24126DF3D6AFFC02B85604F47F3F53A03CBFB2EB6  SourceVerse-0.6.10-lean.apk
+```
+
 ## SourceVerse 0.6.9 / 136
 
 新增：日志窗「最小化」。

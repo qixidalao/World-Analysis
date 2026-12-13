@@ -139,6 +139,14 @@
       return;
     }
     if (key === 'cache') {
+      /* 0.6.10：站点级清缓存只删 localStorage 会漏掉 IndexedDB 页面正文与模块缓存 */
+      if (window.CacheClear && CacheClear.clearSite) {
+        CacheClear.clearSite(id).then(function (r) {
+          UI.toast('已清站点缓存 · ' + K.fmtSize((r && r.freed) || 0));
+          App.refresh();
+        }, function () { UI.toast('清理失败'); });
+        return;
+      }
       var pre = DB.NS + 'cache.' + id + '.';
       var keys = Object.keys(localStorage).filter(function (k) { return k.indexOf(pre) === 0; });
       keys.forEach(function (k) { localStorage.removeItem(k); });

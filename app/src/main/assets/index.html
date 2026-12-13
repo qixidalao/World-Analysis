@@ -634,6 +634,7 @@ export default {
 <script src="js/pyr.js"></script>
 <script src="js/runtime.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/view.js"></script>
 <script src="js/logwin.js"></script>
 <script src="js/sandbox-html.js"></script>
 <script src="js/editor.js"></script>
@@ -776,6 +777,20 @@ export default {
         chapters: [],
         embed: { html: GAME_HTML, height: '82vh' }
       }
+    };
+  },
+
+  /* 0.8.1：页面由脚本 render 产出（引擎不认 embed/detail 之类页面类型）。
+     整页 HTML 也可以直接返回字符串；这里返回 {html} 并带一个沙箱 iframe。 */
+  render(ctx) {
+    const embed = (ctx.data && ctx.data.embed) || {};
+    const body = String(embed.html || '');
+    if (!body) return { html: '<div class="dm-empty">没有可显示的内容</div>' };
+    const h = String(embed.height || '82vh');
+    return {
+      html: '<iframe class="demo-embed" sandbox="allow-scripts allow-forms allow-modals allow-popups" ' +
+        'referrerpolicy="no-referrer" style="width:100%;height:' + ctx.esc(h) + ';border:0;border-radius:12px;background:#0b1118" ' +
+        'srcdoc="' + ctx.esc(body) + '"></iframe>'
     };
   }
 };

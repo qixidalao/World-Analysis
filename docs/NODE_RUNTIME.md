@@ -1,6 +1,6 @@
 # NODE_RUNTIME.md — engine-v2 统一运行时（Node + CPython）
 
-> 状态：0.8.0 / 150 正式实现（不再是 spike）。真机验证清单见文末；本文描述**已交付**的架构、协议、宿主能力、体积与风险。
+> 状态：0.8.1 / 160 正式实现（不再是 spike）。真机验证清单见文末；本文描述**已交付**的架构、协议、宿主能力、体积与风险。
 > 本轮原则：**默认不回归**——兼容模式默认开启（0.7.1 行为），Node 为站点可选运行时；失败自动回退。
 > 相关文档：[SCRIPT_API](SCRIPT_API.md) · [PYTHON_API](PYTHON_API.md) · [ARCHITECTURE](ARCHITECTURE.md) · [SECURITY](SECURITY.md)
 
@@ -137,7 +137,7 @@ node bootstrap.js --port <port> --token <token> --root <filesDir/node/...>
 {
   "id": "j1a2b3",
   "ok": true,
-  "view": { "type": "home", "heroes": [], "cats": [], "sections": [] },
+  "view": { "html": "<div>…</div>", "css": ".x{padding:12px}" },
   "logs": [ { "level": "i|warn|err|info|py", "msg": "…", "ts": 0, "site": "rou" } ],
   "stats": { "runtime": "node", "version": "18.20.4", "abi": "arm64-v8a",
              "pid": 1234, "ms": 260, "htmlBytes": 344584,
@@ -148,11 +148,13 @@ node bootstrap.js --port <port> --token <token> --root <filesDir/node/...>
 ```
 
 失败时 `ok:false`、`view:null`。可选 `code`：`no-node | no-python | degraded | timeout | legacy`，前端据此决定是否回退。
-`view` 必须是**纯 JSON**（函数/循环引用被剥离）；自定义视图走：
+`view` 必须是**纯 JSON**（函数/循环引用被剥离）；视图只有三种：
 
-- `view.html` + `view.css`：脚本 `render(ctx)` 在 Node 的 linkedom 无头 DOM 上执行后取 `root.innerHTML`；
-- `view.blocks`：组件树，交给现有 `UI.blocks` 渲染；
-- `view.type`：`home/list/detail/series` 走现有模板。
+- `view.html` + `view.css`：脚本 `render(ctx)` 在 Node 的 linkedom 无头 DOM 上执行，
+  返回 `{html}`/字符串时取返回值，返回 undefined 时取 `root.innerHTML`；
+- `view.blocks`：`render()` 返回的组件树，原样回传给 WebView 用 `UI.blocks` 挂载；
+- 没有 `html`/`blocks`：WebView 只显示最小空态「该站点未实现页面」——0.8.1 起引擎
+  **不再**按 `type` 走任何列表/详情/首页模板，也不再从 HTML 通用抽取内容。
 
 ### 5.3 Node loopback JSON-Lines
 
@@ -224,9 +226,9 @@ def parse(url, html):
 | Node | **linkedom 0.18.15**（`DOMParser` 全局注入）+ node-html-parser 7.x | 站点脚本零改动；`new DOMParser().parseFromString` / `querySelectorAll` 与 WebView 行为接近 |
 | Python | 现有 lxml/bs4（脚本自理） | 不改 |
 
-- `render(ctx)` 兼容：Node 在 linkedom 无头 document 上执行，提供 `root/url/html/site/siteId/data/esc/open/go/page/refetch/log/console/debugger/mark`；渲染期 DOM 操作真实生效，`root.innerHTML` 回传为 `view.html`；
-- 事件/open/page 在无头环境是 no-op（点击协议由 WebView 在注入 HTML 后重新绑定，与旧 `renderCustomHtml` 一致）；
-- 首页/列表没有 `cats` 时，Node 侧用与 WebView 同一套启发式 `navTree` 从 HTML 补一级/多级分类；
+- `render(ctx)` 兼容：Node 在 linkedom 无头 document 上执行，提供 `root/url/html/site/siteId/data/esc/open/go/page/load/mount/blocks/log/console/debugger/mark`；返回 `{html,css}`/字符串时作为 `view.html`，返回 blocks 时作为 `view.blocks`，返回 undefined 时取 `root.innerHTML`；
+- 事件/open/page 在无头环境是 no-op（返回 HTML 后由 WebView 重新绑定 `data-u`/`data-open`/`data-page`/`data-cb`）；
+- 引擎不再从 HTML 提取分类树/轮播（`navTree` 已删除）：页面结构完全由脚本 `render` 产出；
 - 脚本仍可使用 `var`/ESM/相对 import；多文件站点由 Node 原生 ESM 加载（真 `import`，不是字符串替换）。
 
 ## 8. 设置页与诊断
@@ -249,7 +251,7 @@ def parse(url, html):
 
 | 包 | Node | Python | APK 实测/预估 |
 | --- | --- | --- | --- |
-| arm64 全量 | +47.2 MB 原始 `.so`（包内 deflate ≈14.7 MB）+ DOM 0.76 MB | CPython 3.14 | 见 `delivery/SourceVerse-0.8.0/` 实测 |
+| arm64 全量 | +47.2 MB 原始 `.so`（包内 deflate ≈14.7 MB）+ DOM 0.76 MB | CPython 3.14 | 见 `delivery/SourceVerse-0.8.1/` 实测 |
 | x86_64 全量 | `.so` 51.7 MB（包内 ≈15.9 MB） | CPython 3.14 | 同上 |
 | lean | 0 | CPython 3.14（保持 0.7.x） | 同上 |
 
@@ -302,15 +304,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\qa-all.ps1
 
 # 三包 + debug
 $env:APKDEV_KS_PASS='***'
-powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -WithNode -NodeAbi arm64-v8a -WithPython -PyAbi arm64-v8a -PyVersion 3.14 -OutName SourceVerse-0.8.0-arm64.apk
-powershell ... -WithNode -NodeAbi x86_64 -WithPython -PyAbi x86_64 -PyVersion 3.14 -OutName SourceVerse-0.8.0-x86_64.apk
-powershell ... -WithPython -PyAbi arm64-v8a -PyVersion 3.14 -OutName SourceVerse-0.8.0-lean.apk
+powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -WithNode -NodeAbi arm64-v8a -WithPython -PyAbi arm64-v8a -PyVersion 3.14 -OutName SourceVerse-0.8.1-arm64.apk
+powershell ... -WithNode -NodeAbi x86_64 -WithPython -PyAbi x86_64 -PyVersion 3.14 -OutName SourceVerse-0.8.1-x86_64.apk
+powershell ... -WithPython -PyAbi arm64-v8a -PyVersion 3.14 -OutName SourceVerse-0.8.1-lean.apk
 powershell ... -Debuggable -WithNode -NodeAbi arm64-v8a -WithPython -PyAbi arm64-v8a -PyVersion 3.14 -OutName qa-dbg-080.apk
 ```
 
 ## 13. 真机验收清单（发布负责人执行；本工作树未碰设备）
 
-> 前置：`adb` 可用；安装 `delivery/SourceVerse-0.8.0/SourceVerse-0.8.0-arm64.apk`（arm64 真机）。
+> 前置：`adb` 可用；安装 `delivery/SourceVerse-0.8.1/SourceVerse-0.8.1-arm64.apk`（arm64 真机）。
 > 全程「怎么点 → 期望 → 失败抓什么」。
 
 1. **页大小**：`adb shell getconf PAGE_SIZE` → 期望 `4096`。若 `16384`：Node 包加载失败属已知风险，记机型/系统版本，改用 lean。
@@ -330,8 +332,8 @@ powershell ... -Debuggable -WithNode -NodeAbi arm64-v8a -WithPython -PyAbi arm64
     站点显式 `runtime=node` 时即使兼容模式开启也用 Node；失败自动回退并 toast。
 12. **16KB 页模拟**：`adb shell setprop` 无法改页大小；用 `SV_PAGE_SIZE=16384` 启动 App（或测试 APK 内 `-Dsv.pageSize=16384`）→
     期望状态卡「本设备 16KB 页，Node 暂不支持，已用兼容模式」，`libnode.so` 不加载，站点照常打开。
-13. **lean 包**：装 `SourceVerse-0.8.0-lean.apk` → 设置 → 运行时：Node 卡显示「本包未带 Node」；默认站点仍按 0.7.1 正常打开；显式 node 时 toast「本包未带 Node（lean），已用兼容模式」。
-14. **x86_64 包**：模拟器安装 `SourceVerse-0.8.0-x86_64.apk` → 重复 2/3/4。
+13. **lean 包**：装 `SourceVerse-0.8.1-lean.apk` → 设置 → 运行时：Node 卡显示「本包未带 Node」；默认站点仍按 0.7.1 正常打开；显式 node 时 toast「本包未带 Node（lean），已用兼容模式」。
+14. **x86_64 包**：模拟器安装 `SourceVerse-0.8.1-x86_64.apk` → 重复 2/3/4。
 15. **debug 包**：安装 `qa-dbg-080.apk` → 确认 `application-debuggable` 且 Node 自检通过。
 
 ## 14. 已知限制

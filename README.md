@@ -10,13 +10,13 @@
 
 ## 当前版本
 
-**0.8.0 / versionCode 150**
+**0.8.1 / versionCode 160**
 
 | 包 | 适用 |
 |---|---|
-| [SourceVerse-0.8.0-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.8.0/SourceVerse-0.8.0-arm64.apk) | 手机、arm64 设备，含 Node 18.20.4 + CPython 3.14 |
-| [SourceVerse-0.8.0-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.8.0/SourceVerse-0.8.0-x86_64.apk) | x86_64 模拟器/设备，含 Node + Python |
-| [SourceVerse-0.8.0-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.8.0/SourceVerse-0.8.0-lean.apk) | 不含 Node / Python，体积最小；默认兼容模式与 0.7.1 一致 |
+| [SourceVerse-0.8.1-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.8.1/SourceVerse-0.8.1-arm64.apk) | 手机、arm64 设备，含 Node 18.20.4 + CPython 3.14 |
+| [SourceVerse-0.8.1-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.8.1/SourceVerse-0.8.1-x86_64.apk) | x86_64 模拟器/设备，含 Node + Python |
+| [SourceVerse-0.8.1-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.8.1/SourceVerse-0.8.1-lean.apk) | 不含 Node / Python，体积最小；默认兼容模式与 0.7.1 一致 |
 
 校验值和安装说明见 [releases/README.md](releases/README.md)。
 
@@ -27,7 +27,7 @@ APK 不打进 Git 工作树（`.gitignore` 排除 `*.apk`），文件在 **GitHu
 - **电脑 / adb**：
 
   ```sh
-  adb install -r ~/Downloads/SourceVerse-0.8.0-arm64.apk
+  adb install -r ~/Downloads/SourceVerse-0.8.1-arm64.apk
   ```
 
 - minSdk：Python/Node 包 24，lean 23
@@ -41,14 +41,15 @@ APK 不打进 Git 工作树（`.gitignore` 排除 `*.apk`），文件在 **GitHu
 | 模块 | 说明 |
 |---|---|
 | 站点 | 新建/编辑/启停/删除；默认站点；禁用站点仍显示 |
-| 解析 | 规则（CSS 选择器）/ JS / Python 三种方式 |
+| 解析 | 规则（CSS 选择器，只产出数据）/ JS / Python 三种方式 |
+| 页面 | **引擎不提供任何现成页面**：一级/二级/三级全部由脚本 `render(ctx)` 产出（纯 HTML 或组件库）；没有 render 时只显示最小空态 |
 | 多文件 | 文件标签、入口、相对 import、动态 `import()`、CommonJS |
 | 参数 | `CONFIG` / `config` 自动生成表单，运行时 `CFG` |
 | 组件 | 图片、标题、正文、头像、头图、键值、统计、进度、评分、列表、图集、按钮等 |
-| 规则 | CSS 表单/JSON 源码；列表/详情/分页/频道；在线规则源与签名源 |
+| 规则 | CSS 表单/JSON 源码；列表/详情选择器；在线规则源与签名源（规则只产出数据，页面由 render 提供） |
 | 主页 | 欢迎语、功能卡、站点、继续观看、公告、自定义区块、背景图 |
 | 自定义布局 | 模块顺序、轮播高度、卡片列数；保存返回目标 |
-| 浏览 | 主页缓存 0–1440 分钟；列表自动翻页 |
+| 浏览 | 主页缓存 0–1440 分钟；滚动位置/错误边界；页面内容由脚本 render |
 | 播放 | HLS / m3u8、WebView 播放、横屏、手势、续播、分片 IndexedDB 缓存 |
 | 模块 | 开发者/官方 PyPI/第三方商店，搜索、来源、依赖、自动加载、预编译提示 |
 | 终端 | shell、Python、JS、文件面板、快捷键 |

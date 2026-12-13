@@ -218,7 +218,7 @@
           { name: 'text', type: 'string', required: true, doc: '正文内容（纯文本，换行用 \\n）', def: '' },
           { name: 'size', type: 'string', doc: 'xs / sm / md / lg', def: 'md' },
           { name: 'muted', type: 'boolean', doc: 'true 时使用次要文字色' },
-          { name: 'lines', type: 'number', doc: '最多显示行数 1–30', def: 6 },
+          { name: 'maxLines', type: 'number', doc: '最多显示行数；不写=不限（完整显示）。别名 lines', def: 0 },
           { name: 'color', type: 'color', doc: '文字颜色' },
           { name: 'lineHeight', type: 'number', doc: '行高倍数 1–3（不写时用样式表默认 1.6）' },
           { name: 'id', type: 'string', doc: '实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位' },
@@ -242,8 +242,8 @@
           { name: 'width', type: 'string', doc: 'half=50%，third=33.3%（放 row 里并排时用）' },
           { name: 'align', type: 'string', doc: '文字对齐 center / right' }
         ],
-        example: { type: 'text', text: '一段说明文字。', muted: false, lines: 3 },
-        pyExample: "{'type': 'text', 'text': '一段说明文字。', 'muted': False, 'lines': 3}"
+        example: { type: 'text', text: '一段说明文字。', muted: false, maxLines: 3 },
+        pyExample: "{'type': 'text', 'text': '一段说明文字。', 'muted': False, 'maxLines': 3}"
       },
       {
         type: 'badge',

@@ -95,9 +95,11 @@ def parse(url, html):
 
 ### 视图数据
 
-- 纯数据（`home/list/detail/player`）走现有模板；
-- 返回 `{'html': '…', 'css': '…'}` 时整页交给脚本 HTML（与旧引擎 `renderCustomHtml` 一致）；
-- `detail.blocks` 组件树交给 `UI.blocks`；
+- **0.8.1 起引擎不提供任何现成页面**：`parse()` 必须自己产出视图；
+- 返回 `{'html': '…', 'css': '…'}`：整页交给脚本 HTML，由 `js/view.js` sanitize + 挂载 + 绑事件；
+- 返回 `{'blocks': [...]}`：组件树交给 `UI.blocks`（Python 端可用 `sui.py` 构建）；
+- 只返回纯数据（没有 `html`/`blocks`）：页面显示最小空态「该站点未实现页面」，
+  不再有 `home/list/detail/player` 的默认模板；
 - Python 运行时不执行 `render(ctx)`（Python 侧没有 DOM），如需自定义 HTML 请直接返回 `html`。
 
 ## 参数

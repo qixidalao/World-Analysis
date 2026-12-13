@@ -137,17 +137,27 @@ def print_impact(nodes, paths=None, label='变更'):
 
 
 def universal_failures():
-    """通用优先硬约束：引擎/页面不得写死某个站点；分类必须支持任意层级。"""
+    """通用优先硬约束（0.8.1）：引擎不提供任何现成页面；页面必须由脚本 render 产出。"""
     out = []
-    engine = (ROOT / 'app/src/main/assets/js/engine.js').read_text(encoding='utf-8', errors='ignore')
-    browse = (ROOT / 'app/src/main/assets/js/pages/browse.js').read_text(encoding='utf-8', errors='ignore')
-    if 'navTree(' not in engine:
-        out.append('engine.js: 缺少通用分类树 navTree')
-    if 'children' not in engine:
-        out.append('engine.js: 分类树没有 children 层级')
-    if 'catRow(' not in browse and 'catRowsHTML(' not in browse:
-        out.append('browse.js: 缺少多级分类渲染 catRowsHTML/catRow')
-    for p in (ROOT / 'app/src/main/assets/js').rglob('*.js'):
+    jsdir = ROOT / 'app/src/main/assets/js'
+    engine = (jsdir / 'engine.js').read_text(encoding='utf-8', errors='ignore')
+    browse = (jsdir / 'pages/browse.js').read_text(encoding='utf-8', errors='ignore')
+    view = (jsdir / 'view.js').read_text(encoding='utf-8', errors='ignore')
+    # 引擎里不允许再出现「从 HTML 猜页面」的通用兜底
+    for bad in ('genericExtract', 'navTree(', 'genericHeroes'):
+        if bad in engine:
+            out.append(f'engine.js: 仍包含引擎侧页面兜底 {bad}')
+    # 浏览页不允许再出现默认模板（分类行/轮播/筛选/标签/卡片网格）
+    for bad in ('catRowsHTML', 'renderHome(', 'filtersHTML(', 'tagsRowHTML(', 'UI.grid('):
+        if bad in browse:
+            out.append(f'browse.js: 仍包含引擎默认页面模板 {bad}')
+    # 视图容器必须存在，且必须能给出最小空态
+    for need in ('function mount(', 'function empty(', 'function sanitize('):
+        if need not in view:
+            out.append(f'view.js: 缺少 {need}')
+    if '该站点未实现页面' not in view:
+        out.append('view.js: 缺少「该站点未实现页面」最小空态')
+    for p in jsdir.rglob('*.js'):
         if 'parsers' in p.parts:
             continue
         t = p.read_text(encoding='utf-8', errors='ignore')

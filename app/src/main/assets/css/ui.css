@@ -320,7 +320,8 @@ textarea.input{height:auto;padding:var(--s3);line-height:1.6;resize:vertical}
 .cb-hero-d{font:var(--sub);color:#dbe4e8;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .cb-title.xs{font-size:14px}.cb-title.sm{font-size:14px}.cb-title.xxl{font-size:28px}
 .cb-text.xs{font-size:11px}.cb-text.sm{font-size:12.5px}.cb-text.lg{font-size:14px}
-.cb-text{display:-webkit-box;-webkit-line-clamp:var(--lines,6);-webkit-box-orient:vertical;overflow:hidden}
+/* 0.8.1：默认完整显示；只有显式 maxLines（旧别名 lines）才截断 */
+.cb-text.clamp{display:-webkit-box;-webkit-line-clamp:var(--lines,6);-webkit-box-orient:vertical;overflow:hidden}
 .cb-div{background:var(--line);margin:4px 0}
 .cb-div.dashed{background:none;border-top:1px dashed var(--line)}
 .cb-btn.sm{min-height:36px;font-size:14px}.cb-btn.lg{min-height:52px;font-size:14px}
@@ -491,3 +492,9 @@ td[contenteditable="true"]:focus{background:var(--line)}
 
 .tag-hd{display:flex;align-items:baseline;gap:8px}
 .tag-hd i{margin-left:auto;font-style:normal;font:var(--sub);color:var(--txt2)}
+
+/* ===== 0.8.1 纯容器：脚本视图挂载点 + 最小空态 ===== */
+.sv-host{min-height:60vh}
+.sv-noview{padding:48px 24px;text-align:center}
+.sv-noview-err{font:600 15px/1.5 inherit;color:var(--txt);margin:0}
+.sv-noview-tip{font:var(--sub);color:var(--txt3);margin:8px 0 0}

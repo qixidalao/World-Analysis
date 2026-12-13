@@ -626,7 +626,7 @@ const Engine = {
     } else if (!target) {
       try { if (site && site.site) target = String(site.site); } catch (e) { }
     }
-    const wantIntent = opts.intent || '';
+    /* 引擎不猜意图、不按 type 做页面分发；intent 只是给脚本/运行时的提示。 */
     /* engine-v2：不回归优先。
        默认（兼容模式开启）_rtKind='webview'，走下方 0.7.1 原路径；
        站点显式 runtime:'node'/'python' 或关闭兼容模式时才进原生运行时。
@@ -836,22 +836,9 @@ const Engine = {
       if (html == null) html = '';
       if (self._dbg) await dbg('response', { url: finalUrl, htmlLen: String(html || '').length, via: usedWeb ? 'webview' : 'native', fn: 'response' });
       window.CFG = (site && site.config) || {};
-  const isEmptyData = function (d) {
-    if (!d) return true;
-    /* 视图模式优先：render / html / blocks 都是脚本自己的页面，
-       即使没有 type 字段也算"有内容"（Python 脚本就是直接返回 {html, css}）。 */
-    if (typeof d.render === "function") return false;
-    if (d.html && String(d.html).trim()) return false;
-    if (Array.isArray(d.blocks) && d.blocks.length) return false;
-    if (!d.type) return true;
-    if (d.type === "home") return !(d.sections || []).some(function (s) { return s && s.cards && s.cards.length; });
-    if (d.type === "list") return !(d.cards || []).length && !(d.cats || []).length && !(d.tags || []).length;
-    if (d.type === "detail") return !(d.detail && (d.detail.play || (d.detail.blocks || []).length));
-    return false;
-  };
-      /* 视图模式搬运：脚本把 render/css/html/blocks 挂在 export default 上，
-     引擎把这几项搬到 parse() 的返回值上，browse 侧只认 data.render 即可。
-     这样脚本不用改写法，引擎也不用给任何站点写特判。 */
+      /* 视图字段搬运：脚本把 render/css/html/blocks 挂在 export default 上，
+     引擎把这几项搬到 parse() 的返回值上，容器侧只认 data.render / html / blocks。
+     引擎不判断内容类型、不生成任何页面。 */
   const attachView = function (data) {
     try {
       if (!data || !mod) return data;
@@ -865,111 +852,27 @@ const Engine = {
   const parseHtml = function (h, u) {
     return Promise.resolve(mod.parse(u, h, window.CFG)).then(function (d) { return attachView(d); });
   };
-      let manualTried = false;
-      const manualFetch = async function () {
-        if (manualTried || offline || !Net.webOpen) return null;
-        /* 不自动弹出验证窗口：自动弹窗会盖住应用，造成“卡死/变暗”。
-           只有站点显式开启 net.manualAuth 时才自动探测。 */
-        if (!(site && site.net && site.net.manualAuth)) return null;
-        manualTried = true;
-        try {
-          await Net.webOpen(target);
-          const cookie = Net.cookies ? Net.cookies(target) : '';
-          const h = Object.assign({}, netOpt.headers || {}, cookie ? { Cookie: cookie } : {});
-          const r = await engineTimeout(Net.request('GET', target, Object.assign({}, netOpt, { headers: h })), timeoutMs, '登录后重试超时', target);
-          if (r && r.txt && !looksBlocked(r.txt)) {
-            usedWeb = true;
-            Log.info('手动验证后 GET ' + target.slice(0, 90) + ' → ' + r.txt.length + 'B');
-            return r;
-          }
-        } catch (e) {
-          Log.err('手动验证失败 ' + String((e && e.message) || e));
-        }
-        return null;
-      };
       if (self._dbg) await dbg('parse', { url: finalUrl, htmlLen: String(html || '').length, fn: 'parse' });
       let data;
       try {
         data = await parseHtml(html, finalUrl);
       } catch (e) {
+        /* 解析抛错时才用 WebView 再抓一次（Cloudflare/登录页等）；仍失败就如实报错。 */
         if (!usedWeb && !offline) {
           const wr = await webFetchHtml();
-          if (wr) {
-            html = wr.txt; finalUrl = wr.url || target;
-            data = await parseHtml(html, finalUrl);
-          } else {
-            const mr = await manualFetch();
-            if (mr) { html = mr.txt; finalUrl = mr.url || target; data = await parseHtml(html, finalUrl); }
-            else throw e;
-          }
+          if (!wr) throw e;
+          html = wr.txt; finalUrl = wr.url || target;
+          data = await parseHtml(html, finalUrl);
         } else throw e;
       }
-      if (!usedWeb && !offline && isEmptyData(data)) {
-        const wr = await webFetchHtml();
-        if (wr) {
-          try { data = await parseHtml(wr.txt, wr.url || target); } catch (e) { }
-        }
-      }
       if (self._dbg) { const _ps = dbgSum(data); _ps.fn = 'parse'; await dbg('parse-after', _ps); }
-      /* 列表页的子分类：从当前页导航提取，渲染在列表上方。 */
-      if (data && data.type === 'list' && !offline) {
-        try {
-          const doc = (typeof DOMParser !== 'undefined') ? new DOMParser().parseFromString(html, 'text/html') : null;
-          const tree = this.navTree(doc, finalUrl || target) || [];
-          /* 完整分类树 + 当前地址：浏览页据此渲染 1..N 级分类行 */
-          data.nav = { tree: tree, url: finalUrl || target };
-          /* 页面有汉堡/侧边菜单按钮时，额外给一个「☰ 全部分类」入口（通用启发式） */
-          if (tree.length && doc.querySelector('[aria-controls*="menu"],[aria-controls*="sidebar"],[aria-label*="menu"],[class*="hamburger"],[class*="menu-btn"],[class*="menu-toggle"],[class*="navbar-toggler"]')) data.menuAuto = true;
-          const pagePath = (function (u) { try { return new URL(u, target).pathname.replace(/\/+$/, '') || '/'; } catch (e) { return '/'; } })(finalUrl || target);
-          let node = tree.find(function (x) { try { return new URL(x.url, target).pathname.replace(/\/+$/, '') === pagePath; } catch (e) { return false; } });
-          if (!node) node = tree.find(function (x) { return x.url && pagePath.indexOf((function (u) { try { return new URL(u, target).pathname.replace(/\/+$/, ''); } catch (e) { return ''; } })(x.url) + '/') === 0; });
-          const nextCats = (node && node.children) || [];
-          if (!Array.isArray(data.cats) || !data.cats.length) data.cats = nextCats;
-          else data.cats = this._fillCatChildren(data.cats, tree);
-        } catch (e) { data.cats = []; }
+      /* 引擎不替脚本判断「内容够不够」：parse() 返回什么就交给页面容器。
+         没有 render/html/blocks 时由容器显示最小空态（该站点未实现页面）。
+         也不再从 HTML 里做任何通用抽取/导航树/轮播兜底。 */
+      if (!data || typeof data !== 'object') {
+        throw this._tag(new Error('parse() 必须返回对象；脚本没有提供页面视图'), 'parse');
       }
-      /* 首页分类统一交给通用导航树；站点解析器只负责内容，不决定分类层级。 */
-      if (data && data.type === 'home' && !offline) {
-        try {
-          const doc = (typeof DOMParser !== 'undefined') ? new DOMParser().parseFromString(html, 'text/html') : null;
-          const tree = this.navTree(doc, finalUrl || target) || [];
-          /* 完整分类树 + 当前地址：浏览页据此渲染 1..N 级分类行 */
-          data.nav = { tree: tree, url: finalUrl || target };
-          /* 顶级导航可由脚本声明（站点数据），层级仍由通用 navTree 提供。 */
-          const tabs = (mod && mod.tabs) || [];
-          const ownCats = Array.isArray(data.cats) && data.cats.length;
-          if (tabs && tabs.length) {
-            data.cats = tabs.map(function (t) {
-              const m = tree.find(function (x) { return x.url === t.url || x.title === t.title; });
-              return { title: t.title, url: t.url, children: (m && m.children) || [] };
-            });
-          } else if (!ownCats && tree && tree.length) data.cats = tree;
-          /* 脚本只写了顶级 cats 时，用 navTree 给每一项补一层 children（多级分类） */
-          if (ownCats) data.cats = this._fillCatChildren(data.cats, tree);
-          /* 首页没有轮播时，用通用轮播提取补上（不影响脚本自带 heroes） */
-          if (!Array.isArray(data.heroes) || !data.heroes.length) {
-            const gh = this.genericHeroes(doc, finalUrl || target);
-            if (gh.length) data.heroes = gh;
-          }
-          if (tree.length && doc.querySelector('[aria-controls*="menu"],[aria-controls*="sidebar"],[aria-label*="menu"],[class*="hamburger"],[class*="menu-btn"],[class*="menu-toggle"],[class*="navbar-toggler"]')) data.menuAuto = true;
-        } catch (e) { }
-      }
-      if (!offline && isEmptyData(data)) {
-        const mr = await manualFetch();
-        if (mr) {
-          try { data = await parseHtml(mr.txt, mr.url || target); } catch (e) { }
-        }
-      }
-      if (!offline && isEmptyData(data)) {
-        try {
-          const g = this.genericExtract(html, finalUrl, wantIntent);
-          if (g && !isEmptyData(g)) data = g;
-        } catch (e) { }
-      }
-      if (!offline && isEmptyData(data)) {
-        throw this._tag(new Error('页面已抓取但未识别到内容（HTML ' + String(html || '').length + ' 字节）；可能被反爬页/登录页拦截'), 'parse');
-      }
-      return { ok: true, data, ms: Date.now() - t0, mod, webview: usedWeb };
+      return { ok: true, data, ms: Date.now() - t0, mod, webview: usedWeb, html: String(html || '') };
     } catch (e) {
       if (self._dbg) { try { await dbg('error', { message: String((e && e.message) || e).slice(0, 200), fn: 'error' }); } catch (_) { } }
       Log.err('解析失败 ' + (id || '') + ': ' + ((e && e.message) || e));
@@ -1152,6 +1055,7 @@ const Engine = {
     return {
       ok: true,
       data: res.view,
+      html: String(html == null ? '' : html),
       ms: (res.stats && res.stats.ms) || (Date.now() - t0),
       runtime: rtKind,
       logs: res.logs || [],
@@ -1159,381 +1063,6 @@ const Engine = {
     };
   },
 
-  /* 通用 DOM 兜底：站点解析器没给出内容时，从已渲染 HTML 提取可见卡片/视频。
-     不针对某个站点写死；失败返回空结构，由调用方决定是否报错。 */
-  /* 通用分类树：从页面导航/筛选区提取任意层级，不写死站点和层数。
-     顶层来自 nav2/nav-head/header/menu；其余导航按 URL 路径前缀挂到父节点。
-     没有父路径的 /tag/ 链接归到当前页的“标签”组，作为第三级。 */
-  /* 用 navTree 给脚本声明的 cats 补 children：脚本只写顶级分类也能展示多级 */
-  _fillCatChildren(cats, tree) {
-    const norm = function (u) {
-      try { const x = new URL(String(u || ''), 'https://cat.invalid'); return x.pathname.replace(/\/+$/, ''); } catch (e) { return String(u || '').replace(/\/+$/, ''); }
-    };
-    const list = Array.isArray(tree) ? tree : [];
-    return (cats || []).map(function (c) {
-      if (!c) return c;
-      if (Array.isArray(c.children) && c.children.length) return c;
-      const key = norm(c.url);
-      if (!key) return c;
-      const m = list.find(function (n) { return n && n.url && norm(n.url) === key; });
-      return (m && Array.isArray(m.children) && m.children.length) ? Object.assign({}, c, { children: m.children }) : c;
-    });
-  },
-
-  navTree(doc, url) {
-    if (!doc) return [];
-    const base = (String(url || '').match(/^https?:\/\/[^\/]+/) || [''])[0];
-    const abs = function (u) {
-      u = String(u || '').trim();
-      if (!u || /^(?:javascript:|data:|#)/i.test(u)) return '';
-      if (/^https?:\/\//i.test(u)) return u;
-      if (u.indexOf('//') === 0) return 'https:' + u;
-      if (u.charAt(0) === '/') return base + u;
-      return base + '/' + u.replace(/^\/+/, '');
-    };
-    const txt = function (el) { return String(el && el.textContent || '').replace(/\s+/g, ' ').trim(); };
-    const pathOf = function (u) { try { return new URL(u, base).pathname.replace(/\/+$/, '') || '/'; } catch (e) { return '/'; } };
-    const skip = /^(?:首页|主页|登录|注册|更多|下一页|上一页|下载|评论|分享|收藏|搜索|设置|菜单|返回|展开|收起|广告|APP|客户端|全部|按热度|按时间|按得分|精选|排序)$/i;
-    const seen = {}, records = [];
-    const add = function (container, top) {
-      if (!container) return;
-      Array.prototype.slice.call(container.querySelectorAll('a[href]')).forEach(function (a) {
-        const u = abs(a.getAttribute('href')), t = txt(a);
-        if (!u || !t || t.length > 14 || skip.test(t) || /\/page-\d+|page=\d+|\/sort-|sort=|[#]/.test(u)) return;
-        const path = pathOf(u);
-        if (!path || path === '/' || path.length > 90) return;
-        if (seen[u]) return;
-        seen[u] = 1;
-        records.push({ title: t, url: u, path: path, children: [], top: !!top });
-      });
-    };
-    /* 主分类优先 nav2，其次 header/nav；nav-head 是排序筛选，不能当顶层。 */
-    const top = doc.querySelector('.nav2') || doc.querySelector('header nav') || doc.querySelector('header') ||
-      doc.querySelector('nav') || doc.querySelector('[class*="menu"]') || doc.querySelector('[class*="channel"]');
-    add(top, true);
-    Array.prototype.slice.call(doc.querySelectorAll('nav,[class*="nav"],[class*="menu"],[class*="channel"],[class*="filter"],[class*="cat"],.tabmenu,[class*="tabmenu"],[role="tablist"],aside,[class*="sidebar"],[id*="sidebar"],[class*="drawer"],[class*="offcanvas"]')).forEach(function (c) {
-      if (c !== top) add(c, false);
-    });
-    if (!records.length) return [];
-    let roots = records.filter(function (r) {
-      return r.top || r.path.split('/').filter(Boolean).length <= 1;
-    });
-    if (!roots.length) roots = [records[0]];
-    /* 顶级链接之间如果存在父子关系，只保留父级为 root。 */
-    roots = roots.filter(function (r) {
-      return !roots.some(function (p) {
-        return p !== r && p.path && r.path.indexOf(p.path + '/') === 0;
-      });
-    });
-    const inTree = {};
-    roots.forEach(function (r) { inTree[r.url] = r; });
-    const pagePath = pathOf(String(url || ''));
-    const pageRoot = roots.find(function (r) { return pagePath === r.path || pagePath.indexOf(r.path + '/') === 0; }) || roots[0];
-    const findParent = function (r) {
-      let best = null;
-      const walk = function (nodes) {
-        (nodes || []).forEach(function (p) {
-          if (!p || p === r || !p.path || p.path === '/') return;
-          if (r.path !== p.path && r.path.indexOf(p.path + '/') === 0) {
-            if (!best || p.path.length > best.path.length) best = p;
-          }
-          if (p.children && p.children.length) walk(p.children);
-        });
-      };
-      walk(roots);
-      return best;
-    };
-    const addNode = function (parent, r) {
-      if (!parent || parent === r) return;
-      if (parent.children.some(function (x) { return x.url === r.url || x.path === r.path; })) return;
-      // 限制异常深/异常宽的导航，防止把整站地图塞进来
-      let depth = 1, p = parent;
-      while (p && depth < 8) { p = p._parent; depth++; }
-      if (depth >= 8 || parent.children.length >= 40) return;
-      r._parent = parent;
-      parent.children.push({ title: r.title, url: r.url, path: r.path, children: r.children, _parent: parent });
-    };
-    const rest = records.filter(function (r) { return roots.indexOf(r) < 0; });
-    // 先按路径短的挂，保证父节点已经进树
-    rest.sort(function (a, b) { return a.path.split('/').length - b.path.split('/').length; });
-    rest.forEach(function (r) {
-      let parent = findParent(r);
-      if (!parent && /\/tag\//i.test(r.path) && pageRoot) {
-        let tag = pageRoot.children.find(function (x) { return /标签|tag/i.test(x.title); });
-        if (!tag) {
-          tag = { title: '标签', url: '', path: pageRoot.path + '/tag', children: [], _parent: pageRoot };
-          pageRoot.children.push(tag);
-          inTree[tag.url || ('tag:' + pageRoot.path)] = tag;
-        }
-        parent = tag;
-      }
-      if (!parent) parent = pageRoot;
-      addNode(parent, r);
-    });
-    function clean(n) {
-      return { title: n.title, url: n.url || '', children: (n.children || []).map(clean) };
-    }
-    return roots.map(clean);
-  },
-
-  /* 通用页面提取：不按站点名写死。
-     目标：普通列表页/详情页即使没有专用解析器，也能出卡片与播放源。
-     intent 由调用方传入：home | list | detail；缺省按 URL/结构推断。 */
-  genericExtract(html, url, intent) {
-    const h = String(html || '');
-    const base = (String(url || '').match(/^https?:\/\/[^\/]+/) || [''])[0];
-    const abs = function (u) {
-      u = String(u || '').trim();
-      if (!u || /^(?:javascript:|data:|#)/i.test(u)) return '';
-      if (/^https?:\/\//i.test(u)) return u;
-      if (u.indexOf('//') === 0) return 'https:' + u;
-      if (u.charAt(0) === '/') return base + u;
-      return base + '/' + u.replace(/^\/+/, '');
-    };
-    const text = function (s) {
-      return String(s || '').replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
-        .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
-        .replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-    };
-    const attr = function (tag, name) {
-      const m = new RegExp(name + '\\s*=\\s*["\\\']([^"\\\']*)["\\\']', 'i').exec(String(tag || ''));
-      return m ? m[1] : '';
-    };
-    let doc = null;
-    try { if (typeof DOMParser !== 'undefined') doc = new DOMParser().parseFromString(h, 'text/html'); } catch (e) { }
-    const meta = function (prop) {
-      if (doc) {
-        const el = doc.querySelector('meta[property="' + prop + '"],meta[name="' + prop + '"]');
-        if (el) return el.getAttribute('content') || '';
-      }
-      const re = new RegExp('<meta[^>]+(?:property|name)=["\\\']' + prop + '["\\\'][^>]+content=["\\\']([^"\\\']*)["\\\']', 'i');
-      return (re.exec(h) || [])[1] || '';
-    };
-    let title = meta('og:title');
-    if (!title && doc) {
-      const h1 = doc.querySelector('h1');
-      if (h1) title = text(h1.textContent);
-    }
-    if (!title) {
-      const tm = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(h);
-      if (tm) title = text(tm[1]).replace(/\s*[-–—|｜].*$/, '').trim();
-    }
-    const ogImage = meta('og:image') || meta('twitter:image');
-    const ogVideo = meta('og:video') || meta('og:video:url') || meta('twitter:player:stream');
-
-    /* JSON-LD：VideoObject / Movie / Article 的通用字段。 */
-    let ld = null;
-    if (doc) {
-      const scripts = Array.prototype.slice.call(doc.querySelectorAll('script[type="application/ld+json"]'));
-      for (let i = 0; i < scripts.length && !ld; i++) {
-        try {
-          const j = JSON.parse(scripts[i].textContent || '{}');
-          const arr = Array.isArray(j) ? j : (j['@graph'] || [j]);
-          for (let k = 0; k < arr.length; k++) {
-            const x = arr[k] || {};
-            const ty = String(x['@type'] || '');
-            if (/VideoObject|Movie|TVEpisode|Article|NewsArticle/i.test(ty)) { ld = x; break; }
-          }
-        } catch (e) { }
-      }
-    }
-    let play = '';
-    let pic = ogImage;
-    if (ld) {
-      play = String(ld.contentUrl || ld.embedUrl || '');
-      pic = pic || String(ld.thumbnailUrl || (ld.image && (ld.image.url || ld.image)) || '');
-      title = title || String(ld.name || ld.headline || '');
-    }
-    if (!play && doc) {
-      const vs = Array.prototype.slice.call(doc.querySelectorAll('video,source'));
-      for (let i = 0; i < vs.length; i++) {
-        const v = vs[i];
-        const src = v.getAttribute('data-source') || v.getAttribute('src') || v.getAttribute('data-src') || '';
-        if (src && !/^blob:/i.test(src)) { play = abs(src); pic = pic || abs(v.getAttribute('poster') || ''); if (play) break; }
-      }
-    }
-    if (!play) play = ogVideo ? abs(ogVideo) : '';
-    if (!play) {
-      const m = /https?:\/\/[^"'\s<>]+\.(?:m3u8|mp4)(?:\?[^"'\s<>]*)?/i.exec(h);
-      if (m) play = m[0];
-    }
-    const path = String(url || '').replace(/[?#].*$/, '');
-    const detailPath = /\/t\/\d+|\/video\/|\/watch\/|\/post\/\d+|\/p\/\d+/i.test(path);
-    const wantDetail = intent === 'detail' || (intent !== 'home' && intent !== 'list' && detailPath);
-    if (wantDetail && (play || (ld && /VideoObject|Movie/i.test(String(ld['@type'] || ''))))) {
-      return { type: 'detail', detail: {
-        kind: 'video', title: title || '视频', pic: pic || '', desc: meta('description') || '',
-        play: play || '', url: url
-      } };
-    }
-
-    /* 卡片：先看重复结构，再看普通链接；按“标题 + 图 + 重复容器”打分。 */
-    const cards = [], seen = {};
-    const skipText = /^(?:首页|主页|登录|注册|更多|下一页|上一页|下载|评论|分享|收藏|搜索|设置|菜单|返回|展开|收起|广告|APP|客户端|site stats|stats|统计|关于我们|联系方式|隐私政策|使用条款)$/i;
-    const skipUrl = /(?:login|signin|signup|register|passport|account|user|search|tag|category|cat\/|sort|page\/|about|privacy|terms|download|share|comment|javascript|stats|statistics|domain|\/site\/|contact|dmca|faq)/i;
-    const extBad = /\.(?:css|js|png|jpe?g|gif|webp|svg|ico|zip|rar|7z|pdf|apk)(?:$|\?)/i;
-    const addCard = function (u, t, p, score) {
-      u = abs(u);
-      if (!u || !/^https?:/i.test(u) || seen[u] || extBad.test(u)) return;
-      const k = u.replace(/#.*$/, '');
-      if (seen[k]) return;
-      const tt = String(t || '').replace(/\s+/g, ' ').trim();
-      if (!tt || tt.length < 3 || tt.length > 120 || skipText.test(tt)) return;
-      if (skipUrl.test(u)) return;
-      if (/^https?:\/\/[^/]+\/?$/i.test(u)) return;
-      const host = base.replace(/^https?:\/\//i, '').replace(/^www\./i, '').split('/')[0].toLowerCase();
-      if (host && tt.toLowerCase() === host) return;
-      if (/\/(?:t|p|post|video|article|watch)\/\d+/i.test(u)) score = (score || 0) + 4;
-      const old = cards.find(function (x) { return x.url === u; });
-      if (old) {
-        if (tt.length > old.title.length) old.title = tt;
-        if (!old.pic && p) old.pic = abs(p);
-        return;
-      }
-      seen[u] = seen[k] = 1;
-      cards.push({ title: tt, url: u, pic: p ? abs(p) : '', desc: '', _score: score || 0 });
-    };
-    if (doc) {
-      const anchors = Array.prototype.slice.call(doc.querySelectorAll('a[href]'));
-      anchors.forEach(function (a) {
-        const u = abs(a.getAttribute('href'));
-        if (!u) return;
-        const img = a.querySelector('img');
-        let t = text(a.textContent) || a.getAttribute('title') || (img && (img.getAttribute('alt') || img.getAttribute('title'))) || '';
-        const p = img ? (img.getAttribute('src') || img.getAttribute('data-src') || img.getAttribute('data-original') || img.getAttribute('data-echo') || '') : '';
-        /* 图片链接的可见文本常常是站点名；向上找同卡片的标题链接，取更长的文本。 */
-        if (t.length < 5) {
-          let box = a;
-          for (let up = 0; up < 3 && box; up++) {
-            box = box.parentElement;
-            if (!box) break;
-            const cand = Array.prototype.slice.call(box.querySelectorAll('a[href]')).map(function (x) { return text(x.textContent); })
-              .filter(function (x) { return x && x.length > t.length && x.length <= 120 && !/^(?:首页|更多|下载|评论|分享|Lvv2|site stats)$/i.test(x); });
-            if (cand.length) { cand.sort(function (x, y) { return y.length - x.length; }); t = cand[0]; break; }
-          }
-        }
-        let score = 1;
-        const par = a.parentElement;
-        if (par) {
-          const cls = String(par.className || '');
-          if (/(?:card|item|post|video|twi|midcol|list|entry|article|media|thumb)/i.test(cls)) score += 3;
-          if (par.parentElement && par.parentElement.children && par.parentElement.children.length > 2) score += 2;
-        }
-        if (img) score += 2;
-        if (a.getAttribute('title')) score += 1;
-        if (/\d{2,}/.test(u)) score += 1;
-        addCard(u, t, p, score);
-      });
-      /* 一些站点把标题放在容器里，链接只包图片；用容器整体文本补标题。 */
-      const blocks = Array.prototype.slice.call(doc.querySelectorAll('article,li,.card,.item,.post,.video,.twi,.entry,[data-id]'));
-      blocks.forEach(function (b) {
-        const a = b.querySelector('a[href]');
-        const img = b.querySelector('img');
-        if (!a) return;
-        const t = text(b.querySelector('h1,h2,h3,h4,.title,.name,.nm') ? b.querySelector('h1,h2,h3,h4,.title,.name,.nm').textContent : b.textContent);
-        const p = img ? (img.getAttribute('src') || img.getAttribute('data-src') || img.getAttribute('data-original') || '') : '';
-        addCard(a.getAttribute('href'), t, p, 4);
-      });
-    }
-    if (!cards.length) {
-      const re = /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
-      let m;
-      while ((m = re.exec(h)) !== null) {
-        const t = text(m[2]);
-        addCard(m[1], t, '', 0);
-        if (cards.length >= 60) break;
-      }
-    }
-    cards.sort(function (a, b) { return (b._score || 0) - (a._score || 0); });
-    const cleanCards = cards.slice(0, 30).map(function (x) { return { title: x.title, pic: x.pic, desc: x.desc, url: x.url }; });
-
-    /* 分类/筛选：通用导航树，任意层级。 */
-    const cats = this.navTree(doc, url);
-    let more = '';
-    if (doc) {
-      const nx = doc.querySelector('a[rel="next"],link[rel="next"]');
-      if (nx) more = abs(nx.getAttribute('href'));
-      if (!more) {
-        const as = Array.prototype.slice.call(doc.querySelectorAll('a[href]'));
-        const hit = as.find(function (a) { return /^(?:下一页|下页|next|more|更多)$/i.test(text(a.textContent)); });
-        if (hit) more = abs(hit.getAttribute('href'));
-      }
-    }
-    const listIntent = intent === 'list' || (intent !== 'home' && cleanCards.length >= 3 && /\/(?:list|page|category|cat|tag|search|sort)\b|[?&](?:page|p|cat|type)=/i.test(url));
-    if (listIntent) {
-      return { type: 'list', title: title || '列表', cards: cleanCards, more: more };
-    }
-    return {
-      type: 'home', heroes: this.genericHeroes(doc, url), cats: cats.slice(0, 12),
-      sections: cleanCards.length ? [{ title: '页面内容', cards: cleanCards, more: more }] : []
-    };
-  },
-
-  /* 通用轮播/头图：从常见轮播容器（slider/swiper/carousel/banner/hero…）里提取
-     「图片 + 链接」，不认站点名；没有容器时退回 JSON-LD 的 image/url。 */
-  genericHeroes(doc, url) {
-    if (!doc) return [];
-    const base = (String(url || '').match(/^https?:\/\/[^\/]+/) || [''])[0];
-    const abs = function (u) {
-      u = String(u || '').trim();
-      if (!u || /^(?:javascript:|data:|#)/i.test(u)) return '';
-      if (/^https?:\/\//i.test(u)) return u;
-      if (u.indexOf('//') === 0) return 'https:' + u;
-      if (u.charAt(0) === '/') return base + u;
-      return base + '/' + u.replace(/^\/+/, '');
-    };
-    const avoid = /blank|placeholder|avatar|logo|icon|spacer|loading\.(?:gif|svg)|1x1/i;
-    const picOf = function (n) {
-      const img = n.querySelector('img');
-      if (img) {
-        const s = img.getAttribute('src') || img.getAttribute('data-src') || img.getAttribute('data-original') ||
-          img.getAttribute('data-lazy') || img.getAttribute('data-echo') || '';
-        if (s && !avoid.test(s)) return s;
-        const ss = img.getAttribute('srcset') || img.getAttribute('data-srcset') || '';
-        if (ss) { const first = ss.split(',')[0].trim().split(/\s+/)[0]; if (first && !avoid.test(first)) return first; }
-      }
-      const m = /url\(\s*['"]?([^'")]+)['"]?\s*\)/i.exec(String(n.getAttribute('style') || ''));
-      if (m && m[1] && !avoid.test(m[1])) return m[1];
-      const bg = n.querySelector('[style*="background"]');
-      if (bg) {
-        const m2 = /url\(\s*['"]?([^'")]+)['"]?\s*\)/i.exec(bg.getAttribute('style') || '');
-        if (m2 && m2[1] && !avoid.test(m2[1])) return m2[1];
-      }
-      return '';
-    };
-    const out = [], seen = {};
-    const push = function (a, pic) {
-      const u = abs(a.getAttribute('href') || '');
-      const p = abs(pic);
-      if (!u || !p || seen[u]) return;
-      seen[u] = 1;
-      const img = a.querySelector('img');
-      const t = String(a.getAttribute('title') || a.getAttribute('aria-label') ||
-        (img && img.getAttribute('alt')) || '').replace(/\s+/g, ' ').trim();
-      out.push({ title: t || '', url: u, pic: p, desc: '' });
-    };
-    const boxes = doc.querySelectorAll('[class*="slider"],[class*="swiper"],[class*="carousel"],[class*="banner"],[class*="hero"],[class*="slide"],[class*="glide"],[class*="owl"],[class*="slick"],[id*="slider"],[id*="banner"],[id*="carousel"],[id*="hero"],.hero,.banner,.swiper,.carousel,.slider');
-    Array.prototype.slice.call(boxes).slice(0, 12).forEach(function (c) {
-      Array.prototype.slice.call(c.querySelectorAll('a[href]')).slice(0, 12).forEach(function (a) {
-        const p = picOf(a);
-        if (p) push(a, p);
-      });
-    });
-    if (!out.length) {
-      try {
-        Array.prototype.slice.call(doc.querySelectorAll('script[type="application/ld+json"]')).forEach(function (s) {
-          let j = null; try { j = JSON.parse(s.textContent || '{}'); } catch (e) { return; }
-          const arr = Array.isArray(j) ? j : (j['@graph'] || [j]);
-          arr.forEach(function (x) {
-            if (!x || !x.image || !x.url) return;
-            const img = typeof x.image === 'string' ? x.image : (x.image && (x.image.url || x.image[0])) || '';
-            if (img) out.push({ title: String(x.name || x.headline || ''), url: abs(x.url), pic: abs(img), desc: '' });
-          });
-        });
-      } catch (e) { }
-    }
-    return out.filter(function (x) { return x && x.url && x.pic; }).slice(0, 8);
-  },
 
   config(id) {
     const site = DB.site(id);
@@ -1571,155 +1100,138 @@ const Engine = {
 };
 
 const JS_TEMPLATE = `/* ============================================================
-   新建站点脚本模板 · JavaScript
+   新建站点脚本模板 · JavaScript（0.8.1 纯容器契约）
    ------------------------------------------------------------
-   契约（App 只认这几项）：
-     export default {
-       name, site,            // 站点名与主域名（相对地址按 site 补全）
-       home(),                // 返回首页 URL 字符串
-       search(kw),            // 可选：返回搜索 URL 字符串
-       parse(url, html)       // 必须：把 HTML 解析成下面四种结构之一
-     }
+   引擎只提供：容器 + 内置 API + 可选组件库。
+   一级/二级/三级页面全部由脚本 render(ctx) 决定；
+   脚本不提供 render 时，App 只显示「该站点未实现页面」，不会套任何模板。
 
-   parse 返回（任选其一）：
-     { type: "home",   heroes: [], cats: [], sections: [] }
-     { type: "list",   title: "",  cards: [] }
-     { type: "detail", detail: { title, pic, desc, play, eps, tags, blocks, content, chapters } }
-     { type: "player", play: "https://…/a.m3u8" }
+   export default {
+     name, site,            // 站点名与主域名
+     home(),                // 首页 URL
+     search(kw),            // 可选：搜索 URL
+     parse(url, html),      // 必须：取数据，返回任意对象
+     render(ctx),           // 必须：画页面
+     css                    // 可选：站点样式
+   }
 
-   卡片字段：{ title, pic, desc, url }（url 用绝对地址，或能被 base 补全的相对地址）
-   更多能力：detail.blocks 组件、tryit 尝试一下、Net.request 自定义请求，见 docs/SCRIPT_API.md
+   render 可以返回：
+     · { html, css }   —— 整页 HTML（引擎负责挂载、绑事件、sanitize）
+     · blocks 数组     —— 组件库（ctx.S / ctx.C / ctx.blocks）
+     · HTML 字符串     —— 等价于 { html }
+   也可以直接往 ctx.root 里画（兼容写法，异步重绘用 ctx.mount）。
+   导航：ctx.open(url) 压栈；ctx.page(url) / ctx.load(url) 原地换地址。
+   完整 ctx 成员表见 docs/VIEW-API.md。
    ============================================================ */
 
-/* SITE：站点根地址。所有相对链接都基于它补全，换站点只改这一行。 */
+/* SITE：站点根地址。 */
 const SITE = "https://example.com";
 
-/* T()：把 HTML 片段转成纯文本。
-   做法：去掉所有标签 → 连续空白压成一个空格 → 去首尾空格。
-   用途：标题、简介这类"只要文字"的字段，避免把 <span> 之类带进 UI。 */
+/* T()：HTML 片段 → 纯文本。 */
 function T(s) {
-  return String(s || "")
-    .replace(/<[^>]+>/g, " ")              /* 去掉所有 <...> 标签 */
-    .replace(/[ \t\r\n]+/g, " ")          /* 连续空白压成一个空格 */
-    .trim();                                /* 去掉首尾空格 */
+  return String(s || "").replace(/<[^>]+>/g, " ").replace(/[ 	
+]+/g, " ").trim();
 }
 
-/* abs()：把相对链接补成绝对链接。
-   规则：已是 http(s) 原样返回；// 开头补 https:；/ 开头接站点根；其余按 base 拼。 */
+/* abs()：相对链接补成绝对链接。 */
 function abs(u, base) {
-  if (!u) return "";                                    /* 空链接直接返回空串 */
-  if (/^https?:/i.test(u)) return u;                    /* 已是绝对地址 */
-  if (u.slice(0, 2) === "//") return "https:" + u;      /* 协议相对地址 */
-  return base + (u[0] === "/" ? u : "/" + u);           /* 其余按 base 拼接 */
+  if (!u) return "";
+  if (/^https?:/i.test(u)) return u;
+  if (u.slice(0, 2) === "//") return "https:" + u;
+  return base + (u.charAt(0) === "/" ? u : "/" + u);
 }
 
 export default {
-  /* name：站点显示名（站点列表、首页标题会用）。 */
   name: "新站点",
-
-  /* site：主域名。home()/search() 里可直接用 this.site。 */
   site: SITE,
 
-  /* home()：返回首页地址。打开站点时先请求它，再交给 parse()。 */
-  home() {
-    return this.site + "/";
-  },
+  home() { return this.site + "/"; },
 
-  /* search(kw)：返回搜索地址。kw 是用户原始输入，必须 encode。 */
-  search(kw) {
-    return this.site + "/search?q=" + encodeURIComponent(String(kw || ""));
-  },
+  search(kw) { return this.site + "/search?q=" + encodeURIComponent(String(kw || "")); },
 
-  /* parse(url, html)：唯一入口，必须返回四种结构之一。
-     url  = 本次请求的最终地址（可能被重定向过）
-     html = 服务端返回的完整 HTML 文本 */
+  /* parse(url, html)：取数据。返回对象会放进 render(ctx).data。 */
   parse(url, html) {
-    /* base：取出 "https://域名" 部分，供 abs() 补全相对链接。 */
-    const m = String(url || "").match(/^https?:\/\/[^\/]+/);
-    const base = m ? m[0] : SITE;
-
-    /* ---------- 分支 1：详情页 ---------- */
+    const base = (String(url || "").match(/^https?:\/\/[^\/]+/) || [""])[0] || SITE;
+    /* 详情页示例 */
     if (/\/v\/|\/video\/|\/detail\//.test(url)) {
-      const t = (html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/) || [])[1];                      /* 标题 HTML */
-      const og = (html.match(/<meta property="og:image" content="([^"]+)"/) || [])[1];      /* 封面地址 */
-      return {
-        type: "detail",
-        detail: {
-          title: T(t),                    /* 纯文本标题 */
-          pic: og ? abs(og, base) : "",   /* 封面绝对地址 */
-          desc: "",                       /* 简介，没有就留空 */
-          play: "",                       /* 直接播放地址；没有则用 eps */
-          eps: [],                        /* 剧集/分P：[{ title, url }] */
-          blocks: []                      /* 需要图文混排时填组件数组 */
-        }
-      };
+      const t = (html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/) || [])[1];
+      const og = (html.match(/<meta property="og:image" content="([^"]+)"/) || [])[1];
+      return { page: "item", title: T(t), pic: og ? abs(og, base) : "", url: url };
     }
-
-    /* ---------- 分支 2：列表页 ---------- */
-    if (/[?&](page|p)=|\/list\/|\/page\//.test(url)) {
-      const cards = [];
-      /* 一次扫出所有 <a href="…">…</a>：m[1] 是链接，m[2] 是标签内 HTML（标题常在里面）。 */
-      const re = /<a[^>]+href="([^"]+)"[^>]*>([\s\S]{0,500}?)<\/a>/g;
-      let mm;
-      while ((mm = re.exec(html)) && cards.length < 20) {
-        const title = T(mm[2]);
-        if (!title) continue;             /* 没有文字的链接不是卡片，跳过 */
-        cards.push({
-          title: title,
-          pic: "",                        /* 有封面就在附近再抓一个 <img src> */
-          desc: "",
-          url: abs(mm[1], base)
-        });
-      }
-      return { type: "list", title: "列表", cards: cards };
+    /* 列表页示例 */
+    const cards = [];
+    const re = /<a[^>]+href="([^"]+)"[^>]*>([\s\S]{0,500}?)<\/a>/g;
+    let m;
+    while ((m = re.exec(html)) && cards.length < 30) {
+      const title = T(m[2]);
+      if (!title) continue;
+      cards.push({ title: title, url: abs(m[1], base) });
     }
+    return { page: "list", cards: cards };
+  },
 
-    /* ---------- 分支 3：首页（兜底） ---------- */
-    return { type: "home", heroes: [], cats: [], sections: [] };
+  /* render(ctx)：唯一页面入口。返回 { html, css }；也可返回 blocks 或直接画 ctx.root。
+     点击协议：data-u（压栈打开脚本页）/ data-page（原地换地址）。 */
+  render(ctx) {
+    const d = ctx.data || {};
+    const cards = d.cards || d.items || [];
+    const html = '<div class="ex-wrap">' +
+      '<h1 class="ex-title">' + ctx.esc(d.title || "我的站点") + '</h1>' +
+      '<div class="ex-list">' + cards.map(function (c) {
+        return '<div class="ex-row" data-u="' + ctx.esc(c.url) + '">' + ctx.esc(c.title) + '</div>';
+      }).join('') + '</div></div>';
+    return {
+      html: html,
+      css: '.ex-wrap{padding:12px}.ex-title{font-size:16px}.ex-row{padding:10px 12px;border-bottom:1px solid #333}'
+    };
   }
 };`;
 
 const PY_TEMPLATE = `# ============================================================
 #   新建站点脚本模板 · Python（内置 CPython，可执行）
 #   ------------------------------------------------------------
-#   契约（App 只认这几项）：
+#   引擎只提供容器；页面全部由脚本产出。
+#   Python 脚本不能导出 JS 函数，因此用 parse() 返回：
+#     {"html": "整页 HTML", "css": "站点样式"}
+#   也可以返回任意数据对象——但没有 HTML 时页面会显示最小空态。
+#   一级/二级/三级页面：在 HTML 里写 data-u（压栈）或 data-page（原地换地址）。
 #     NAME / SITE      站点名与主域名
-#     CONFIG           可选：参数声明，App 自动生成设置表单
-#     home()           返回首页 URL
-#     search(kw)       可选：返回搜索 URL
-#     parse(url, html) 必须：返回 home / list / detail / player 之一
+#     CONFIG           可选：参数声明
+#     home()           首页 URL
+#     search(kw)       可选：搜索 URL
+#     parse(url, html) 必须：返回 {"html","css"} 或数据
 #   ============================================================
 
-# NAME：站点显示名。
 NAME = "新站点"
-
-# SITE：站点根地址，所有相对链接基于它。
 SITE = "https://example.com"
-
-# CONFIG：参数声明列表；留空表示没有可配置项。
-# 例：CONFIG = [{"key": "ua", "label": "自定义 UA", "default": ""}]
 CONFIG = []
 
 
 def home():
-    """返回首页地址。"""
     return SITE + "/"
 
 
 def search(kw):
-    """返回搜索地址；kw 需要 URL 编码。"""
-    from urllib.parse import quote          # 局部导入，避免无搜索需求时多加载模块
+    from urllib.parse import quote
     return SITE + "/search?q=" + quote(str(kw or ""))
 
 
 def parse(url, html):
-    """入口函数：按 url 判断页面类型并返回对应结构。
-
-    url  = 本次请求的最终地址
-    html = 服务端返回的完整 HTML
-    """
-    # 首页兜底：真实脚本应在这里判断列表页/详情页并解析条目。
-    return {"type": "home", "heroes": [], "cats": [], "sections": []}`;
+    # 示例：从抓到的 HTML 里取标题，然后自己画整页。
+    import re
+    from html import escape
+    m = re.search(r"<h1[^>]*>([\s\S]*?)</h1>", html or "", re.I)
+    title = re.sub(r"<[^>]+>", " ", m.group(1)).strip() if m else "我的站点"
+    body = (
+        '<div class="py-wrap">'
+        '<h1 class="py-title">' + escape(title) + "</h1>"
+        '<div class="py-row">由 Python 脚本 render 的页面</div>'
+        "</div>"
+    )
+    return {
+        "html": body,
+        "css": ".py-wrap{padding:12px}.py-title{font-size:16px}.py-row{padding:10px;border:1px solid #333;border-radius:8px}",
+    }`;
 
 const RULE_TEMPLATE = `{
   "_说明": "规则脚本：不写代码，只填选择器；字段留空表示不使用该规则。",

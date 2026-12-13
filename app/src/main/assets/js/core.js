@@ -1311,7 +1311,13 @@ const UI = {
       }
       case 'text': {
         const sz = ['xs', 'sm', 'md', 'lg'].includes(b.size) ? b.size : 'md';
-        return this._cbWrap('text', b, `<div class="cb-text ${sz}${b.muted ? ' dim' : ''}" style="--lines:${this._num(b.lines, 1, 30, 6)}${b.color ? ';color:' + this._color(b.color) : ''}${b.lineHeight ? ';line-height:' + this._num(b.lineHeight, 1, 3, 1.6) : ''}">${txt}</div>`);
+        /* maxLines：0/不传 = 不限行数（默认完整显示）；lines 是旧别名。 */
+        const rawMax = b.maxLines != null ? b.maxLines : b.lines;
+        const max = rawMax != null ? this._num(rawMax, 0, 60, 0) : 0;
+        const st = (max > 0 ? '--lines:' + max + ';' : '') +
+          (b.color ? 'color:' + this._color(b.color) + ';' : '') +
+          (b.lineHeight ? 'line-height:' + this._num(b.lineHeight, 1, 3, 1.6) : '');
+        return this._cbWrap('text', b, `<div class="cb-text ${sz}${b.muted ? ' dim' : ''}${max > 0 ? ' clamp' : ''}" style="${st}">${txt}</div>`);
       }
       case 'badge':
         return this._cbWrap('badge', b, `<span class="cb-badge">${txt}</span>`);
@@ -1327,7 +1333,7 @@ const UI = {
           `</div></div>`);
       }
       case 'chips':
-        return this._cbWrap('chips', b, `<div class="cb-chips">${(b.items || []).map(x => {
+        return this._cbWrap('chips', b, `<div class="cb-chips">${(b.items || b.cards || []).map(x => {
           const it = typeof x === 'string' ? { text: x } : (x || {});
           return `<span${it.on ? ' class="on"' : ''}${actAttr(it)}>${esc(it.text || it.title || '')}</span>`;
         }).join('')}</div>`);
@@ -1340,7 +1346,7 @@ const UI = {
       case 'row':
         return this._cbWrap('row', b, `<div class="cb-row" style="--gap:${this._num(b.gap, 0, 40, 8)}px">${this.blocks(b.items || b.children || [])}</div>`);
       case 'grid':
-        return this._cbWrap('grid', b, `<div class="cb-grid" style="--cols:${this._num(b.cols, 1, 6, 2)};--gap:${this._num(b.gap, 0, 40, 8)}px">${this.blocks(b.items || b.children || [])}</div>`);
+        return this._cbWrap('grid', b, `<div class="cb-grid" style="--cols:${this._num(b.cols, 1, 6, 2)};--gap:${this._num(b.gap, 0, 40, 8)}px">${this.blocks(b.items || b.cards || b.children || [])}</div>`);
       case 'button': {
         const style = ['pri', 'ghost', 'soft', 'danger'].includes(b.style) ? b.style : 'ghost';
         const size = ['sm', 'md', 'lg'].includes(b.size) ? b.size : 'md';
@@ -1377,7 +1383,7 @@ const UI = {
       case 'link':
         return this._cbWrap('link', b, `<div class="cb-link"${linkAttr(b.url)}${actAttr(b)}><span>${esc(b.icon || '↗')} ${txt || esc(b.url || '')}</span><b>›</b></div>`);
       case 'list': {
-        const arr = b.items || [];
+        const arr = b.items || b.cards || [];
         return this._cbWrap('list', b, `<div class="cb-list">${arr.map(x => {
           const u = x.url || '';
           return `<div class="cb-li"${linkAttr(u)}${actAttr(x)}>${x.pic ? `<img loading="lazy" src="${esc(x.pic)}" alt="">` : ''}<div class="t"><div class="n">${esc(x.title || '')}</div>${x.desc ? `<div class="d">${esc(x.desc)}</div>` : ''}</div><b>›</b></div>`;
@@ -1574,7 +1580,7 @@ const UI = {
       case 'textarea':
         return this._cbWrap('textarea', b, `<textarea class="cb-input" rows="${this._num(b.rows, 1, 20, 3)}" placeholder="${esc(b.placeholder || '')}"${b.disabled ? ' disabled' : ''}>${esc(b.value || '')}</textarea>`);
       case 'section':
-        return this._cbWrap('section', b, `${b.title ? `<div class="cb-sec-h">${esc(b.title)}${b.more ? `<s>${esc(b.more)}</s>` : ''}</div>` : ''}<div class="cb-sec-b">${this.blocks(b.items)}</div>`);
+        return this._cbWrap('section', b, `${b.title ? `<div class="cb-sec-h">${esc(b.title)}${b.more ? `<s>${esc(b.more)}</s>` : ''}</div>` : ''}<div class="cb-sec-b">${this.blocks(b.items || b.cards || [])}</div>`);
       default:
         return this._cbWrap('text', b, `<div class="cb-text">${txt}</div>`);
     }
@@ -2187,7 +2193,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '0.8.0', versionCode: 150, packageName: 'com.rou.parser' };
+App.info = { version: '0.8.1', versionCode: 160, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

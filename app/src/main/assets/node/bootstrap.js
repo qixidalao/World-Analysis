@@ -384,8 +384,9 @@ function htmlEscape(s) {
 
 /**
  * 兼容脚本导出 render(ctx) 的写法：在 linkedom 的无头 document 上执行，
- * 取 root.innerHTML 作为 view.html；纯 data 脚本跳过。
+ * 取返回值（{html,css} / blocks / 字符串）或 root.innerHTML 作为 view 数据。
  * ctx 只提供渲染期常用字段；异步事件/open/page 在无头环境是 no-op。
+ * 返回 { html, css, blocks }；没有任何视图时返回 null（WebView 显示最小空态）。
  */
 async function renderToHtml(mod, data, job, html) {
   if (!mod || typeof mod.render !== 'function') return null;
@@ -407,9 +408,11 @@ async function renderToHtml(mod, data, job, html) {
     Net: undefined,
     App: undefined,
     DB: undefined,
+    blocks: function (list) { return Array.isArray(list) ? { blocks: list } : ''; },
     open: function () { },
     go: function () { },
     page: function () { },
+    load: function () { },
     refetch: function () { },
     log: function (msg, opts) { sv.log(msg, opts && opts.level); },
     console: function () { },
@@ -418,125 +421,13 @@ async function renderToHtml(mod, data, job, html) {
   };
   let r = mod.render(ctx);
   if (r && typeof r.then === 'function') r = await r;
-  if (typeof r === 'string' && r.trim()) return r;
-  return root.innerHTML || '';
-}
-
-/* ---------------- 通用导航树（与 WebView 引擎同一套启发式） ---------------- */
-
-function navTree(doc, url) {
-  if (!doc) return [];
-  const base = (String(url || '').match(/^https?:\/\/[^\/]+/) || [''])[0];
-  const abs = function (u) {
-    u = String(u || '').trim();
-    if (!u || /^(?:javascript:|data:|#)/i.test(u)) return '';
-    if (/^https?:\/\//i.test(u)) return u;
-    if (u.indexOf('//') === 0) return 'https:' + u;
-    if (u.charAt(0) === '/') return base + u;
-    return base + '/' + u.replace(/^\/+/, '');
-  };
-  const txt = function (el) { return String(el && el.textContent || '').replace(/\s+/g, ' ').trim(); };
-  const pathOf = function (u) { try { return new URL(u, base).pathname.replace(/\/+$/, '') || '/'; } catch (e) { return '/'; } };
-  const skip = /^(?:首页|主页|登录|注册|更多|下一页|上一页|下载|评论|分享|收藏|搜索|设置|菜单|返回|展开|收起|广告|APP|客户端|全部|按热度|按时间|按得分|精选|排序)$/i;
-  const seen = {}, records = [];
-  const add = function (container, top) {
-    if (!container) return;
-    const nodes = Array.prototype.slice.call(container.querySelectorAll('a[href]'));
-    for (const a of nodes) {
-      const u = abs(a.getAttribute('href')), t = txt(a);
-      if (!u || !t || t.length > 14 || skip.test(t) || /\/page-\d+|page=\d+|\/sort-|sort=|[#]/.test(u)) continue;
-      const p = pathOf(u);
-      if (!p || p === '/' || p.length > 90 || seen[u]) continue;
-      seen[u] = 1;
-      records.push({ title: t, url: u, path: p, children: [], top: !!top });
-    }
-  };
-  const top = doc.querySelector('.nav2') || doc.querySelector('header nav') || doc.querySelector('header') ||
-    doc.querySelector('nav') || doc.querySelector('[class*="menu"]') || doc.querySelector('[class*="channel"]');
-  add(top, true);
-  const others = doc.querySelectorAll('nav,[class*="nav"],[class*="menu"],[class*="channel"],[class*="filter"],[class*="cat"],.tabmenu,[class*="tabmenu"],[role="tablist"],aside,[class*="sidebar"],[id*="sidebar"],[class*="drawer"],[class*="offcanvas"]');
-  for (const c of Array.prototype.slice.call(others)) if (c !== top) add(c, false);
-  if (!records.length) return [];
-  let roots = records.filter(function (r) {
-    return r.top || r.path.split('/').filter(Boolean).length <= 1;
-  });
-  if (!roots.length) roots = [records[0]];
-  roots = roots.filter(function (r) {
-    return !roots.some(function (p) {
-      return p !== r && p.path && r.path.indexOf(p.path + '/') === 0;
-    });
-  });
-  const pagePath = pathOf(String(url || ''));
-  const pageRoot = roots.find(function (r) { return pagePath === r.path || pagePath.indexOf(r.path + '/') === 0; }) || roots[0];
-  const findParent = function (r) {
-    let best = null;
-    const walk = function (nodes) {
-      for (const p of (nodes || [])) {
-        if (!p || p === r || !p.path || p.path === '/') continue;
-        if (r.path !== p.path && r.path.indexOf(p.path + '/') === 0) {
-          if (!best || p.path.length > best.path.length) best = p;
-        }
-        if (p.children && p.children.length) walk(p.children);
-      }
-    };
-    walk(roots);
-    return best;
-  };
-  const rest = records.filter(function (r) { return roots.indexOf(r) < 0; });
-  rest.sort(function (a, b) { return a.path.split('/').length - b.path.split('/').length; });
-  for (const r of rest) {
-    let parent = findParent(r);
-    if (!parent && /\/tag\//i.test(r.path) && pageRoot) {
-      let tag = pageRoot.children.find(function (x) { return /标签|tag/i.test(x.title); });
-      if (!tag) {
-        tag = { title: '标签', url: '', path: pageRoot.path + '/tag', children: [] };
-        pageRoot.children.push(tag);
-      }
-      parent = tag;
-    }
-    if (!parent) parent = pageRoot;
-    if (parent && parent !== r && parent.children.length < 40) {
-      if (!parent.children.some(function (x) { return x.url === r.url || x.path === r.path; })) {
-        parent.children.push({ title: r.title, url: r.url, path: r.path, children: r.children });
-      }
-    }
+  if (typeof r === 'string') return r.trim() ? { html: r } : null;
+  if (Array.isArray(r)) return r.length ? { blocks: r } : null;
+  if (r && typeof r === 'object') {
+    if (typeof r.html === 'string' && r.html.trim()) return { html: r.html, css: typeof r.css === 'string' ? r.css : '' };
+    if (Array.isArray(r.blocks) && r.blocks.length) return { blocks: r.blocks, css: typeof r.css === 'string' ? r.css : '' };
   }
-  function clean(n) {
-    return { title: n.title, url: n.url || '', children: (n.children || []).map(clean) };
-  }
-  return roots.map(clean);
-}
-
-function fillCatChildren(cats, tree) {
-  const norm = function (u) {
-    try { return new URL(String(u || ''), 'https://cat.invalid').pathname.replace(/\/+$/, ''); } catch (e) { return String(u || '').replace(/\/+$/, ''); }
-  };
-  return (cats || []).map(function (c) {
-    if (!c) return c;
-    if (Array.isArray(c.children) && c.children.length) return c;
-    const key = norm(c.url);
-    if (!key) return c;
-    const m = (tree || []).find(function (n) { return n && n.url && norm(n.url) === key; });
-    return (m && Array.isArray(m.children) && m.children.length) ? Object.assign({}, c, { children: m.children }) : c;
-  });
-}
-
-function attachNav(data, html, url) {
-  if (!data || (data.type !== 'home' && data.type !== 'list')) return;
-  const dom = ensureLinkedom();
-  if (!dom) return;
-  try {
-    const parsed = dom.parseHTML(String(html || ''));
-    const doc = parsed.document || parsed;
-    const tree = navTree(doc, url);
-    if (!tree.length) return;
-    data.nav = { tree: tree, url: url };
-    const ownCats = Array.isArray(data.cats) && data.cats.length;
-    if (!ownCats) data.cats = tree;
-    else data.cats = fillCatChildren(data.cats, tree);
-  } catch (e) {
-    log('warn', '导航树提取失败: ' + ((e && e.message) || e));
-  }
+  return root.innerHTML ? { html: root.innerHTML } : null;
 }
 
 /* ---------------- 自检 ---------------- */
@@ -655,20 +546,22 @@ async function parseJob(job) {
     throw e;
   }
   if (!data || typeof data !== 'object') throw stageError('parse', 'parse() 没有返回对象');
-  /* 视图字段：css/styles 静态属性；render() 在无头 DOM 上执行成 html */
+  /* 视图字段：css/styles 静态属性；render() 在无头 DOM 上执行成 html/blocks */
   if (typeof data.css !== 'string' && typeof mod.css === 'string') data.css = mod.css;
   if (typeof data.styles !== 'string' && typeof mod.styles === 'string') data.styles = mod.styles;
   if (typeof data.html !== 'string' && typeof mod.html === 'string') data.html = mod.html;
-  if (!data.html && typeof mod.render === 'function') {
+  if (!data.html && !(Array.isArray(data.blocks) && data.blocks.length) && typeof mod.render === 'function') {
     try {
-      const htmlOut = await renderToHtml(mod, data, job, html);
-      if (htmlOut) data.html = htmlOut;
+      const out = await renderToHtml(mod, data, job, html);
+      if (out) {
+        if (out.html) data.html = out.html;
+        else if (out.blocks) data.blocks = out.blocks;
+        if (out.css && !data.css) data.css = out.css;
+      }
     } catch (e) {
-      log('warn', 'render(ctx) 失败，退回默认模板: ' + ((e && e.message) || e));
+      /* 引擎不提供默认页面：render 失败就如实上报，由容器显示错误/最小空态。 */
+      log('warn', 'render(ctx) 失败: ' + ((e && e.message) || e));
     }
-  }
-  if (data.type === 'home' || data.type === 'list') {
-    if (!data.nav) attachNav(data, html, job.url);
   }
   const view = toJsonView(data);
   return {

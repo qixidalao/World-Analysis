@@ -1,5 +1,21 @@
 # 更新记录
 
+## 0.8.1 / 160
+
+- **纯容器**：引擎不再提供任何现成页面。一级/二级/三级/播放页全部由脚本 `render(ctx)` 产出；
+  没有 render 时只显示最小空态「该站点未实现页面」，不再套任何默认模板；
+- 渲染契约唯一入口 `render(ctx)` → `{html,css}` / blocks / HTML 字符串；引擎只做挂载、自动绑事件、
+  统一 sanitize；`detail` 也走 render（不再只认 `detail.blocks`）；
+- 删除 `genericExtract` / `navTree` / `genericHeroes` / `_fillCatChildren` 与 browse/list/detail/search
+  的默认模板（分类行/轮播/筛选/标签/卡片网格/详情布局/分页/热门）；
+- `ctx.open` 压栈、`ctx.page`/`ctx.load` 原地换地址；新增 `ctx.load`、`ctx.mount`、`ctx.blocks`、`ctx.C/S`；
+- 组件库：`text` 支持 `maxLines`（默认不限）；`section/grid/list` 接受 `cards` 别名；
+  `parse()` 数据 `cards`/`items` 互为别名；
+- `Engine.run` 回传 `html`（`ctx.html` 可用）；Node/Python 运行时视图契约同步；
+- 新增 `qa/view-contract-test.mjs`（真实 index.html + headless Edge）34 项 PASS；`qa-all` 全绿；
+- 文档：[VIEW-API.md](docs/VIEW-API.md) 重写（含完整 ctx 成员表与两种最小示例）、
+  SCRIPT_API / ARCHITECTURE / BLOCKS / NODE_RUNTIME / PYTHON_API 同步。
+
 ## 0.3.0
 
 - 通用组件库补全：calendar（月/周视图、翻月翻周）、pagination、table（行点击 + 单元格编辑）、

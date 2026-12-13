@@ -55,6 +55,10 @@ Step 'JS syntax (node --check)' {
   & python scripts/audit-js-syntax.py
 }
 
+Step '视图契约（纯容器 / 无 render 空态，headless Edge）' {
+  & node qa/view-contract-test.mjs
+}
+
 Step 'Python syntax (py_compile)' {
   & python scripts/audit-py-syntax.py
 }

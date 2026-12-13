@@ -23,13 +23,32 @@ WebView SPA
   net.js         原生请求桥
   runtime.js     运行时派发/状态/app 回调（window.__rtCb/__rtApp）
   engine.js      Engine.run → Runtime.dispatch；旧 WebView 链保留为 legacy
-  pages/*        页面（只渲染 view）
+  view.js        纯容器渲染层：render(ctx) → 挂载/sanitize/绑事件；无视图 → 最小空态
+  pages/*        页面容器（browse/list/detail 只取数 + 挂脚本视图，不生成页面模板）
   packs          扩展包注册
        ↓
 原生运行时
-  Node 18.20.4 (nodejs-mobile)  bootstrap.js：协议/宿主能力/站点 ESM 加载/linkedom/nav
+  Node 18.20.4 (nodejs-mobile)  bootstrap.js：协议/宿主能力/站点 ESM 加载/linkedom
   CPython 3.14 (Chaquopy)       runtime_server.py：协议适配 + sv.py（engine.py 路径逻辑不变）
 ```
+
+## 渲染（0.8.1 起：纯容器）
+
+**引擎不提供任何现成页面。** 只有容器：
+
+- `js/view.js`：`View.mount(容器, data, opts)` 调脚本 `render(ctx)`，把返回的
+  `{html,css}` / blocks / 字符串 sanitize 后挂载并自动绑事件；没有视图时 `View.empty()` 只画
+  「该站点未实现页面」；
+- `browse.js`（浏览 Tab）/`list.js`/`detail.js` 都是同一种宿主：取数 → 挂脚本视图。
+  引擎不生成分类行、轮播、筛选栏、标签行、卡片网格、详情布局、分页；
+- 一级/二级/三级/播放：脚本用 `ctx.open` 压栈、`ctx.page`/`ctx.load` 原地换地址；
+  引擎不按 `type`/`kind` 分发到 doc/images/audio/book/player；
+- `engine.js` 不再从 HTML 里通用抽取卡片/导航树/轮播（`genericExtract`/`navTree`/`genericHeroes` 已删）；
+- `App.tabs` / `App.stacks` / `App.go/replace/back` 仍是容器导航；滚动位置、错误边界、
+  fetch/cache、组件库（`UI.C` / `Sui` / `UI.blocks`）保留。
+
+契约与 `ctx` 成员表见 [VIEW-API.md](VIEW-API.md)。
+
 
 ## 路由
 
@@ -83,8 +102,9 @@ JS 只保留门面（详见 [CACHE](CACHE.md)）。
   `engine.dispatch`；`engine.py` 的路径/导入逻辑（0.7.1 多级包/PEP420）原样保留。
 - 宿主能力：`sv.fetch`（NetClient，共享 Cookie/UA/代理/超时）、`sv.log`、`sv.fs`（filesDir 沙箱）、
   `sv.cache`（Kotlin CacheService）、`sv.info`、`sv.app`；Node/Python 同名同语义。
-- DOM：Node 注入 linkedom `DOMParser`，`render(ctx)` 在无头 document 上执行后回传 `view.html`；
-  node-html-parser 供轻量统计。
+- DOM：Node 注入 linkedom `DOMParser`，`render(ctx)` 在无头 document 上执行；
+  返回 `{html,css}`/字符串时回传 `view.html`，返回 blocks 时回传 `view.blocks`，
+  由 WebView 的 `view.js` 统一挂载（引擎不做任何默认页面）。
 - 回退：设置「兼容模式（旧 JS 引擎）」**默认开启**，未显式指定 runtime 的站点走 0.7.1 原路径；
   站点显式 `runtime=node/python` 时用原生运行时，失败自动回退并 toast。
   `Engine.compile/bundleCode`、`pyr.js` 的旧门面标 deprecated，保留一版。
@@ -93,8 +113,8 @@ JS 只保留门面（详见 [CACHE](CACHE.md)）。
 
 - JS：默认 Node 原生运行时（真 ESM/require）；`webview` 回退仍用 `new Function` 打包模块
 - Python：Chaquopy CPython 3.14；多文件站点按相对路径落盘，`backend.parse` / `frontend.view` 等子包可直接 import
-- 规则：CSS 选择器（仍走 WebView 规则执行器）
-- 统一返回 `home/list/detail/player` 或 `html/css/blocks` 视图
+- 规则：CSS 选择器（仍走 WebView 规则执行器，只产出数据，不自带页面）
+- 页面契约：`render(ctx)` 返回 `{html,css}` / blocks / HTML 字符串；没有 render 只显示最小空态
 
 ## 扩展包
 

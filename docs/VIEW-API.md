@@ -1,126 +1,262 @@
-# 视图接口（VIEW-API）：前端完全由脚本决定
+# 视图接口（VIEW-API）：引擎不提供任何现成页面
 
-> 版本：0.4.5 起。核心原则：**引擎只提供入口与能力，不提供默认布局。**
-> 脚本做两件事：后端取数据、前端画页面。换站点不需要改 APK。
+> 版本：0.8.1 起（契约破坏性收紧）。
+> **唯一原则：引擎只提供容器、内置 API、可选组件库；站点页面内容全部由脚本实现。**
+>
+> - 引擎里没有任何“列表页/详情页/搜索页/标签页”模板；
+> - 没有“脚本没给 render 就套默认布局”的兜底；
+> - 一级、二级、三级、播放……所有页面都由脚本 `render(ctx)` 自己画、自己跳。
+>
+> 脚本没有提供页面视图时，引擎只显示最小空态：
+> 一行文字 + 错误「该站点未实现页面」。**不会出现任何卡片、分类行、轮播、详情布局、分页或筛选栏。**
 
 ---
 
-## 1. 三种返回形态（优先级从上到下）
+## 1. 渲染契约（唯一入口）
 
-`parse(url, html)` 或 `home()/list` 的解析结果，可以是：
+`render(ctx)` 由脚本导出（`export default { render(ctx) {...} }`），引擎负责：
 
-### 1.1 `{ render(ctx) }` —— 最强，脚本完全接管
+1. 注入脚本样式（`css` / `styles` / render 返回的 `css`）；
+2. 调用 `render(ctx)`；
+3. 挂载返回值到容器（`ctx.root`）；
+4. 统一 sanitize；
+5. 自动绑定动作（不要求脚本手动 `bindBlocks`）。
+
+`render(ctx)` 的返回值可以是：
+
+| 返回 | 说明 |
+|---|---|
+| `{ html, css }` | 整页 HTML 字符串 + 可选样式；引擎 sanitize 后挂载 |
+| `blocks`（数组） | 组件库组件树，见 [BLOCKS.md](BLOCKS.md) |
+| HTML 字符串 | 等价于 `{ html }` |
+| `{ blocks, css }` | 组件树 + 样式 |
+| 不返回（`undefined`） | 兼容写法：脚本已直接往 `ctx.root` 里画；引擎只补绑事件（异步重绘用 `ctx.mount()`） |
 
 ```js
 export default {
   name: '我的站点',
   site: 'https://example.com',
-  parse(url, html) { return { type: 'home', raw: html.length }; },
+  home() { return this.site + '/'; },
+  parse(url, html) { return { cards: [] }; },   // 数据形态自由
   render(ctx) {
-    ctx.root.innerHTML = '<div class="my-wrap">…</div>';
-    // 自己绑事件、自己异步、自己重绘
-  },
-  css: '.my-wrap{padding:12px}'
+    return {
+      html: '<div class="my-wrap">' + ctx.esc(ctx.data.title || '') + '</div>',
+      css: '.my-wrap{padding:12px}'
+    };
+  }
 };
 ```
 
-引擎做的事只有：注入 `css` / `styles` → 给 `ctx.root` → 调用 `render(ctx)`。
-**不套模板、不生成分类行、不跑任何导航启发式。**
+**没有 `render` 的脚本**（只返回 `{type:'list', cards:[...]}` 等旧结构）不再被渲染，
+页面显示：
 
-### 1.2 `{ html, css }` —— 静态整页
-
-```js
-parse(url, html) {
-  return { html: '<div class="x">…</div>', css: '.x{padding:12px}' };
-}
+```text
+该站点未实现页面
+脚本未提供 render(ctx)
 ```
 
-引擎注入样式、写入 `html`、再用 `UI.bindBlocks` 绑定 `[data-rou-*]` 事件。
-
-### 1.3 `{ blocks: [...] }` —— 组件树
-
-```js
-parse(url, html) {
-  return { blocks: [
-    { type: 'title', text: '分类', size: 'lg' },
-    { type: 'grid', cols: 2, items: [{ title: 'A', pic: '', url: '/a' }] }
-  ]};
-}
-```
-
-组件类型见 `docs/BLOCKS.md`；`api.addComponent('name', fn)` 可扩展自己的类型。
-
-### 1.4 兼容：`{ type:'list', cards:[…] }`
-
-老写法仍可用，走**内置模板**（引擎默认卡片/分类行）。这是兜底，不是推荐路径；文档不再以它为例。
+> 旧结构里的 `cards` / `items` 仍会互为别名（`View.normalizeData`），
+> 脚本在 `render` 里读 `ctx.data.cards` 或 `ctx.data.items` 都一样。
 
 ---
 
-## 2. `ctx` 里有什么
+## 2. ctx 完整成员表
 
-| 字段 | 说明 |
+`ctx` 是一次渲染的上下文；`render(ctx)` 的同步/异步代码都可以用。
+
+### 2.1 数据与容器
+
+| 成员 | 类型 | 说明 |
+|---|---|---|
+| `ctx.root` | HTMLElement | 本页容器（已挂到 DOM）。返回 HTML 模式一般不直接用；兼容模式可往里画 |
+| `ctx.url` | string | 当前页面地址（可能被重定向过） |
+| `ctx.html` | string | 本次抓取到的原始 HTML；脚本自己 `sv.fetch` 或离线脚本时可能是 `''` |
+| `ctx.site` | object \| null | 站点记录（`DB.site(siteId)`） |
+| `ctx.siteId` | string | 站点 id |
+| `ctx.data` | object | `parse()` 的返回值本身（`cards`/`items` 已互为别名） |
+| `ctx.intent` | string | 引擎的运行提示：`home` / `list` / `detail` / `search` / `parse`；**只作提示，引擎不据此决定页面** |
+
+### 2.2 导航与动作
+
+| 成员 | 说明 |
 |---|---|
-| `root` | 页面容器（已挂到 DOM），往里画 |
-| `url` | 当前地址 |
-| `html` | 本次抓到的 HTML（脚本自己 fetch 时可能为空串） |
-| `site` / `siteId` | 站点对象 / id |
-| `data` | `parse()` 的返回值本身 |
-| `UI` / `W` | 组件库（`UI.blocks`、`W.*`）与通用工具 |
-| `Net` | 网络：`await Net.request('GET', url, { site, headers: Net.headersFor(site) })` |
-| `App` / `DB` | 导航、数据库（读写站点/配置/历史） |
-| `open(url)` / `go(url)` | 打开详情页 |
-| `page(url)` | 在同一浏览页换地址 |
-| `refetch()` | 强制重新抓取并重建本页 |
-| `debugger(opts)` | 打开内置调试面板（0.6.2 新增；`opts` 见 §7） |
-| `console(opts)` | 兼容别名：= `debugger({tab:'log',...})`（旧的悬浮浮层已移除） |
-| `mark(name)` | 记一条 `★ mark` 日志（调试面板的日志 tab 可见） |
-| `esc(s)` | HTML 转义 |
+| `ctx.open(url, params?)` | **压栈**打开下一级页面（同一站点脚本再 `render` 一次）。二级/三级/播放都用它 |
+| `ctx.page(url)` | 在当前容器**原地**换地址（不压栈） |
+| `ctx.load(url)` | 与 `ctx.page(url)` 同语义（等价别名，不压栈） |
+| `ctx.go(name, params?)` | 打开 App 内建页面（进阶：`player`/`settings`/`downloads`…）。站点页面优先用 `open/page` |
+| `ctx.back()` | 返回上一级 |
+| `ctx.external(url)` | 用系统浏览器打开 |
+| `ctx.reload()` / `ctx.refetch(url?)` | 重新抓取当前地址并重建本页（`refetch(url)` 换地址） |
+| `ctx.mount(v)` | 异步重绘入口：把新的 `{html,css}` / blocks / HTML 字符串挂进当前容器（带 sanitize + 绑事件） |
+| `ctx.action(name, args?)` | 调脚本 `actions[name]`，参数 `(args, ctx)`，返回 `{ok, result}` |
+
+### 2.3 组件库与工具
+
+| 成员 | 说明 |
+|---|---|
+| `ctx.UI` | 完整 UI 命名空间（`blocks/toast/sheet/picker/copyText/...`） |
+| `ctx.UI.C` / `ctx.C` | 组件函数库（`C.card/text/title/button/grid/list/...`，见 [COMPONENT_LIBRARY.md](COMPONENT_LIBRARY.md)） |
+| `ctx.S` | 结构化组件构建器 `Sui`（`S.title/text/grid/card/section/button/...`），产物是 blocks |
+| `ctx.blocks(list)` | 把 blocks 数组渲染成 HTML 字符串（`UI.blocks` 快捷） |
+| `ctx.esc(s)` | HTML 转义 |
+
+### 2.4 网络与 App
+
+| 成员 | 说明 |
+|---|---|
+| `ctx.Net` | `Net.request / Net.headersFor / Net.webFetch`（WebView 执行链） |
+| `ctx.App` | `App.go / App.back / App.siteId / App.tabs` |
+| `ctx.DB` | 站点/配置/收藏/历史 |
+| `ctx.W` | 通用工具命名空间 |
+
+### 2.5 日志/诊断
+
+| 成员 | 说明 |
+|---|---|
+| `ctx.log(msg, opts)` | 记一条并打开日志窗；`opts` 见 §7 |
+| `ctx.console(opts)` | 兼容别名（打开日志窗） |
+| `ctx.debugger(opts)` | 旧名，等价于打开日志窗（无断点） |
+| `ctx.mark(name)` | 记一条 `★ mark` 日志 |
 
 ---
 
-## 3. 事件与样式约定
+## 3. 事件与动作绑定（自动）
 
-- 样式：脚本自带 `css`（整页）或 `styles`（注入到站点作用域），类名建议加前缀（`rb-`、`dm-`），避免与组件库冲突；
-- 事件：`render(ctx)` 里自己 `addEventListener` / `onclick`；`html` 模式用 `data-rou-*` 约定交给引擎绑定；
-- 清理：引擎在换页时会清掉上一次注入的同站样式；脚本若起定时器，请在离开时自行清理（可用 `ctx.root` 的 `data-` 标记 + `MutationObserver`，或监听 `pagehide`）。
+`render` 返回的 HTML 由引擎统一绑定，**不需要脚本手动 `UI.bindBlocks`**：
+
+| 写法 | 行为 |
+|---|---|
+| `data-u="url"`（普通元素） | 压栈打开 `url`（`ctx.open`） |
+| `data-open="url"` | 压栈打开 |
+| `data-page="url"` | 原地换地址（`ctx.page`，不压栈） |
+| `data-cb="detail\|list\|push"` + `data-u/href` | 压栈打开 |
+| `data-cb="page\|load"` + `data-u` | 原地换地址 |
+| `data-cb="external"` + `data-u` | 系统浏览器 |
+| `data-cb="back"` | 返回 |
+| `data-cb="fn"` + `data-fn` | 调脚本 `actions[fn]`，参数 `(ctx)` |
+| `<a href="…">`（无 data-cb） | 站外→系统浏览器；站内→压栈打开 |
+| blocks 自带 `action:{type:'load'\|'detail'\|'external'\|'fn'}` / `on:{click:'fn'}` | 由 `UI.bindBlocks` 绑定（`fn` 调脚本 actions） |
+
+站外判断：与站点 `site` 主机名不同 → 系统浏览器。
 
 ---
 
-## 4. 内置示例（三份，都是前后端分离写法）
+## 4. 样式与 sanitize
+
+- `css`（字符串）或 `styles`（`{id: css}` / `[{id,css}]`）由引擎注入；换页/换站点会清掉同站点旧样式。
+- 返回的 HTML 会统一 sanitize：
+  - 移除 `<script>`、`<object>`、`<embed>`、`<base>`、`<meta>`、`<link>`；
+  - 移除所有 `on*` 事件属性；
+  - 移除 `javascript:` / `vbscript:` / `data:text/html` 的 `href/src/action`；
+  - `style` 里的 `expression()` / `url(javascript:…)` 会被丢弃；
+  - `<img>/<video>/<audio>/<source>/<iframe>/<style>` 保留（视频可用 `<video controls src=…>`）。
+- 兼容模式（`render` 直接画 `ctx.root`）由脚本自己写 DOM，引擎无法介入 sanitize；
+  新脚本请优先**返回** `{html,css}`。
+
+---
+
+## 5. 最小示例 A：纯 HTML（可以完全不用组件库）
+
+```js
+export default {
+  name: '纯 HTML 站点',
+  site: 'https://example.com',
+  home() { return this.site + '/'; },
+  parse(url, html) {
+    return { cards: [{ title: '条目 A', url: this.site + '/a' }] };
+  },
+  render(ctx) {
+    const cards = ctx.data.cards || [];
+    return {
+      html: '<div class="ex">' +
+        '<h1>纯 HTML 页面</h1>' +
+        cards.map(c =>
+          '<div class="ex-row" data-u="' + ctx.esc(c.url) + '">' + ctx.esc(c.title) + '</div>'
+        ).join('') +
+        '</div>',
+      css: '.ex{padding:12px}.ex-row{padding:10px;border-bottom:1px solid #333}'
+    };
+  }
+};
+```
+
+## 6. 最小示例 B：只用组件库
+
+```js
+export default {
+  name: '组件库站点',
+  site: 'https://example.com',
+  home() { return this.site + '/'; },
+  parse(url, html) { return { cards: [{ title: '卡片 A', url: '/a' }] }; },
+  render(ctx) {
+    const S = ctx.S;            // 或 ctx.UI.C 直接生成 HTML 字符串
+    return {
+      blocks: [
+        S.title('组件库页面', { size: 'xl' }),
+        S.text('默认完整显示，不截断。'),
+        S.text('最多两行', { maxLines: 2 }),
+        S.grid(2, (ctx.data.cards || []).map(c =>
+          S.card(c.title, [S.text(c.url)], { action: { type: 'detail', url: c.url } })
+        )),
+        S.button('原地换一页', { action: { type: 'load', url: this.site + '/page/2' } })
+      ]
+    };
+  }
+};
+```
+
+## 7. 多级页面：脚本自己跳、自己画
+
+引擎不区分“这是什么页面类型”。脚本用 `ctx.open` 压栈，下一级仍是同一个 `render`：
+
+```js
+export default {
+  name: '多级站点',
+  site: 'https://example.com',
+  home() { return this.site + '/'; },
+  parse(url) { return { url }; },
+  render(ctx) {
+    if (/\/watch\//.test(ctx.url)) {
+      return { html: '<div class="play">第三级：播放页</div>' + '<button data-cb="back">返回</button>' };
+    }
+    if (/\/v\//.test(ctx.url)) {
+      return { html: '<div class="detail">第二级：详情页</div>' +
+        '<button data-open="' + ctx.esc(ctx.url + '/watch') + '">播放</button>' };
+    }
+    return { html: '<div class="home">第一级：首页</div>' +
+      '<button data-open="https://example.com/v/1">进详情</button>' };
+  }
+};
+```
+
+> 引擎不会因为 URL 像详情页就改页面结构，也不会自动跳 `player/doc/book`。
+> 需要播放就自己返回 `<video>`/`<audio>`，或显式 `ctx.go('player', {url, play})`
+> 使用 App 的播放器能力（这是 App 内建能力，不是“站点页面”）。
+
+## 8. 从旧写法迁移
+
+| 旧写法 | 新写法 |
+|---|---|
+| `parse()` 返回 `{type:'list', cards:[...]}` 就指望列表页 | `render(ctx)` 返回自己排版的 `{html,css}` |
+| `parse()` 返回 `{type:'detail', detail:{...}}` 就指望详情页 | 同上；详情/选集/播放都自己画 |
+| `detail.blocks` | `render()` 返回 `blocks`（或 `parse()` 返回 `blocks` 仍可直接挂载） |
+| `{html, css}` 直接返回（Python/旧 JS） | 仍支持；会被 sanitize 后挂载 |
+| 脚本自己写 `ctx.root.innerHTML` | 仍支持（兼容）；新脚本建议返回 `{html}` 或 blocks |
+
+## 9. 内置示例（assets）
 
 | 站点 | 写法 | 看什么 |
 |---|---|---|
-| 示例站点 | `render(ctx)` + `css` | 后端只产数据、前端自绘网格/标签筛选/点击 |
-| 菜鸟教程 | `render(ctx)` + `css` | 真实抓取 + 脚本自己的列表排版（不用引擎卡片） |
-| 俄罗斯方块示例 | `html` + 内嵌脚本 | 整页 HTML 交给脚本，引擎只注入 |
+| 示例站点 `demo_site` | `render(ctx)` 直接画 `ctx.root` | 兼容写法：标签筛选/网格全在脚本里 |
+| 菜鸟教程 `runoob` | `render(ctx)` + 异步重绘 | 真实抓取 + 自己排版 |
+| 俄罗斯方块 `tetris_demo` | `render(ctx)` 返回 `{html}` | 返回整页 HTML（sandbox iframe 跑游戏） |
 
-源码位置：`app/src/main/assets/index.html` 里 `data-script="<站点id>"` 的块。
-
----
-
-## 5. 迁移步骤（老脚本 → 视图模式）
-
-1. 保留现有 `parse()`（后端不变）；
-2. 加 `render(ctx)`：把原来指望引擎画的东西自己画出来（列表、卡片、分类行）；
-3. 加 `css`：颜色、间距、圆角自己定；
-4. 保存后打开站点验证；引擎不再套模板，所以“分类行多出「更多」”这类问题会自然消失。
-
----
-
-## 6. 设计边界
-
-- 引擎不判断“这是什么站点”，只有通用能力；
-- 引擎不再保证网站的视觉统一（那是脚本的责任）；
-- 安全边界不变：脚本与 App 同上下文，只运行信任的脚本。
-
----
-
-## 7. 日志/诊断浮窗（0.6.7 起）
+## 10. 日志/诊断浮窗（0.6.7 起）
 
 0.6.7 已移除断点调试（JS CDP / Python settrace、暂停/步进/调用栈/变量/求值、站点页 FAB、设置里的调试器开关）。
 现在只有**纯日志窗**，无断点、无暂停，页面永不冻结。详细参数与 UI 见 [DEBUG-LOG.md](DEBUG-LOG.md)。
 
-### 7.1 入口
+### 10.1 入口
 
 | 位置 | 写法 |
 |---|---|
@@ -131,15 +267,14 @@ parse(url, html) {
 ```js
 export default {
   render(ctx) {
-    ctx.log('页面开始渲染');                       /* 记一条 info 并打开 */
-    ctx.log('请求参数', { level: 'info', data: { url, page: 2 } });
-    ctx.console({ floating: true, height: 0.4 });  /* 悬浮窗 */
-    ctx.console({ level: 'err' });                 /* 只看 err */
+    ctx.log('页面开始渲染');
+    ctx.log('请求参数', { level: 'info', data: { url: ctx.url } });
+    ctx.console({ floating: true, height: 0.4 });
   }
 };
 ```
 
-### 7.2 参数
+### 10.2 参数
 
 | 参数 | 说明 |
 |---|---|
@@ -154,16 +289,7 @@ export default {
 
 返回 `true` = 已记录/打开；`false` = 非站点页或站点不符（只 toast，不弹窗）。
 
-### 7.3 显示与通用能力
-
-- 级别筛选（全部/info/warn/err/py/ok/custom）+ 关键字搜索，按当前站点隔离；
-- 复制当前筛选结果为文本到剪贴板（`[HH:MM:SS] [level] msg` 每行一条）；
-- 关闭期间日志照常进缓冲（环形 2000 条），重开可见；UI 最多渲染最近 600 条；
-- 清空只清内存当前站点记录（二次确认），不影响已落盘副本；
-- 窗口形态/位置/高度按站点记在 `sv.logwin.<站点id>`；
-- 没有 FAB、没有设置页入口、没有未读角标。
-
-### 7.4 与「站点控制台」页面的区别
+### 10.3 与「站点控制台」页面的区别
 
 | | 日志窗（本文） | 站点控制台页面（`pages/site-console.js`） |
 |---|---|---|

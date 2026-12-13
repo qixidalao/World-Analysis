@@ -1,17 +1,19 @@
-# 详情页组件（detail.blocks）
+# 组件库（blocks）
 
 > 版本：0.3.38 · 组件 59 个 / 参数 1250 个 · 本文件由 `js/blocks-manifest.js` 生成，勿手改
 
-站点脚本的 `parse()` 可以返回 `detail.blocks` 来自己画详情页。两种写法：
+站点脚本的 `render(ctx)` 可以返回 blocks 数组来画整页（引擎只负责挂载、绑事件、sanitize）。
+`parse()` 返回 `{blocks:[...]}` 的旧写法仍可直接挂载，但没有 `render` 时不会再有默认页面。
+两种写法：
 
 ```js
 // JS：用构建器（推荐，参数有校验）
 var btn = W.Button('保存').icon('💾').tooltip('保存草稿').onClick('save');
 var img = W.Image('https://example.com/a.jpg').ratio(1.5);
-return { type: 'detail', detail: { blocks: [btn.build(), img.build()] } };
+render(ctx) { return { blocks: [btn.build(), img.build()] }; }
 
 // 直接写对象也一样
-return { type: 'detail', detail: { blocks: [{ type: 'button', text: '保存', action: 'save' }] } };
+render(ctx) { return { blocks: [{ type: 'button', text: '保存', action: { type: 'detail', url: '…' } }] }; }
 ```
 
 ```python
@@ -20,7 +22,8 @@ from widgets import Button, Image
 
 btn = Button('保存').icon('💾').tooltip('保存草稿').onClick('save')
 img = Image('https://example.com/a.jpg').ratio(1.5)
-return {'type': 'detail', 'detail': {'blocks': [btn.build(), img.build()]}}
+def parse(url, html):
+    return {'blocks': [btn.build(), img.build()]}
 ```
 
 > 构建器参数名 = 下表参数名；也支持 Qt6 风格别名 `setText/setIcon/setToolTip/setEnabled/setValue/...`。
@@ -266,7 +269,7 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `text` | string | 是 |  | 正文内容（纯文本，换行用 \n） |
 | `size` | string |  | `md` | xs / sm / md / lg |
 | `muted` | boolean |  |  | true 时使用次要文字色 |
-| `lines` | number |  | `6` | 最多显示行数 1–30 |
+| `maxLines` | number |  | 不限 | 最多显示行数；不写 = 完整显示，旧别名 `lines` |
 | `color` | color |  |  | 文字颜色 |
 | `lineHeight` | number |  |  | 行高倍数 1–3（不写时用样式表默认 1.6） |
 
@@ -277,12 +280,12 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
   "type": "text",
   "text": "一段说明文字。",
   "muted": false,
-  "lines": 3
+  "maxLines": 3
 }
 ```
 
 ```python
-{'type': 'text', 'text': '一段说明文字。', 'muted': False, 'lines': 3}
+{'type': 'text', 'text': '一段说明文字。', 'muted': False, 'maxLines': 3}
 ```
 
 ### 标签 · `badge`

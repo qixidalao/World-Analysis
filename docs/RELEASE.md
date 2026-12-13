@@ -1,5 +1,64 @@
 # 发布记录
 
+## SourceVerse 0.8.1 / 160
+
+**纯容器：引擎不再提供任何现成页面。** 站点页面（一级/二级/三级/播放…）全部由脚本 `render(ctx)` 产出；
+脚本没给 render 时只显示最小空态「该站点未实现页面」，DOM 里不会出现任何引擎默认页面模板。
+
+渲染契约（唯一入口）：
+
+  · `render(ctx)` 返回 `{html,css}` / blocks / HTML 字符串；引擎只负责挂载 + 自动绑定动作 + 统一 sanitize
+    （移除 `<script>`、`on*`、`javascript:` 地址；保留 `<img>/<video>/<audio>/<iframe>`）；
+  · `ctx.open(url)` 压栈打开下一级；`ctx.page(url)` / `ctx.load(url)` 原地换地址（不压栈）；
+    引擎不按 `type`/`kind` 分发页面，不再自动跳 doc/images/audio/book/player；
+  · `detail` 也走脚本 render（不再只认 `detail.blocks`）；
+  · 没有 render/html/blocks → 最小空态；没有「脚本没给 render 就用引擎模板兜底」的分支；
+  · 组件库保持可选：纯 HTML 字符串、`ctx.S`（blocks）、`ctx.UI.C` 三种都能跑；
+  · `ctx` 成员齐全：`root/url/html/site/siteId/data/intent/UI/C/S/blocks/esc/open/page/load/go/
+    back/external/reload/refetch/mount/action/toast/log/console/debugger/mark`，完整表见 `docs/VIEW-API.md`；
+  · 组件库补齐：`text` 块 `maxLines`（默认不限，`lines` 为旧别名）；`section/grid/list` 接受 `cards` 别名；
+    `parse()` 数据的 `cards` / `items` 互为别名（`items` 不再是死字段）。
+
+删除的引擎侧页面渲染（file:line 清单见 `qa/HANDOFF-0.8.1.md`）：
+
+  · `pages/browse.js`：分类行/频道栏/轮播(genericHeroes)/列表网格/标签筛选/筛选与动作栏/分页/默认首页模板；
+  · `pages/list.js`：默认卡片网格、自动分页、子分类行、`_util`；
+  · `pages/detail.js`：默认详情布局（封面/简介/选集/相关/标签/收藏/分享/续播）与按 kind 分发；
+  · `pages/search.js`：首页分类当「热门」的默认块（保留搜索框与本地历史，结果交给脚本 render）；
+  · `engine.js`：`genericExtract` / `navTree` / `genericHeroes` / `_fillCatChildren` 与所有
+    「空数据 → 通用兜底/默认模板」分支；`Engine.run` 现在回传 `html`（`ctx.html` 可用）；
+  · `node/bootstrap.js`：Node 侧 navTree/fillCatChildren 补分类已删；`render` 返回值直接映射 view。
+
+测试：
+
+  · `qa/view-contract-test.mjs`（真实 `index.html` + Native 桩，headless Edge）：**34 项 PASS** ——
+    纯 HTML 脚本（data-u / data-page / a[href] 事件可点）、组件库脚本（blocks/S.* / data-act-* /
+    maxLines / cards-items 别名）、多级页脚本（ctx.open 二级/三级各自 render）、
+    无 render 最小空态（DOM 无 `.card/.grid/.hero/.cat-row/.channels/.p1-meta/.sec/.dt-*` 等模板类名）、sanitize；
+  · `scripts/qa-all.ps1` 全绿；`audit-js-syntax.py`（93 文件）、`audit-cache.js`、`audit-encoding.py`、
+    `lint-design.js --strict`、`lint-native-select.js` 均 PASS。
+
+三包（`delivery/SourceVerse-0.8.1/`）：
+
+```text
+D3E73E1847F9EBAEF511AE1AB77FA13D6E7B86F68D4F39CFDC585D40A9D3E17C  SourceVerse-0.8.1-arm64.apk   (44987020 B)
+6840DA7BBE755EB059766C07327AA9AA1EFD5E6F2C44B13447C37A9DED20CAE3  SourceVerse-0.8.1-x86_64.apk  (46445105 B)
+B0EF19512BA08D48AC424556ECD5E600D76B8F3269448A858958492EDD94808B  SourceVerse-0.8.1-lean.apk    (2172081 B)
+```
+
+debug 包：`qa-dbg-081.apk`（`android:debuggable=true`），sha256 `B7480BCDE19C4021F015D69BF595D3D757EF42946C81A2A6F5784CB13EFB1AFE`。
+
+签名：本机 QA 开发签名（`C:\Users\one\apkdev\keys\apkdev.jks`，alias `apkdev`），非商店正式签名。
+
+已知风险 / 边界：
+
+  · 规则脚本（`type:'rule'`）仍是数据解析器，没有 render，因此单独使用时显示最小空态；
+    需要页面请改用 JS/Python 的 `render(ctx)`（或由扩展包提供视图）；
+  · 旧脚本若只返回 `{type:'list'/'detail', ...}` 而没有 render/html/blocks，将显示最小空态；
+    迁移步骤见 `docs/VIEW-API.md`；
+  · 脚本直接画 `ctx.root` 的兼容写法不经过 sanitize（脚本可信，但需自己保证数据转义）。
+  · 未 push、未发 Release、未碰设备。
+
 ## SourceVerse 0.8.0 / 150
 
 engine-v2：JS 站点迁到 nodejs-mobile 18.20.4（真 Node），Python 站点加统一协议适配层（CPython 3.14 不变）；WebView 只渲染。

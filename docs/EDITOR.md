@@ -79,7 +79,7 @@ blocks 字典（`{type:'card',…}`），字段含义与渲染结果都不可见
 **内置 API 目录**（`js/api-manifest.js`，14 个模块 / 198 个方法）
 
 ```text
-UI / Net / DB / App / Engine / Kernel / Log / Py / CacheStore / Themes / C / SandboxHtml / Screenshot
+UI / Net / DB / App / Engine / Kernel / Log / Py / Cache / Themes / C / SandboxHtml / Screenshot
 ├─ 每个方法：签名、一句话说明、参数表（名称/类型/是否可选）、返回值、可直接运行的示例
 └─ 由 code-intel.js 消费：
    · 输入 UI. → 列出该模块全部成员，详情的 detail 就是签名

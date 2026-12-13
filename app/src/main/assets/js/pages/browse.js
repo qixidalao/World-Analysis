@@ -126,8 +126,36 @@ App.tabs['browse'] = function (root) {
     try { return new URL(String(u), h).origin === new URL(h).origin; }
     catch (e) { return false; }
   }
+  /* 「上次浏览到哪个分类」是 UI 状态，不是缓存：
+       - 单独存 sv.ui.lastList.<siteId>（纯字符串），与 rouparser.cache.* 完全分开；
+       - 清空缓存不会删它（下次进来仍回到 B），但缓存 miss 时一定重新请求；
+       - 旧键 rouparser.browse.last.<id> 读到时迁移过来，避免升级后丢选中分类。
+     旧实现用 DB._set 写进数据层，既会触发不必要的 dataChanged，也容易被误认为「缓存」。 */
+  const UI_LAST_PREFIX = 'sv.ui.lastList.';
+  function lastListGet(id) {
+    try {
+      const v = localStorage.getItem(UI_LAST_PREFIX + id);
+      if (v != null && v !== '') return String(v);
+    } catch (e) { }
+    try {
+      const old = DB._get('browse.last.' + id, '');
+      if (old) {
+        try { localStorage.setItem(UI_LAST_PREFIX + id, String(old)); } catch (e) { }
+        try { localStorage.removeItem(DB.NS + 'browse.last.' + id); } catch (e) { }
+        return String(old);
+      }
+    } catch (e) { }
+    return '';
+  }
+  function lastListSet(id, url) {
+    try {
+      const v = String(url || '');
+      if (v) localStorage.setItem(UI_LAST_PREFIX + id, v);
+      else localStorage.removeItem(UI_LAST_PREFIX + id);
+    } catch (e) { }
+  }
   let curUrl = (function () {
-    const cands = [App._browseUrl, DB._get('browse.last.' + siteId, '')];
+    const cands = [App._browseUrl, lastListGet(siteId)];
     for (let i = 0; i < cands.length; i++) {
       if (cands[i] && sameOriginAsSite(cands[i])) return String(cands[i]);
     }
@@ -238,18 +266,23 @@ App.tabs['browse'] = function (root) {
   /* 脚本签名统一由 core.js 提供（与详情页/列表页同一套失效规则） */
   function scriptSig() { return App.cacheSig(siteId); }
   async function cacheGet(url) {
-    try { return await CacheStore.get(siteId, url, scriptSig()); } catch (e) { return null; }
+    try { return await Cache.get(siteId, url, scriptSig()); } catch (e) { return null; }
   }
-  function cachePut(url, d) {
-    try { CacheStore.put(siteId, url, d, scriptSig()); } catch (e) { }
+  function cacheEpoch() {
+    try { return (window.Cache && Cache.epoch) ? Cache.epoch() : null; } catch (e) { return null; }
   }
-  /* 空闲时执行：写缓存这类「可以等」的活不要抢渲染帧 */
-  function whenIdle(fn) {
+  /* 延迟写到空闲时；ep 是「请求开始前」的代际号——清空缓存后旧请求不会写回，
+     清空后新发起的请求拿新号，不会因为防回填窗口被误杀。 */
+  function cachePut(url, d, ep) {
     try {
-      if (window.requestIdleCallback) { requestIdleCallback(fn, { timeout: 1500 }); return; }
+      if (window.Cache && Cache.defer) {
+        Cache.defer(function () {
+          try { return Cache.set(siteId, url, d, scriptSig(), ep); } catch (e) { }
+        });
+      }
     } catch (e) { }
-    setTimeout(fn, 60);
   }
+  /* 缓存写已改走 Cache.defer（可被 stats/clear 提前 drain），不再本地 whenIdle */
 
   function tagFilterCfg(d) {
     const c = (d && d.tagFilter) || {};
@@ -316,11 +349,12 @@ App.tabs['browse'] = function (root) {
     if (!idx) return;
     if (tagIndexCache.list && tagIndexCache.url === idx) return;
     const run = function () {
+      const ep = cacheEpoch();
       Engine.run(siteId, idx, { intent: 'list' }).then(function (r) {
         const list = (r && r.ok && r.data && Array.isArray(r.data.tags)) ? r.data.tags : [];
         if (!list.length) return;
         tagIndexCache = { url: idx, list: list };
-        try { cachePut(idx, r.data); } catch (e) { }
+        try { cachePut(idx, r.data, ep); } catch (e) { }
       }, function () { });
     };
     if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 3000 });
@@ -1086,6 +1120,7 @@ function renderCustomHtml(d) {
   async function loadUrl(u, force, keepFilters) {
     if (killed) return;
     const mySeq = ++loadSeq;   /* 本次请求的令牌；await 之后要复核它还最新 */
+    const myEpoch = cacheEpoch();   /* 清空缓存会 +1：旧请求的写入作废，新请求不受防回填窗口影响 */
     if (!keepFilters) { filterState = {}; tagSel = []; }
     const prevUrl = curUrl;
     curUrl = u || homeUrl();
@@ -1094,8 +1129,8 @@ function renderCustomHtml(d) {
       try { scrollBox().scrollTop = 0; } catch (e) { }
     }
     App._browseUrl = curUrl;
-    /* 记住最后浏览的地址：切走再回来/重启后恢复到上次的分类页，而不是回首页 */
-    try { DB._set('browse.last.' + siteId, curUrl) } catch (e) { }
+    /* 记住最后浏览的地址：这是 UI 状态（下次回到 B），不是缓存；清空缓存不会删它 */
+    lastListSet(siteId, curUrl);
     /* 带参数的地址（如 ?tags=a）也按完整 URL 缓存；首页沿用旧 key 兼容历史数据 */
     const isHome = (function () {
       try { return new URL(curUrl, homeUrl()).href === new URL(homeUrl(), homeUrl()).href; }
@@ -1125,17 +1160,18 @@ function renderCustomHtml(d) {
     async function revalidate(url) {
       if (killed || revalidating === url) return;
       revalidating = url;
+      const ep = cacheEpoch();
       try {
         let intent = 'list';
         try { if (new URL(url).href === new URL(homeUrl()).href) intent = 'home' } catch (e) { }
         const r = await Engine.run(siteId, url, { intent: intent });
         if (killed || url !== curUrl) return;
         /* 用户已经用标签筛选过：后台刷新只更新缓存，不能把筛选结果覆盖掉 */
-        if (tagSel.length) { if (r && r.ok && r.data) cachePut(url, r.data); return; }
+        if (tagSel.length) { if (r && r.ok && r.data) cachePut(url, r.data, ep); return; }
         if (r && r.ok && r.data && (r.data.type || wantScriptView(r.data))) {
           const old = await cacheGet(url);
           const changed = !old || quickSig(old.d) !== quickSig(r.data);
-          cachePut(url, r.data);
+          cachePut(url, r.data, ep);
           if (changed) {
             const box = scrollBox();
             const sc = box ? (box.scrollTop || 0) : 0;
@@ -1155,11 +1191,12 @@ function renderCustomHtml(d) {
 
     if (!force && cacheTtlMs() > 0) {
       /* ① 同步内存命中：立刻渲染，完全不进 await（避免分类切换时闪一下加载条）。
-         IndexedDB 只在内存没有时才读；这条快路径由 CacheStore.peek 提供。 */
+         IndexedDB 只在内存没有时才读；这条快路径由 Cache.peek 提供。 */
       let hot = null;
-      try { hot = (window.CacheStore && CacheStore.peek) ? CacheStore.peek(siteId, curUrl, scriptSig()) : null; } catch (e) { }
+      try { hot = (window.Cache && Cache.peek) ? Cache.peek(siteId, curUrl, scriptSig()) : null; } catch (e) { }
       if (hot) {
         setLoading(false);
+        try { body.dataset.cacheSrc = 'cache'; } catch (e) { }
         renderData(hot.d, curUrl);
         if (isFresh(hot)) return;
         revalidate(curUrl);
@@ -1171,6 +1208,7 @@ function renderCustomHtml(d) {
         /* 缓存命中：调用方（分类栏点击等）已经把 loading 打开了，这里必须收掉，
            否则页面早就渲染完了，底部还挂着「返回首页…」的加载提示。 */
         setLoading(false);
+        try { body.dataset.cacheSrc = 'cache'; } catch (e2) { }
         renderData(e.d, curUrl);
         if (isFresh(e)) return;
         revalidate(curUrl);
@@ -1198,9 +1236,12 @@ function renderCustomHtml(d) {
     /* 成功判定不能只认 res.data.type：视图模式（{render}/{html,css}/{blocks}）
        本来就没有 type 字段，以前这类结果被当成失败，直接掉到下面的错误态。 */
     if (res && res.ok && res.data && (res.data.type || wantScriptView(res.data))) {
+      try { body.dataset.cacheSrc = 'net'; } catch (e) { }
       renderData(res.data, curUrl);
-      /* 缓存写入放到空闲时：先渲染，再落盘，别和点击手感抢主线程 */
-      whenIdle(function () { cachePut(curUrl, res.data) });
+      /* 缓存写入登记到 Cache.defer：空闲时落盘；
+         stats()/clean() 会先 drain，用户点完立刻回主页也不会看到假 0。
+         myEpoch 是本次请求开始前取的代际号，清空缓存后这次旧响应不会写回。 */
+      cachePut(curUrl, res.data, myEpoch);
       return;
     }
 
@@ -1331,6 +1372,7 @@ function renderCustomHtml(d) {
     if (!listPage || listPage.loading || !listPage.next) return;
     const page = listPage;              /* 记下本次翻页属于哪一页，await 后复核 */
     const seq = loadSeq;
+    const ep = cacheEpoch();
     const nextUrl = page.next;
     page.loading = true;
     renderListFoot();
@@ -1369,7 +1411,7 @@ function renderCustomHtml(d) {
     const cnt = document.getElementById('listCount');
     if (cnt) cnt.textContent = listPage.cards.length + ' 个结果';
     renderListFoot();
-    setTimeout(function () { cachePut(nextUrl, d2) }, 0);
+    setTimeout(function () { cachePut(nextUrl, d2, ep) }, 0);
   }
   function load(force) { return loadUrl(curUrl, force); }
 
@@ -1433,11 +1475,6 @@ function renderCustomHtml(d) {
     box.addEventListener('touchcancel', finish, { passive: true });
   }
 
-  /* 启动后延迟清扫旧缓存（无 sig 的历史条目 / 超 6MB 的按时间淘汰），不阻塞首屏 */
-  setTimeout(function () {
-    try {
-      if (window.CacheStore) window.CacheStore.sweep();
-    } catch (e) { }
-  }, 800);
+  /* 旧缓存清扫已收口到 boot：Cache.sweepLegacy()；这里不再单独延时清理 */
   load(false);
 };

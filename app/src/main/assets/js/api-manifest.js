@@ -969,7 +969,7 @@
             name: 'clearCache',
             sig: 'DB.clearCache(cats?)',
             doc: '按类清 localStorage 缓存 + IndexedDB 页面缓存：img/video/page，返回 Promise<{n,freed}>。' +
-              '全量清缓存（含 HLS/文档/模块/WebView）请用 CacheClear.clear()',
+              '全量清缓存（含 HLS/文档/模块/WebView）请用 Cache.clearAll() / Cache.clear()',
             params: [{ name: 'cats', type: 'Array?', doc: "['img','video','page']" }],
             ret: 'Promise<object>',
             example: "DB.clearCache(['img', 'video'])"
@@ -1643,11 +1643,35 @@
         ]
       },
 
-      /* ================= CacheStore ================= */
+      /* ================= Cache（0.6.11 唯一入口；模块见 js/cache/） ================= */
+      {
+        name: 'Cache',
+        kind: 'js',
+        doc: '缓存唯一入口（实现 js/cache/：idb/memory/policy/persist/docs/stats/events/index）。地图与一致性规则见 docs/CACHE.md',
+        methods: [
+          { name: 'get', sig: 'Cache.get(site,url,sig)', doc: '读页面缓存（miss 自愈脏索引）', params: [{ name: 'site', type: 'string' }, { name: 'url', type: 'string' }, { name: 'sig', type: 'string' }], ret: 'Promise<object|null>', example: 'Cache.get(App.siteId, url, App.cacheSig(App.siteId))' },
+          { name: 'peek', sig: 'Cache.peek(site,url,sig)', doc: '同步读内存层（首帧渲染）', params: [{ name: 'site', type: 'string' }, { name: 'url', type: 'string' }, { name: 'sig', type: 'string' }], ret: 'object|null', example: 'Cache.peek(App.siteId, url, sig)' },
+          { name: 'set', sig: 'Cache.set(site,url,d,sig,epoch?)', doc: '写页面缓存（正文+索引原子）；epoch=请求开始前 Cache.epoch()，清空后旧响应自动作废', params: [{ name: 'site', type: 'string' }, { name: 'url', type: 'string' }, { name: 'd', type: 'object' }, { name: 'sig', type: 'string' }, { name: 'epoch', type: 'number?' }], ret: 'Promise<boolean>', example: 'Cache.set(App.siteId, url, data, sig, App.cacheEpoch())' },
+          { name: 'remove', sig: 'Cache.remove(site,url)', doc: '删单页（索引+正文+内存）', params: [{ name: 'site', type: 'string' }, { name: 'url', type: 'string' }], ret: 'Promise<boolean>', example: 'Cache.remove(App.siteId, url)' },
+          { name: 'clear', sig: 'Cache.clear(parts?)', doc: '按层清理：img/video/page/hls/docs/engine/webview；缺省全部。广播 dataChanged(cache)', params: [{ name: 'parts', type: 'Array?' }], ret: 'Promise<object>', example: "Cache.clear(['page','hls','docs'])" },
+          { name: 'clearAll', sig: 'Cache.clearAll()', doc: '一次清空全部缓存层（不动站点/脚本/收藏/历史/日志）', params: [], ret: 'Promise<object>', example: 'Cache.clearAll()' },
+          { name: 'clearSite', sig: 'Cache.clearSite(site)', doc: '站点级：页面正文/索引 + 旧 localStorage 页面键 + 编译模块', params: [{ name: 'site', type: 'string' }], ret: 'Promise<object>', example: 'Cache.clearSite(App.siteId)' },
+          { name: 'stats', sig: 'Cache.stats()', doc: '各层真实字节+条目（先 drain+warm）：{ls,store,hls,docs,engine,total}', params: [], ret: 'Promise<object>', example: 'Cache.stats().then(s => Log.info(s.total))' },
+          { name: 'display', sig: 'Cache.display(s)', doc: '统一显示口径：0 字节有条目时显示「N 项（内容缺失）」', params: [{ name: 's', type: 'object' }], ret: 'string', example: 'Cache.display(await Cache.stats())' },
+          { name: 'epoch', sig: 'Cache.epoch()', doc: '缓存代际号（请求开始前取号）', params: [], ret: 'number', example: 'var ep = Cache.epoch()' },
+          { name: 'defer', sig: 'Cache.defer(fn)', doc: '登记空闲写入；stats/clear 会先 drain', params: [{ name: 'fn', type: 'function' }], ret: 'object', example: 'Cache.defer(() => Cache.set(...))' },
+          { name: 'drain', sig: 'Cache.drain()', doc: '立刻执行空闲写+写队列', params: [], ret: 'Promise<object>', example: 'Cache.drain()' },
+          { name: 'audit', sig: 'Cache.audit()', doc: '索引/正文一致性审计（meta-only、page-only 自愈）', params: [], ret: 'Promise<object>', example: 'Cache.audit()' },
+          { name: 'hls', sig: 'Cache.hls.get/put/stats/clear', doc: 'HLS 分片唯一访问入口（播放器用）', params: [], ret: 'object', example: 'Cache.hls.stats()' },
+          { name: 'docs', sig: 'Cache.docs.stats/clear', doc: '远程文档正文统计/清理（读写仍归 docs-remote）', params: [], ret: 'object', example: 'Cache.docs.stats()' }
+        ]
+      },
+
+      /* ================= CacheStore（兼容别名） ================= */
       {
         name: 'CacheStore',
         kind: 'js',
-        doc: '页面缓存 v4：IndexedDB 落盘 + 内存 LRU（2Q 淘汰、站点预算）',
+        doc: '兼容别名（0.6.11 起实现全部在 js/cache/，新代码请用 Cache.*）：get/put/peek/stats/purgeSite/clear/warm/pruneExpired/audit/epoch/defer/drain',
         methods: [
           {
             name: 'get',
@@ -1663,16 +1687,49 @@
           },
           {
             name: 'put',
-            sig: 'CacheStore.put(site, url, d, sig?)',
-            doc: '写缓存（超大先精简再存摘要），返回是否入队',
+            sig: 'CacheStore.put(site, url, d, sig?, epoch?)',
+            doc: '写缓存（正文+索引同一事务；超大先精简再存摘要），返回是否入队。epoch 传请求开始前 CacheStore.epoch() 可让清空缓存后旧响应自动作废',
             params: [
               { name: 'site', type: 'string', doc: '站点 id' },
               { name: 'url', type: 'string', doc: '页面地址' },
               { name: 'd', type: 'any', doc: '数据（cache:false 时不缓存）' },
-              { name: 'sig', type: 'string?', doc: '脚本签名' }
+              { name: 'sig', type: 'string?', doc: '脚本签名' },
+              { name: 'epoch', type: 'number?', doc: '请求开始前的 CacheStore.epoch()' }
             ],
             ret: 'Promise<boolean>',
-            example: "CacheStore.put(App.siteId, url, data, App.cacheSig(App.siteId))"
+            example: "var ep = CacheStore.epoch(); CacheStore.put(App.siteId, url, data, sig, ep)"
+          },
+          {
+            name: 'epoch',
+            sig: 'CacheStore.epoch()',
+            doc: '缓存代际号；clear() 会 +1，用于作废清空前发出的写入',
+            params: [],
+            ret: 'number',
+            example: 'var ep = CacheStore.epoch()'
+          },
+          {
+            name: 'defer',
+            sig: 'CacheStore.defer(fn)',
+            doc: '登记延迟写入（空闲执行）；CacheClear.stats()/clear() 会先 drain，保证数字是真实落盘值',
+            params: [{ name: 'fn', type: 'function', doc: '返回 Promise 的任务' }],
+            ret: 'object',
+            example: 'CacheStore.defer(function () { return CacheStore.put(site, url, data, sig) })'
+          },
+          {
+            name: 'drain',
+            sig: 'CacheStore.drain()',
+            doc: '立即执行全部延迟写入 + 写队列，返回 {pending,deferred}',
+            params: [],
+            ret: 'Promise<object>',
+            example: 'CacheStore.drain()'
+          },
+          {
+            name: 'audit',
+            sig: 'CacheStore.audit()',
+            doc: '索引/正文一致性审计：meta-only、page-only 都自愈删除，返回 {checked,repaired}',
+            params: [],
+            ret: 'Promise<object>',
+            example: 'CacheStore.audit()'
           },
           {
             name: 'peek',
@@ -1705,7 +1762,7 @@
           {
             name: 'stats',
             sig: 'CacheStore.stats()',
-            doc: '缓存统计：{diskBytes, diskCount, cost}',
+            doc: '缓存统计：{diskBytes, diskCount, cost, pending, zeroSize}',
             params: [],
             ret: 'object',
             example: 'Log.info(CacheStore.stats().diskBytes)'
@@ -1729,19 +1786,27 @@
         ]
       },
 
-      /* ================= CacheClear（缓存总账，0.6.10） ================= */
+      /* ================= CacheClear（兼容别名，推荐 Cache.clear/clearAll） ================= */
       {
         name: 'CacheClear',
         kind: 'js',
-        doc: '缓存分层统计与一键清理：页面(IndexedDB+localStorage)、HLS 分片、文档正文、Engine 模块、WebView HTTP 缓存',
+        doc: '兼容别名：转调 Cache.stats/clear/clearSite/display。缓存总账在 js/cache/（地图见 docs/CACHE.md）',
         members: [
           {
             name: 'stats',
             sig: 'CacheClear.stats()',
-            doc: '各层真实字节求和：{ls,store,hls,docs,engine,total}',
+            doc: '各层真实字节求和（先 drain + audit）：{ls,store,hls,docs,engine,total}',
             params: [],
             ret: 'Promise<object>',
             example: 'CacheClear.stats().then(function (s) { Log.info(s.total) })'
+          },
+          {
+            name: 'display',
+            sig: 'CacheClear.display(s)',
+            doc: '统一显示口径：有字节显示字节；0 字节但有条目显示「N 项（内容缺失）」；写入中显示「写入中 N 项」',
+            params: [{ name: 's', type: 'object', doc: 'CacheClear.stats() 结果' }],
+            ret: 'string',
+            example: 'CacheClear.display(await CacheClear.stats())'
           },
           {
             name: 'clear',

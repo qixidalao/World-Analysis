@@ -166,6 +166,9 @@ const testFn = async function () {
   const totalOf = (L) => L.ls.bytes + L.store.bytes + L.hls.bytes + L.docs.bytes;
 
   async function seed() {
+    /* 先触发 DB._boot（0.6.11 起会执行一次 Cache.sweepLegacy），再种旧 localStorage 键，
+       否则刚种下的旧页面键会被启动清扫掉（产品行为正确，测试需按新时序）。 */
+    try { DB.cfg(); } catch (e) { }
     localStorage.setItem('rouparser.cfg', JSON.stringify({ browseCache: 30 }));
     localStorage.setItem('rouparser.sites', JSON.stringify([{ id: 'demo_site', name: 'Demo', site: 'https://demo.test', type: 'js', script: 'x', enabled: true }]));
     localStorage.setItem('rouparser.logs', '[]');

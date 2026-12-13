@@ -276,11 +276,8 @@ const App = {
     return { ok: bad.length === 0, at: Date.now(), checks: checks, failures: bad };
   },
 
-  /* 列表/详情页 TTL 缓存，沿用 browseCache 分钟数。
-     数据优先存 IndexedDB（CacheStore，有预算/淘汰/落盘），没装内核时退回 localStorage。 */
-  cachePageKey(site, url) {
-    return 'cache.page.' + String(site || '') + '.' + encodeURIComponent(String(url || ''));
-  },
+  /* 列表/详情页 TTL 缓存，沿用 browseCache 分钟数；实现在 js/cache/。
+     旧 localStorage 正文已全部废弃（由 Cache.sweepLegacy 幂等清扫）。 */
   /* 脚本签名：脚本或站点地址一变，旧缓存自动失效（读写时校验） */
   cacheSig(site) {
     try {
@@ -295,57 +292,31 @@ const App = {
     try {
       const ttl = Number(DB.cfg().browseCache);
       if (isFinite(ttl) && ttl <= 0) return null;
-      if (window.CacheStore) {
-        const e = await CacheStore.get(site, url, this.cacheSig(site));
-        if (e && e.d) {
-          if (!isFinite(ttl) || Date.now() - (e.at || 0) <= ttl * 60000) return e.d;
-          /* TTL 过期：真正删掉（索引 + 落盘 + 内存），否则它会永远占着
-             「存储」数字，用户看到的就是「缓存清不掉 / 过期了还占空间」。 */
-          try { await CacheStore.remove(site, url); } catch (err) { }
-          return null;
-        }
-      }
-    } catch (err) { }
-    return this._lsCacheGet(site, url);
-  },
-  /* 旧 localStorage 正文（历史数据，只读兜底） */
-  _lsCacheGet(site, url) {
-    try {
-      const ttl = Number(DB.cfg().browseCache);
-      if (isFinite(ttl) && ttl <= 0) return null;
-      const raw = localStorage.getItem(DB.NS + this.cachePageKey(site, url));
-      const c = raw ? JSON.parse(raw) : null;
-      if (!c || !c.d) return null;
-      if (isFinite(ttl) && Date.now() - c.at > ttl * 60000) {
-        /* 旧 localStorage 正文过期：清掉键，不再当兜底读出来「复活」 */
-        try { localStorage.removeItem(DB.NS + this.cachePageKey(site, url)); } catch (e) { }
+      if (!window.Cache) return null;
+      const e = await Cache.get(site, url, this.cacheSig(site));
+      if (e && e.d) {
+        if (!isFinite(ttl) || Date.now() - (e.at || 0) <= ttl * 60000) return e.d;
+        /* TTL 过期：真正删掉（索引 + 落盘 + 内存），否则永久占「存储」数字 */
+        try { await Cache.remove(site, url); } catch (err) { }
         return null;
       }
-      return c.d;
-    } catch (e) { return null; }
+    } catch (err) { }
+    return null;
   },
   cachePageClear(site) {
-    var sid = String(site == null ? '' : site);
+    const sid = String(site == null ? '' : site);
     if (!sid) return 0;
-    try { if (window.CacheStore) CacheStore.purgeSite(sid); } catch (e) { }
-    var pre = DB.NS + 'cache.page.' + sid + '.';
-    var n = 0;
-    Object.keys(localStorage).forEach(function (k) {
-      if (k.indexOf(pre) === 0) { try { localStorage.removeItem(k); n++ } catch (e) { } }
-    });
-    return n;
+    try { if (window.Cache) Cache.invalidateSite(sid); } catch (e) { }
+    return 0;
   },
-  async cachePagePut(site, url, d) {
+  /* 请求开始前取缓存代际号：clear() 会 +1。带 epoch 的写入在清空后自动作废 */
+  cacheEpoch() {
+    try { return (window.Cache && Cache.epoch) ? Cache.epoch() : null; } catch (e) { return null; }
+  },
+  async cachePagePut(site, url, d, epoch) {
     try {
-      if (!d) return;
-      if (window.CacheStore) {
-        let ok = false;
-        try { ok = (await CacheStore.put(site, url, d, this.cacheSig(site))) !== false; } catch (e) { ok = false; }
-        if (ok) return;
-        /* 主动清理后的防回填窗口：不要退回 localStorage，否则等于换一层又写回来 */
-        try { if (CacheStore.isHeld && CacheStore.isHeld()) return; } catch (e) { }
-      }
-      localStorage.setItem(DB.NS + this.cachePageKey(site, url), JSON.stringify({ at: Date.now(), d: d }));
+      if (!d || !window.Cache) return;
+      await Cache.set(site, url, d, this.cacheSig(site), epoch);
     } catch (e) { }
   },
 
@@ -2216,7 +2187,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '0.6.10', versionCode: 137, packageName: 'com.rou.parser' };
+App.info = { version: '0.6.11', versionCode: 138, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

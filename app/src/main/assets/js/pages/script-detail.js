@@ -176,50 +176,22 @@
 
     /* ---------- 缓存 ---------- */
     function cacheInfo() {
-      let n = 0, chars = 0;
-      const ns = DB.NS + 'cache.' + id + '.';
-      try {
-        for (let i = 0; i < localStorage.length; i++) {
-          const k = localStorage.key(i);
-          if (k && k.indexOf(ns) === 0) {
-            n++;
-            chars += k.length + String(localStorage.getItem(k) || '').length;
-          }
-        }
-      } catch (e) { }
-      /* 0.6.10：页面正文主要在 IndexedDB（CacheStore），旧统计只数 localStorage，
-         于是「站点页缓存 0 项」但实际有几 MB 落盘缓存。 */
+      /* 页面正文/旧 localStorage 页面键统一由 Cache.siteStats 统计 */
       let storeCount = 0, storeBytes = 0;
       try {
-        if (window.CacheStore && CacheStore.siteStats) {
-          const s = CacheStore.siteStats(id) || {};
+        if (window.Cache && Cache.siteStats) {
+          const s = Cache.siteStats(id) || {};
           storeCount = s.count || 0; storeBytes = s.bytes || 0;
         }
       } catch (e) { }
-      return { n: n, bytes: chars * 2, storeCount: storeCount, storeBytes: storeBytes };
+      return { n: 0, bytes: 0, storeCount: storeCount, storeBytes: storeBytes };
     }
     function clearCache() {
-      /* 站点级：localStorage 页面键 + IndexedDB 落盘 + 该站点的 Engine 模块缓存 */
-      try {
-        if (window.CacheClear && CacheClear.clearSite) {
-          CacheClear.clearSite(id).then(function (r) {
-            UI.toast('已清理 · ' + fmtSize((r && r.freed) || 0));
-            render();
-          }, function () { UI.toast('清理失败'); });
-          return;
-        }
-      } catch (e) { }
-      const ns = DB.NS + 'cache.' + id + '.';
-      const ks = [];
-      try {
-        for (let i = 0; i < localStorage.length; i++) {
-          const k = localStorage.key(i);
-          if (k && k.indexOf(ns) === 0) ks.push(k);
-        }
-        for (let i = 0; i < ks.length; i++) localStorage.removeItem(ks[i]);
-      } catch (e) { UI.toast('清理失败'); return }
-      UI.toast('已清理');
-      render();
+      if (!window.Cache || !Cache.clearSite) return UI.toast('缓存模块未加载');
+      Cache.clearSite(id).then(function (r) {
+        UI.toast('已清理 · ' + fmtSize((r && r.freed) || 0));
+        render();
+      }, function () { UI.toast('清理失败'); });
     }
 
     function render() {

@@ -47,6 +47,10 @@ Step '原生下拉门禁（0.6.8）' {
   & node scripts/lint-native-select.js
 }
 
+Step '缓存审计（越界访问 / 死代码 / 缓存地图，0.6.11）' {
+  & node scripts/audit-cache.js
+}
+
 if ($Shots) {
   Step '界面快照（headless Edge）' {
     & node qa/ui-shot.mjs $Viewports

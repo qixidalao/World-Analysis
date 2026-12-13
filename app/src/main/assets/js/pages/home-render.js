@@ -43,29 +43,7 @@
     return { direct: '直连', doh: 'DoH', proxy: '代理', both: 'DoH+代理' }[m] || '直连';
   }
 
-  /* 缓存大小：IndexedDB 页面缓存（CacheStore.stats）+ localStorage 旧正文 + 远程文档缓存。
-     远程文档（sv.docv1.*）也是占地方的缓存，之前没算进来，于是"清完还剩 100 KB"看起来像幽灵。 */
-  function cacheBytes() {
-    let n = 0;
-    try {
-      if (window.CacheStore && CacheStore.stats) n += (CacheStore.stats().diskBytes || 0);
-    } catch (e) { }
-    try {
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (!k) continue;
-        if (k.indexOf(DB.NS + 'cache.') === 0) {
-          const v = localStorage.getItem(k) || '';
-          n += (k.length + v.length) * 2;
-        }
-      }
-    } catch (e) { }
-    try {
-      /* 只算文档正文，不算镜像偏好/开关这几个小键 */
-      if (window.DocsRemote && DocsRemote.stats) n += (DocsRemote.stats().bytes || 0) * 2;
-    } catch (e) { }
-    return n;
-  }
+  /* 缓存大小/命中/清理全部走 js/cache（Cache.stats/display/clearAll）；页面不再自己扫存储。 */
 
   /* 播放进度：历史条目自带 pos/dur 优先，否则查 progress 表（DB.lastProgress） */
   function progressOf(it) {
@@ -291,7 +269,7 @@
       scriptN = st.scripts || 0;
       appN = st.apps || 0;
     } catch (e) { }
-    const cacheN = fmtSize(cacheBytes());
+    const cacheN = (window.Cache && Cache.statsSync) ? Cache.display(Cache.statsSync()) : '0 B';
 
     const tiles = [
       { k: 'apps', i: '🧩', n: '应用', c: String(appN) },
@@ -322,28 +300,20 @@
     });
     body.appendChild(box);
 
-    /* 缓存格：IndexedDB 索引是异步回填的，首屏渲染那一刻 stats() 还可能是 0。
-       warm() 完成后再刷新这个数字；再兜一个短轮询，防止 boot 抢先 warm 导致提前返回。 */
+    /* 缓存格：Cache.stats() 会先 drain 空闲写再统计，避免刚点完分类回主页看到假 0 */
     try {
       const refreshCacheTile = function () {
         const t = box.querySelector('[data-tile="cache"] .cnt');
         if (!t) return;
-        /* 以 CacheClear 的合计为准（页面/分片/文档/图片都算），回退到旧同步估算 */
-        if (window.CacheClear && CacheClear.stats) {
-          CacheClear.stats().then(function (s) { t.textContent = fmtSize((s && s.total) || 0); },
-            function () { t.textContent = fmtSize(cacheBytes()); });
-          return;
+        if (window.Cache && Cache.stats) {
+          Cache.stats().then(function (s) { t.textContent = Cache.display(s); }, function () { });
         }
-        t.textContent = fmtSize(cacheBytes());
       };
-      if (window.CacheStore && CacheStore.warm) {
-        CacheStore.warm().then(refreshCacheTile, function () { });
-      }
+      refreshCacheTile();
       let tries = 0;
       (function poll() {
-        if (tries++ >= 6) return;
-        refreshCacheTile();
-        setTimeout(poll, 400);
+        if (tries++ >= 3) return;
+        setTimeout(function () { refreshCacheTile(); poll(); }, 500);
       })();
     } catch (e) { }
 
@@ -362,28 +332,21 @@
     });
   }
 
-  /* 缓存格：直接清理（docs/07 功能卡：点进对应页；缓存格直接清理并 Toast） */
+/* 缓存格：直接清理（docs/07 功能卡：点进对应页；缓存格直接清理并 Toast） */
 function fmtSize2(n) { try { return K.fmtSize(n); } catch (e) { return n + " B"; } }
-/* 彻底清缓存：localStorage 缓存键 + sv.docv1 文档正文 + IndexedDB sv-cache
-   + HLS 分片 + Engine 模块缓存 + WebView HTTP 缓存。
-   0.6.10 起统一走 CacheClear（cache-clear.js）：它负责等所有异步层清完再返回，
-   并广播 App.dataChanged(['sites','cache','all'])；旧实现漏了 HLS/文档/模块缓存，
-   所以用户看到「清了 100 KB，缓存格还是 100 KB」。 */
+/* 彻底清缓存统一走 Cache.clearAll()：页面/分片/文档/图片/模块/WebView 一次清完，
+   广播由 js/cache/events.js 统一处理；这里只负责 UI 反馈。 */
 function clearCache(tileNode) {
   const cnt = $(".cnt", tileNode);
   if (cnt) cnt.textContent = "清理中…";
-  const job = (window.CacheClear && CacheClear.clear)
-    ? CacheClear.clear(["img", "video", "page", "hls", "docs", "engine", "webview"])
-    : Promise.resolve().then(function () { return (DB && DB.clearCache) ? DB.clearCache(["img", "video", "page"]) : null; });
-  Promise.resolve(job).then(function (r) {
-    const after = r && r.after ? r.after.total : cacheBytes();
-    if (cnt) cnt.textContent = fmtSize2(after);
+  Promise.resolve(window.Cache ? Cache.clearAll() : null).then(function (r) {
+    const after = (r && r.after) ? r.after : (Cache.statsSync ? Cache.statsSync() : { total: 0 });
+    if (cnt) cnt.textContent = Cache.display(after);
     const freed = r && isFinite(r.freed) ? r.freed : 0;
-    UI.toast("已清理 " + fmtSize2(freed) + (after > 0 ? " · 剩 " + fmtSize2(after) : ""), 3200);
-    Log.ok("[清缓存] 释放 " + freed + "B · 余 " + after + "B（页面/分片/文档/图片/模块/WebView）");
-    try { if (window.App && App.dataChanged) App.dataChanged('cache'); } catch (e) { }
+    UI.toast("已清理 " + fmtSize2(freed) + (after.total > 0 ? " · 剩 " + Cache.display(after) : ""), 3200);
+    Log.ok("[清缓存] 释放 " + freed + "B · 余 " + after.total + "B（页面/分片/文档/图片/模块/WebView）");
   }).catch(function (e) {
-    if (cnt) cnt.textContent = fmtSize2(cacheBytes());
+    if (cnt) cnt.textContent = Cache.display(Cache.statsSync());
     UI.toast("清理失败：" + ((e && e.message) || e));
   });
 }
@@ -625,47 +588,22 @@ function clearCache(tileNode) {
   }
 
   function cacheDesc(id) {
-    const n = siteCacheBytes(id);
+    let n = 0;
+    try { n = window.Cache ? Cache.siteStats(id).bytes : 0; } catch (e) { }
     return n > 0 ? '当前缓存 ' + fmtSize(n) : '暂无缓存';
   }
 
-  /* 该站点缓存 key：rouparser.cache.<id>.<name>（browse.js 写入） */
-  function siteCacheKeys(id) {
-    const out = [];
-    try {
-      const pre = DB.NS + 'cache.' + id + '.';
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (k && k.indexOf(pre) === 0) out.push(k);
-      }
-    } catch (e) { Log.err('枚举站点缓存失败: ' + e.message) }
-    return out;
-  }
-
-  function siteCacheBytes(id) {
-    let n = 0;
-    try {
-      siteCacheKeys(id).forEach(k => { n += (k.length + (localStorage.getItem(k) || '').length) * 2 });
-    } catch (e) { Log.err('统计站点缓存失败: ' + e.message) }
-    return n;
-  }
-
-  /* 只清这个站点的缓存；顺手刷新首页「缓存」格数字 */
+  /* 站点级缓存统一走 Cache.clearSite（页面正文/索引 + 旧 localStorage 页面键 + 模块） */
   function clearSiteCache(id) {
-    const keys = siteCacheKeys(id);
-    let bytes = 0;
-    try {
-      keys.forEach(k => {
-        bytes += (k.length + (localStorage.getItem(k) || '').length) * 2;
-        localStorage.removeItem(k);
-      });
-    } catch (e) { Log.err('清理站点缓存失败: ' + e.message) }
-
-    const cnt = $('.tile[data-tile=cache] .cnt');
-    if (cnt) cnt.textContent = fmtSize(cacheBytes());
-
-    if (!keys.length) return UI.toast('没有缓存');
-    UI.toast('已清理 ' + fmtSize(bytes));
+    if (!window.Cache) return UI.toast('缓存模块未加载');
+    const before = Cache.siteStats(id).bytes;
+    Cache.clearSite(id).then(function (r) {
+      const cnt = $('.tile[data-tile=cache] .cnt');
+      if (cnt) cnt.textContent = Cache.display(Cache.statsSync());
+      const freed = (r && r.freed) || before || 0;
+      if (!freed) return UI.toast('没有缓存');
+      UI.toast('已清理 ' + fmtSize(freed));
+    }, function () { UI.toast('清理失败'); });
   }
 
   function askDelSite(s) {

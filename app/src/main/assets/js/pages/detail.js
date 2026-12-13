@@ -199,9 +199,10 @@ App.pages['detail'] = function (root, params) {
     const cached = await App.cachePageGet(siteId, url);
     if (cached) res = { ok: true, data: cached, cached: true };
     else {
+      const ep = App.cacheEpoch();
       try {
         res = await Engine.run(siteId, url, { intent: 'detail', timeout: 45000 });
-        if (res && res.ok && res.data) App.cachePagePut(siteId, url, res.data);
+        if (res && res.ok && res.data) App.cachePagePut(siteId, url, res.data, ep);
       } catch (e) {
         /* Engine.run 自己会兜错；万一它抛了（站点数据损坏等）也要落到错误态，
            否则详情页会永远停在骨架屏、没有重试入口。 */

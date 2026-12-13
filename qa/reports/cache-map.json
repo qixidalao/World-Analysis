@@ -1,0 +1,73 @@
+{
+  "at": "2026-12-13T01:56:20.202Z",
+  "pass": true,
+  "layers": [
+    {
+      "layer": "页面正文",
+      "store": "IndexedDB sv-cache/pages",
+      "key": "<site>|<url>",
+      "write": "js/cache/memory.js",
+      "read": "js/cache/memory.js",
+      "clear": "js/cache/index.js",
+      "bytes": "CacheMem.stats().diskBytes（写入时字节）"
+    },
+    {
+      "layer": "页面索引",
+      "store": "内存 Map + IndexedDB sv-cache/meta",
+      "key": "同正文",
+      "write": "js/cache/memory.js",
+      "read": "js/cache/memory.js",
+      "clear": "js/cache/memory.js",
+      "bytes": "CacheMem.stats().diskCount / zeroSize"
+    },
+    {
+      "layer": "旧 localStorage 页面键",
+      "store": "localStorage rouparser.cache.*",
+      "key": "rouparser.cache.page.<site>.<url>",
+      "write": "（0.6.11 起只读历史，不再写）",
+      "read": "（已取消读兜底）",
+      "clear": "js/cache/persist.js",
+      "bytes": "CachePersist.stats().bytes（Blob 实测）"
+    },
+    {
+      "layer": "视频分片",
+      "store": "IndexedDB rou_hls_v1/seg",
+      "key": "真实分片 URL",
+      "write": "js/cache/idb.js",
+      "read": "js/cache/idb.js",
+      "clear": "js/cache/index.js",
+      "bytes": "CacheIdb.hlsStats().bytes（ArrayBuffer.byteLength）"
+    },
+    {
+      "layer": "远程文档正文",
+      "store": "localStorage sv.docv1.*",
+      "key": "sv.docv1.<key>",
+      "write": "js/docs-remote.js",
+      "read": "js/docs-remote.js",
+      "clear": "js/cache/docs.js",
+      "bytes": "CacheDocs.stats().bytes"
+    },
+    {
+      "layer": "脚本编译模块",
+      "store": "内存 Engine._mods",
+      "key": "<siteId>",
+      "write": "js/engine.js",
+      "read": "js/engine.js",
+      "clear": "js/cache/index.js",
+      "bytes": "只计条目数 CacheStats.engine.count"
+    },
+    {
+      "layer": "WebView HTTP",
+      "store": "WebView 原生缓存",
+      "key": "浏览器管理",
+      "write": "（浏览器）",
+      "read": "（浏览器）",
+      "clear": "js/cache/index.js",
+      "bytes": "不可测（系统管理）"
+    }
+  ],
+  "violations": [],
+  "mapProblems": [],
+  "legacySymbols": [],
+  "unusedCacheFunctions": []
+}

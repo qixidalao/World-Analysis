@@ -472,8 +472,8 @@ try {
       page.appendChild(body);
       /* 顺手预热首用桥：配置、站点列表、扩展、Python 版本、引擎清单 */
       try { DB.cfg(); DB.sites(); DB.downloads(); } catch (e) { }
-      /* 预热页面缓存的索引：首次打开浏览页时不用再等 IndexedDB 回填 meta */
-      try { if (window.CacheStore && CacheStore.warm) CacheStore.warm(); } catch (e) { }
+      /* 缓存模块：先幂等清扫旧 localStorage 正文，再预热索引（首次打开浏览页不用等 IDB 回填） */
+      try { if (window.Cache) { Cache.sweepLegacy(); Cache.warm(); } } catch (e) { }
       try { if (window.Packs) Packs.list(); } catch (e) { }
       try { if (window.Py && Py.available) { Py.available(); Py.versionText && Py.versionText(); } } catch (e) { }
       try { if (window.Engine) Engine.list(); } catch (e) { }

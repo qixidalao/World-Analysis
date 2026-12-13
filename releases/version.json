@@ -1,7 +1,7 @@
 {
-  "versionName": "0.6.10",
-  "versionCode": 137,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.6.10/SourceVerse-0.6.10-arm64.apk",
-  "notes": "0.6.10：修复「缓存清理不掉 / 缓存又出问题」。新增 CacheClear 缓存总账：一次清空 = 页面缓存（IndexedDB sv-cache + 本地页面键）+ 视频分片（IndexedDB rou_hls_v1）+ 图片/WebView HTTP 缓存 + 远程文档正文（sv.docv1，保留镜像偏好）+ 已编译脚本模块（Engine._mods）；等所有层清完再返回，随后 App.dataChanged(['sites','cache','all']) 让主页/浏览/设置同步刷新并立刻归零，清空前发出的请求在 1.5s 防回填窗口内不会写回。设置-存储改为各层真实字节分项显示（页面/视频/图片/文档/脚本模块），每项可单独清理；设置根「存储」与主页缓存格读同一份合计，不再只算 localStorage（所以不再是永远 1.7 KB）。TTL 过期条目现在会真正删除，不再永久占空间。",
+  "versionName": "0.6.11",
+  "versionCode": 138,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.6.11/SourceVerse-0.6.11-arm64.apk",
+  "notes": "0.6.11：缓存代码模块化 + 一致性修复。把页面/索引/HLS/文档/模块/WebView 六层缓存收敛到 js/cache/（idb/memory/policy/persist/docs/stats/events/index 单一入口 Cache.*），删除 cache-store.js/cache-clear.js 两套旧实现和 localStorage 页面键读写死代码；正文与索引同一事务、写失败不留索引、读到脏索引自愈；写队列+代际号让 set/clear 不交错，空闲写先 drain 再统计，清理先等在途事务再清库；「上次分类 B」改为 sv.ui.lastList.<站点> 的 UI 状态，清缓存不删但缓存 miss 必重新 GET；新增 scripts/audit-cache.js（越界访问/死代码/缓存地图）并接入 qa-all。修复：进站点点 B→回主页缓存显示 0、清理 0、再进仍显示 B（其实无缓存）的问题。",
   "at": "2026-12-13"
 }

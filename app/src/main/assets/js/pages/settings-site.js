@@ -139,20 +139,12 @@
       return;
     }
     if (key === 'cache') {
-      /* 0.6.10：站点级清缓存只删 localStorage 会漏掉 IndexedDB 页面正文与模块缓存 */
-      if (window.CacheClear && CacheClear.clearSite) {
-        CacheClear.clearSite(id).then(function (r) {
-          UI.toast('已清站点缓存 · ' + K.fmtSize((r && r.freed) || 0));
-          App.refresh();
-        }, function () { UI.toast('清理失败'); });
-        return;
-      }
-      var pre = DB.NS + 'cache.' + id + '.';
-      var keys = Object.keys(localStorage).filter(function (k) { return k.indexOf(pre) === 0; });
-      keys.forEach(function (k) { localStorage.removeItem(k); });
-      UI.toast(keys.length ? '已清 ' + keys.length + ' 项缓存' : '该站点暂无缓存');
-      /* 主页「缓存」格读的是实际占用：清完必须通知刷新 */
-      try { if (window.App && App.dataChanged) App.dataChanged('cache'); } catch (e) { }
+      /* 站点级缓存统一走 js/cache（页面正文/索引 + 旧 localStorage 页面键 + 模块） */
+      if (!window.Cache || !Cache.clearSite) return UI.toast('缓存模块未加载');
+      Cache.clearSite(id).then(function (r) {
+        UI.toast('已清站点缓存 · ' + K.fmtSize((r && r.freed) || 0));
+        App.refresh();
+      }, function () { UI.toast('清理失败'); });
     }
   }
 

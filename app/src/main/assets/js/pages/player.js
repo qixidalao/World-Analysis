@@ -227,66 +227,7 @@
     return { text: t, base: b };
   }
 
-    var SegCache = (function () {
-    var NAME = 'rou_hls_v1', STORE = 'seg', dbp = null;
-    function limit() {
-      var mb = Number((DB.cfg().play || {}).cache);
-      if (!isFinite(mb) || mb <= 0) return 0;
-      return mb * 1024 * 1024;
-    }
-    function open() {
-      if (dbp) return dbp;
-      dbp = new Promise(function (resolve, reject) {
-        var rq = indexedDB.open(NAME, 1);
-        rq.onupgradeneeded = function () {
-          var db = rq.result;
-          if (!db.objectStoreNames.contains(STORE)) {
-            var st = db.createObjectStore(STORE, { keyPath: 'k' });
-            st.createIndex('at', 'at');
-          }
-        };
-        rq.onsuccess = function () { resolve(rq.result) };
-        rq.onerror = function () { reject(rq.error) };
-      });
-      return dbp;
-    }
-    function get(key) {
-      return open().then(function (db) {
-        return new Promise(function (resolve) {
-          var rq = db.transaction(STORE, 'readonly').objectStore(STORE).get(key);
-          rq.onsuccess = function () { resolve(rq.result ? rq.result.data : null) };
-          rq.onerror = function () { resolve(null) };
-        });
-      }).catch(function () { return null });
-    }
-    function trim() {
-      var max = limit();
-      if (!max) return;
-      open().then(function (db) {
-        var tx = db.transaction(STORE, 'readwrite'), st = tx.objectStore(STORE);
-        var rows = [];
-        st.openCursor().onsuccess = function (e) {
-          var cur = e.target.result;
-          if (cur) { rows.push({ k: cur.value.k, at: cur.value.at || 0, size: cur.value.size || 0 }); cur.continue(); return; }
-          var total = rows.reduce(function (a, x) { return a + x.size }, 0);
-          rows.sort(function (a, b) { return a.at - b.at });
-          for (var i = 0; i < rows.length && total > max; i++) {
-            total -= rows[i].size; st.delete(rows[i].k);
-          }
-        };
-      }).catch(function () { });
-    }
-    function put(key, ab) {
-      var max = limit();
-      if (!max || !ab || !ab.byteLength) return;
-      open().then(function (db) {
-        var tx = db.transaction(STORE, 'readwrite');
-        tx.objectStore(STORE).put({ k: key, at: Date.now(), size: ab.byteLength, data: ab });
-        tx.oncomplete = trim;
-      }).catch(function () { });
-    }
-    return { get: get, put: put };
-  })();
+  /* HLS 分片缓存统一走 js/cache 的 Cache.hls（IDB 访问只能在 cache/idb.js） */
 
   /* 一个播放会话的 URL 路由器：播放列表文本 + 假地址→真实地址映射 */
   function makeCtl(site, firstText, firstMap) {
@@ -331,7 +272,7 @@
         }
         real = url;
       }
-      return SegCache.get(real).then(function (cached) {
+      return Cache.hls.get(real).then(function (cached) {
         if (cached) return cached;
         return Net.bytes(real, { site: site, timeout: 60 }).then(function (u8) {
           if (u8 && u8.length > 8 && u8[0] === 0x89 && u8[1] === 0x50) {
@@ -342,7 +283,7 @@
             });
           }
           return toAB(u8);
-        }).then(function (ab) { SegCache.put(real, ab); return ab; });
+        }).then(function (ab) { Cache.hls.put(real, ab); return ab; });
       });
     }
 

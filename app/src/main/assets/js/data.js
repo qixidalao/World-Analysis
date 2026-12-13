@@ -423,7 +423,7 @@ const DB = {
         }
       }
     } catch (e) { }
-    try { this._pruneCache() } catch (e) { try { console.warn('[DB] 缓存清理失败: ' + e.message) } catch (_) { } }
+    try { if (window.Cache) Cache.sweepLegacy(); } catch (e) { try { console.warn('[DB] 缓存清理失败: ' + e.message) } catch (_) { } }
     try { this._markSchema() } catch (e) { }
   },
   _markSchema() {
@@ -584,11 +584,13 @@ const DB = {
     this._set('sites', this.sites().filter(x => x && x.id !== sid));
     this._purgeSiteCache(sid);
     this._purgeSiteState(sid);
-    /* 上次浏览地址也是站点专属状态：不删的话删掉站点后该键永久残留。 */
+    /* 站点专属的 UI 状态（上次浏览分类）随站点删除一起清；它不属于缓存，
+       清空缓存时不会被删。旧键 rouparser.browse.last.<id> 兼容清理。 */
     try {
       const lastKey = 'browse.last.' + sid;
       if (this._get(lastKey, null) != null) this._set(lastKey, null);
     } catch (e) { }
+    try { localStorage.removeItem('sv.ui.lastList.' + sid); } catch (e) { }
   },
   _purgeSiteState(sid) {
     /* 站点删除后：进度/片头尾按 "site|..." 清理；默认/上次站点指向它时置空。
@@ -633,29 +635,9 @@ const DB = {
   _purgeSiteCache(id) {
     const sid = String(id == null ? '' : id);
     if (!sid) return 0;
-    /* 先清内存缓存（浏览页会话内的 Map，键是 "<site>|<url>"） */
-    try {
-      if (window.App && App._pageMem && App._pageMem.delete) {
-        Array.from(App._pageMem.keys()).forEach(function (k) {
-          if (String(k).indexOf(sid + '|') === 0) App._pageMem.delete(k);
-        });
-      }
-    } catch (e) { }
-    /* browse.js 写 cache.<site>.home，core.js 写 cache.page.<site>.<url>，两种都要删 */
-    const pres = [this.NS + 'cache.page.' + sid + '.', this.NS + 'cache.' + sid + '.'];
-    let n = 0;
-    const keys = this._lsKeys();
-    for (let i = 0; i < keys.length; i++) {
-      for (let p = 0; p < pres.length; p++) {
-        if (keys[i].indexOf(pres[p]) === 0) {
-          try { localStorage.removeItem(keys[i]); n++ } catch (e) { }
-          break;
-        }
-      }
-    }
-    /* 页面缓存 v2：IndexedDB 正文 + 索引也按站点清理 */
-    try { if (window.CacheStore && CacheStore.purgeSite) CacheStore.purgeSite(sid); } catch (e) { }
-    return n;
+    /* 缓存实现统一在 js/cache：站点正文/索引 + 旧 localStorage 页面键 + 编译模块 */
+    try { if (window.Cache && Cache.clearSite) Cache.clearSite(sid); } catch (e) { }
+    return 0;
   },
 
   /* ---------------- 收藏 / 历史 ---------------- */
@@ -939,122 +921,29 @@ const DB = {
     };
   },
 
-  /* ---------------- 缓存清理（严格白名单：只动 cache.*） ---------------- */
-  _cacheCat(shortKey) {
-    if (shortKey.indexOf('cache.') !== 0) return null;
-    if (/\.(img|pic|cover)$/.test(shortKey)) return 'img';
-    if (/\.(video|seg|ts|m3u8)$/.test(shortKey)) return 'video';
-    return 'page';
-  },
+  /* ---------------- 缓存：薄封装（实现全部在 js/cache/） ----------------
+     保留这两个 API 是为了不破坏脚本/MCP：DB.cacheStats() 同步形状、
+     DB.clearCache(cats) 只清 img/video/page（整层清理用 Cache.clearAll）。 */
   cacheStats() {
-    const t = { img: 0, video: 0, page: 0, total: 0, keys: 0 };
-    const pre = this.NS + 'cache.';
-    const keys = this._lsKeys();
-    for (let i = 0; i < keys.length; i++) {
-      if (keys[i].indexOf(pre) !== 0) continue;
-      let raw = '';
-      try { raw = localStorage.getItem(keys[i]) || '' } catch (e) { continue }
-      const cat = this._cacheCat(keys[i].slice(this.NS.length)) || 'page';
-      const b = this._byteLen(raw) + this._byteLen(keys[i]);
-      t[cat] += b; t.total += b; t.keys++;
-    }
-    /* 把页面缓存 v2 的 IndexedDB 部分也计入「页面」占用（索引同步可读） */
-    try {
-      const cs = (window.CacheStore && CacheStore.stats) ? CacheStore.stats() : null;
-      if (cs) { t.page += cs.diskBytes || 0; t.total += cs.diskBytes || 0; t.keys += cs.diskCount || 0; }
-    } catch (e) { }
-    return t;
-  },
-  /* 按时间从旧到新删缓存，直到总量 <= maxBytes（配额吃紧时的兜底） */
-  trimCache(maxBytes) {
-    const max = Number(maxBytes) > 0 ? Number(maxBytes) : 2 * 1024 * 1024;
-    const pre = this.NS + 'cache.';
-    const keys = this._lsKeys();
-    const items = [];
-    for (let i = 0; i < keys.length; i++) {
-      if (keys[i].indexOf(pre) !== 0) continue;
-      let raw = '', at = 0;
-      try { raw = localStorage.getItem(keys[i]) || '' } catch (e) { continue }
-      try { const o = JSON.parse(raw); at = Number(o && o.at) || 0 } catch (e) { at = 0 }
-      items.push({ k: keys[i], at: at, b: this._byteLen(raw) + this._byteLen(keys[i]) });
-    }
-    items.sort(function (a, b) { return (a.at || 0) - (b.at || 0); });
-    let total = items.reduce(function (s, x) { return s + x.b; }, 0);
-    let removed = 0;
-    for (let i = 0; i < items.length && total > max; i++) {
-      try {
-        localStorage.removeItem(items[i].k);
-        total -= items[i].b;
-        removed++;
-      } catch (e) { }
-    }
-    return { removed: removed, remain: total };
-  },
-  /* 启动时清扫：旧版本缓存（无 sig 字段）直接丢弃；总量 > max 时按 at 淘汰 */
-  sweepCache(maxBytes) {
-    const max = Number(maxBytes) > 0 ? Number(maxBytes) : 6 * 1024 * 1024;
-    const pre = this.NS + 'cache.';
-    const keys = this._lsKeys();
-    const items = [];
-    let legacy = 0;
-    for (let i = 0; i < keys.length; i++) {
-      const k = keys[i];
-      if (k.indexOf(pre) !== 0) continue;
-      let raw = '';
-      try { raw = localStorage.getItem(k) || '' } catch (e) { continue }
-      let at = 0, sig = '';
-      try { const o = JSON.parse(raw); at = Number(o && o.at) || 0; sig = String((o && o.sig) || ''); } catch (e) { }
-      if (!sig) {
-        try { localStorage.removeItem(k); legacy++; } catch (e) { }
-        continue;
-      }
-      items.push({ k: k, at: at, b: this._byteLen(raw) + this._byteLen(k) });
-    }
-    items.sort(function (a, b) { return (a.at || 0) - (b.at || 0); });
-    let total = items.reduce(function (s, x) { return s + x.b; }, 0);
-    let removed = 0;
-    for (let i = 0; i < items.length && total > max; i++) {
-      try { localStorage.removeItem(items[i].k); total -= items[i].b; removed++; } catch (e) { }
-    }
-    return { legacy: legacy, removed: removed, remain: total, keys: keys.length };
+    let s = null;
+    try { s = window.Cache ? Cache.statsSync() : null; } catch (e) { s = null; }
+    if (!s) return { img: 0, video: 0, page: 0, total: 0, keys: 0 };
+    return {
+      img: s.ls.img || 0,
+      video: s.ls.video || 0,
+      page: (s.ls.page || 0) + (s.store.bytes || 0),
+      total: s.total || 0,
+      keys: (s.ls.keys || 0) + (s.store.count || 0)
+    };
   },
   clearCache(cats) {
     const want = Array.isArray(cats) && cats.length ? cats : ['img', 'video', 'page'];
-    try {
-      return this._clearCacheInner(want).then(function (r) {
-        /* 缓存大小是界面数据：清完立即通知主页「缓存」卡与设置页重算 */
-        try { if (window.App && window.App.dataChanged) window.App.dataChanged('cache') } catch (e) { }
-        return r;
-      });
-    } catch (e) {
-      /* 绝不把异常抛给界面：清缓存失败也要能说清是哪一步 */
-      try { console.warn('[DB] clearCache 异常: ' + (e && e.message)); } catch (_) { }
-      return Promise.resolve({ n: 0, freed: 0, error: String((e && e.message) || e) });
-    }
-  },
-  _clearCacheInner(want) {
-    const pre = this.NS + 'cache.';
-    const keys = this._lsKeys();
-    let n = 0, freed = 0;
-    for (let i = 0; i < keys.length; i++) {
-      if (keys[i].indexOf(pre) !== 0) continue;
-      const cat = this._cacheCat(keys[i].slice(this.NS.length));
-      if (!cat || want.indexOf(cat) < 0) continue;
-      let raw = '';
-      try { raw = localStorage.getItem(keys[i]) || '' } catch (e) { }
-      try {
-        localStorage.removeItem(keys[i]);
-        n++;
-        freed += this._byteLen(raw) + this._byteLen(keys[i]);
-      } catch (e) { }
-    }
-    /* 页面缓存 v2（IndexedDB）只在清「页面」类时一起清。
-       CacheStore.clear() 是异步的：必须把 Promise 返回给调用方，
-       否则界面会在事务提交前就重算大小，看起来像"清不掉"。 */
-    let done = Promise.resolve();
-    try {
-      if (want.indexOf('page') >= 0 && window.CacheStore && CacheStore.clear) done = Promise.resolve(CacheStore.clear());
-    } catch (e) { }
-    return done.then(function () { return { n: n, freed: freed }; });
+    if (!window.Cache || !Cache.clear) return Promise.resolve({ n: 0, freed: 0 });
+    return Cache.clear(want).then(function (r) {
+      r = r || {};
+      return { n: (r.db && r.db.n) || 0, freed: r.freed || 0 };
+    }, function (e) {
+      return { n: 0, freed: 0, error: String((e && e.message) || e) };
+    });
   }
 };

@@ -1,17 +1,13 @@
 (function () {
   var K = window.SettingsKit || {};
 
-  /* 0.6.10：清缓存统一走 CacheClear（cache-clear.js），一次清掉
-       localStorage rouparser.cache.*、IndexedDB sv-cache、HLS 分片、
-       sv.docv1 文档正文、Engine 模块缓存、WebView HTTP 缓存。
-     旧实现只调 DB.clearCache，HLS/文档/模块缓存会留下来 →「清理不掉」。
-     旧版 data.js（热修复错配）没有 clearCache 时宁可不清理，也不退回宽泛的 K.clearCats。 */
+  /* 0.6.11：清缓存统一走 Cache.clear（js/cache/），一次清掉
+       localStorage 旧页面键、IndexedDB sv-cache、HLS 分片、
+       文档正文、Engine 模块缓存、WebView HTTP 缓存。 */
   function clearCache(parts) {
     try {
-      if (window.CacheClear && CacheClear.clear) return CacheClear.clear(parts);
-      try { if (window.Native && Native.clearWebViewCache) Native.clearWebViewCache(); } catch (e) { }
+      if (window.Cache && Cache.clear) return Cache.clear(parts);
       if (DB && typeof DB.clearCache === 'function') return DB.clearCache(parts);
-      try { if (window.Engine && Engine.invalidateAll) Engine.invalidateAll(); } catch (e) { }
     } catch (e) {
       try { Log.err('清理缓存失败: ' + (e.message || e)); } catch (x) { }
     }
@@ -94,7 +90,7 @@
     clearWrap.appendChild(Kit.button({
       label: '清理全部缓存', variant: 'danger',
       onClick: function () {
-        CacheClear.stats().then(function (s) {
+        Cache.stats().then(function (s) {
           var bytes = s ? s.total : 0;
           UI.dialog({
             title: '清空全部缓存',
@@ -161,9 +157,14 @@
     }
 
     function fill() {
-      return CacheClear.stats().then(function (s) {
+      return Cache.stats().then(function (s) {
         var n = (s.ls.keys || 0) + (s.store.count || 0) + (s.hls.count || 0) + (s.docs.keys || 0) + (s.engine.count ? 1 : 0);
-        totalEl.textContent = '缓存占用 · ' + K.fmtSize(s.total) + '（' + n + ' 项）';
+        /* 统一口径：字节 + 条目数 + 写入中 + 内容缺失；与主页缓存格/设置根行同源 */
+        var label = Cache.display(s);
+        var extra = '';
+        if (s.store.pending) extra += ' · 写入中 ' + s.store.pending;
+        if (s.total === 0 && (n > 0 || s.store.zeroSize)) extra += ' · 内容缺失，已自愈';
+        totalEl.textContent = '缓存占用 · ' + label + '（' + n + ' 项' + extra + '）';
         rows.innerHTML = '';
         var ttl = Number((DB.cfg() || {}).browseCache);
         var ttlText = isFinite(ttl) && ttl > 0 ? ttl + ' 分钟' : '不缓存';

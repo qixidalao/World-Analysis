@@ -48,7 +48,7 @@
 | `history` | `DB.hist()` | 历史/继续观看、我的、主页历史 | `hist` |
 | `fav` | `DB.fav()` | 收藏 Tab、主页收藏、详情页收藏态 | `fav` |
 | `settings` | `DB.cfg()` | 主题/外观、网络与代理、播放设置、扩展开关、设置各子页 | `cfg` |
-| `cache` | 页面/图片/视频缓存占用（`CacheClear` 合计：`CacheStore`、`cache.*` 键、HLS、文档） | 主页「缓存」格、设置-存储 | —（`CacheClear.clear` 与 `DB.clearCache` 内部显式上报） |
+| `cache` | 页面/图片/视频缓存占用（`Cache.stats()`：`CacheMem`、`CachePersist`、HLS、文档） | 主页「缓存」格、设置-存储 | —（`Cache.clear` 内部经 `events.js` 上报） |
 | `modules` | Python 模块安装列表 | 设置-Python、模块页 | —（`modules.js` 显式上报） |
 | `all` | 以上全部 | 等价于 8 项一起传 | — |
 
@@ -132,20 +132,18 @@ Native.onDownloadDone = function (r) {
 
 下载页本身在 `_LIVE_PAGES` 白名单里：它是栈顶时会被重绘；在后台则只标 `stale`。
 
-### 5.3 清缓存（0.6.10 起统一入口）
+### 5.3 清缓存（0.6.11 起统一入口）
 
 清缓存不是只清一层：页面正文在 IndexedDB、视频分片在另一个 IndexedDB、文档正文在
 `sv.docv1.*`、脚本编译模块在 `Engine._mods`、图片/HTML 在 WebView 原生 HTTP 缓存。
-`DB.clearCache` 只负责「localStorage 页面键 + IndexedDB sv-cache」，**不是完整清缓存**。
-
-唯一完整入口是 `CacheClear.clear()`（`assets/js/cache-clear.js`）：
+实现在 `assets/js/cache/`，唯一入口是 `Cache.clear/clearAll/clearSite`：
 
 ```js
 function clearAllCache() {
-  return CacheClear.clear().then(function (r) {
-    // CacheClear 内部已清：localStorage cache.*、IndexedDB sv-cache（内存索引+落盘）、
-    // HLS 分片、sv.docv1 文档正文、Engine 模块缓存、Native.clearWebViewCache
-    // 并广播 App.dataChanged(['sites','cache','all'])（合并到下一帧，只重绘一次）
+  return Cache.clearAll().then(function (r) {
+    // 内部已清：旧 localStorage 缓存键、IndexedDB sv-cache（内存索引+落盘）、
+    // HLS 分片、文档正文、Engine 模块缓存、Native.clearWebViewCache
+    // events.js 统一广播 App.dataChanged('cache')
     UI.toast('已清 ' + r.freed + ' B');
   });
 }
@@ -155,14 +153,15 @@ function clearAllCache() {
 
 - **不要再自己拼** `DB.clearCache + CacheStore.clear + Native.clearWebViewCache`；
   漏一层就会出现「提示清了多少、数字还在」的幽灵缓存。
-- 清完后 `CacheClear` 会作废 `App._covered`、置 `App._homeDirty`、把栈内页标 `stale`，
-  所以主页/浏览页/设置页下次进入会重建并从网络重新抓，而不是继续用旧 DOM。
-- 站点级清缓存用 `CacheClear.clearSite(site)`（该站点 localStorage 页面键 +
-  `CacheStore.purgeSite` + `Engine.invalidate(site)`）。
+- 清完后 `Cache` 会作废 `App._covered`、置 `App._homeDirty`、把栈内页标 `stale`，
+  所以主页/浏览页/设置页**下次进入**才重建（不会当场立刻重抓，避免清完马上又非 0）。
+- 站点级清缓存用 `Cache.clearSite(site)`（该站点页面正文/索引 + 旧 localStorage 页面键 +
+  `Engine.invalidate(site)`）。
 - `App.dataChanged('cache')` 只负责「通知界面重算」，不代表缓存已经清干净；
-  `DB.clearCache` 内部仍会补一次 `cache` 通知（供 MCP/脚本直接调用时使用）。
-- 主动清理 vs TTL 自然过期：主动清理会清索引 + meta 时间戳 + 作废在途写入（1.5s 防回填窗口）；
-  TTL 过期由 `CacheStore.pruneExpired(ttlMs)` / `App.cachePageGet` 读时真正删除条目。
+  `Cache.clear` 经 `cache/events.js` 统一上报一次。
+- 主动清理 vs TTL 自然过期：主动清理 `gen++` 作废在途写（带 epoch 的请求）并 await 在途事务；
+  TTL 过期由 `CachePolicy.pruneExpired(ttlMs)` / `App.cachePageGet` 读时真正删除条目。
+- 用户选中分类（`sv.ui.lastList.<siteId>`）是 UI 状态，清缓存不删，但缓存 miss 时必须重新请求。
 
 ### 5.4 自定义数据源（不走 `DB._set`）
 
@@ -206,9 +205,9 @@ function saveCustomThing(v) {
 | 1 | 批量导入站点包 | `pages/newscript.js:1108` 显式 + `DB.saveSite` 自动 | `sites` | 已接 |
 | 2 | 站点新增/删除/启停 | `core.js:210-220 afterSiteChange` | `sites` | 已接 |
 | 3 | 站点排序 | `pages/settings-site.js` 上移/下移 → `DB._set('sites')` | `sites` | 已接 |
-| 4 | 清缓存（设置-存储） | `pages/settings-storage.js` → `CacheClear.clear`（0.6.10） | `cache`（内部再广播 `sites/cache/all`） | 已接 |
-| 5 | 主页缓存格清理 | `pages/home-render.js clearCache()` → `CacheClear.clear` | `cache` | 已接 |
-| 6 | 站点级缓存清理 | `pages/settings-site.js` / `pages/script-detail.js` → `CacheClear.clearSite` | `cache` | 已接 |
+| 4 | 清缓存（设置-存储） | `pages/settings-storage.js` → `Cache.clear`（0.6.11） | `cache` | 已接 |
+| 5 | 主页缓存格清理 | `pages/home-render.js clearCache()` → `Cache.clearAll` | `cache` | 已接 |
+| 6 | 站点级缓存清理 | `pages/settings-site.js` / `pages/script-detail.js` → `Cache.clearSite` | `cache` | 已接 |
 | 7 | 收藏 / 取消收藏 | `DB.toFav` → `_set('fav')`（`pages/detail.js:166`、`fav.js:318`、`player.js:2341`） | `fav` | 已接 |
 | 8 | 观看向历史 | `DB.pushHist` → `_set('hist')`（`detail.js:120/186`、`player.js:1790`） | `history` | 已接 |
 | 9 | 下载完成/失败 | `boot.js:28-76`、`player.js:2163-2229` → `DB.updateDownload/addDownload` | `downloads` | 已接 |

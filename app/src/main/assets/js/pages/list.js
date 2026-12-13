@@ -278,8 +278,8 @@
          即使缓存里有数据也会闪一帧骨架（用户看到的就是"重新加载了一次"）。 */
       let early = null;
       try {
-        if (window.CacheStore && CacheStore.peek && window.App && App.cacheSig) {
-          const hit = CacheStore.peek(siteId, listUrl, App.cacheSig(siteId));
+        if (window.Cache && Cache.peek && window.App && App.cacheSig) {
+          const hit = Cache.peek(siteId, listUrl, App.cacheSig(siteId));
           if (hit && hit.d) early = hit.d;
         }
       } catch (e) { early = null; }
@@ -295,9 +295,10 @@
       const cached = early || await App.cachePageGet(siteId, listUrl);
       if (cached) res = { ok: true, data: cached };
       else {
+        const ep = App.cacheEpoch();
         try {
           res = await Engine.run(siteId, listUrl, { intent: 'list', timeout: 45000 });
-          if (res && res.ok && res.data) App.cachePagePut(siteId, listUrl, res.data);
+          if (res && res.ok && res.data) App.cachePagePut(siteId, listUrl, res.data, ep);
         } catch (e) {
           res = { ok: false, error: e && e.message ? e.message : String(e) };
         }

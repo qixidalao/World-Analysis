@@ -12,7 +12,7 @@
       for (var i = 0; i < localStorage.length; i++) {
         var k = localStorage.key(i);
         if (!k || k.indexOf(DB.NS) !== 0) continue;
-        if (k.indexOf(DB.NS + 'cache.') === 0 || k.indexOf(DB.NS + 'hls') === 0) continue;
+        if (window.Cache && Cache.isCacheKey(k)) continue;
         out[k] = localStorage.getItem(k);
       }
     } catch (e) { }
@@ -55,7 +55,11 @@
             title: '导入备份', msg: '将覆盖 ' + keys.length + ' 项本地数据，然后重载应用。', danger: true, okText: '导入并重载',
             onOk: function () {
               try {
-                keys.forEach(function (k) { if (k.indexOf(DB.NS) === 0 && k.indexOf(DB.NS + 'cache.') !== 0) localStorage.setItem(k, String(data.keys[k])); });
+                keys.forEach(function (k) {
+                  if (k.indexOf(DB.NS) !== 0) return;
+                  if (window.Cache && Cache.isCacheKey(k)) return;
+                  localStorage.setItem(k, String(data.keys[k]));
+                });
                 UI.toast('已导入，正在重载');
                 setTimeout(function () { location.reload(); }, 600);
               } catch (e) { UI.toast('导入失败：' + (e.message || e)); }
@@ -102,10 +106,10 @@
     /* 0.6.10：这行以前只显示 localStorage 总量（配置/站点/日志），不含 IndexedDB 页面缓存 /
        HLS 分片 / 文档缓存，所以永远是 1.7 KB 且清完不归零。改成缓存合计（异步真实统计）。 */
     try {
-      if (window.CacheClear && CacheClear.stats) {
-        CacheClear.stats().then(function (s) {
+      if (window.Cache && Cache.stats) {
+        Cache.stats().then(function (s) {
           var v = storageRow.querySelector('.v');
-          if (v) v.textContent = K.fmtSize((s && s.total) || 0);
+          if (v) v.textContent = Cache.display(s);
         }, function () { });
       }
     } catch (e) { }

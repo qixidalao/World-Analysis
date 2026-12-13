@@ -1,5 +1,51 @@
 # 发布记录
 
+## SourceVerse 0.6.11 / 138
+
+缓存代码模块化 + 一致性修复（修「缓存显示 0 却回到分类 B」）。
+
+根因不是单点：0.6.10 及以前的缓存实现散在 `cache-store.js` / `cache-clear.js` / `core.js` /
+`home-render.js` / `pages/*` / `player.js` / `docs-remote.js`，同一语义有多套实现，
+还叠着竞态：
+  · 死代码：localStorage 页面键读写兜底、`trimCache`/`sweepCache`、`_pageMem`、`cacheBytes` 同步估算；
+  · 重复：TTL 判断 4 套、清缓存 6 入口、统计 4 套、HLS/文档各两套、旧 localStorage 键 4 处；
+  · 竞态：空闲写（requestIdleCallback）未落盘 → 缓存格假 0；`flush` 与 `clear` 交错 →
+    清完旧正文又提交；清空前发出的请求返回 → 回填；`ensureIndex` 双快照 → 脏索引；
+  · UI 状态混用：`browse.last.<site>` 写进数据层，被误当成「B 有缓存」。
+
+改动：
+  · 新增 `js/cache/`：`idb.js`（唯一 IDB 访问）、`memory.js`（索引/解码头/写队列/代际/drain/audit）、
+    `policy.js`（预算/2Q-LRU/TTL/精简）、`persist.js`（旧 localStorage 键清扫）、
+    `docs.js`（文档正文统计/清理）、`stats.js`（统一字节+条目口径）、`events.js`（唯一广播）、
+    `index.js`（对外唯一入口 `window.Cache`；`CacheStore`/`CacheClear` 仅薄封装）。
+  · 原子性：正文+meta 同一事务，成功后才更新内存索引；写失败/超限不留索引；
+    读取 meta/page 缺失 → miss + 自愈删脏索引；`Cache.audit()` 处理 meta-only/page-only。
+  · 竞态：`Cache.epoch()` 代际号作废清空前请求；`Cache.defer/drain` 让空闲写可被统计/清理提前执行；
+    `Cache.clear` 先 `gen++`、取消延迟写、等 `flush` 结束再清 IDB，清完不复活。
+  · 统计：`Cache.stats()` 返回字节+条目+pending+zeroSize，`Cache.display()` 统一
+    主页缓存格/设置根「存储」行/存储页合计；0 字节有条目显示「N 项（内容缺失）」。
+  · UI 状态：上次分类改存 `localStorage['sv.ui.lastList.<siteId>']`，清缓存不删、删站点才清；
+    缓存 miss 时一定重新 GET。
+  · 清理：`Cache.clearAll()` 清六层；`Cache.clearSite(site)` 站点级；只广播 `cache`
+    （不再用 `sites/all` 触发浏览页当场重建，避免清完立刻又非 0）。
+  · 审计：新增 `scripts/audit-cache.js` 并接入 `qa-all`：禁止 `js/cache/**` 外直接访问
+    页面键/sv-cache/rou_hls_v1；输出 7 层缓存地图（`qa/reports/cache-map.json`）；
+    旧实现符号残留 FAIL；未引用 cache* 函数 WARN。文档 `docs/CACHE.md` 重写为审计入口。
+
+离线自证：
+  · `qa/tmp/cache-0611.mjs` 30 项 PASS：用户 6 步、A/B 分类、正文失败回滚、脏索引自愈、
+    set/clear 并发 100 次、统计字节+条目、UI 状态≠缓存、清后重进必 GET；
+  · `qa/tmp/cache-0610.mjs` 23 项 PASS：六层清理/幂等/TTL；
+  · `node scripts/audit-cache.js` PASS；`scripts/qa-all.ps1` PASS。
+
+SHA-256（delivery/SourceVerse-0.6.11/）：
+
+```text
+9E9FF678F0217F1273E408A16209DC55892D00DC8C65632718E7D192D0EE46E6  SourceVerse-0.6.11-arm64.apk
+6DED2DBC46312B3541C6A89F7DD97BB77CBB8F7DF3B5E8DC1BE724F961442C36  SourceVerse-0.6.11-x86_64.apk
+98FC22BFB610BCD4E8D667684851BFC4A932269429D6BAE23714EDC75F30A758  SourceVerse-0.6.11-lean.apk
+```
+
 ## SourceVerse 0.6.10 / 137
 
 修复：缓存清理不掉 / 缓存又出问题。

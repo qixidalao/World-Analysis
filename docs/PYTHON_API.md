@@ -134,6 +134,13 @@ python
 
 进入 `>>>`，`exit()` 或 Ctrl+D 回 shell。
 
+## 多文件与 set_files（0.8.1）
+
+- 多文件包按相对路径落盘到 `<userDir>/<id>/`，入口写在 `.sv-entry.json`；子包用 PEP 420 命名空间包，不需要 `__init__.py`。
+- `engine.set_files(id, {files, entry})` 先校验后写入，并写 `.sv-files.json` 清单；下一次 set_files 会删除清单里已移除的文件/空目录（返回 `removed`），用户手放的文件不误删。
+- 入口 import 失败直接报错，不再回退旧 `<id>.py` 或同名内置脚本；`list_scripts` 会显示「(加载失败)」。
+- 解析结果序列化使用 `default=str`（bytes/datetime 可用）；循环引用等无法序列化时返回 `error.context.paths`。
+
 ## 常见错误
 
 | 错误 | 原因 |

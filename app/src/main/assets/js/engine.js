@@ -35,6 +35,7 @@ function engineTimeout(p, ms, msg, url) {
 const Engine = {
   builtin: {},          // id -> source（来自 index.html 的 <script type="text/plain">）
   _mods: {},            // id -> 已编译对象
+  _job: '',             // 当前 job 的站点 id（跨 job 状态隔离，0.8.1）
 
   /* ---------------- 统一错误对象（B 契约） ----------------
      run() 失败一律返回 {ok:false, error, code, trace?, status?, url?, ms?}
@@ -104,7 +105,7 @@ const Engine = {
     /* 行号追踪开启时做保守插桩（行内前缀、不增行，行号与原脚本一致）。
        未开启时保持原来的 trim 行为，零额外开销。 */
     let s = raw;
-    if (window.DevDebug && DevDebug.instrumenting && DevDebug.instrumenting()) {
+    if (typeof window !== 'undefined' && window.DevDebug && DevDebug.instrumenting && DevDebug.instrumenting()) {
       s = DevDebug.instrumentSource(raw, id) || raw;
     } else {
       s = raw.trim();
@@ -137,17 +138,20 @@ const Engine = {
     if (!names.length) throw new Error('没有文件');
     entry = entry && files[entry] ? entry : names[0];
     /* 多文件打包会重排行号，行号追踪只对单文件脚本承诺；这里明确提示一次 */
-    if (window.DevDebug && DevDebug.instrumenting && DevDebug.instrumenting() && DevDebug.lineUnsupported) {
+    if (typeof window !== 'undefined' && window.DevDebug && DevDebug.instrumenting && DevDebug.instrumenting() && DevDebug.lineUnsupported) {
       DevDebug.lineUnsupported('多文件脚本暂不支持精确行号追踪（仍可看阶段/函数/mark）');
     }
     const transformed = {};
+    const eng = this;
     for (const name of names) {
       let src = String(files[name] == null ? '' : files[name]);
       const codeFile = /\.(m?js|cjs)$/i.test(name);
       const exports = [];
       if (codeFile) {
       let impN = 0;
-      src = src.replace(/^\s*import\s+([\s\S]*?)\s+from\s+['"]([^'"]+)['"]\s*;?/gm, (m, what, spec) => {
+      /* 所有语法改写都走 _subCode：字符串/注释里的 import(...) / require(...) 原样保留，
+         不再被正则误当成真模块调用（0.8.1 静默失败修复）。 */
+      src = eng._subCode(src, /^\s*import\s+([\s\S]*?)\s+from\s+['"]([^'"]+)['"]\s*;?/gm, 'import', (m, what, spec) => {
         what = what.trim();
         const tmp = '__im' + (++impN);
         const out = ['const ' + tmp + ' = __req(' + JSON.stringify(spec) + ');'];
@@ -181,15 +185,15 @@ const Engine = {
         }
         return out.join(' ');
       });
-      src = src.replace(/^\s*import\s+['"]([^'"]+)['"]\s*;?/gm, (m, spec) => '__req(\'' + spec + '\');');
-      src = src.replace(/\bimport\s*\(([^()]*)\)/g, (m, arg) => 'Promise.resolve(__req(' + arg + '))');
-      src = src.replace(/\brequire\s*\(/g, '__reqCjs(');
-      src = src.replace(/\bmodule\.exports\s*=/g, '__exports.default =');
-      src = src.replace(/\bexports\./g, '__exports.');
-      src = src.replace(/(^|;)\s*export\s+default\s+/gm, '$1__exports.default = ');
-      src = src.replace(/(^|;)\s*export\s+(async\s+)?function\s+([A-Za-z_$][\w$]*)/gm, (m, p, a, n) => { exports.push([n, n]); return p + (a || '') + 'function ' + n; });
-      src = src.replace(/(^|;)\s*export\s+(const|let|var)\s+([A-Za-z_$][\w$]*)/gm, (m, p, k, n) => { exports.push([n, n]); return p + k + ' ' + n; });
-      src = src.replace(/(^|;)\s*export\s*\{([^}]+)\}\s*;?/gm, (m, prefix, list) => {
+      src = eng._subCode(src, /^\s*import\s+['"]([^'"]+)['"]\s*;?/gm, 'import', (m, spec) => '__req(' + JSON.stringify(spec) + ');');
+      src = eng._subCode(src, /\bimport\s*\(([^()]*)\)/g, 'import', (m, arg) => 'Promise.resolve(__req(' + arg + '))');
+      src = eng._subCode(src, /\brequire\s*\(/g, 'require', (m) => '__reqCjs(');
+      src = eng._subCode(src, /\bmodule\.exports\s*=/g, 'module', (m) => '__exports.default =');
+      src = eng._subCode(src, /\bexports\./g, 'exports', (m) => '__exports.');
+      src = eng._subCode(src, /(^|;)\s*export\s+default\s+/gm, 'export', (m, p) => p + '__exports.default = ');
+      src = eng._subCode(src, /(^|;)\s*export\s+(async\s+)?function\s+([A-Za-z_$][\w$]*)/gm, 'export', (m, p, a, n) => { exports.push([n, n]); return p + (a || '') + 'function ' + n; });
+      src = eng._subCode(src, /(^|;)\s*export\s+(const|let|var)\s+([A-Za-z_$][\w$]*)/gm, 'export', (m, p, k, n) => { exports.push([n, n]); return p + k + ' ' + n; });
+      src = eng._subCode(src, /(^|;)\s*export\s*\{([^}]+)\}\s*;?/gm, 'export', (m, prefix, list) => {
         list.split(',').forEach(x => {
           const parts = x.trim().split(/\s+as\s+/);
           if (parts[0]) exports.push([parts[0], parts[1] || parts[0]]);
@@ -202,6 +206,8 @@ const Engine = {
     }
     const code = 'var __files = ' + JSON.stringify(transformed) + ';\n' +
       'var __cache = {};\n' +
+      'var __loading = [];\n' +
+      'var __cycles = [];\n' +
       'function __norm(from, req) {\n' +
       '  if (!req) return req;\n' +
       '  if (req.charAt(0) !== ".") return req;\n' +
@@ -218,7 +224,14 @@ const Engine = {
       '}\n' +
       'function __load(name, from) {\n' +
       '  var b = __builtin(name, from); if (b) { if (!b.default) b.default = b; return b; }\n' +
-      '  if (__cache[name]) return __cache[name];\n' +
+      '  if (__cache[name]) {\n' +
+      '    if (__loading.indexOf(name) >= 0) {\n' +
+      '      var __cyc = __loading.slice(__loading.indexOf(name)).concat([name]).join(" -> ");\n' +
+      '      __cycles.push(__cyc);\n' +
+      '      try { console.warn("[sourceverse:bundle] 循环依赖：" + __cyc); } catch (e) { }\n' +
+      '    }\n' +
+      '    return __cache[name];\n' +
+      '  }\n' +
       '  if (!__files[name]) {\n' +
       '    var cands = [name + ".js", name + ".mjs", name + ".cjs", name + "/index.js", name + "/index.mjs"];\n' +
       '    for (var ci = 0; ci < cands.length; ci++) { if (__files[cands[ci]]) { name = cands[ci]; break; } }\n' +
@@ -228,17 +241,88 @@ const Engine = {
       '  var fn = new Function("__exports", "__req", "__reqCjs", __files[name]);\n' +
       '  function __req(s) { return __load(__norm(name, s), name); }\n' +
       '  function __reqCjs(s) { var m = __req(s); return m && m.default !== undefined ? m.default : m; }\n' +
-      '  fn(exports, __req, __reqCjs);\n' +
+      '  __loading.push(name);\n' +
+      '  try { fn(exports, __req, __reqCjs); } finally { __loading.pop(); }\n' +
       '  return exports;\n' +
       '}\n' +
       'var __entry = __load(' + JSON.stringify(entry) + ');\n' +
-      'return __entry && (__entry.default || __entry);';
+      'var __ret = __entry && (__entry.default || __entry);\n' +
+      'if (__cycles.length) { try { if (__entry && typeof __entry === "object") __entry.__cycles = __cycles; if (__ret && typeof __ret === "object") __ret.__cycles = __cycles; } catch (e) { } }\n' +
+      'return __ret;';
     return code;
+  },
+
+  /* 把字符串/注释内容替换为等长空格（保留换行与偏移）：只用于判断 token 是否在代码区。
+     模板字面量整体视为字符串（${} 里的表达式不参与改写），这是保守取舍：
+     宁可少改一处，也不改坏用户字符串里的 import('./a.js')。 */
+  _maskCode(src) {
+    const s = String(src == null ? '' : src);
+    const out = s.split('');
+    let i = 0, q = '', esc = false;
+    while (i < s.length) {
+      const c = s.charAt(i), n = s.charAt(i + 1);
+      if (q) {
+        if (esc) { esc = false; if (c !== '\n') out[i] = ' '; i++; continue; }
+        if (c === '\\') { esc = true; out[i] = ' '; i++; continue; }
+        if (c === q) { out[i] = ' '; q = ''; i++; continue; }
+        if (c !== '\n') out[i] = ' ';
+        i++;
+        continue;
+      }
+      if (c === '/' && n === '/') {
+        while (i < s.length && s.charAt(i) !== '\n') { out[i] = ' '; i++; }
+        continue;
+      }
+      if (c === '/' && n === '*') {
+        out[i] = ' '; out[i + 1] = ' '; i += 2;
+        while (i < s.length && !(s.charAt(i) === '*' && s.charAt(i + 1) === '/')) {
+          if (s.charAt(i) !== '\n') out[i] = ' ';
+          i++;
+        }
+        if (i < s.length) { out[i] = ' '; out[i + 1] = ' '; i += 2; }
+        continue;
+      }
+      if (c === '"' || c === "'" || c === '`') { q = c; out[i] = ' '; i++; continue; }
+      i++;
+    }
+    return out.join('');
+  },
+
+  /* 只在代码区执行正则替换：锚点词（import/require/export/...）落在字符串或注释里时原样保留。 */
+  _subCode(src, re, word, fn) {
+    const s = String(src == null ? '' : src);
+    const mask = this._maskCode(s);
+    let out = '', last = 0, m;
+    re.lastIndex = 0;
+    while ((m = re.exec(s))) {
+      const at = word ? s.indexOf(word, m.index) : m.index;
+      const inCode = at >= 0 && at < mask.length && mask.charAt(at) !== ' ' && mask.charAt(at) !== '';
+      if (!inCode) { if (m[0].length === 0) re.lastIndex++; continue; }
+      out += s.slice(last, m.index) + fn.apply(null, m);
+      last = m.index + m[0].length;
+      if (m[0].length === 0) re.lastIndex++;
+    }
+    return last ? out + s.slice(last) : s;
   },
 
   /* 多文件脚本：只做语法检查，不执行任何模块体（编辑器自动保存/语法检查专用）。 */
   validateBundle(files, entry) {
     const code = this.bundleCode(files, entry);
+    /* bundleCode 把模块体以字符串放进 __files；new Function(code) 只编译 loader，
+       不会编译模块体。这里取回每个模块体逐个只编译（不执行），
+       否则入口/子模块语法错误会被漏掉，保存后到运行才炸。 */
+    const m = /var __files = ([\s\S]*?);\nvar __cache = \{\};/.exec(code);
+    if (m) {
+      let map = null;
+      try { map = JSON.parse(m[1]); } catch (e) { map = null; }
+      if (map) {
+        for (const name in map) {
+          if (!/\.(m?js|cjs)$/i.test(name)) continue;
+          try { new Function('__exports', '__req', '__reqCjs', String(map[name])); }
+          catch (e) { throw new Error('脚本语法错误（' + name + '）：' + e.message); }
+        }
+      }
+    }
     try {
       /* 只编译，不加末尾调用括号：模块体不会被执行 */
       new Function(code);
@@ -273,7 +357,7 @@ const Engine = {
         }
       }
       let mod;
-      if (files && Object.keys(files).length > 1) mod = this.compileBundle(files, entry);
+      if (files && Object.keys(files).length > 0) mod = this.compileBundle(files, entry);
       else mod = this.compile(src);
       return { ok: true, config: (mod && mod.config) || [] };
     } catch (e) { return { ok: false, err: e.message }; }
@@ -434,7 +518,7 @@ const Engine = {
     if (site && site.type === 'rule') {
       mod = this.ruleModule(site);
     } else {
-      if (site && site.files && Object.keys(site.files).length > 1) {
+      if (site && site.files && Object.keys(site.files).length > 0) {
         mod = this.compileBundle(site.files, site.entry);
       } else {
         const src = this.source(id);
@@ -446,6 +530,20 @@ const Engine = {
     return mod;
   },
   invalidate(id) { delete this._mods[id] },
+  /* job 边界（0.8.1）：上一 job 的站点模块/模块内单例状态不能带进下一个 job。
+     站点没变时保留编译缓存；站点变了只清上一站点的模块（模块对象里有脚本级状态）。 */
+  beginJob(id) {
+    id = String(id == null ? '' : id);
+    const prev = String(this._job || '');
+    if (prev && id && prev !== id) {
+      try { this.invalidate(prev); } catch (e) { }
+    }
+    this._job = id;
+    return prev;
+  },
+  endJob(id) {
+    if (!id || String(this._job) === String(id)) this._job = '';
+  },
   /* 清空所有已编译模块（清缓存 = 连脚本编译缓存一起清；下次按需重编译） */
   invalidateAll() {
     const n = Object.keys(this._mods || {}).length;
@@ -590,6 +688,8 @@ const Engine = {
       catch (e) { return {}; }
     };
     const site = DB.site(id);
+    /* job 边界：切到别的站点时清掉上一站的编译模块，避免模块级状态串味。 */
+    try { this.beginJob(id); } catch (e) { }
     /* 超时优先级：调用方 opts.timeout > 站点 net.timeout > 脚本 net.timeout > 默认 12s。
        以前只认 opts.timeout：站点里配了 net.timeout=45s，Net 层放开了，
        但这里的 engineTimeout 仍按 12s 取消 → Python 站点首包慢就必然报"未知错误"。 */
@@ -618,12 +718,57 @@ const Engine = {
     }
     const wantIntent = opts.intent || '';
     let reqMethod = 'GET';   /* 脚本 net.method 可覆盖（下方 try 块里赋值） */
+    /* 登录页识别：只在「发生了重定向且目标像登录页、原地址不像」时判定，
+       避免把站点首页本身就是登录页的站点误报成 auth。 */
+    const loginLike = function (u) {
+      return /(?:^|[\/.?_=&-])(?:login|log-in|signin|sign-in|sign_in|sso|passport|authorize|session)(?:[\/.?_=&-]|$)/i.test(String(u || ''));
+    };
+    const absUrl = function (u, base) {
+      try { return new URL(String(u || ''), base).href; } catch (e) { return ''; }
+    };
+    const authStage = function (r) {
+      const fu = String((r && (r.finalUrl || r.url)) || target);
+      if (fu && fu !== target && loginLike(fu) && !loginLike(target)) {
+        return { ok: false, error: '站点跳转到登录页，需要登录/验证后才能解析：' + fu,
+          code: 'auth', stage: 'auth', status: Number(r && r.status) || 0, finalUrl: fu, url: fu, ms: Date.now() - t0 };
+      }
+      return null;
+    };
     const fetchHtml = async function () {
       if (self._dbg) await dbg('fetch', { url: target, method: reqMethod, fn: 'fetch' });
+      const fetchOnce = async function (u) {
+        return engineTimeout(Net.request(reqMethod, u, netOpt), timeoutMs, '网络请求超时（' + u + '）', u);
+      };
       try {
-        const r = await engineTimeout(Net.request(reqMethod, target, netOpt), timeoutMs, '网络请求超时（' + target + '）', target);
-        Log.info(reqMethod + ' ' + target.slice(0, 90) + ' → ' + r.status + ' ' + ((r.txt || '').length) + 'B ' + (Date.now() - t0) + 'ms');
-        return r;
+        /* 3xx 显式处理：跟随 Location 并记录 finalUrl；没有 Location 的 3xx 直接报错，
+           绝不再把 302 的空 body 当页面内容喂给解析器（0.8.1 静默失败修复）。 */
+        let cur = target, redirects = 0, r = null;
+        for (let hop = 0; hop <= 5; hop++) {
+          r = await fetchOnce(cur);
+          const st = Number(r && r.status) || 0;
+          if (st >= 300 && st < 400) {
+            const h = (r && r.headers) || {};
+            const loc = h.location || h.Location || (r && r.location) || '';
+            if (!loc) {
+              throw self._tag(new Error('HTTP ' + st + ' 重定向缺少 Location（' + cur + '）'), 'http');
+            }
+            const next = absUrl(loc, cur);
+            if (!next) throw self._tag(new Error('HTTP ' + st + ' 重定向地址非法：' + loc), 'http');
+            if (hop >= 5) throw self._tag(new Error('重定向次数过多（>5）：' + target), 'http');
+            redirects++;
+            Log.info('HTTP ' + st + ' 跟随重定向 → ' + next.slice(0, 90));
+            cur = next;
+            continue;
+          }
+          if (st >= 400) {
+            throw Net.err('http', 'HTTP ' + st + ' ' + cur, { status: st, url: cur, body: r && r.txt });
+          }
+          r.finalUrl = String((r && r.url) || cur);
+          r.redirects = redirects;
+          Log.info(reqMethod + ' ' + target.slice(0, 90) + ' → ' + st + ' ' + ((r.txt || '').length) + 'B ' + (Date.now() - t0) + 'ms');
+          return r;
+        }
+        throw self._tag(new Error('重定向次数过多（>5）：' + target), 'http');
       } catch (e) {
         /* DoH 兜底：站点自定义 DoH（如 223.5.5.5）会把某些站点解析到连不上的 IP，
            表现为 ERR_CONNECTION_CLOSED / TIMED_OUT。关掉 DoH 直连再试一次。 */
@@ -635,7 +780,9 @@ const Engine = {
         const saved0 = cfg0.doh;
         Net.config({ doh: '' });
         try {
-          const r2 = await engineTimeout(Net.request(reqMethod, target, netOpt), timeoutMs, '网络请求超时（' + target + '）', target);
+          const r2 = await fetchOnce(target);
+          r2.finalUrl = String((r2 && r2.url) || target);
+          r2.redirects = 0;
           Log.info('DoH 重试成功 → ' + r2.status + ' ' + ((r2.txt || '').length) + 'B');
           return r2;
         } catch (e2) {
@@ -645,6 +792,19 @@ const Engine = {
           Net.config({ doh: saved0 });
         }
       }
+    };
+    /* 解析结果 metadata：status/finalUrl/redirects/webview 是排查「302 当成功」的关键证据，
+       统一挂在 data.meta，不改变原有 type/detail/cards 等字段。 */
+    const attachFetchMeta = function (d, status, fu, redirects, webview) {
+      if (!d || typeof d !== 'object') return d;
+      const prev = (d.meta && typeof d.meta === 'object') ? d.meta : {};
+      d.meta = Object.assign({}, prev, {
+        status: Number(status) || 0,
+        finalUrl: String(fu || ''),
+        redirects: Number(redirects) || 0,
+        webview: !!webview
+      });
+      return d;
     };
     /* 语言自动识别：导入的 Python 脚本即使被存成 js 站点，也按 Python 执行 */
     const _src = String((site && site.script) || '');
@@ -668,6 +828,7 @@ const Engine = {
         }
         let html = opts.html;
         let finalUrl = target;
+        let fetchStatus = 0, fetchRedirects = 0, viaWeb = false;
         /* Python 脚本可写 OFFLINE = True；示例/离线数据包不请求网络。
            dispatch 用空 html 会自行 fetch，所以这里传一个空格哨兵，只走 parse。 */
         let pySource = String(site.script || '');
@@ -684,11 +845,12 @@ const Engine = {
         if (html == null && !pyOffline) {
           try {
             const r = await fetchHtml();
-            html = r.txt; finalUrl = r.url || target;
+            html = r.txt; finalUrl = r.finalUrl || r.url || target;
+            fetchStatus = Number(r.status) || 0; fetchRedirects = Number(r.redirects) || 0;
             /* Cloudflare 挑战页：原生拿到了但内容不可解析，改用 WebView 再取一次 */
             if (/Just a moment|cf-chl|challenge-platform|Enable JavaScript|Attention Required|访问验证/i.test(html || '')) {
               const wr = await Net.webFetch(target, { timeout: 22000, ua: site && site.ua });
-              if (wr && wr.txt) { html = wr.txt; finalUrl = wr.url || target; }
+              if (wr && wr.txt) { html = wr.txt; finalUrl = wr.url || target; fetchStatus = 200; viaWeb = true; }
             }
           } catch (e) {
             /* Python 站点同样需要 WebView 兜底：example.com 的 TLS 会被 Cloudflare 重置 */
@@ -697,12 +859,15 @@ const Engine = {
             try { wr = await Net.webFetch(target, { timeout: 22000, ua: site && site.ua }); }
             catch (e2) { Log.err('WebView 抓取失败 ' + String((e2 && e2.message) || e2)); }
             if (wr && wr.txt) {
-              html = wr.txt; finalUrl = wr.url || target;
+              html = wr.txt; finalUrl = wr.url || target; fetchStatus = 200; viaWeb = true;
               Log.info('WebView GET ' + target.slice(0, 90) + ' → ' + wr.txt.length + 'B');
             } else throw e;
           }
         }
         if (html == null) html = pyOffline ? ' ' : '';
+        /* 登录跳转在解析前判定：302 到 /login 的空 body 绝不能进 parse。 */
+        const _authPy = authStage({ finalUrl: finalUrl, status: fetchStatus, url: finalUrl });
+        if (_authPy) return _authPy;
         if (self._dbg) await dbg('response', { url: finalUrl, htmlLen: String(html || '').length, py: true, via: 'native', fn: 'response' });
         try { window.Py.info(true); } catch (e) { }
         if (site && site.files && window.Py.putFiles) {
@@ -713,7 +878,9 @@ const Engine = {
         const res = await window.Py.dispatch(id, finalUrl, html || (pyOffline ? ' ' : ''));
         if (!res || !res.ok) throw this._tag(new Error((res && res.err) || 'Python 执行失败'), 'py');
         if (self._dbg) { const _ps2 = dbgSum(res.data); _ps2.fn = 'dispatch'; _ps2.py = true; await dbg('parse-after', _ps2); }
-        return { ok: true, data: res.data, ms: Date.now() - t0, py: true };
+        attachFetchMeta(res.data, fetchStatus, finalUrl, fetchRedirects, viaWeb);
+        return { ok: true, data: res.data, ms: Date.now() - t0, py: true,
+          meta: { status: fetchStatus, finalUrl: finalUrl, redirects: fetchRedirects } };
       } catch (e) {
         if (self._dbg) { try { await dbg('error', { message: String((e && e.message) || e).slice(0, 200), py: true, fn: 'error' }); } catch (_) { } }
         Log.err('Python 解析失败 ' + id + ': ' + ((e && e.message) || e));
@@ -749,6 +916,7 @@ const Engine = {
       let html = opts.html;
       let finalUrl = target;
       let usedWeb = false;
+      let fetchStatus = 0, fetchRedirects = 0;
       const looksBlocked = function (h) {
         h = String(h || '');
         return !h || h.length < 240 || /Just a moment|cf-chl|challenge-platform|Enable JavaScript|Attention Required|请稍候|访问验证/i.test(h);
@@ -796,20 +964,24 @@ const Engine = {
       if (html == null && !offline) {
         try {
           const r = await fetchHtml();
-          html = r.txt; finalUrl = r.url || target;
+          html = r.txt; finalUrl = r.finalUrl || r.url || target;
+          fetchStatus = Number(r.status) || 0; fetchRedirects = Number(r.redirects) || 0;
           if (looksBlocked(html)) {
             const wr = await webFetchHtml();
-            if (wr) { html = wr.txt; finalUrl = wr.url || target; }
+            if (wr) { html = wr.txt; finalUrl = wr.url || target; fetchStatus = 200; }
           }
         } catch (e) {
           /* 原生请求 TLS/连接失败时，仍要用 WebView 兜底，而不是直接报错。 */
           Log.err('原生抓取失败，尝试 WebView ' + String((e && e.message) || e));
           const wr = await webFetchHtml(true);
-          if (wr) { html = wr.txt; finalUrl = wr.url || target; }
+          if (wr) { html = wr.txt; finalUrl = wr.url || target; fetchStatus = 200; }
           else throw e;
         }
       }
       if (html == null) html = '';
+      /* 登录跳转在解析前判定：302 到 /login 的空 body 绝不能进 parse。 */
+      const _authJs = authStage({ finalUrl: finalUrl, status: fetchStatus, url: finalUrl });
+      if (_authJs) return _authJs;
       if (self._dbg) await dbg('response', { url: finalUrl, htmlLen: String(html || '').length, via: usedWeb ? 'webview' : 'native', fn: 'response' });
       window.CFG = (site && site.config) || {};
   const isEmptyData = function (d) {
@@ -822,7 +994,10 @@ const Engine = {
     if (!d.type) return true;
     if (d.type === "home") return !(d.sections || []).some(function (s) { return s && s.cards && s.cards.length; });
     if (d.type === "list") return !(d.cards || []).length && !(d.cats || []).length && !(d.tags || []).length;
-    if (d.type === "detail") return !(d.detail && (d.detail.play || (d.detail.blocks || []).length));
+    if (d.type === "detail") return !(d.detail && (d.detail.play || (d.detail.blocks || []).length ||
+      (d.detail.content && String(d.detail.content).trim()) ||
+      (d.detail.desc && String(d.detail.desc).trim()) ||
+      (d.detail.kind && String(d.detail.kind).trim())));
     return false;
   };
       /* 视图模式搬运：脚本把 render/css/html/blocks 挂在 export default 上，
@@ -871,11 +1046,11 @@ const Engine = {
         if (!usedWeb && !offline) {
           const wr = await webFetchHtml();
           if (wr) {
-            html = wr.txt; finalUrl = wr.url || target;
+            html = wr.txt; finalUrl = wr.url || target; fetchStatus = 200;
             data = await parseHtml(html, finalUrl);
           } else {
             const mr = await manualFetch();
-            if (mr) { html = mr.txt; finalUrl = mr.url || target; data = await parseHtml(html, finalUrl); }
+            if (mr) { html = mr.txt; finalUrl = mr.url || target; fetchStatus = 200; data = await parseHtml(html, finalUrl); }
             else throw e;
           }
         } else throw e;
@@ -883,7 +1058,7 @@ const Engine = {
       if (!usedWeb && !offline && isEmptyData(data)) {
         const wr = await webFetchHtml();
         if (wr) {
-          try { data = await parseHtml(wr.txt, wr.url || target); } catch (e) { }
+          try { data = await parseHtml(wr.txt, wr.url || target); finalUrl = wr.url || target; fetchStatus = 200; } catch (e) { }
         }
       }
       if (self._dbg) { const _ps = dbgSum(data); _ps.fn = 'parse'; await dbg('parse-after', _ps); }
@@ -945,7 +1120,9 @@ const Engine = {
       if (!offline && isEmptyData(data)) {
         throw this._tag(new Error('页面已抓取但未识别到内容（HTML ' + String(html || '').length + ' 字节）；可能被反爬页/登录页拦截'), 'parse');
       }
-      return { ok: true, data, ms: Date.now() - t0, mod, webview: usedWeb };
+      attachFetchMeta(data, fetchStatus, finalUrl, fetchRedirects, usedWeb);
+      return { ok: true, data, ms: Date.now() - t0, mod, webview: usedWeb,
+        meta: { status: fetchStatus, finalUrl: finalUrl, redirects: fetchRedirects } };
     } catch (e) {
       if (self._dbg) { try { await dbg('error', { message: String((e && e.message) || e).slice(0, 200), fn: 'error' }); } catch (_) { } }
       Log.err('解析失败 ' + (id || '') + ': ' + ((e && e.message) || e));

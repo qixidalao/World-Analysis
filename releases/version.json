@@ -1,7 +1,7 @@
 {
-  "versionName": "0.7.1",
-  "versionCode": "141",
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.7.1/SourceVerse-0.7.1-arm64.apk",
-  "notes": "0.7.1：Python 站点放开多文件限制。多文件安装按相对路径原样落盘（backend/parse.py 不再被 os.path.basename 压平成 parse.py），入口由站点目录里的 .sv-entry.json 记录；入口目录与站点根 都挂进 sys.path，子包用 PEP 420 命名空间包（不需要 __init__.py），index.py 里 from backend.parse import parse / from frontend.view import render 直接可用，入口也支持 from . import helper。只保留防目录穿越（拒绝绝对路径与 ..），不限制 import / 文件路径 / subprocess；保留 UTF-8/UTF-16/GBK 编码兼容与可读错误。_load 按修改时间在单文件与多文件目录间择新，换站点时清掉上一站的 sys.path 与同名模块，改过的子模块下一次请求即热更新。qa/samples/py-multifile 三层样例 + qa/tmp/test-py-multifile-071.py 23 项本地自证 PASS。",
+  "versionName": "0.8.1",
+  "versionCode": "160",
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.8.1/SourceVerse-0.8.1-arm64.apk",
+  "notes": "0.8.1：静默失败清零 + 多文件入口闭环。HTTP 3xx 显式跟随并记录 finalUrl，登录跳转返回 stage=auth，解析结果 data.meta 带 status/finalUrl；isEmptyData 不再把纯文字详情（content/desc/kind）判空；Python 多文件包入口 import 失败直接报错，不再回退旧 <id>.py / 内置同名脚本；bundle 只改写代码区的 import/require，循环依赖 console.warn 并记录 __cycles；json 序列化 default=str，真失败带 error.context.paths；set_files 按清单增删同步（removed），跨 job/跨站模块隔离。产品入口：sourceverse-sites/1 与导入 UI 支持 files+entry / zip，编辑器测试运行统一 putFiles+dispatch，脚本管理提供 Python 多级包 / JS 多文件模板，files 单文件也走 bundle。Node 侧 process.exit 修复不在本树（release/0.7.0 线无 node runtime），本包新增 node-exit 静态门禁，node runtime 修复归 wt-node/container-engine。",
   "at": "2026-12-13"
 }

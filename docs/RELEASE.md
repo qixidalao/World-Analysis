@@ -1,5 +1,43 @@
 # 发布记录
 
+## SourceVerse 0.8.1 / 160
+
+静默失败清零 + 多文件入口闭环（0.8.1）。本包基于 release/0.7.0 线，**不含** container-engine 的
+in-process Node 运行时；node 侧 `process.exit` 语义修复归 wt-node，本包只加静态门禁防回归。
+
+改动：
+  · HTTP 3xx：显式跟随 Location（最多 5 跳）并记录 finalUrl；无 Location 的 3xx 直接报错；
+    重定向到登录页返回 `stage=auth`；解析结果 `data.meta={status,finalUrl,redirects,webview}`。
+  · `isEmptyData`：detail 有 content / desc / kind 也算有内容，纯文字详情不再被通用兜底覆盖或报空。
+  · Python `_load`：入口清单有效时只认目录入口，import 失败原样抛错，不回退旧 `<id>.py` 或内置脚本。
+  · bundle：只在代码区改写 import/require/export；字符串/注释/模板里的 `import('./a.js')` 保留；
+    循环依赖 `console.warn` 并写 `__cycles`，不再静默 undefined。
+  · JSON：解析结果序列化 `default=str`（bytes/datetime 不再让整包 ok:false）；循环引用等真失败
+    返回 `error.context.paths`。
+  · 跨 job：JS `Engine.beginJob/endJob` 切站点清上一站模块；Python `reset_job` + 站点切换自动清模块。
+  · 多文件导入：`sourceverse-sites/1` 支持 `files+entry`；导入 UI 支持 zip 与顶层 `{{files,entry}}`；
+    `files` 只有 1 个文件也走 files/bundle 路径；编辑器「测试运行」Python 统一 `putFiles+dispatch`。
+  · 模板：脚本管理「＋新建」提供 Python 多级包（backend/ + frontend/）与 JS 多文件（lib/ + views/）。
+  · `set_files`：按 `.sv-files.json` 清单删同步（返回 removed），用户手放文件不误删；错误字段 UI 读 error/err。
+  · Node 退出：assets 无 `process.exit`；新增 `scripts/lint-node-exit.js` 接入 qa-all。
+
+自证（可复跑）：
+  · `qa/tmp/fix-0811-http.mjs`：真起本地 302/500 服务，16 项 PASS（跟随/ auth / 空 body / metadata / 纯文字详情）。
+  · `qa/tmp/fix-0812-python.py`：21 项 PASS（坏包报错、JSON、跨站 job、增删同步、错误字段）。
+  · `qa/tmp/fix-0813-bundle.mjs`：10 项 PASS（字符串/注释/模板不改写、循环依赖 warn、单文件 files、job 边界）。
+  · `qa/tmp/fix-0814-import.mjs`：16 项 PASS（files+entry、真 zip、sourceverse 包、模板 py_compile/validateBundle）。
+  · `qa/tmp/fix-0815-entry.py`：9 项 PASS（多级包 dispatch、测试/站点同通道、子目录入口、单文件 files）。
+  · `qa/tmp/fix-0816-node-exit.mjs` / `fix-0817-ui-static.mjs`：node-exit 门禁与 UI 接线静态断言 PASS。
+  · `scripts/qa-all.ps1` PASS；`node --check`、`py_compile` 全量通过。
+
+SHA-256（delivery/SourceVerse-0.8.1/）：
+
+```text
+8C02F2BBFBFAAE57A4094ADBFE953D286FA2B0FA96E92E67B70E7635FCFC6BDA  SourceVerse-0.8.1-arm64.apk
+39D6822D154A392CDDCCBDA16107BD2533D27F10855FAF24D90C92A8BC8092BA  SourceVerse-0.8.1-x86_64.apk
+FEB45860C7D211DDC4268449A54FD1D0D911821F615E6FBDBC7E819431EEBC36  SourceVerse-0.8.1-lean.apk
+```
+
 ## SourceVerse 0.7.1 / 141
 
 Python 站点放开多文件限制：保留子目录、多级包可 import，代码里不再有「我们觉得危险」的判断。

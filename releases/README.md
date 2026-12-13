@@ -1,5 +1,40 @@
 # 发布包
 
+## SourceVerse 0.6.9 / 136
+
+新增：日志窗「最小化」。
+
+标题栏「—」按钮（关闭 × 左边）：
+  · 悬浮形态（`floating:true`）→ 约 88×36 小胶囊，固定在原窗口附近；有未读显示数字 badge，
+    无未读显示 `≡` 图标；
+  · 抽屉形态（`floating:false`）→ 底部 44px 细条，显示「日志 · N 条 · 站点名」；
+  · 再点胶囊/细条 → 恢复原形态、原位置、原滚动位置，未读清零；
+  · 最小化只占自身小区域，页面正常滚动/点击；日志继续进缓冲，未读数递增；
+  · 胶囊 `role="button"`、`tabindex="0"`、`aria-label="展开日志面板 · N 条未读"`，Enter/Space 展开；
+  · 状态按站点记在 `localStorage: sv.logwin.min.<站点id>`（'1' 收起 / '0' 展开），重开 App 仍收起。
+
+API 关系：
+  · `SV.log.open()` / `SV.console()` 显式打开：从最小化**先展开**，并清除最小化记忆；
+  · `SV.log('msg')` 自动打开：尊重站点记忆，最小化过就继续显示胶囊/细条；
+  · `SV.log.close()`：关闭（隐藏胶囊/细条和面板），**不是最小化**；下次 open() 正常展开。
+
+离线自证（qa/tmp/logwin-069.mjs，真实 index.html）24 项 PASS：
+  · 悬浮点— → 收起 + 胶囊/role/aria/0 未读/尺寸；胶囊外元素可命中（不遮挡页面）；
+  · 最小化写入 while-min → 未读 1、badge；点胶囊恢复、未读清零、日志还在、滚动位置恢复；
+  · 抽屉点— → 44px 细条 + 「日志 · N 条 · 站点」；点细条恢复抽屉；
+  · 按站点记忆：demo 收起、other 默认展开、回 demo 自动打开仍收起、未读>0；
+  · 显式 open() 展开并清记忆；close() 同时隐藏面板与胶囊，close 后 open 正常。
+
+文档：DEBUG-LOG.md 补「最小化（0.6.9）」小节与 open/close 语义。
+
+SHA-256（delivery/SourceVerse-0.6.9/）：
+
+```text
+F7C0A79EA92745CD7E975AB32DF2DEE9BF1AD4E31221BC2BA7744A1F00C55B4E  SourceVerse-0.6.9-arm64.apk
+561CD03F2E9A22D7C6602EA10D87D0D52E613DE7DA16F8450022BAABC4570720  SourceVerse-0.6.9-x86_64.apk
+079A3AD25AD10FA856A02B70B50970181D13845621052A2820938AFC8EB08B7C  SourceVerse-0.6.9-lean.apk
+```
+
 ## SourceVerse 0.6.8 / 135
 
 修复：日志窗「级别」下拉是**系统原生 select 弹窗**（白底、圆点、与主题不符）。

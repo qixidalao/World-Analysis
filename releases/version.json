@@ -1,7 +1,7 @@
 {
-  "versionName": "0.6.8",
-  "versionCode": 135,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.6.8/SourceVerse-0.6.8-arm64.apk",
-  "notes": "0.6.8：新增组件库下拉 UI.picker，替换全仓原生 select。UI.picker({title,value,options,anchor,onPick}) 使用 UI.sheet + 主题 tokens 的应用内底部面板，支持 role=listbox/aria-selected、Esc/遮罩关闭、选中高亮、≥12 项自动搜索、Promise<value|null> 与 onPick 回调双返回。日志窗级别筛选、抓取诊断站点选择、声明式 select block、编辑器高级模式文件选择全部改走 picker；S.select 标记 deprecated（渲染层已是 picker）。qa-all 新增 lint-native-select：pages 与 js 根目录出现原生 select/createElement(select) 即 FAIL。文档 COMPONENT_LIBRARY（签名/参数/返回/可访问性/截图位）、API_INDEX 与开发者约定同步。",
+  "versionName": "0.6.9",
+  "versionCode": 136,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.6.9/SourceVerse-0.6.9-arm64.apk",
+  "notes": "0.6.9：日志窗新增「最小化」。标题栏「—」按钮：悬浮形态收成约 88x36 胶囊（未读数字 badge，无未读显示 ≡），抽屉形态收成底部 44px 细条（日志 · N 条 · 站点名）；再点恢复原形态/位置/滚动位置并清零未读。最小化只占自身小区域，页面正常操作，日志继续进缓冲并累计未读。胶囊 role=button、aria-label、Enter/Space 展开。状态按站点存 sv.logwin.min.<站点id>，重开仍收起。SV.log.open() 从最小化先展开并清记忆；SV.log(msg) 自动打开尊重记忆；SV.log.close() 是关闭不是最小化。",
   "at": "2026-12-13"
 }

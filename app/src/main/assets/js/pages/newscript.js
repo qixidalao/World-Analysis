@@ -1307,6 +1307,70 @@ try { window.__importSitePack = importSitePack; } catch (e) { }
               err.style.display = 'none';
               ok.disabled = true;
               ok.textContent = '读取中…';
+              /* 0.8.4：URL 指向 .zip 时按二进制拉取并走多文件导入（此前用 Net.get 按文本读，zip 会变成乱码/空） */
+              const isZipUrl = /\.zip(\?|#|$)/i.test(u);
+              if (isZipUrl) {
+                if (!window.ImportPack || typeof ImportPack.zipToSite !== 'function') {
+                  err.textContent = '导入器不可用（import-pack.js 未加载）';
+                  err.style.display = 'block';
+                  return;
+                }
+                let buf;
+                try {
+                  buf = await Net.bytes(u, { headers: wizHeaders() });
+                } catch (e) {
+                  ok.disabled = false; ok.textContent = '读取';
+                  err.textContent = '抓取失败：' + (e.message || e) + '（无 Java 桥时浏览器受跨域限制）';
+                  err.style.display = 'block';
+                  return;
+                }
+                ok.disabled = false; ok.textContent = '读取';
+                if (!buf || !buf.length) {
+                  err.textContent = '返回内容为空';
+                  err.style.display = 'block';
+                  return;
+                }
+                let z;
+                try {
+                  const fname = u.split('?')[0].split('/').pop().replace(/\.zip$/i, '');
+                  z = await ImportPack.zipToSite(new Uint8Array(buf), fname);
+                } catch (e) {
+                  err.textContent = 'zip 解析失败：' + ((e && e.message) || e);
+                  err.style.display = 'block';
+                  return;
+                }
+                if (z.package) {
+                  const res = importSitePack(JSON.stringify(z.package));
+                  if (!res.ok) {
+                    err.textContent = (res.errors.map(function (x) { return x.name + ':' + x.error; }).join('; ') || '导入失败');
+                    err.style.display = 'block';
+                    return;
+                  }
+                  finishPackImport(res);
+                  return;
+                }
+                if (!z.ok) {
+                  err.textContent = z.error || 'zip 里没有可用站点';
+                  err.style.display = 'block';
+                  return;
+                }
+                const exist = DB.site(z.record.id);
+                const rec = exist ? Object.assign({}, z.record, { id: z.record.id + '-' + Date.now().toString(36) }) : z.record;
+                try { DB.saveSite(rec); } catch (e) {
+                  err.textContent = '保存失败：' + ((e && e.message) || e);
+                  err.style.display = 'block';
+                  return;
+                }
+                try { Engine.invalidate(rec.id); } catch (e) { }
+                App.siteId = rec.id;
+                DB._set('lastSite', rec.id);
+                closeAllSheets();
+                UI.toast('已从 URL 导入多文件站点：' + rec.name, 3200);
+                try { if (App.refresh) App.refresh(); } catch (e) { }
+                try { App.home(); App.setTab('home'); } catch (e) { }
+                return;
+              }
+
               let txt;
               try {
                 txt = await Net.get(u, { headers: wizHeaders() });

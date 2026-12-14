@@ -1,7 +1,10 @@
 ﻿# 发布包
 
-## 0.8.3 / 161
+## 0.8.4 / 163
 
+- 修复「从 URL 导入 .zip 返回空/乱码」：URL 以 .zip 结尾时改用 `Net.bytes` 二进制拉取，再走 `ImportPack.zipToSite` 多文件导入（此前按文本读，zip 二进制被当 utf-8 解码）。
+
+## 0.8.3 / 162
 - 引擎纯容器收口：修复多文件 Python 站点在兼容模式下被误判「Python 脚本为空」（`engine.js` 只判 `site.script`，现改判 `script || files`）。
 - `blocks` 新增 `html`/`richtext` 富文本块（`maxLines` 可选）；`detail.content` 对所有 detail 生效（HTML 保链接/加粗/表格/图注，纯文本按段渲染），不再要求 `kind`。
 - 统一 sanitize：`View.sanitize` 委托 `UI.sanitizeHtml`，Node 侧 `assets/node/sanitize.js` 规则与之逐字一致。

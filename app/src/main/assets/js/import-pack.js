@@ -142,6 +142,15 @@
     if (meta.net && typeof meta.net === 'object') record.net = meta.net;
     if (meta.referer) record.referer = String(meta.referer);
     if (Array.isArray(meta.folders)) record.folders = meta.folders.slice();
+    /* 站点脚本热更新配置随包导入（docs/SITE-UPDATE.md）：zip / sourceverse-sites/1 的
+       manifest.update 原样带上，缺省由 DB.saveSite 补齐 mode:'prompt' / from:'config'。 */
+    if (meta.update && typeof meta.update === 'object') {
+      record.update = {
+        source: String(meta.update.source == null ? '' : meta.update.source),
+        mode: String(meta.update.mode == null ? '' : meta.update.mode),
+        from: String(meta.update.from == null ? '' : meta.update.from)
+      };
+    }
     return { ok: true, record: record, files: files, entry: entry, type: type };
   }
 
@@ -232,7 +241,8 @@
       group: m.group,
       type: m.type,
       entry: m.entry,
-      encoding: m.encoding
+      encoding: m.encoding,
+      update: m.update
     };
     const r = siteFromFiles(meta, z.files, m.entry, m.type);
     if (!r.ok) return r;

@@ -75,6 +75,9 @@ App.tabs['browse'] = function (root) {
     if (b) b.onclick = () => App.go('newscript');
     return;
   }
+  /* 站点脚本热更新：打开站点时按 site.update.mode 检查（auto 静默 / prompt 提示 / off 跳过）。
+     不阻塞页面加载；同一站点有最小检查间隔（docs/SITE-UPDATE.md）。 */
+  try { if (window.SiteUpdate && SiteUpdate.onSiteOpen) SiteUpdate.onSiteOpen(siteId); } catch (e) { }
   if (site.enabled === false) {
     UI.state(body, 'invalid', { msg: '该站点已停用' });
     const b = $('[data-act=retry]', body);

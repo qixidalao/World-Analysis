@@ -112,6 +112,9 @@ def _selftest(root):
     add('engine 可导入', lambda: __import__('engine').__file__)
     add('多级包能力（_norm_rel）', lambda: __import__('engine')._norm_rel('backend/parse.py')[0])
     add('sv 注入 builtins', lambda: (builtins.sv is sv) and bool(sv.fs) and bool(sv.cache))
+    add('sv.site 桥（update/updateInfo/checkUpdate/applyUpdate）',
+        lambda: bool(sv.site) and hasattr(sv.site, 'update') and hasattr(sv.site, 'updateInfo')
+        and hasattr(sv.site, 'checkUpdate') and hasattr(sv.site, 'applyUpdate'))
     add('sv.fs 沙箱写读', lambda: _fs_selftest(root))
     add('sv.cache 写读删', lambda: _cache_selftest())
     add('sv.info()', lambda: sv.info().get('runtime', 'ok'))
@@ -157,7 +160,8 @@ def run_job(request_json):
     html = job.get('html', None)
     opts = job.get('opts') or {}
     root = _sandbox_root(opts)
-    sv.configure(root, site)
+    # 站点脚本热更新：sv.site.updateInfo() 的查询来源（引擎从站点配置带进来）
+    sv.configure(root, site, update=opts.get('siteUpdate'))
     _install_builtins()
 
     try:

@@ -358,6 +358,11 @@ window.__dlKeepSync = function () {
 
   Log.ok('源界 启动 · ' + (window.Native ? 'Java 桥已就绪' : 'WebView 直连模式'));
   if (window.Native && window.Native.ready) { try { window.Native.ready() } catch (e) { } }
+  /* App 资源库启动成功率标记：连续 3 次启动都没有到这里 → 原生侧自动回滚上一版资源。
+     必须在首屏渲染成功之后调用，页面脚本报错导致的白屏就不会被算作「启动成功」。 */
+  if (window.Native && window.Native.hotAssetsBootOk) {
+    try { window.Native.hotAssetsBootOk() } catch (e) { }
+  }
 })();
 
 /* 默认退出应用清日志；永久保留时不动。 */

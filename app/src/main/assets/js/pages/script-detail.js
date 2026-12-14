@@ -206,6 +206,75 @@
       });
     }
 
+    /* ---------- 脚本更新（site.update；与 App 资源热更新无关，见 docs/SITE-UPDATE.md） ---------- */
+    function upd() {
+      return (window.SiteUpdate && SiteUpdate.get) ? SiteUpdate.get(id) : (site.update || {});
+    }
+    function updLabel(v) {
+      return (window.SiteUpdate && SiteUpdate.MODE_NAME && SiteUpdate.MODE_NAME[v]) || v || '提示（询问后更新）';
+    }
+    function applyUpd(r, okMsg) {
+      if (!r || !r.ok) { UI.toast((okMsg || '操作失败') + '：' + ((r && r.error) || '未知错误')); return false; }
+      UI.toast(okMsg || '已保存');
+      return true;
+    }
+    function editSource() {
+      Kit.ask({
+        title: '脚本更新源', value: upd().source || '',
+        placeholder: 'https://example.com/rou.site.js',
+        hint: '支持 .js / .py / .zip；保存后来源标记为「站点配置」',
+        onOk: function (v) {
+          var r = SiteUpdate.set(id, { source: String(v || '').trim() }, 'config');
+          if (applyUpd(r, '已保存更新源')) render();
+        }
+      });
+    }
+    function editMode() {
+      UI.picker({
+        title: '脚本更新模式',
+        value: upd().mode || 'prompt',
+        options: [
+          { value: 'auto', label: '自动（静默更新）', hint: '打开站点静默检查，有新版直接替换并提示' },
+          { value: 'prompt', label: '提示（询问后更新）', hint: '检查到新版弹提示卡片，点「更新」才替换' },
+          { value: 'off', label: '关闭（不检查）', hint: '不自动检查；仍可手动「检查更新」' }
+        ],
+        onPick: function (v) {
+          if (v == null) return;
+          var r = SiteUpdate.set(id, { mode: v }, 'config');
+          if (applyUpd(r, '已设为：' + updLabel(v))) render();
+        }
+      });
+    }
+    function checkUpdateNow() {
+      UI.toast('正在检查更新…');
+      Promise.resolve(SiteUpdate.checkForSite(id, { force: true, manual: true })).then(function (r) {
+        if (!r || r.ok === false) { UI.toast('检查失败：' + ((r && r.error) || '未知错误')); return; }
+        if (!r.hasUpdate && !r.notModified) UI.toast('已是最新版');
+        render();
+      }, function (e) { UI.toast('检查失败：' + ((e && e.message) || e)); });
+    }
+    function applyUpdateNow() {
+      UI.toast('正在下载更新…');
+      Promise.resolve(SiteUpdate.apply(id)).then(function (r) {
+        if (r && r.ok && r.updated) UI.toast('站点脚本已更新到 ' + (r.latest || SiteUpdate.hash8(r.hash)));
+        else if (r && r.ok) UI.toast('已是最新版');
+        else UI.toast('更新失败：' + ((r && r.error) || '未知错误'));
+        render();
+      }, function (e) { UI.toast('更新失败：' + ((e && e.message) || e)); });
+    }
+    function rollbackNow() {
+      UI.dialog({
+        title: '回滚上一版脚本',
+        msg: '将「' + (site.name || id) + '」的脚本恢复到上一版（只保留 1 版快照）。',
+        okText: '回滚',
+        onOk: function () {
+          var r = SiteUpdate.rollback(id);
+          if (r && r.ok) { UI.toast('已回滚到 ' + SiteUpdate.hash8(r.hash)); render(); }
+          else UI.toast('回滚失败：' + ((r && r.error) || '没有上一版'));
+        }
+      });
+    }
+
     /* ---------- 缓存 ---------- */
     function cacheInfo() {
       /* 页面正文/旧 localStorage 页面键统一由 Cache.siteStats 统计 */
@@ -320,6 +389,51 @@
         text: '站点级覆盖目前只写入配置，网络层（net.js）暂未读取；接入后才会生效。'
       }));
 
+      /* ---------- 脚本更新（站点脚本热更新；两件事别混：App 资源热更新不在这里） ---------- */
+      var su = upd();
+      var fromName = (su.from === 'api') ? '脚本设置' : '站点配置';
+      var updRows = Kit.el('div', 'rows');
+      updRows.appendChild(Kit.el('div', 'grp', { text: '脚本更新（热更新源）' }));
+      updRows.appendChild(Kit.row({
+        title: '更新源',
+        desc: su.source || '未设置（脚本里写 SV.site.update({source})，或点这里填写）',
+        arrow: true, onClick: editSource
+      }));
+      updRows.appendChild(Kit.row({
+        title: '更新模式',
+        desc: updLabel(su.mode) + ' · 打开站点时生效',
+        arrow: true, onClick: editMode
+      }));
+      updRows.appendChild(Kit.row({
+        title: '当前版本',
+        right: su.hash ? SiteUpdate.hash8(su.hash) : '—',
+        desc: '上次检查：' + (su.checkedAt ? ago(su.checkedAt) : '从未') +
+          (su.latest ? ' · 远端最新 ' + su.latest : '') +
+          (su.pending ? ' · 有新版待更新' : '')
+      }));
+      updRows.appendChild(Kit.row({
+        title: '来源',
+        right: fromName,
+        desc: su.from === 'api'
+          ? '脚本调用过 SV.site.update()，以脚本为准；这里的修改会改回「站点配置」'
+          : '脚本本次未设置，以站点配置为准；脚本调用 update() 后自动改为「脚本设置」'
+      }));
+      var updActs = Kit.el('div', 'd1-actrow');
+      updActs.appendChild(Kit.button({ label: '检查更新', variant: 'ghost', onClick: checkUpdateNow }));
+      updActs.appendChild(Kit.button({
+        label: '立即更新', variant: 'pri', disabled: !su.source, onClick: applyUpdateNow
+      }));
+      updActs.appendChild(Kit.button({
+        label: '回滚上一版', variant: 'ghost', disabled: !site._prev, onClick: rollbackNow
+      }));
+      updRows.appendChild(updActs);
+      body.appendChild(updRows);
+      body.appendChild(Kit.el('div', 'd1-note', {
+        text: '优先规则：脚本调用过 SV.site.update({source,mode}) 就以脚本为准（来源=脚本设置），' +
+          '脚本没调用时以这里为准（来源=站点配置）；两处写的是同一份 site.update，' +
+          '所以 API 写入后本页立即显示，UI 改完脚本 updateInfo() 也立即读到。'
+      }));
+
       const cacheRows = Kit.el('div', 'rows');
       cacheRows.appendChild(Kit.el('div', 'grp', { text: '缓存' }));
       const cacheRow = Kit.el('div', 'row');
@@ -364,8 +478,16 @@
 
     }
 
+    /* API（SV.site.update）写入后 UI 立即反映：SiteUpdate 落库后广播这个事件，本页重绘 */
+    function onSiteUpdate(ev) {
+      if (!ev || !ev.detail || String(ev.detail.id) !== String(id)) return;
+      if (DB.site(id)) render();
+    }
+    document.addEventListener('sv:site-update', onSiteUpdate);
+
     const st = curStack();
     if (st) st.cleanup = function () {
+      document.removeEventListener('sv:site-update', onSiteUpdate);
       if (!saveTimer) return;
       clearTimeout(saveTimer);
       saveTimer = null;

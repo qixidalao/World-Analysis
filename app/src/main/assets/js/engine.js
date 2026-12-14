@@ -965,6 +965,12 @@ return __ret;`;
     const site = DB.site(id);
     /* job 边界：切到别的站点时清掉上一站的编译模块，避免模块级状态串味。 */
     try { this.beginJob(id); } catch (e) { }
+    /* 脚本侧 SV.site.* 归属本次运行的站点（不是「碰巧 App 当前选中的站点」）：
+       docs/SITE-UPDATE.md —— SV.site 在 WebView 执行链里直接读写 DB。 */
+    try { if (window.SV) SV.__site = String(id == null ? '' : id); } catch (e) { }
+    /* 原生运行时的 sv.site.update()/applyUpdate() 没有 DB，写入落到
+       <filesDir>/home/site-update/<id>.json；这里在每次运行前落库同步到站点配置。 */
+    try { if (window.SiteUpdate && SiteUpdate.consumePending) SiteUpdate.consumePending(id); } catch (e) { }
     /* 超时优先级：调用方 opts.timeout > 站点 net.timeout > 脚本 net.timeout > 默认 12s。
        以前只认 opts.timeout：站点里配了 net.timeout=45s，Net 层放开了，
        但这里的 engineTimeout 仍按 12s 取消 → Python 站点首包慢就必然报"未知错误"。
@@ -1515,6 +1521,8 @@ return __ret;`;
         net: net,
         intent: opts.intent || '',
         timeoutMs: Math.max(jobTimeout, 5000),
+        /* 原生运行时 sv.site.updateInfo() 的查询来源（docs/SITE-UPDATE.md） */
+        siteUpdate: (site && site.update) || null,
       },
     };
     let res;
@@ -1523,6 +1531,8 @@ return __ret;`;
     } catch (e) {
       return this.errObj(e, { ms: Date.now() - t0, runtime: rtKind });
     }
+    /* sv.site.update()/applyUpdate() 在原生运行时里写 pending 文件，这里立刻同步到站点配置 */
+    try { if (window.SiteUpdate && SiteUpdate.consumePending) SiteUpdate.consumePending(id); } catch (e) { }
     Runtime.emitLogs(rtKind, res.logs, id);
     if (!res.ok) {
       const err = res.error || {};

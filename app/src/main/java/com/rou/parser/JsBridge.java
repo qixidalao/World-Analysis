@@ -1550,6 +1550,55 @@ public class JsBridge {
         return act.hotfixStatus();
     }
 
+    /* ---------------- App 资源库热更新桥 ----------------
+       设置页用全套入口；站点脚本只允许通过 SV.hot.status()/check() 只读查询
+       （SV.hot 不暴露 update/apply/rollback，也不能指定清单源）。所有清单都先验签。 */
+
+    @JavascriptInterface
+    public String hotAssetsStatus() {
+        return act.hotAssetsStatus();
+    }
+
+    @JavascriptInterface
+    public String hotAssetsCheck() {
+        return act.hotAssetsCheck();
+    }
+
+    @JavascriptInterface
+    public String hotAssetsUpdate() {
+        return act.hotAssetsUpdate();
+    }
+
+    @JavascriptInterface
+    public String hotAssetsApply() {
+        return act.hotAssetsApply();
+    }
+
+    @JavascriptInterface
+    public String hotAssetsRollback() {
+        return act.hotAssetsRollback();
+    }
+
+    @JavascriptInterface
+    public String hotAssetsSetAuto(boolean on) {
+        return act.hotAssetsSetAuto(on);
+    }
+
+    @JavascriptInterface
+    public String hotAssetsNotes() {
+        return act.hotAssetsNotes();
+    }
+
+    @JavascriptInterface
+    public void hotAssetsBootOk() {
+        act.hotAssetsBootOk();
+    }
+
+    @JavascriptInterface
+    public void hotAssetsClearNotice() {
+        act.hotAssetsClearNotice();
+    }
+
     @JavascriptInterface
     public String pySetConfig(String site, String json) {
         return pyInvoke("setConfigJson",

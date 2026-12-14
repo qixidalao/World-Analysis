@@ -1,0 +1,7 @@
+{
+  "assets": "2026.12.14",
+  "shell": { "min": 163, "max": 999 },
+  "notes": "随 APK 内置的基础资源版本（不含热更新文件）",
+  "files": {},
+  "sig": "builtin"
+}

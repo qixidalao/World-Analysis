@@ -71,7 +71,7 @@ THINKING_LESSONS.md / AGENT_COORDINATION.md / BALANCE.md / DSH_COMPASS.md
 
 ## 当前版本
 
-**0.8.4 / versionCode 162**
+**0.8.4 / versionCode 163**
 
 - [下载 arm64](https://github.com/qixidalao/World-Analysis/releases/download/v0.8.4/SourceVerse-0.8.4-arm64.apk)（Node + Python）
 - [下载 x86_64](https://github.com/qixidalao/World-Analysis/releases/download/v0.8.4/SourceVerse-0.8.4-x86_64.apk)（Node + Python）

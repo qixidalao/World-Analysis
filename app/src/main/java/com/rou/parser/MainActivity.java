@@ -90,6 +90,8 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private HotFix hotfix;
+    /** App 自身 JS/CSS/文档资源热更新（默认自动检查；只认签名清单，不碰 java/native）。 */
+    private com.rou.parser.update.HotAssets hotAssets;
     private JsBridge bridge;
     private McpServer mcpServer;
     private final java.util.concurrent.atomic.AtomicLong mcpSeq = new java.util.concurrent.atomic.AtomicLong();
@@ -336,6 +338,10 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new com.rou.parser.cache.CacheBridge(this), "NativeCache");
         MediaPlaybackService.bindWeb(web);
         hotfix = new HotFix(this, web);
+        /* App 资源库热更新：必须在 loadUrl 之前完成「待生效切换 + 启动守卫」，
+           否则这一轮仍然加载旧资源，杀掉进程也换不过来。 */
+        hotAssets = new com.rou.parser.update.HotAssets(this, web);
+        hotAssets.onAppStart();
 
         setContentView(root);
         readDebugExtras(getIntent());
@@ -1120,6 +1126,7 @@ public class MainActivity extends Activity {
         if (p.endsWith(".js") || p.endsWith(".mjs")) return "application/javascript";
         if (p.endsWith(".css")) return "text/css";
         if (p.endsWith(".json")) return "application/json";
+        if (p.endsWith(".md")) return "text/markdown";
         if (p.endsWith(".png")) return "image/png";
         if (p.endsWith(".jpg") || p.endsWith(".jpeg")) return "image/jpeg";
         if (p.endsWith(".webp")) return "image/webp";
@@ -1238,6 +1245,9 @@ public class MainActivity extends Activity {
             if (path == null || !path.startsWith(prefix)) return null;
             String rel = path.substring(prefix.length());
             if (rel.isEmpty() || rel.indexOf("..") >= 0) return null;
+            /* 资源库热更新优先：hot/<active>/<rel> 命中就直接用热文件，否则回退 APK assets。 */
+            WebResourceResponse hot = serveHotAsset(rel);
+            if (hot != null) return hot;
             java.io.InputStream in = getAssets().open(rel);
             WebResourceResponse r = new WebResourceResponse(mimeOf(rel), "utf-8", in);
             try {
@@ -1251,6 +1261,35 @@ public class MainActivity extends Activity {
             Log.w(TAG, "asset miss " + path + ": " + e);
             return null;
         }
+    }
+
+    /** 热更新资源 → WebResourceResponse；只有命中当前 active 热目录才返回，否则 null 走上层回退。 */
+    private WebResourceResponse serveHotAsset(String rel) {
+        com.rou.parser.update.HotAssets h = hotAssets;
+        if (h == null || rel == null || rel.isEmpty()) return null;
+        try {
+            java.io.InputStream in = h.openOverride(rel);
+            if (in == null) return null;
+            String mime = mimeOf(rel);
+            WebResourceResponse r = new WebResourceResponse(mime, textMime(mime) ? "utf-8" : null, in);
+            try {
+                java.util.Map<String, String> hs = new java.util.HashMap<String, String>();
+                hs.put("Cache-Control", "no-cache");
+                hs.put("Access-Control-Allow-Origin", "*");
+                r.setResponseHeaders(hs);
+            } catch (Throwable ignored) { }
+            Log.i(TAG, "hot asset " + rel + " (" + mime + ")");
+            return r;
+        } catch (Throwable e) {
+            Log.w(TAG, "hot asset miss " + rel + ": " + e);
+            return null;
+        }
+    }
+
+    private static boolean textMime(String mime) {
+        if (mime == null) return false;
+        return mime.startsWith("text/") || mime.contains("javascript") || mime.contains("json")
+                || mime.contains("xml") || mime.contains("svg");
     }
 
     /* ---------------- 安全源迁移：把 file:// 的 localStorage 搬到新 origin ----------------
@@ -1382,6 +1421,17 @@ public class MainActivity extends Activity {
             if (req == null) return null;
             Uri u = req.getUrl();
             if (u == null) return null;
+            String scheme0 = u.getScheme();
+            /* file:///android_asset/... 是默认加载方式：命中热目录就用热文件，否则交回 WebView。
+               这条分支必须覆盖 <script src>、<link href> 和脚本里的 fetch('js/…')。 */
+            if ("file".equalsIgnoreCase(scheme0)) {
+                String p0 = u.getPath();
+                String prefix = "/android_asset/";
+                if (p0 != null && p0.startsWith(prefix)) {
+                    return serveHotAsset(p0.substring(prefix.length()));
+                }
+                return null;
+            }
             String host0 = u.getHost() == null ? "" : u.getHost();
             if (ASSET_HOST.equalsIgnoreCase(host0)) {
                 /* 本地已下载媒体：https://appassets.local/__local?p=<urlencoded 绝对路径>
@@ -1796,6 +1846,44 @@ public class MainActivity extends Activity {
 
     void hotfixCheck() {
         if (hotfix != null) hotfix.checkAsync();
+    }
+
+    /* ---------------- App 资源库热更新（只替换 js/css/docs，不碰 java/native） ---------------- */
+
+    String hotAssetsStatus() {
+        return hotAssets == null ? "{\"ok\":false,\"error\":\"热更新未初始化\"}" : hotAssets.statusJson();
+    }
+
+    String hotAssetsCheck() {
+        return hotAssets == null ? hotAssetsStatus() : hotAssets.checkAsync();
+    }
+
+    String hotAssetsUpdate() {
+        return hotAssets == null ? hotAssetsStatus() : hotAssets.updateAsync();
+    }
+
+    String hotAssetsApply() {
+        return hotAssets == null ? hotAssetsStatus() : hotAssets.applyPending();
+    }
+
+    String hotAssetsRollback() {
+        return hotAssets == null ? hotAssetsStatus() : hotAssets.rollback();
+    }
+
+    String hotAssetsSetAuto(boolean on) {
+        return hotAssets == null ? hotAssetsStatus() : hotAssets.setAuto(on);
+    }
+
+    String hotAssetsNotes() {
+        return hotAssets == null ? "{\"ok\":false,\"error\":\"热更新未初始化\"}" : hotAssets.notesJson();
+    }
+
+    void hotAssetsBootOk() {
+        if (hotAssets != null) hotAssets.bootOk();
+    }
+
+    void hotAssetsClearNotice() {
+        if (hotAssets != null) hotAssets.clearNotice();
     }
 
 }

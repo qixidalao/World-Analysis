@@ -251,7 +251,20 @@ const DB = {
           changed = true; continue;
         }
         if (k === 'searchHist' && typeof x !== 'string') { changed = true; continue }
-        if (k === 'sites' && this._plain(x) && typeof x.id === 'number') { x.id = String(x.id); changed = true }
+        if (k === 'sites' && this._plain(x)) {
+          if (typeof x.id === 'number') { x.id = String(x.id); changed = true }
+          /* 迁移：旧站点补 update 默认值；结构异常的值规范化（不丢已有 source/mode/hash） */
+          const u = this.normUpdate(x.update);
+          if (!this._plain(x.update) || JSON.stringify(u) !== JSON.stringify(x.update)) {
+            x.update = u;
+            changed = true;
+          }
+          if (x._prev != null) {
+            const p = this.normPrev(x._prev);
+            if (!p) { delete x._prev; changed = true }
+            else if (JSON.stringify(p) !== JSON.stringify(x._prev)) { x._prev = p; changed = true }
+          }
+        }
         out.push(x);
       }
       if (k === 'searchHist') {
@@ -495,6 +508,53 @@ const DB = {
   },
 
   /* ---------------- 站点（脚本） ---------------- */
+  /* 站点脚本热更新配置（与 App 资源热更新无关）。
+     字段：source 脚本地址 / mode auto|prompt|off / from api|config（当前值来源）
+           hash 本地脚本 sha256 / checkedAt 上次检查 / latest 远端版本 /
+           latestHash 远端 hash / pending 有新版待确认 / etag,lastMod 条件请求缓存。
+     旧站点在 _sanitize('sites') 里补默认值（一次性迁移，写回 localStorage）。 */
+  UPDATE_MODES: ['auto', 'prompt', 'off'],
+  defaultUpdate() {
+    return {
+      source: '', mode: 'prompt', from: 'config', hash: '', checkedAt: 0,
+      latest: '', latestHash: '', pending: false, etag: '', lastMod: ''
+    };
+  },
+  normUpdate(u) {
+    const d = this.defaultUpdate();
+    if (!this._plain(u)) return d;
+    const src = String(u.source == null ? '' : u.source).trim();
+    d.source = /^https?:\/\//i.test(src) ? src : '';
+    const mode = String(u.mode == null ? '' : u.mode).trim().toLowerCase();
+    d.mode = this.UPDATE_MODES.indexOf(mode) >= 0 ? mode : 'prompt';
+    d.from = (String(u.from || '').toLowerCase() === 'api') ? 'api' : 'config';
+    d.hash = String(u.hash == null ? '' : u.hash);
+    d.checkedAt = isFinite(+u.checkedAt) ? +u.checkedAt : 0;
+    d.latest = String(u.latest == null ? '' : u.latest);
+    d.latestHash = String(u.latestHash == null ? '' : u.latestHash);
+    d.pending = !!u.pending;
+    d.etag = String(u.etag == null ? '' : u.etag);
+    d.lastMod = String(u.lastMod == null ? '' : u.lastMod);
+    return d;
+  },
+  /* 回滚快照：只保留 1 版（替换前写入，见 js/site-update.js） */
+  normPrev(p) {
+    if (!this._plain(p)) return null;
+    const files = {};
+    if (this._plain(p.files)) {
+      for (const k in p.files) {
+        const v = p.files[k];
+        if (typeof v === 'string') files[k] = v;
+      }
+    }
+    return {
+      script: String(p.script == null ? '' : p.script),
+      files: files,
+      entry: String(p.entry == null ? '' : p.entry),
+      hash: String(p.hash == null ? '' : p.hash),
+      at: isFinite(+p.at) ? +p.at : 0
+    };
+  },
   sites() { return this._get('sites', []) },
   site(id) { return this.sites().find(s => s && s.id === id) || null },
   _nameKey(name) {
@@ -534,6 +594,19 @@ const DB = {
     }
     const i = list.findIndex(x => x && x.id === s.id);
     const old = i >= 0 ? list[i] : null;
+    /* 脚本更新配置：保存/导入/zip 导入都走这里，保证每条站点记录都带 update。
+       已有 update 时把调用方给的字段合并进去（只改 mode 不会丢 source/hash）。 */
+    const oldUpdate = (old && this._plain(old.update)) ? old.update : null;
+    if (s.update !== undefined && s.update !== null) {
+      if (!this._plain(s.update)) { this._warn('saveSite: update 结构无效，已用默认值'); s.update = this.normUpdate(null); }
+      else s.update = this.normUpdate(Object.assign({}, oldUpdate || {}, s.update));
+    } else {
+      s.update = oldUpdate ? this.normUpdate(oldUpdate) : this.normUpdate(null);
+    }
+    if (s._prev !== undefined && s._prev !== null) {
+      const p = this.normPrev(s._prev);
+      if (p) s._prev = p; else delete s._prev;
+    }
     s.updatedAt = now();
     if (i < 0) { s.createdAt = s.createdAt || now(); list.push(s) } else list[i] = Object.assign(list[i], s);
     this._set('sites', list);

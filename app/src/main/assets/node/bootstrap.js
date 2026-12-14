@@ -569,6 +569,204 @@ const sv = {
     download: function (url, name) { return hostRpc('app', { action: 'download', argsJson: JSON.stringify({ url: String(url || ''), name: String(name || '') }) }).then(function (r) { return !!(r && r.ok); }); },
   },
 };
+/* ---------------- 站点脚本热更新桥（sv.site） ----------------
+ * 与 WebView 侧 SV.site 同名同语义（见 js/site-update.js / docs/SITE-UPDATE.md）：
+ *   sv.site.update({source, mode})  写 pending 文件 → WebView consumePending 落库并同步站点配置
+ *   sv.site.updateInfo()            {source,mode,from,hash,checkedAt,latest}
+ *   sv.site.checkUpdate()           条件请求（If-None-Match/If-Modified-Since），返回 {hasUpdate,latestHash}
+ *   sv.site.applyUpdate()           下载脚本并写 pending 替换指令（保留旧版由 WebView 做回滚快照）
+ * Node 里没有 DB：查询来源是 job.opts.siteUpdate（引擎从站点配置带进来），写入落到
+ * <filesDir>/home/site-update/<id>.json，由 WebView 在下一次运行时/打开站点时消费。
+ */
+const SITE_UPDATE_MODES = ['auto', 'prompt', 'off'];
+const SITE_UPDATE_DIR = path.join(SANDBOX, 'home', 'site-update');
+
+function normSiteUpdate(u) {
+  const d = { source: '', mode: 'prompt', from: 'config', hash: '', checkedAt: 0, latest: '', latestHash: '', pending: false, etag: '', lastMod: '' };
+  if (!u || typeof u !== 'object' || Array.isArray(u)) return d;
+  const src = String(u.source == null ? '' : u.source).trim();
+  d.source = /^https?:\/\//i.test(src) ? src : '';
+  const mode = String(u.mode == null ? '' : u.mode).toLowerCase();
+  d.mode = SITE_UPDATE_MODES.indexOf(mode) >= 0 ? mode : 'prompt';
+  d.from = String(u.from || '') === 'api' ? 'api' : 'config';
+  d.hash = String(u.hash == null ? '' : u.hash);
+  d.checkedAt = isFinite(+u.checkedAt) ? +u.checkedAt : 0;
+  d.latest = String(u.latest == null ? '' : u.latest);
+  d.latestHash = String(u.latestHash == null ? '' : u.latestHash);
+  d.pending = !!u.pending;
+  d.etag = String(u.etag == null ? '' : u.etag);
+  d.lastMod = String(u.lastMod == null ? '' : u.lastMod);
+  return d;
+}
+
+function siteUpdateFile(siteId) {
+  const safe = String(siteId || '').replace(/[^A-Za-z0-9._-]/g, '_') || 'site';
+  return path.join(SITE_UPDATE_DIR, safe + '.json');
+}
+
+function writeSiteUpdatePending(siteId, payload) {
+  try {
+    fs.mkdirSync(SITE_UPDATE_DIR, { recursive: true });
+    const file = siteUpdateFile(siteId);
+    const tmp = file + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(Object.assign({ v: 1, at: Date.now(), site: String(siteId || '') }, payload || {})), 'utf8');
+    fs.renameSync(tmp, file);
+    return true;
+  } catch (e) {
+    log('warn', 'sv.site 写 pending 失败: ' + ((e && e.message) || e));
+    return false;
+  }
+}
+
+function sha256Text(text) {
+  return 'sha256:' + crypto.createHash('sha256').update(Buffer.from(String(text == null ? '' : text), 'utf8')).digest('hex');
+}
+
+function siteBundleHash(script, files, entry) {
+  if (files && typeof files === 'object' && Object.keys(files).length) {
+    const names = Object.keys(files).sort();
+    let src = 'bundle\n' + String(entry || '') + '\n';
+    for (const n of names) src += n + '\u0000' + String(files[n] == null ? '' : files[n]) + '\n';
+    return sha256Text(src);
+  }
+  return sha256Text(script);
+}
+
+function hashHexOf(h) { const s = String(h || ''); return s.indexOf('sha256:') === 0 ? s.slice(7) : s; }
+
+function guessSiteType(text, urlPath) {
+  if (/\.py$/i.test(urlPath) || /(?:^|\n)\s*(?:async\s+)?def\s+parse\s*\(/.test(String(text || ''))) return 'py';
+  return 'js';
+}
+
+/** 当前 job 的 sv.site（每个 job 一份，互不影响）。 */
+function svSiteFor(job) {
+  const siteId = String((job && job.siteId) || '');
+  const opts = (job && job.opts) || {};
+  const netCfg = opts.net || {};
+  const state = normSiteUpdate(opts.siteUpdate);
+  let lastCand = null;
+
+  async function fetchCandidate(cond) {
+    const headers = Object.assign({ 'User-Agent': String(netCfg.ua || 'SourceVerse-SiteUpdate/1.0'), Accept: 'application/javascript, application/json, text/plain, */*' }, cond || {});
+    const r = await svFetch(state.source, { headers: headers, retry: false });
+    if (Number(r.status) === 304) return { notModified: true, status: 304, headers: r.headers || {} };
+    if (Number(r.status) >= 400) throw new Error('HTTP ' + r.status);
+    const text = r.text();
+    const ct = String((r.headers && (r.headers['content-type'] || r.headers['Content-Type'])) || '');
+    if (/zip/i.test(ct) || /\.zip$/i.test(String(state.source).split('?')[0])) {
+      throw new Error('zip 更新请用 App 内「立即更新」（Node 桥暂不解压）');
+    }
+    let cand = null;
+    const t = String(text || '').trim();
+    if (t.charAt(0) === '{') {
+      let m = null;
+      try { m = JSON.parse(t); } catch (e) { m = null; }
+      if (m && typeof m === 'object') {
+        if (m.script != null || m.files != null) {
+          const files = (m.files && typeof m.files === 'object') ? m.files : {};
+          const type = String(m.type || '').toLowerCase() === 'py' ? 'py' : (String(m.type || '').toLowerCase() === 'js' ? 'js' : guessSiteType('', ''));
+          const entry = String(m.entry || '') || Object.keys(files)[0] || '';
+          const script = m.script != null ? String(m.script) : String(files[entry] || '');
+          cand = { script, files, entry, type, latest: String(m.version || m.latest || ''), hash: siteBundleHash(script, files, entry), declaredHash: String(m.hash || '') };
+        } else if (m.url) {
+          const sub = await svFetch(String(new URL(String(m.url), state.source).href), { headers: headers, retry: false });
+          if (Number(sub.status) >= 400) throw new Error('HTTP ' + sub.status);
+          const sText = sub.text();
+          const sType = guessSiteType(sText, String(m.url));
+          cand = { script: sText, files: {}, entry: '', type: sType, latest: String(m.version || m.latest || ''), hash: sha256Text(sText), declaredHash: String(m.hash || '') };
+        }
+      }
+    }
+    if (!cand) {
+      const type = guessSiteType(text, String(state.source).split('?')[0]);
+      cand = { script: String(text || ''), files: {}, entry: '', type, latest: '', hash: sha256Text(text), declaredHash: '' };
+    }
+    return { notModified: false, status: Number(r.status) || 0, headers: r.headers || {}, cand: cand };
+  }
+
+  function info() {
+    return {
+      source: state.source, mode: state.mode, from: state.from, hash: state.hash,
+      checkedAt: state.checkedAt, latest: state.latest, latestHash: state.latestHash, pending: state.pending
+    };
+  }
+
+  return {
+    updateInfo: async function () { return info(); },
+    update: async function (cfg) {
+      const c = (cfg && typeof cfg === 'object') ? cfg : {};
+      if (c.source !== undefined) {
+        const src = String(c.source == null ? '' : c.source).trim();
+        if (src && !/^https?:\/\//i.test(src)) return { ok: false, error: 'source 必须是 http(s) 地址' };
+        state.source = src;
+      }
+      if (c.mode !== undefined) {
+        const mode = String(c.mode == null ? '' : c.mode).toLowerCase();
+        if (SITE_UPDATE_MODES.indexOf(mode) < 0) return { ok: false, error: 'mode 只能是 auto / prompt / off' };
+        state.mode = mode;
+      }
+      state.from = 'api';
+      const ok = writeSiteUpdatePending(siteId, { patch: { source: state.source, mode: state.mode } });
+      return { ok: ok, value: info(), pending: true };
+    },
+    checkUpdate: async function () {
+      if (!state.source) return { ok: false, error: '未设置更新源（source）' };
+      const cond = {};
+      if (state.etag) cond['If-None-Match'] = state.etag;
+      if (state.lastMod) cond['If-Modified-Since'] = state.lastMod;
+      let r;
+      try { r = await fetchCandidate(cond); } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+      if (r.notModified) {
+        state.checkedAt = Date.now();
+        writeSiteUpdatePending(siteId, { patch: { checkedAt: state.checkedAt } });
+        return { ok: true, hasUpdate: false, notModified: true, latestHash: state.latestHash, latest: state.latest };
+      }
+      const cand = r.cand;
+      lastCand = cand;
+      const remote = cand.hash;
+      const local = hashHexOf(state.hash);
+      let hasUpdate = hashHexOf(remote) !== local;
+      const declared = hashHexOf(cand.declaredHash);
+      if (hasUpdate && declared && declared === local) hasUpdate = false;
+      state.checkedAt = Date.now();
+      state.etag = String((r.headers && (r.headers.etag || r.headers.ETag)) || state.etag);
+      state.lastMod = String((r.headers && (r.headers['last-modified'] || r.headers['Last-Modified'])) || state.lastMod);
+      state.latestHash = remote;
+      state.latest = cand.latest || state.latest;
+      state.pending = hasUpdate;
+      writeSiteUpdatePending(siteId, { patch: {
+        checkedAt: state.checkedAt, etag: state.etag, lastMod: state.lastMod,
+        latestHash: state.latestHash, latest: state.latest, pending: hasUpdate
+      } });
+      return { ok: true, hasUpdate: hasUpdate, notModified: false, latestHash: remote, latest: state.latest, hash: local };
+    },
+    applyUpdate: async function () {
+      if (!state.source) return { ok: false, error: '未设置更新源（source）' };
+      let cand = lastCand;
+      if (!cand) {
+        let r;
+        try { r = await fetchCandidate({}); } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+        if (r.notModified) return { ok: true, updated: false, notModified: true, hash: state.hash };
+        cand = r.cand;
+        lastCand = cand;
+      }
+      const ok = writeSiteUpdatePending(siteId, { apply: {
+        script: cand.script, files: cand.files || {}, entry: cand.entry || '', type: cand.type || 'js',
+        hash: cand.hash, latest: cand.latest || state.latest || ''
+      } });
+      if (!ok) return { ok: false, error: '写 pending 失败' };
+      state.hash = cand.hash;
+      state.latest = cand.latest || state.latest;
+      return { ok: true, updated: true, pending: true, hash: cand.hash, latest: state.latest };
+    },
+    rollback: async function () { return { ok: false, error: '回滚请在 App 内操作（脚本详情 → 回滚上一版）' }; }
+  };
+}
+
+/* 默认占位：job 开始时 runJob/parseJob 会替换成 job 自己的实例 */
+sv.site = svSiteFor(null);
+
 globalThis.sv = sv;
 
 /* ---------------- 全局 fetch 守卫（路线 E 问题 2） ---------------- */
@@ -985,6 +1183,10 @@ async function selftest() {
     return !!(globalThis.sv && typeof globalThis.sv.fetch === 'function'
       && typeof globalThis.sv.log === 'function' && globalThis.sv.fs && globalThis.sv.cache && globalThis.sv.app);
   });
+  add('sv.site 桥（update/updateInfo/checkUpdate/applyUpdate）', function () {
+    return !!(sv.site && typeof sv.site.update === 'function' && typeof sv.site.updateInfo === 'function'
+      && typeof sv.site.checkUpdate === 'function' && typeof sv.site.applyUpdate === 'function');
+  });
   addAsync('sv.fs 沙箱写读', async function () {
     const rel = '.sv-selftest.txt';
     sv.fs.write(rel, 'sv-ok ' + Date.now());
@@ -1036,6 +1238,8 @@ function renderCtxFor(mod, job) {
 async function parseJob(job) {
   const t0 = Date.now();
   const opts = job.opts || {};
+  /* sv.site 绑定到本 job 的站点（查询来源 job.opts.siteUpdate，写入走 pending 文件桥） */
+  sv.site = svSiteFor(job);
   const mod = await loadSite(job);
   if (!mod || typeof mod.parse !== 'function') {
     throw stageError('script', '站点脚本缺少 parse(url, html): ' + (opts.entry || ''));

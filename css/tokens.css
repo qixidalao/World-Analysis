@@ -1,0 +1,103 @@
+/* tokens.css — 设计系统（docs/08）：颜色 / 字阶 / 间距 / 圆角 / 动效
+   禁止页面内联魔法数字：一律用 var(--*) 或下面 css 变量。 */
+:root{
+  /* 色彩 */
+  --bg:#0B1116; --surface:#141B22; --surface2:#1D2831; --line:#1E2831;
+  --txt:#E6EDF3; --txt2:#A9B6BF; --txt3:#8A8F98;
+  --accent:#FF5A3C; --ok:#4CAF50; --warn:#FFB300; --err:#FF5252; --info:#7DD3FC;
+  /* 2.0 语义层：主题/组件只消费这些，不直接写颜色 */
+  --bg2:var(--surface2);   /* 被 .cb-img/.file-tab/.wiz-ce 等大量引用，但此前从未定义 → 全部透明 */
+  --bg-deep:var(--bg); --surface-glass:color-mix(in srgb,var(--surface) 76%,transparent);
+  --line-strong:color-mix(in srgb,var(--line) 55%,var(--txt2));
+  --on-accent:#fff; --accent-soft:color-mix(in srgb,var(--accent) 13%,transparent);
+  --shadow-1:0 10px 28px rgba(0,0,0,.18); --shadow-2:0 22px 54px rgba(0,0,0,.30);
+  --grad-page:radial-gradient(900px 500px at 90% -8%,var(--accent-soft),transparent 64%);
+  --font-display:var(--font);
+  /* 字号/行高 */
+  --h1:800 20px/26px var(--font); --h2:700 17px/23px var(--font);
+  --body:400 14px/20px var(--font); --body-b:700 14px/20px var(--font);
+  --sub:400 12px/17px var(--font); --cap:400 11px/15px var(--font);
+  --mono:400 13px/19px var(--mono-font);
+  --font:-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+  --mono-font:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  /* 间距（只用这 5 个） */
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px;
+  /* 圆角 */
+  --r-s:8px; --r-m:12px; --r-l:16px; --r-full:999px;
+  /* 2026-12 UI 审核发现：这 4 个 token 一直在用但从未定义（--sans 导致 font 简写整条失效、
+     --r 让左滑项没圆角、--bg3 让选中标签没底色、--danger 缺失使危险按钮无色）。这里统一补上。 */
+  --sans:var(--font);
+  --on-accent:#141B22;
+  /* 用字面值而不是 var()：门禁脚本按字面值算对比度，引用变量会算成 0 */
+  --accent-ink:#FF5A3C;
+  --ok-ink:#4CAF50;
+  --warn-ink:#FFB300;
+  --err-ink:#FF5252;
+  --info-ink:#2C8FC4;
+  --danger-ink:#FF5252;
+  --r:var(--r-m);
+  /* z-index 层级表（UI-GUIDE §6）：内容 < 顶栏 < 工具条 < 悬浮 < 底部 Tab < 整页浮层 < 加载条
+   < 内嵌播放器 < 编辑器浮层 < 抽屉 < 对话框 < 吐司 < 菜单 < 最高层；
+   0–30 允许作为组件内部局部叠层，>=31 必须引用这里的 token。 */
+  /* 深底上的文字与遮罩：原来散在组件里写死 #fff / #000x，值不变只是取名 */
+  --on-fill:#FFFFFF;
+  --mask-ink:#000000; /* 遮罩/渐隐用的不透明色 */
+  /* 视频舞台/全屏查看器的底与滑块：固定黑底白点，不随主题变 */
+  --media-bg:#000000; --knob:#FFFFFF;
+  /* 终端/代码面板：固定深底，浅色主题也保持深色（值与原实现一致） */
+  --code-bg:#070C10; --code-fg:#C8D4DD;
+  --code-bg2:#0B1116; --on-deep:#DFE7EC; --on-deep-strong:#E6EDF3;
+  --syn-type:#7DD3FC; --syn-const:#C4B5FD; --syn-num:#FBBF24;
+  --scrim-weak:#0006; --scrim-soft:#0008; --scrim:#000a; --scrim-strong:#000c; --scrim-max:#000e;
+  --z-content:1; --z-topbar:20; --z-toolbar:30; --z-fab:40;
+  /* 0–30 允许作为组件内部局部叠层（播放器控件、卡片角标等），不强制 token；
+     31 以上视为全局层，必须用下面的 token。 */
+  --z-tabbar:50; --z-overlay:80; --z-loadbar:200;
+  --z-editor-overlay:1300; --z-menu:2200; --z-max:9999;
+  --z-mount:1200; --z-editor:1400; --z-sheet:1450; --z-dialog:1500; --z-toast:1600;
+  --bg3:color-mix(in srgb,var(--surface2) 72%,var(--bg));
+  --danger:var(--err);
+  /* 动效 */
+  --fast:120ms ease-out; --base:200ms ease-out; --slow:280ms ease-in-out;
+  /* 布局 */
+  --pad:14px; --gm:12px;
+  --tabbar-h:56px; --topbar-h:56px;
+}
+:root[data-theme="light"]{
+  --bg:#FFFFFF; --surface:#F5F7F9; --surface2:#EAEEF2; --line:#E3E8ED;
+  --txt:#0F1720; --txt2:#43525F; --txt3:#5A6672;
+  /* 浅色主题：这些 -ink 才是「当文字用」的语义色（填充色留在按钮/标签背景上用） */
+  /* 实测：在浅色 surface2（#EEE7D8 等）上，C2410C/1F7A3C 只有 4.21–4.44，继续压深一档 */
+  --accent-ink:#B03A08; --ok-ink:#1A6B34; --warn-ink:#6B4600;
+  --err-ink:#B3261E; --info-ink:#1B5E7E; --danger-ink:#B3261E;
+  --on-accent:#141B22;
+  --ok:#2E9E4F; --warn:#E9A000; --err:#E03B3B; --info:#2C8FC4;
+}
+:root[data-motion="off"]{ --fast:0ms linear; --base:0ms linear; --slow:0ms linear; }
+
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  background:var(--bg); color:var(--txt); font:var(--body);
+  overflow:hidden; overscroll-behavior:none;
+  -webkit-font-smoothing:antialiased;
+  /* 移动端 WebView 默认长按会全选整页并弹“复制/全选/网页搜索”；
+     App 里只在输入框/可选区域允许选择，避免误触整页选择 */
+  -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
+}
+/* 需要选文字的地方（输入框、编辑器、预览/日志）单独放开 */
+input, textarea, pre, code, .selectable{
+  -webkit-user-select:text; user-select:text;
+}
+img, a{ -webkit-user-drag:none; -webkit-touch-callout:none; }
+a{color:var(--info-ink);text-decoration:none}
+b,strong{font-weight:700}
+s{text-decoration:none}
+button,select,input,textarea{font:inherit;color:inherit}
+img{display:block;border:0}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--txt2,#8a8f98) 34%,transparent);border-radius:99px;border:1px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:active{background:color-mix(in srgb,var(--accent,#FF5A3C) 72%,transparent);background-clip:padding-box}
+::-webkit-scrollbar-corner{background:transparent}
+.scroll{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}

@@ -570,7 +570,13 @@ public final class NetClient {
     public static final class Fetched {
         public final byte[] bytes;
         public final String mime;
-        Fetched(byte[] b, String m) { bytes = b; mime = m; }
+        /** HTTP 状态码（0 = 没拿到响应）。旧调用方不读它，行为不变。 */
+        public final int code;
+        /** 响应超过调用方上限（此时 bytes 为空）。 */
+        public final boolean tooLarge;
+        Fetched(byte[] b, String m) { this(b, m, 200, false); }
+        Fetched(byte[] b, String m, int c) { this(b, m, c, false); }
+        Fetched(byte[] b, String m, int c, boolean big) { bytes = b; mime = m; code = c; tooLarge = big; }
     }
 
     public boolean isImgProxy() { return imgProxy; }
@@ -580,6 +586,20 @@ public final class NetClient {
      * 走当前 proxy/doh 配置，超时 timeoutMs；失败或超过 maxBytes 返回 null。
      */
     public Fetched fetchSync(String url, String headersJson, int timeoutMs, int maxBytes) {
+        return fetchInternal(url, headersJson, timeoutMs, maxBytes, false);
+    }
+
+    /**
+     * 与 {@link #fetchSync} 相同，但把非 2xx / 空响应 / 超限也返回给调用方
+     * （给 App 资源库热更新区分 404、磁盘/清单过大等状态；网络异常仍返回 null）。
+     * 只应在工作线程调用。
+     */
+    public Fetched fetchSyncCode(String url, String headersJson, int timeoutMs, int maxBytes) {
+        return fetchInternal(url, headersJson, timeoutMs, maxBytes, true);
+    }
+
+    private Fetched fetchInternal(String url, String headersJson, int timeoutMs, int maxBytes,
+                                  boolean returnNon2xx) {
         if (url == null) return null;
         OkHttpClient c = client.newBuilder()
                 .connectTimeout(timeoutMs, TimeUnit.MILLISECONDS)
@@ -595,24 +615,30 @@ public final class NetClient {
             call = c.newCall(rb.build());
             Response resp = call.execute();
             try {
-                if (resp.code() < 200 || resp.code() >= 300) {
-                    Log.w(TAG, "子资源 HTTP " + resp.code() + " " + url);
-                    return null;
+                int code = resp.code();
+                String mime = mimeOf(url, resp.header("Content-Type"));
+                if (code < 200 || code >= 300) {
+                    Log.w(TAG, "子资源 HTTP " + code + " " + url);
+                    return returnNon2xx ? new Fetched(new byte[0], mime, code) : null;
                 }
                 ResponseBody body = resp.body();
-                if (body == null) return null;
+                if (body == null) {
+                    return returnNon2xx ? new Fetched(new byte[0], mime, code) : null;
+                }
                 long len = body.contentLength();
                 if (len > maxBytes) {
                     Log.w(TAG, "子资源过大 " + len + "B，交给 WebView: " + url);
-                    return null;
+                    return returnNon2xx ? new Fetched(new byte[0], mime, code, true) : null;
                 }
                 byte[] bytes = body.bytes();
-                if (bytes.length == 0) return null;
+                if (bytes.length == 0) {
+                    return returnNon2xx ? new Fetched(bytes, mime, code) : null;
+                }
                 if (bytes.length > maxBytes) {
                     Log.w(TAG, "子资源过大 " + bytes.length + "B，交给 WebView: " + url);
-                    return null;
+                    return returnNon2xx ? new Fetched(new byte[0], mime, code, true) : null;
                 }
-                return new Fetched(bytes, mimeOf(url, resp.header("Content-Type")));
+                return new Fetched(bytes, mime, code);
             } finally {
                 resp.close();
             }

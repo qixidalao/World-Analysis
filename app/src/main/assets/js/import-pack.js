@@ -148,7 +148,7 @@
       record.update = {
         source: String(meta.update.source == null ? '' : meta.update.source),
         mode: String(meta.update.mode == null ? '' : meta.update.mode),
-        from: String(meta.update.from == null ? '' : meta.update.from)
+        from: String(meta.update.from || 'config')
       };
     }
     return { ok: true, record: record, files: files, entry: entry, type: type };

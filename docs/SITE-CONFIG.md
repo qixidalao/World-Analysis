@@ -33,7 +33,6 @@ Python NAME / SITE / ICON / GROUP / RUNTIME
 ## 2. 站点详情里的名称/域名/图标
 
 脚本详情 → 基本信息：
-
 ```text
 名称（脚本）
 域名（脚本）
@@ -121,11 +120,31 @@ def parse(url, html):
 
 站点虚拟文件仍在“站点文件”面板；工作目录是该站点自己的私有目录。
 
-## 7. 规则
+## 7. 站点脚本更新源（site.update）
+
+`site.update` 是站点记录里的**脚本热更新配置**，和「App 资源热更新」无关（详见
+[SITE-UPDATE.md](SITE-UPDATE.md)）：
+
+```js
+site.update = {
+  source, mode, from,            // 生效值：源 / auto|prompt|off / api|config
+  hash, checkedAt, latest, latestHash, pending,
+  api: {source, mode, at} | null,      // 脚本 SV.site.update() 写入
+  config: {source, mode, at} | null    // 站点配置（UI）写入
+}
+```
+
+- 双份存储：脚本设置过（api 层）就同步显示到站点配置；用户清空 UI 覆盖后回落 api 值。
+- 保存脚本 / 导入 / zip 导入都走 `DB.saveSite`，不会丢这两层；重新导入时 `hash` 按新脚本重算。
+- 「运行参数」之外，站点详情里现在还可以改：更新源、更新模式，并查看当前版本、
+  上次检查结果与失败原因、来源标注（脚本设置 / 站点配置）。
+
+## 8. 规则
 
 ```text
 1. 元数据只在脚本里定义
 2. 保存脚本时写入站点配置
 3. 站点详情不单独修改 name/site/icon/group
 4. 运行参数（请求头/UA/网络/编码）仍可在站点配置改
+5. site.update 是双份的（api/config），生效值由 DB.resolveUpdate 解析，UI 与脚本读同一份
 ```

@@ -154,6 +154,21 @@ http/https 交给外部浏览器
 避免远程页拿到 Native
 ```
 
+## 6.1 App 资源库热更新
+
+```text
+只更新 App 前端 js/css/assets-docs，白名单外的路径（java/、.so、AndroidManifest、dex）整份清单拒绝
+清单与文件都校验：逐文件 sha256 + 整份 HMAC-SHA256（密钥内置，只防损坏/错发，不防改包）
+未验签清单不落盘、不切换；下载失败整批丢弃，不产生半套资源
+站点脚本只有 SV.hot.status()/check() 只读；清单源、apply、rollback 不对脚本开放
+清单只从 GitHub hot-assets 分支（raw 主源 + jsDelivr 镜像）取，本机 override 不暴露给 JS
+热版本强制 asset origin：file:// 子资源拦截不可靠会静默失效，因此启动迁移到 https origin 并做页面自检
+回滚到内置会反向迁移并还原 origin（失败则保留 origin 保护已迁移数据，清强开标记）
+自动更新不自动重启；连续 3 次启动未确认成功自动回滚上一版
+```
+
+详见 [HOT-UPDATE.md](HOT-UPDATE.md)。
+
 ## 7. 发布/验证
 
 ```text

@@ -1599,6 +1599,12 @@ public class JsBridge {
         act.hotAssetsClearNotice();
     }
 
+    /** 页面自检回报（hot.js 的 __hotProbe）：有热版本但未生效时原生侧记 error 并自动修复一次。 */
+    @JavascriptInterface
+    public String hotAssetsProbeReport(String json) {
+        return act.hotAssetsProbeReport(json);
+    }
+
     @JavascriptInterface
     public String pySetConfig(String site, String json) {
         return pyInvoke("setConfigJson",

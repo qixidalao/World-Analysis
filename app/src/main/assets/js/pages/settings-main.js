@@ -119,6 +119,13 @@
     runtimeRows.appendChild(row('导出备份', '站点 · 配置 · 收藏 · 历史 → JSON', '导出', exportBackup));
     runtimeRows.appendChild(row('导入备份', '粘贴备份 JSON 恢复本地数据', '导入', importBackup));
     runtimeRows.appendChild(row('开发者选项', '站点日志 · 控制台 · 悬浮入口', '设置', function () { App.go('settings.dev'); }));
+    /* App 自身资源热更新（与「关于 → 检查更新」的 APK 更新完全分开） */
+    var hotRight = '自动';
+    try {
+      var hst = DB._get('hotAssets', null);
+      if (hst && hst.ok !== false) hotRight = hst.current || ('内置' + (hst.builtin ? ' ' + hst.builtin : ''));
+    } catch (e) { }
+    runtimeRows.appendChild(row('App 资源库更新', 'App 自带 JS/CSS/文档资源 · 默认自动检查', hotRight, function () { App.go('settings.update'); }));
     runtimeRows.appendChild(row('关于', '版本 · 引擎 · 开源许可', K.VERSION, function () { App.go('settings.about'); }));
 
     body.appendChild(Kit.section('偏好'));

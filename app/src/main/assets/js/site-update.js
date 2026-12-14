@@ -4,30 +4,37 @@
  *   「站点热更新也做，双份，以代码 api 为主，如站点脚本未设置，以站点配置为主，
  *     所有站点脚本 api 配置最后都统一同步到站点配置显示」
  *
- * 两个入口，一份真源（全部落 DB 的 site.update，站点编辑页显示的就是它）：
- *   ① 脚本 API：SV.site.update({ source, mode })        → from='api'
- *   ② 站点配置：脚本详情 →「脚本更新」里的源/模式        → from='config'
+ * 双份存储（site.update.api / site.update.config，生效值 + from 由 DB.resolveUpdate 解析）：
+ *   ① 脚本 API：SV.site.update({ source, mode })  → 写 api 层，并清掉 UI 覆盖（以代码 api 为主）
+ *   ② 站点配置：脚本详情「脚本更新」里的源/模式   → 写 config 层（覆盖 api 层，from='config'）
+ *   生效值：config 层存在 → config（from='config'）；否则 api 层（from='api'）；都没有 → 默认 prompt。
+ *   冲突矩阵（qa/tmp/site-update-api.mjs）：
+ *     仅 API 设            → 生效=API，from='api'，UI 显示「脚本设置」
+ *     仅配置设             → 生效=配置，from='config'，脚本 updateInfo() 读到配置
+ *     API 设过 + UI 改     → 以 UI 为准，from='config'，脚本读回新值
+ *     API 设过 + UI 清空   → 回到 API 值，from='api'
+ *     重新导入 / zip 覆盖  → 配置（双份）保留，hash 按新脚本实时重算
  *
- * 优先级：
- *   - 脚本本次调用了 SV.site.update(...) → 以脚本为准（from='api'），并同步到站点配置；
- *   - 脚本没调用                     → 以站点配置为准（from='config'）；
- *   - 反向成立：UI 改配置后，脚本 SV.site.updateInfo() 立即读到新值。
- *   - 判定依据只有 site.update 这一份；from 只记录「当前值是谁写的」，用于 UI 标注。
+ * 网络（docs/SITE-UPDATE.md）：
+ *   - 条件请求：If-None-Match / If-Modified-Since 优先，304 不下载；
+ *   - 清单 JSON hash 次之；最后内容 sha256 比对（同内容不替换）；
+ *   - 请求必带 UA（站点 ua > 全局 ua > 默认），超时 25s；
+ *   - 失败退避：同一 URL 连续失败按 30s→1m→2m→5m→10m…（上限 60m）跳过自动检查；
+ *   - 并发保护：同一站点同时只跑一个检查，重复调用复用同一个 Promise。
+ *
+ * 安全替换：先存 site._prev = {script, files, entry, hash, at}，新脚本先过编译校验
+ *   （JS：Engine.validate / validateBundle；Python：Py.check → ast.parse，退化到入口形状检查），
+ *   通过才替换；失败保留旧脚本并记录错误。回滚只保留 1 版。
+ *
+ * 可观测：site.update.lastResult / lastAt / error / failCount / nextTryAt；
+ *   站点详情显示「上次检查 / 结果 / 失败原因」，过程写 Log 面板（[site-update]）。
  *
  * 执行位置：
  *   - WebView 执行链（legacy）：SV.site 直接读写 DB + 网络（本文件）；
  *   - Node / Python 原生运行时：bootstrap.js / sv.py 提供同名 sv.site 查询与写入桥，
  *     写入落到 <filesDir>/home/site-update/<id>.json，由 SiteUpdate.consumePending() 落库。
  *
- * 检查时机（打开站点 / 首页加载后）：mode
- *   auto   静默检查 → 有新版就下载替换 → toast「站点脚本已更新到 x」
- *   prompt 检查到新版 → 弹「站点脚本有更新」卡片（带「更新」按钮）
- *   off    不检查（UI 仍可手动「检查更新」）
- *   条件请求：ETag / Last-Modified 优先生效（304 不下载），其次清单 hash，最后内容 sha256。
- *
- * 回滚：替换前把旧脚本存 site._prev = {script, files, entry, hash, at}，只留 1 版。
- *
- * 断言：qa/tmp/site-update-api.mjs / -modes.mjs / -conditional.mjs / -rollback.mjs
+ * 断言：qa/tmp/site-update-*.mjs / -py.py / -server.mjs
  * 文档：docs/SITE-UPDATE.md
  */
 (function () {
@@ -36,13 +43,16 @@
   var MODES = ['auto', 'prompt', 'off'];
   var MODE_NAME = { auto: '自动（静默更新）', prompt: '提示（询问后更新）', off: '关闭（不检查）' };
   var FROM_NAME = { api: '脚本设置', config: '站点配置' };
-  var CHECK_EVERY_MS = 10 * 60 * 1000;   /* 打开站点时的最小检查间隔（手动检查不受限） */
+  var RESULT_NAME = { ok: '已检查', new: '有新版', current: '已是最新版', fail: '检查失败', invalid: '新版脚本不可用' };
+  var CHECK_EVERY_MS = 10 * 60 * 1000;       /* 打开站点时的最小检查间隔（手动检查不受限） */
+  var FAIL_BASE_MS = 30 * 1000;              /* 失败退避起步 30s */
+  var FAIL_MAX_MS = 60 * 60 * 1000;          /* 退避上限 60min */
+  var REQ_TIMEOUT_MS = 25000;                /* 单次下载超时 */
   var MAX_BYTES = 4 * 1024 * 1024;
   var DEFAULT_UA = 'SourceVerse-SiteUpdate/1.0';
-  var MANIFEST_JS = ['sourceverse.json', 'sv-site.json', 'site.json', 'manifest.json'];
 
   var lastFetch = {};    /* id -> {cand, at}：检查时抓到的内容，apply 直接复用，避免重复下载 */
-  var busy = {};         /* id -> true：防并发检查 */
+  var inflight = {};     /* id -> Promise：同站点并发保护（复用同一个检查） */
 
   function now() { return Date.now(); }
   function plain(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
@@ -50,6 +60,15 @@
   function hashHex(h) { var s = str(h); return s.indexOf('sha256:') === 0 ? s.slice(7) : s; }
   function hash8(h) { return hashHex(h).slice(0, 8); }
   function withPrefix(hex) { return hex ? 'sha256:' + hashHex(hex) : ''; }
+
+  function plog(level, msg, id) {
+    try {
+      var line = '[site-update] ' + str(msg);
+      if (level === 'err') Log.err(line, { site: str(id) });
+      else if (level === 'warn') Log.add('warn', line, { site: str(id) });
+      else Log.info(line, { site: str(id) });
+    } catch (e) { }
+  }
 
   /* ---------------- sha256（纯 JS：WebView / headless / 任何没有 crypto.subtle 的环境同结果） ---------------- */
   var K256 = [
@@ -104,7 +123,6 @@
   function textBytes(s) {
     var t = str(s);
     if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(t);
-    /* 兜底：手写 UTF-8（极老 WebView） */
     var out = [];
     for (var i = 0; i < t.length; i++) {
       var cp = t.charCodeAt(i);
@@ -182,15 +200,20 @@
     return names[0] || '';
   }
 
-  /* ---------------- 数据读写 ---------------- */
+  /* ---------------- 数据读写（双份：api / config） ---------------- */
 
   function norm(u) {
-    if (window.DB && DB.normUpdate) return DB.normUpdate(u);
-    var d = { source: '', mode: 'prompt', from: 'config', hash: '', checkedAt: 0, latest: '', latestHash: '', pending: false, etag: '', lastMod: '' };
+    if (typeof DB !== 'undefined' && DB.normUpdate) return DB.normUpdate(u);
+    var d = {
+      source: '', mode: 'prompt', from: 'config', hash: '', checkedAt: 0, latest: '', latestHash: '',
+      pending: false, etag: '', lastMod: '', api: null, config: null,
+      lastResult: '', lastAt: 0, error: '', failCount: 0, nextTryAt: 0
+    };
     if (plain(u)) {
-      d.source = str(u.source);
-      d.mode = MODES.indexOf(str(u.mode)) >= 0 ? str(u.mode) : 'prompt';
-      d.from = str(u.from) === 'api' ? 'api' : 'config';
+      d.api = plain(u.api) ? u.api : null;
+      d.config = plain(u.config) ? u.config : null;
+      if (d.config) { d.source = str(d.config.source); d.mode = str(d.config.mode); d.from = 'config'; }
+      else if (d.api) { d.source = str(d.api.source); d.mode = str(d.api.mode); d.from = 'api'; }
       d.hash = str(u.hash);
       d.checkedAt = isFinite(+u.checkedAt) ? +u.checkedAt : 0;
       d.latest = str(u.latest);
@@ -198,6 +221,11 @@
       d.pending = !!u.pending;
       d.etag = str(u.etag);
       d.lastMod = str(u.lastMod);
+      d.lastResult = str(u.lastResult);
+      d.lastAt = isFinite(+u.lastAt) ? +u.lastAt : 0;
+      d.error = str(u.error);
+      d.failCount = isFinite(+u.failCount) ? +u.failCount : 0;
+      d.nextTryAt = isFinite(+u.nextTryAt) ? +u.nextTryAt : 0;
     }
     return d;
   }
@@ -221,11 +249,25 @@
     return bundleHash(site && site.script, site && site.files, site && site.entry);
   }
 
-  function savePatch(id, patch, from) {
+  function savePatch(id, patch, assumeFrom) {
     var site = siteOf(id);
     if (!site) return null;
-    var next = norm(Object.assign({}, norm(site.update), patch || {}));
-    if (from) next.from = (String(from) === 'api') ? 'api' : 'config';
+    var cur = DB.normUpdate(site.update);
+    var next = DB.normUpdate(Object.assign({}, cur, patch || {}));
+    if (assumeFrom) next.from = assumeFrom;
+    DB.saveSite({ id: String(id), update: next });
+    notify(id);
+    return next;
+  }
+
+  function writeLayers(id, layers, extra) {
+    var site = siteOf(id);
+    if (!site) return null;
+    var cur = DB.normUpdate(site.update);
+    var next = DB.normUpdate(Object.assign({}, cur, extra || {}, {
+      api: layers.api === undefined ? cur.api : layers.api,
+      config: layers.config === undefined ? cur.config : layers.config
+    }));
     DB.saveSite({ id: String(id), update: next });
     notify(id);
     return next;
@@ -237,15 +279,21 @@
         document.dispatchEvent(new CustomEvent('sv:site-update', { detail: { id: String(id) } }));
       }
     } catch (e) { }
-    try { if (window.App && App.dataChanged) App.dataChanged('sites'); } catch (e) { }
+    try { if (typeof App !== 'undefined' && App.dataChanged) App.dataChanged('sites'); } catch (e) { }
   }
 
   function infoOf(id) {
-    var u = get(id);
+    var site = siteOf(id);
+    var u = norm(site && site.update);
+    var live = site ? localHash(site) : '';
     return {
-      source: u.source, mode: u.mode, from: u.from, hash: u.hash, hash8: hash8(u.hash),
+      source: u.source, mode: u.mode, from: u.from,
+      hash: live, hash8: hash8(live),
       checkedAt: u.checkedAt, latest: u.latest, latestHash: u.latestHash, latestHash8: hash8(u.latestHash),
-      pending: u.pending, prevHash: (siteOf(id) && siteOf(id)._prev && siteOf(id)._prev.hash) || ''
+      pending: u.pending, prevHash: (site && site._prev && site._prev.hash) || '',
+      api: u.api, config: u.config,
+      lastResult: u.lastResult, lastAt: u.lastAt, error: u.error,
+      failCount: u.failCount, nextTryAt: u.nextTryAt
     };
   }
 
@@ -272,7 +320,9 @@
     if (!hasUa) headers['User-Agent'] = uaFor(o.siteId);
     if (!headers.Accept) headers.Accept = 'application/javascript, application/zip, application/json, text/plain, */*';
     return Net.request('GET', String(url), {
-      headers: headers, site: o.siteId, timeout: Number(o.timeout) || 20, binary: true
+      headers: headers, site: o.siteId,
+      timeout: Number(o.timeout) || Math.round(REQ_TIMEOUT_MS / 1000),
+      binary: true
     });
   }
 
@@ -292,7 +342,7 @@
       if (!entry) throw new Error('zip 里找不到入口（index.js / index.py）');
       var declared = str(mf.hash || '');
       return {
-        script: str(z.files[entry]), files: z.files, entry: entry, type: guessType(z.files, entry, mf.type),
+        script: str(z.files[entry]), files: z.files, entry: entry, type: typ,
         version: str(mf.version || mf.latest || ''), latest: str(mf.version || mf.latest || ''),
         hash: bundleHash(z.files[entry], z.files, entry), declaredHash: declared, meta: mf
       };
@@ -311,11 +361,13 @@
           var t2 = guessType(f2, e2, m.type);
           if (!e2) e2 = pickEntry(f2, '', t2);
           var sc2 = m.script != null ? str(m.script) : str(f2 && f2[e2]);
-          return { script: sc2, files: f2 || {}, entry: e2, type: t2, version: latest2, latest: latest2,
-            hash: bundleHash(sc2, f2, e2), declaredHash: declared2, meta: m };
+          return {
+            script: sc2, files: f2 || {}, entry: e2, type: t2, version: latest2, latest: latest2,
+            hash: bundleHash(sc2, f2, e2), declaredHash: declared2, meta: m
+          };
         }
         if (m.url) {
-          var r2 = await fetchSource(new URL(str(m.url), sourceUrl).href, { siteId: openSiteId });
+          var r2 = await API.fetchSource(new URL(str(m.url), sourceUrl).href, { siteId: openSiteId });
           var sub = await candidateOf(r2, str(m.url));
           sub.declaredHash = declared2 || sub.declaredHash;
           sub.version = latest2 || sub.version;
@@ -338,13 +390,80 @@
 
   var openSiteId = '';   /* candidateOf 里的二次抓取需要站点上下文（UA/网络配置） */
 
+  /* ---------------- 编译校验：坏脚本绝不覆盖本地可用脚本 ---------------- */
+
+  async function validateCandidate(cand) {
+    if (!cand) return { ok: false, error: '空脚本' };
+    if (cand.type === 'py') {
+      /* 1) 真 AST：走编辑器同一个 pyCheck → Python ast.parse */
+      if (window.Py && typeof Py.check === 'function') {
+        try {
+          var j = await Py.check(cand.script);
+          if (j && j.ok === false) {
+            return { ok: false, error: 'Python 语法错误：' + str(j.err || j.error || j.msg || '未知') };
+          }
+        } catch (e) { /* 无 Python 桥（headless/lean）→ 退化到形状检查 */ }
+      }
+      /* 2) 形状检查：入口必须可能导出 parse(url, html) */
+      if (window.ImportPack && typeof ImportPack.pyEntryLooksLikeParse === 'function'
+        && !ImportPack.pyEntryLooksLikeParse(cand.script)) {
+        return { ok: false, error: 'Python 入口未导出 parse(url, html)' };
+      }
+      return { ok: true };
+    }
+    /* JS：与导入/编辑器同一套静态编译校验（不执行用户代码） */
+    if (typeof Engine === 'undefined') return { ok: true };
+    try {
+      if (cand.files && Object.keys(cand.files).length) {
+        if (typeof Engine.validateBundle === 'function') Engine.validateBundle(cand.files, cand.entry);
+        else Engine.validate(cand.script, 'site-update');
+      } else {
+        Engine.validate(cand.script, 'site-update');
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: '新脚本编译失败：' + str((e && e.message) || e) };
+    }
+  }
+
+  /* ---------------- 失败退避 + 结果记录 ---------------- */
+
+  function noteFail(id, msg, code) {
+    var u = get(id);
+    var failCount = (u.failCount || 0) + 1;
+    var lastAt = now();
+    var delay = Math.min(FAIL_MAX_MS, FAIL_BASE_MS * Math.pow(2, Math.min(failCount - 1, 6)));
+    var nextTryAt = lastAt + delay;
+    savePatch(id, {
+      lastResult: 'fail', lastAt: lastAt, error: str(msg).slice(0, 400),
+      failCount: failCount, nextTryAt: nextTryAt
+    });
+    plog('err', '检查失败（连续 ' + failCount + ' 次）：' + msg + '；' + Math.round(delay / 1000) + 's 内不再自动检查', id);
+    return { ok: false, error: str(msg), code: code || '', failCount: failCount, nextTryAt: nextTryAt };
+  }
+
+  function noteResult(id, result, extra) {
+    var patch = Object.assign({
+      lastResult: result, lastAt: now(), error: '', failCount: 0, nextTryAt: 0
+    }, extra || {});
+    return savePatch(id, patch);
+  }
+
   /* ---------------- 检查 / 更新 / 回滚 ---------------- */
 
   /**
-   * 检查远端是否有新版。不下载脚本正文时（304）只更新 checkedAt。
-   * @returns {ok, hasUpdate, notModified, latestHash, latest, status, source, checkedAt, error?}
+   * 检查远端是否有新版。304 时只更新 checkedAt（不下载）。
+   * @returns {ok, hasUpdate, notModified, latestHash, latest, status, source, checkedAt, error?, failCount?}
    */
-  async function check(id, opts) {
+  function check(id, opts) {
+    var k = str(id);
+    if (inflight[k]) return inflight[k];
+    var p = _check(id, opts);
+    inflight[k] = p.then(function (v) { delete inflight[k]; return v; }, function (e) { delete inflight[k]; throw e; });
+    return inflight[k];
+  }
+
+  async function _check(id, opts) {
     var o = opts || {};
     var site = siteOf(id);
     if (!site) return { ok: false, error: '站点不存在：' + str(id) };
@@ -359,35 +478,33 @@
     }
     var resp;
     try {
-      resp = await fetchSource(u.source, { headers: headers, siteId: String(id) });
+      resp = await API.fetchSource(u.source, { headers: headers, siteId: String(id) });
     } catch (e) {
-      return { ok: false, error: str(e && (e.message || e)), code: (e && e.code) || 'fetch', source: u.source };
+      return noteFail(id, str(e && (e.message || e)), (e && e.code) || 'fetch');
     }
     var status = Number(resp && resp.status) || 0;
     if (status === 304) {
-      var next304 = savePatch(id, { checkedAt: now() }, null);
+      var next304 = noteResult(id, 'ok', { checkedAt: now() });
+      plog('info', '条件请求 304，无更新（源 ' + u.source + '）', id);
       return {
         ok: true, hasUpdate: false, notModified: true, status: 304, source: u.source,
         latestHash: next304.latestHash, latest: next304.latest, checkedAt: next304.checkedAt
       };
     }
-    if (status >= 400) {
-      return { ok: false, error: 'HTTP ' + status, status: status, code: 'http', source: u.source };
-    }
+    if (status >= 400) return noteFail(id, 'HTTP ' + status, 'http');
 
     var cand;
     try {
       cand = await candidateOf(resp, u.source);
     } catch (e) {
-      return { ok: false, error: '解析更新源失败：' + str(e && e.message || e), code: 'parse', source: u.source };
+      return noteFail(id, '解析更新源失败：' + str((e && e.message) || e), 'parse');
     }
 
     var local = localHash(site);
     var remote = cand.hash;
     var declared = str(cand.declaredHash).replace(/^sha256:/i, '');
     var hasUpdate = hashHex(remote) !== hashHex(local);
-    /* 清单 hash 优先作为「同版本」判据：内容算出来一样就按同版本处理；
-       清单声明与本地一致时也视为无更新（避免每次都提示）。 */
+    /* 清单 hash 优先作为「同版本」判据 */
     if (hasUpdate && declared && declared === hashHex(local)) hasUpdate = false;
 
     var etag = hget(resp && resp.headers, 'etag') || u.etag || '';
@@ -398,8 +515,11 @@
       hash: local, latestHash: remote, latest: cand.latest || cand.version || '',
       pending: !!hasUpdate
     };
-    savePatch(id, patch, null);
+    noteResult(id, hasUpdate ? 'new' : 'current', patch);
     lastFetch[String(id)] = { cand: cand, at: checkedAt };
+    plog('info', hasUpdate
+      ? '检查到新版 ' + (cand.latest || hash8(remote)) + '（本地 ' + hash8(local) + '）'
+      : '已是最新版（本地 ' + hash8(local) + '）', id);
 
     return {
       ok: true, hasUpdate: !!hasUpdate, notModified: false, status: status, source: u.source,
@@ -408,8 +528,16 @@
     };
   }
 
-  /* 下载并替换本地脚本。保留旧版（site._prev）以支持回滚。 */
-  async function apply(id, opts) {
+  /* 下载并替换本地脚本。保留旧版（site._prev）以支持回滚；新脚本先过编译校验。 */
+  function apply(id, opts) {
+    var k = str(id);
+    if (inflight[k]) return inflight[k].then(function () { return _apply(id, opts); });
+    var p = _apply(id, opts);
+    inflight[k] = p.then(function (v) { delete inflight[k]; return v; }, function (e) { delete inflight[k]; throw e; });
+    return inflight[k];
+  }
+
+  async function _apply(id, opts) {
     var o = opts || {};
     var site = siteOf(id);
     if (!site) return { ok: false, error: '站点不存在：' + str(id) };
@@ -418,38 +546,42 @@
     openSiteId = String(id);
 
     var cached = lastFetch[String(id)];
-    var cand = null;
-    var fresh = false;
-    if (cached && cached.cand && !o.force) cand = cached.cand;
+    var cand = (cached && cached.cand && !o.force) ? cached.cand : null;
 
     if (!cand) {
       var resp;
       try {
-        resp = await fetchSource(u.source, { headers: (u.etag ? { 'If-None-Match': u.etag } : {}), siteId: String(id) });
+        resp = await API.fetchSource(u.source, { headers: (u.etag ? { 'If-None-Match': u.etag } : {}), siteId: String(id) });
       } catch (e) {
-        return { ok: false, error: str(e && (e.message || e)), code: (e && e.code) || 'fetch' };
+        return noteFail(id, str(e && (e.message || e)), (e && e.code) || 'fetch');
       }
       var status = Number(resp && resp.status) || 0;
       if (status === 304) {
-        var p304 = savePatch(id, { checkedAt: now() }, null);
-        return { ok: true, updated: false, notModified: true, hash: p304.hash, latest: p304.latest };
+        noteResult(id, 'ok', { checkedAt: now() });
+        return { ok: true, updated: false, notModified: true, hash: localHash(site), latest: u.latest };
       }
-      if (status >= 400) return { ok: false, error: 'HTTP ' + status, status: status, code: 'http' };
+      if (status >= 400) return noteFail(id, 'HTTP ' + status, 'http');
       try { cand = await candidateOf(resp, u.source); } catch (e) {
-        return { ok: false, error: '解析更新源失败：' + str(e && e.message || e), code: 'parse' };
+        return noteFail(id, '解析更新源失败：' + str((e && e.message) || e), 'parse');
       }
-      fresh = true;
     }
 
     var local = localHash(site);
     if (hashHex(cand.hash) === hashHex(local)) {
-      /* 内容与本地一致：不用替换，只把版本信息/检查时间记下来 */
-      var same = savePatch(id, {
+      var same = noteResult(id, 'current', {
         hash: local, latestHash: cand.hash, latest: cand.latest || cand.version || u.latest,
         checkedAt: now(), pending: false
-      }, null);
+      });
       lastFetch[String(id)] = { cand: cand, at: now() };
       return { ok: true, updated: false, sameContent: true, hash: same.hash, latest: same.latest };
+    }
+
+    /* 安全替换：坏脚本不落库（旧脚本保持可运行） */
+    var v = await validateCandidate(cand);
+    if (!v.ok) {
+      savePatch(id, { lastResult: 'invalid', lastAt: now(), error: str(v.error).slice(0, 400), pending: true });
+      plog('err', '拒绝替换：' + v.error + '（保留旧脚本）', id);
+      return { ok: false, error: v.error, code: 'invalid' };
     }
 
     var prev = {
@@ -464,22 +596,23 @@
       type: cand.type || site.type || 'js',
       update: norm(Object.assign({}, u, {
         hash: cand.hash, latestHash: cand.hash, latest: cand.latest || cand.version || '',
-        checkedAt: now(), pending: false
+        checkedAt: now(), pending: false,
+        lastResult: 'ok', lastAt: now(), error: '', failCount: 0, nextTryAt: 0
       })),
       _prev: prev
     };
     /* 脚本元数据是站点配置的真源（docs/SITE-CONFIG.md）：JS 静态读 export default，清单优先 */
     var meta = {};
-    if (cand.type === 'js' && window.Engine && typeof Engine.metaFromSource === 'function') {
+    if (cand.type === 'js' && typeof Engine !== 'undefined' && typeof Engine.metaFromSource === 'function') {
       try { meta = Engine.metaFromSource(cand.script) || {}; } catch (e) { meta = {}; }
     }
     if (plain(cand.meta)) {
-      ['name', 'site', 'icon', 'group'].forEach(function (k) {
-        if (cand.meta[k]) meta[k] = cand.meta[k];
+      ['name', 'site', 'icon', 'group'].forEach(function (kk) {
+        if (cand.meta[kk]) meta[kk] = cand.meta[kk];
       });
     }
-    ['name', 'site', 'icon', 'group'].forEach(function (k) {
-      if (meta[k]) rec[k] = str(meta[k]);
+    ['name', 'site', 'icon', 'group'].forEach(function (kk) {
+      if (meta[kk]) rec[kk] = str(meta[kk]);
     });
     if (meta.runtime) rec.runtime = str(meta.runtime);
 
@@ -490,15 +623,16 @@
         delete rec.name;
         DB.saveSite(rec);
       } else {
-        return { ok: false, error: '保存脚本失败：' + str(e && e.message || e) };
+        return { ok: false, error: '保存脚本失败：' + str((e && e.message) || e) };
       }
     }
-    try { if (window.Engine && Engine.invalidate) Engine.invalidate(String(id)); } catch (e) { }
+    try { if (typeof Engine !== 'undefined' && Engine.invalidate) Engine.invalidate(String(id)); } catch (e) { }
     lastFetch[String(id)] = { cand: cand, at: now() };
     notify(id);
+    plog('info', '脚本已更新到 ' + (cand.latest || hash8(cand.hash)) + '（旧版已存为回滚快照）', id);
     return {
       ok: true, updated: true, hash: cand.hash, prevHash: local,
-      latest: cand.latest || cand.version || '', fresh: fresh
+      latest: cand.latest || cand.version || ''
     };
   }
 
@@ -506,20 +640,22 @@
   function rollback(id) {
     var site = siteOf(id);
     if (!site) return { ok: false, error: '站点不存在：' + str(id) };
-    var prev = window.DB && DB.normPrev ? DB.normPrev(site._prev) : null;
+    var prev = (typeof DB !== 'undefined' && DB.normPrev) ? DB.normPrev(site._prev) : null;
     if (!prev) return { ok: false, error: '没有可回滚的上一版' };
     var u = norm(site.update);
     var rec = {
       id: String(id),
       script: prev.script, files: prev.files || {}, entry: prev.entry || '',
       update: norm(Object.assign({}, u, {
-        hash: prev.hash, pending: true, checkedAt: now()
+        hash: prev.hash, pending: true, checkedAt: now(),
+        lastResult: 'ok', lastAt: now(), error: '', failCount: 0, nextTryAt: 0
       })),
       _prev: null
     };
-    try { DB.saveSite(rec); } catch (e) { return { ok: false, error: str(e && e.message || e) }; }
-    try { if (window.Engine && Engine.invalidate) Engine.invalidate(String(id)); } catch (e) { }
+    try { DB.saveSite(rec); } catch (e) { return { ok: false, error: str((e && e.message) || e) }; }
+    try { if (typeof Engine !== 'undefined' && Engine.invalidate) Engine.invalidate(String(id)); } catch (e) { }
     notify(id);
+    plog('warn', '已回滚到上一版 ' + hash8(prev.hash), id);
     return { ok: true, updated: true, hash: prev.hash, latest: u.latest };
   }
 
@@ -535,8 +671,9 @@
     var u = norm(site.update);
     if (!u.source) return { ok: false, skipped: true, noSource: true, error: '该站点未设置脚本更新源' };
     if (u.mode === 'off' && !o.force) return { ok: false, skipped: true, reason: 'off', mode: 'off' };
-    if (busy[id]) return { ok: false, skipped: true, reason: 'busy' };
-    busy[id] = true;
+    if (!o.force && u.nextTryAt && now() < u.nextTryAt) {
+      return { ok: false, skipped: true, reason: 'backoff', mode: u.mode, nextTryAt: u.nextTryAt, error: u.error };
+    }
     try {
       var r = await check(id, o);
       if (!r.ok) return r;
@@ -545,12 +682,15 @@
         return Object.assign({}, r, { mode: u.mode });
       }
       var label = r.latest || ('#' + hash8(r.latestHash));
+      if (u.mode === 'off') {
+        /* off 只在手动检查时走到这里：把结果交回 UI，不自动弹「更新」框 */
+        return Object.assign({}, r, { mode: 'off', label: label });
+      }
       if (u.mode === 'auto') {
         var a = await apply(id);
         if (a.ok && a.updated) {
           try { UI.toast('站点脚本已更新到 ' + (a.latest || label)); } catch (e) { }
         } else if (!a.ok) {
-          try { Log.err('站点脚本自动更新失败：' + str(a.error)); } catch (e) { }
           try { UI.toast('站点脚本更新失败：' + str(a.error || '未知错误')); } catch (e) { }
         }
         return Object.assign({}, a, { mode: 'auto', hasUpdate: true, checked: r });
@@ -572,19 +712,22 @@
         });
       } catch (e) { }
       return Object.assign({}, r, { mode: 'prompt', promptShown: true, label: label });
-    } finally {
-      busy[id] = false;
+    } catch (e) {
+      return noteFail(id, str((e && e.message) || e), 'check');
     }
   }
 
-  /* 打开站点时（browse 渲染 / 站点切换）调用：off 跳过，其余按最小间隔节流。 */
+  /* 打开站点时（browse 渲染 / 站点切换）调用：off 跳过、失败退避、成功按最小间隔节流。 */
   function onSiteOpen(id, opts) {
     var o = opts || {};
-    var sid = String(id == null ? '' : id);
+    var sid = str(id == null ? '' : id);
     if (!sid) return Promise.resolve({ skipped: true });
     var u = get(sid);
     if (!u.source) return Promise.resolve({ skipped: true, noSource: true });
     if (u.mode === 'off' && !o.force) return Promise.resolve({ skipped: true, reason: 'off' });
+    if (!o.force && u.nextTryAt && now() < u.nextTryAt) {
+      return Promise.resolve({ skipped: true, reason: 'backoff', nextTryAt: u.nextTryAt, error: u.error });
+    }
     if (!o.force && u.checkedAt && (now() - u.checkedAt) < CHECK_EVERY_MS) {
       return Promise.resolve({ skipped: true, throttled: true, checkedAt: u.checkedAt });
     }
@@ -616,7 +759,7 @@
   }
 
   async function consumePending(id) {
-    var sid = String(id == null ? '' : id);
+    var sid = str(id == null ? '' : id);
     if (!sid) return { ok: false, skipped: true };
     var p = readPending(sid);
     if (!p) return { ok: false, skipped: true };
@@ -625,77 +768,126 @@
       var r = set(sid, p.patch, 'api');
       if (r.ok) {
         dropPending(sid);
-        try { Log.info('站点脚本更新配置已从原生运行时同步：' + p.patch.source + ' / ' + p.patch.mode); } catch (e) { }
+        plog('info', '原生运行时写入的更新配置已同步到站点配置：' + r.value.source + ' / ' + r.value.mode, sid);
       }
       return r;
     }
     if (p.apply && plain(p.apply) && p.apply.script != null) {
       var site = siteOf(sid);
       if (!site) { dropPending(sid); return { ok: false, error: '站点不存在' }; }
+      /* 和 WebView 替换走同一条安全校验 */
+      var cand = {
+        script: str(p.apply.script), files: plain(p.apply.files) ? p.apply.files : {},
+        entry: str(p.apply.entry || ''), type: str(p.apply.type || 'js'),
+        hash: str(p.apply.hash)
+      };
+      var v = await validateCandidate(cand);
+      if (!v.ok) {
+        savePatch(sid, { lastResult: 'invalid', lastAt: now(), error: str(v.error).slice(0, 400), pending: true });
+        plog('err', '拒绝原生运行时替换：' + v.error + '（保留旧脚本）', sid);
+        dropPending(sid);
+        return { ok: false, error: v.error, code: 'invalid' };
+      }
       var u = norm(site.update);
       var local = localHash(site);
-      var a = p.apply;
-      var candFiles = plain(a.files) ? a.files : {};
+      var hash = str(p.apply.hash) || bundleHash(cand.script, cand.files, cand.entry);
       var prev = { script: str(site.script), files: plain(site.files) ? site.files : {}, entry: str(site.entry), hash: local, at: now() };
       var rec = {
-        id: sid, script: str(a.script), files: candFiles, entry: str(a.entry || ''),
+        id: sid, script: cand.script, files: cand.files, entry: cand.entry,
         update: norm(Object.assign({}, u, {
-          hash: str(a.hash) || bundleHash(str(a.script), candFiles, a.entry),
-          latestHash: str(a.hash) || bundleHash(str(a.script), candFiles, a.entry),
-          latest: str(a.latest || ''), checkedAt: now(), pending: false
+          hash: hash, latestHash: hash, latest: str(p.apply.latest || ''),
+          checkedAt: now(), pending: false, lastResult: 'ok', lastAt: now(), error: '', failCount: 0, nextTryAt: 0
         })),
         _prev: prev
       };
-      try { DB.saveSite(rec); } catch (e) { dropPending(sid); return { ok: false, error: str(e && e.message || e) }; }
-      try { if (window.Engine && Engine.invalidate) Engine.invalidate(sid); } catch (e) { }
+      try { DB.saveSite(rec); } catch (e) { dropPending(sid); return { ok: false, error: str((e && e.message) || e) }; }
+      try { if (typeof Engine !== 'undefined' && Engine.invalidate) Engine.invalidate(sid); } catch (e) { }
       dropPending(sid);
       notify(sid);
-      return { ok: true, updated: true, hash: rec.update.hash, from: 'native' };
+      plog('info', '原生运行时的脚本替换已落库（' + hash8(hash) + '）', sid);
+      return { ok: true, updated: true, hash: hash, from: 'native' };
     }
     return { ok: false, skipped: true };
   }
 
   /* ---------------- 对外 API ---------------- */
 
-  /** 写入站点更新配置。from='api'（脚本）/ 'config'（UI）。返回 {ok, value}。 */
+  /**
+   * 写入站点更新配置。
+   *   from='api'    → 写 api 层，清掉 UI 覆盖（以代码 api 为主），from='api'
+   *   from='config' → 写 config 层（覆盖 api 层），from='config'；source 传空 = 清空覆盖回到 api
+   *   {clear:true}  → 等价清空 config 层
+   * 返回 {ok, value}。
+   */
   function set(id, cfg, from) {
     var site = siteOf(id);
     if (!site) return { ok: false, error: '站点不存在：' + str(id) };
     var c = plain(cfg) ? cfg : {};
-    var patch = {};
+    if (c.clear === true) return clearConfig(id);
+    var u = norm(site.update);
+    var cur = (typeof DB !== 'undefined' && DB.resolveUpdate)
+      ? DB.resolveUpdate(u.api, u.config) : { source: u.source, mode: u.mode };
+    var source = cur.source, mode = cur.mode;
     if (c.source !== undefined) {
       var src = str(c.source).trim();
       if (src && !/^https?:\/\//i.test(src)) return { ok: false, error: 'source 必须是 http(s) 地址' };
-      patch.source = src;
+      source = src;
     }
     if (c.mode !== undefined) {
-      var mode = str(c.mode).trim().toLowerCase();
-      if (MODES.indexOf(mode) < 0) return { ok: false, error: 'mode 只能是 auto / prompt / off' };
-      patch.mode = mode;
+      var m = str(c.mode).trim().toLowerCase();
+      if (MODES.indexOf(m) < 0) return { ok: false, error: 'mode 只能是 auto / prompt / off' };
+      mode = m;
     }
-    if (c.hash !== undefined) patch.hash = str(c.hash);
-    if (c.checkedAt !== undefined) patch.checkedAt = +c.checkedAt || 0;
-    if (c.pending !== undefined) patch.pending = !!c.pending;
-    if (!Object.keys(patch).length) return { ok: true, value: infoOf(id), unchanged: true };
-    var next = savePatch(id, patch, from === 'api' ? 'api' : 'config');
-    if (!next) return { ok: false, error: '保存失败' };
+    if (from === 'api') {
+      var nextApi = writeLayers(id, {
+        api: { source: source, mode: mode, at: now() },
+        config: null   /* API 为主：脚本设置后旧的 UI 覆盖失效（用户再改会重新建 config 层） */
+      }, { hash: c.hash !== undefined ? str(c.hash) : u.hash });
+      if (!nextApi) return { ok: false, error: '保存失败' };
+      plog('info', 'SV.site.update() 写入：' + source + ' / ' + mode + '（from=api，已同步站点配置）', id);
+      return { ok: true, value: infoOf(id) };
+    }
+    /* UI 配置：清空 source = 清除配置覆盖，回到脚本设置（冲突矩阵第 4 条） */
+    if (!source) return clearConfig(id);
+    var nextCfg = writeLayers(id, {
+      config: { source: source, mode: mode, at: now() }
+    }, { hash: c.hash !== undefined ? str(c.hash) : u.hash });
+    if (!nextCfg) return { ok: false, error: '保存失败' };
+    plog('info', '站点配置写入：' + source + ' / ' + mode + '（from=config）', id);
     return { ok: true, value: infoOf(id) };
+  }
+
+  /* 清空站点配置覆盖：api 层还在就回到脚本设置（from='api'），否则回默认。 */
+  function clearConfig(id) {
+    var site = siteOf(id);
+    if (!site) return { ok: false, error: '站点不存在：' + str(id) };
+    var u = norm(site.update);
+    var next = writeLayers(id, { config: null });
+    if (!next) return { ok: false, error: '保存失败' };
+    var eff = (typeof DB !== 'undefined' && DB.resolveUpdate) ? DB.resolveUpdate(next.api, next.config) : next;
+    plog('info', '已清除站点配置覆盖，生效值回到 ' + (eff.from === 'api' ? '脚本设置' : '默认'), id);
+    return { ok: true, value: infoOf(id), cleared: true };
   }
 
   var API = {
     MODES: MODES,
     MODE_NAME: MODE_NAME,
     FROM_NAME: FROM_NAME,
+    RESULT_NAME: RESULT_NAME,
     CHECK_EVERY_MS: CHECK_EVERY_MS,
+    FAIL_BASE_MS: FAIL_BASE_MS,
+    FAIL_MAX_MS: FAIL_MAX_MS,
     sha256Hex: sha256Hex,
     bundleHash: bundleHash,
     hash8: hash8,
     get: get,
     info: infoOf,
     set: set,
+    clearConfig: clearConfig,
     check: check,
     apply: apply,
     rollback: rollback,
+    validate: validateCandidate,
     checkForSite: checkForSite,
     onSiteOpen: onSiteOpen,
     consumePending: consumePending,
@@ -703,38 +895,43 @@
     currentSite: curSiteId,
     /* 测试注入点：替换网络出口（默认 Net.request） */
     fetchSource: fetchSource,
-    _last: lastFetch
+    _last: lastFetch,
+    _inflight: inflight
   };
 
   window.SiteUpdate = API;
 
   /* SV.site —— 脚本侧入口（WebView 执行链）。Node/Python 侧同名桥见 bootstrap.js / sv.py */
-  function apiSiteId() { return curSiteId(); }
   var siteApi = {
     update: function (cfg) {
-      var id = apiSiteId();
+      var id = curSiteId();
       if (!id) return { ok: false, error: '没有当前站点（脚本未绑定站点）' };
       return set(id, cfg, 'api');
     },
     updateInfo: function () {
-      var id = apiSiteId();
+      var id = curSiteId();
       if (!id) return { source: '', mode: 'prompt', from: 'config', hash: '', checkedAt: 0, latest: '' };
       return infoOf(id);
     },
     checkUpdate: function (opts) {
-      var id = apiSiteId();
+      var id = curSiteId();
       if (!id) return Promise.resolve({ ok: false, error: '没有当前站点' });
       return check(id, opts);
     },
     applyUpdate: function (opts) {
-      var id = apiSiteId();
+      var id = curSiteId();
       if (!id) return Promise.resolve({ ok: false, error: '没有当前站点' });
       return apply(id, opts);
     },
     rollback: function () {
-      var id = apiSiteId();
+      var id = curSiteId();
       if (!id) return { ok: false, error: '没有当前站点' };
       return rollback(id);
+    },
+    clearConfig: function () {
+      var id = curSiteId();
+      if (!id) return { ok: false, error: '没有当前站点' };
+      return clearConfig(id);
     }
   };
   window.SV = window.SV || {};

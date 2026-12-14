@@ -156,6 +156,56 @@ await sv.app.download('https://example.com/a.mp4', 'a.mp4');
   返回 blocks 时原样回传，由 WebView 用组件库挂载。
 - 详细语义/边界见 [NODE_RUNTIME.md §6](NODE_RUNTIME.md#6-宿主能力node-与-python-同名)。
 
+### 2.2 站点脚本热更新 `SV.site.*`（0.8.x）
+
+站点脚本可以声明自己的热更新源与模式；写入会落库并同步到站点配置显示。
+完整规则（双份存储 / 冲突矩阵 / 条件请求 / 安全替换 / 回滚）见 **[SITE-UPDATE.md](SITE-UPDATE.md)**。
+
+```js
+// 三个模式：auto 静默更新 / prompt 提示后更新（默认）/ off 不检查
+SV.site.update({ source: 'https://cdn.example.com/rou.site.js', mode: 'auto' });
+// → { ok:true, value:{ source, mode, from:'api', hash, checkedAt, latest, … } }（from='api'）
+
+SV.site.updateInfo();        // { source, mode, from, hash, checkedAt, latest, latestHash, pending, api, config, … }
+await SV.site.checkUpdate(); // { ok, hasUpdate, notModified, latestHash, latest, status, … }
+await SV.site.applyUpdate(); // 下载 + 编译校验 + 替换（先存 site._prev 供回滚）
+SV.site.rollback();          // 回到上一版（只保留 1 版快照）
+SV.site.clearConfig();       // 清掉 UI 覆盖，回落到脚本设置（from 变回 'api'）
+```
+
+- 优先级：脚本调用过 `update()` 就以脚本为准（`from='api'`）并同步到站点配置；
+  脚本没调用时以站点配置为准（`from='config'`）；UI 改过则以 UI 为准，清空后回到脚本设置。
+- 打开站点时按 `mode` 检查：条件请求优先（ETag/Last-Modified → 304 不下载），
+  其次清单 hash，最后内容 sha256；失败按 30s→…→60min 退避，同站点并发复用一次检查。
+- 替换前校验新脚本可编译（JS `Engine.validate`，Python `Py.check` → `ast.parse`），
+  失败保留旧脚本并记录 `lastResult='invalid'` + 原因。
+- Node/Python 原生运行时提供同名 `sv.site.updateInfo / update / checkUpdate / applyUpdate` 桥，
+  查询来源是引擎带进 job 的站点配置，写入落到 `<filesDir>/home/site-update/<id>.json`
+  再由 WebView `SiteUpdate.consumePending` 落库。
+- 断言：`qa/tmp/site-update-*.mjs` / `qa/tmp/site-update-py.py`（接入 `scripts/qa-all.ps1`）。
+
+### 2.3 App 资源库热更新：`SV.hot`（只读，0.9.0）
+
+App 自己的 JS/CSS/文档资源热更新（设置 → App 资源库更新）与站点脚本热更新是两套东西：
+站点脚本只能查询状态，**不能指定清单源、不能下载、不能生效/回滚**。
+
+```js
+const st = SV.hot.status();
+// {ok, auto, current, builtin, latest, state, lastCheck, lastError, lastErrorCode,
+//  appliedPending, rollbackAvailable, hotDir, shell, cacheTag,
+//  download:{active,done,total,bytes,percent,current}, notice,
+//  probe:{present,applied,reason,origin,expectedTag,assetActive}, manifestSource,
+//  lastRollbackAt, lastRollbackFrom, lastRollbackTo, lastRollbackReason}
+
+const r = await SV.hot.check();   // Promise；只拉清单验签并返回结果，不下载、不 apply
+```
+
+- `SV.hot` 被 `Object.freeze`，只有 `status()` / `check()`；`check()` 不接受参数。
+- 若已有检查/下载任务在跑，原生返回 `{started:false,busy:"update"}`，`check()` 解析为
+  `{ok:true,reused:true,busy:"…",status:{…}}` 直接复用，不排队也不傻等超时。
+- 清单地址固定为 App 内置地址；设置页的检查/立即更新/重启/回滚走 `Native.hotAssets*`（受控 UI），
+  不在此 API 内。规则/白名单/签名/回滚见 [HOT-UPDATE.md](HOT-UPDATE.md)。
+
 ## 3. Python
 
 ```python

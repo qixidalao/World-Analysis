@@ -79,6 +79,31 @@ Step 'engine-v2 Python adapter (headless)' {
   & python qa/test-runtime-py.py
 }
 
+# 站点脚本热更新（与 App 资源热更新无关；docs/SITE-UPDATE.md）
+# 覆盖：双入口/冲突矩阵、三模式全链路、条件请求、网络健壮性、安全替换、回滚、
+#       本地 HTTP 端到端（清单/zip/304/编译失败）、Node/Python 同名桥。
+Step '站点脚本热更新（API/冲突矩阵/模式/条件/回滚/网络/端到端/Node/Python）' {
+  $suFail = 0
+  foreach ($su in @(
+    'qa/tmp/site-update-api.mjs',
+    'qa/tmp/site-update-modes.mjs',
+    'qa/tmp/site-update-conditional.mjs',
+    'qa/tmp/site-update-rollback.mjs',
+    'qa/tmp/site-update-network.mjs',
+    'qa/tmp/site-update-server.mjs',
+    'qa/tmp/site-update-node.mjs'
+  )) {
+    Write-Host ("  -> " + $su)
+    & node $su
+    if ($LASTEXITCODE -ne 0) { $suFail++; Write-Host ("  FAIL " + $su) -ForegroundColor Red }
+  }
+  Write-Host '  -> qa/tmp/site-update-py.py'
+  & python qa/tmp/site-update-py.py
+  if ($LASTEXITCODE -ne 0) { $suFail++; Write-Host '  FAIL qa/tmp/site-update-py.py' -ForegroundColor Red }
+  if ($suFail -gt 0) { Write-Host ("站点脚本热更新断言失败 " + $suFail + " 项") -ForegroundColor Red }
+  $global:LASTEXITCODE = if ($suFail -gt 0) { 1 } else { 0 }
+}
+
 Step 'engine-v2 16KB page gate (host JVM)' {
   $jdk = 'C:\Users\one\apkdev\tools\jdk17'
   $javac = Join-Path $jdk 'bin/javac.exe'

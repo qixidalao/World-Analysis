@@ -26,6 +26,15 @@ def main():
             rel = os.path.relpath(path, ROOT).replace('\\', '/')
             if rel == 'scripts/audit-encoding.py':
                 continue
+            # Windows PowerShell 5.1 读取不带 BOM 的 UTF-8 脚本时会按 ANSI 解释，
+            # 脚本里的中文注释/文案会导致解析失败（qa-all/node_prep 都因此挂过）。
+            if name.endswith('.ps1') and rel.startswith('scripts/'):
+                with open(path, 'rb') as fh:
+                    raw = fh.read()
+                has_non_ascii = any(b >= 0x80 for b in raw)
+                if has_non_ascii and not raw.startswith(b'\xef\xbb\xbf'):
+                    bad.append((rel, 'PS1 含非 ASCII 但缺 UTF-8 BOM（PowerShell 5.1 会按 ANSI 解析而报错）'))
+                    continue
             try:
                 text = open(path, encoding='utf-8').read()
             except UnicodeDecodeError as e:

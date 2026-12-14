@@ -34,6 +34,7 @@
 | 文档 | 状态 | 用途 |
 |---|---|---|
 | [SCRIPT_API](SCRIPT_API.md) | canonical | JS/规则/Python 脚本契约 |
+| [SITE-UPDATE](SITE-UPDATE.md) | canonical | 站点脚本热更新：双份配置、三模式、条件请求、回滚 |
 | [PROJECT_FLOW](PROJECT_FLOW.md) | canonical | 流程、最终目标、三层交互设计与每步实现 |
 | [COMPONENT_EVENTS](COMPONENT_EVENTS.md) | canonical | 组件实例、事件表、回调签名与返回值协议 |
 | [LOADING](LOADING.md) | canonical | 加载指示：默认进度条、脚本声明、ctx.loading 实时控制 |

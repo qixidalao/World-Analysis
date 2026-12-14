@@ -1,7 +1,10 @@
 {
   "assets": "2026.12.14",
-  "shell": { "min": 163, "max": 999 },
-  "notes": "随 APK 内置的基础资源版本（不含热更新文件）",
+  "shell": {
+    "min": 163,
+    "max": 999
+  },
+  "notes": "本 APK 内置的基础资源版本（不含热更新文件）",
   "files": {},
-  "sig": "builtin"
+  "sig": "hmac-sha256:8821df7d4ebda1e80ea689d8ec0ff63a8975753ec765f606344cb5ed4260b1a5"
 }

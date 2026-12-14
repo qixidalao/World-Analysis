@@ -41,12 +41,12 @@ def configure(root='', site='', host=None, update=None):
     if update is not None:
         STATE['update'] = _norm_update(update)
     # 模块级 sv.site 实例跟随本次 job 重置（job 串行，不会有并发串站）
-    try:
-        site.site_id = STATE['site']
-        site.state = dict(_norm_update(STATE.get('update')))
-        site._last = None
-    except NameError:
-        pass
+    # 注意：本函数的 site 形参是站点 id，模块级实例要用 globals() 取，避免同名遮蔽。
+    inst = globals().get('site')
+    if inst is not None and hasattr(inst, 'site_id'):
+        inst.site_id = STATE['site']
+        inst.state = dict(_norm_update(STATE.get('update')))
+        inst._last = None
 
 
 def _host():

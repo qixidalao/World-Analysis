@@ -20,6 +20,7 @@ title: 源界 · SourceVerse 文档
 ## 开发
 
 - [脚本 API](SCRIPT_API.md)
+- [站点脚本热更新](SITE-UPDATE.md)
 - [视图 API：引擎不提供现成页面](VIEW-API.md)
 - [Node/Python 统一运行时（engine-v2）](NODE_RUNTIME.md)
 - [日志/诊断浮窗](DEBUG-LOG.md)（断点调试已下线）
@@ -71,11 +72,11 @@ THINKING_LESSONS.md / AGENT_COORDINATION.md / BALANCE.md / DSH_COMPASS.md
 
 ## 当前版本
 
-**0.8.4 / versionCode 163**
+**0.9.0 / versionCode 164**
 
-- [下载 arm64](https://github.com/qixidalao/World-Analysis/releases/download/v0.8.4/SourceVerse-0.8.4-arm64.apk)（Node + Python）
-- [下载 x86_64](https://github.com/qixidalao/World-Analysis/releases/download/v0.8.4/SourceVerse-0.8.4-x86_64.apk)（Node + Python）
-- [下载 lean](https://github.com/qixidalao/World-Analysis/releases/download/v0.8.4/SourceVerse-0.8.4-lean.apk)（不含 Node/Python）
+- [下载 arm64](https://github.com/qixidalao/World-Analysis/releases/download/v0.9.0/SourceVerse-0.9.0-arm64.apk)（Node + Python）
+- [下载 x86_64](https://github.com/qixidalao/World-Analysis/releases/download/v0.9.0/SourceVerse-0.9.0-x86_64.apk)（Node + Python）
+- [下载 lean](https://github.com/qixidalao/World-Analysis/releases/download/v0.9.0/SourceVerse-0.9.0-lean.apk)（不含 Node/Python）
 
 ## 安全提示
 

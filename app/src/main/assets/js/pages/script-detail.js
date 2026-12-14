@@ -222,7 +222,7 @@
       Kit.ask({
         title: '脚本更新源', value: upd().source || '',
         placeholder: 'https://example.com/rou.site.js',
-        hint: '支持 .js / .py / .zip；保存后来源标记为「站点配置」',
+        hint: '支持 .js / .py / .zip；保存后来源标记为「站点配置」。清空保存 = 清除配置覆盖，回到脚本设置',
         onOk: function (v) {
           var r = SiteUpdate.set(id, { source: String(v || '').trim() }, 'config');
           if (applyUpd(r, '已保存更新源')) render();
@@ -273,6 +273,23 @@
           else UI.toast('回滚失败：' + ((r && r.error) || '没有上一版'));
         }
       });
+    }
+    function clearConfigNow() {
+      var r = SiteUpdate.clearConfig(id);
+      if (r && r.ok) {
+        UI.toast(r.value.from === 'api' ? '已清除配置，回到脚本设置' : '已清除配置');
+        render();
+      } else UI.toast('清除失败：' + ((r && r.error) || '未知错误'));
+    }
+    function resultText(su) {
+      if (!su.lastResult) return '从未检查';
+      var txt = (SiteUpdate.RESULT_NAME && SiteUpdate.RESULT_NAME[su.lastResult]) || su.lastResult;
+      if (su.lastAt) txt += ' · ' + ago(su.lastAt);
+      if (su.lastResult === 'fail' || su.lastResult === 'invalid') {
+        if (su.error) txt += ' · ' + su.error;
+        if (su.nextTryAt && su.nextTryAt > Date.now()) txt += '（自动检查已退避 ' + ago(su.nextTryAt) + ' 后重试）';
+      }
+      return txt;
     }
 
     /* ---------- 缓存 ---------- */
@@ -392,6 +409,8 @@
       /* ---------- 脚本更新（站点脚本热更新；两件事别混：App 资源热更新不在这里） ---------- */
       var su = upd();
       var fromName = (su.from === 'api') ? '脚本设置' : '站点配置';
+      var apiTxt = su.api ? (su.api.mode + ' · ' + (su.api.source || '空')) : '';
+      var cfgTxt = su.config ? (su.config.mode + ' · ' + (su.config.source || '空')) : '';
       var updRows = Kit.el('div', 'rows');
       updRows.appendChild(Kit.el('div', 'grp', { text: '脚本更新（热更新源）' }));
       updRows.appendChild(Kit.row({
@@ -407,16 +426,18 @@
       updRows.appendChild(Kit.row({
         title: '当前版本',
         right: su.hash ? SiteUpdate.hash8(su.hash) : '—',
-        desc: '上次检查：' + (su.checkedAt ? ago(su.checkedAt) : '从未') +
-          (su.latest ? ' · 远端最新 ' + su.latest : '') +
-          (su.pending ? ' · 有新版待更新' : '')
+        desc: (su.latest ? '远端最新 ' + su.latest + ' · ' : '') +
+          (su.pending ? '有新版待更新' : '与远端一致/未比较')
+      }));
+      updRows.appendChild(Kit.row({
+        title: '上次检查',
+        desc: resultText(su)
       }));
       updRows.appendChild(Kit.row({
         title: '来源',
         right: fromName,
-        desc: su.from === 'api'
-          ? '脚本调用过 SV.site.update()，以脚本为准；这里的修改会改回「站点配置」'
-          : '脚本本次未设置，以站点配置为准；脚本调用 update() 后自动改为「脚本设置」'
+        desc: (su.api ? '脚本设置：' + apiTxt : '脚本未设置（无 api 值）') +
+          (su.config ? '；站点配置覆盖：' + cfgTxt : '')
       }));
       var updActs = Kit.el('div', 'd1-actrow');
       updActs.appendChild(Kit.button({ label: '检查更新', variant: 'ghost', onClick: checkUpdateNow }));
@@ -426,12 +447,15 @@
       updActs.appendChild(Kit.button({
         label: '回滚上一版', variant: 'ghost', disabled: !site._prev, onClick: rollbackNow
       }));
+      updActs.appendChild(Kit.button({
+        label: '清除配置覆盖', variant: 'ghost', disabled: !su.config, onClick: clearConfigNow
+      }));
       updRows.appendChild(updActs);
       body.appendChild(updRows);
       body.appendChild(Kit.el('div', 'd1-note', {
-        text: '优先规则：脚本调用过 SV.site.update({source,mode}) 就以脚本为准（来源=脚本设置），' +
-          '脚本没调用时以这里为准（来源=站点配置）；两处写的是同一份 site.update，' +
-          '所以 API 写入后本页立即显示，UI 改完脚本 updateInfo() 也立即读到。'
+        text: '双份规则：脚本调用过 SV.site.update({source,mode}) 就写「脚本设置」并同步到站点配置；' +
+          '脚本没设置时以站点配置为准。UI 改过则以 UI 为准（来源=站点配置），清空 UI 覆盖会回到脚本设置；' +
+          '每次 API 写入本页立即刷新，脚本 updateInfo() 也立即读到新值。'
       }));
 
       const cacheRows = Kit.el('div', 'rows');

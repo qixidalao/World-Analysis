@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>迁移回写助手</title></head>
+<body>
+<script>
+/* mig-write.html —— 安全源反向迁移用的最小页面。
+ * 只在 file:///android_asset origin 的隐藏 WebView 里加载，把 MainActivity 分块传来的
+ * JSON 全部写回 localStorage（origin → file 的回滚迁移）。
+ * 页面没有任何 Native 桥；数据只来自本机 evaluateJavascript，不接受网络输入。 */
+(function () {
+  'use strict';
+  var buf = '';
+  function chunk(s) {
+    buf += String(s == null ? '' : s);
+    return true;
+  }
+  function apply() {
+    var out = { ok: false, count: 0, total: 0 };
+    try {
+      if (!buf) { out.ok = true; return out; }
+      var obj = JSON.parse(buf);
+      buf = '';
+      for (var k in obj) {
+        if (!Object.prototype.hasOwnProperty.call(obj, k)) continue;
+        out.total++;
+        try {
+          localStorage.setItem(k, String(obj[k]));
+          out.count++;
+        } catch (e) { }
+      }
+      out.ok = out.count === out.total && out.total >= 0;
+      return out;
+    } catch (e) {
+      return { ok: false, count: 0, total: 0, error: String(e && e.message || e) };
+    }
+  }
+  window.SvMigWrite = { chunk: chunk, apply: apply, ready: 1 };
+})();
+</script>
+</body>
+</html>

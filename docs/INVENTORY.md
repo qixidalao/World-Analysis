@@ -11,6 +11,7 @@
 运行时请求参数（UA / headers / proxy / timeout）
 loopback 媒体代理
 engine-v2 原生运行时（Node 18.20.4 / CPython 3.14，统一协议 + sv.* 宿主能力 + legacy 回退）
+站点脚本热更新（site.update 双份：脚本 API / 站点配置；auto/prompt/off、条件请求、回滚；与 App 资源热更新无关）
 ```
 
 ## 边界

@@ -92,6 +92,14 @@ public class MainActivity extends Activity {
     private HotFix hotfix;
     /** App 自身 JS/CSS/文档资源热更新（默认自动检查；只认签名清单，不碰 java/native）。 */
     private com.rou.parser.update.HotAssets hotAssets;
+    /** 热更新强开 asset origin 的标记：只在「origin 是热更新打开的」时置 true，回滚时据此还原。 */
+    private static final String K_HOT_FORCED = "hot_forced_origin";
+    /** 页面自检失败后自动修复的节流时间（同一进程/10 分钟内只修一次，避免 reload 循环）。 */
+    private static final String K_HOT_FIX_AT = "hot_origin_fix_at";
+    private volatile boolean hotOriginJob = false;
+    private volatile WebView hotMigWeb;
+    private volatile WebView hotWriteWeb;
+    private volatile Runnable hotProbeFallback;
     private JsBridge bridge;
     private McpServer mcpServer;
     private final java.util.concurrent.atomic.AtomicLong mcpSeq = new java.util.concurrent.atomic.AtomicLong();
@@ -288,6 +296,7 @@ public class MainActivity extends Activity {
                 Log.i(TAG, "页面加载完成 " + url);
                 probeBridge();
                 if (hotfix != null) hotfix.onPageFinished();
+                runHotAssetsProbe(url);
                 runDebugActions();
             }
 
@@ -345,7 +354,9 @@ public class MainActivity extends Activity {
 
         setContentView(root);
         readDebugExtras(getIntent());
-        web.loadUrl(assetOriginOn() ? (ASSET_BASE + "index.html") : "file:///android_asset/index.html");
+        /* 热资源只认 asset origin（真机 WebView 对 file:///android_asset 子资源不保证回调
+           shouldInterceptRequest）。这里在 loadUrl 之前决定：强制开 origin / 还原 origin / 普通加载。 */
+        loadInitialPage();
     }
 
     /* ---------------- 系统文件选择（SAF） ---------------- */
@@ -1245,9 +1256,16 @@ public class MainActivity extends Activity {
             if (path == null || !path.startsWith(prefix)) return null;
             String rel = path.substring(prefix.length());
             if (rel.isEmpty() || rel.indexOf("..") >= 0) return null;
+            /* 热更新自检探针（active 热版本存在时才返回），必须在白名单/静态资源之前。 */
+            if ("__hot_probe.js".equals(rel)) return serveHotProbe();
             /* 资源库热更新优先：hot/<active>/<rel> 命中就直接用热文件，否则回退 APK assets。 */
             WebResourceResponse hot = serveHotAsset(rel);
             if (hot != null) return hot;
+            /* HTML 里的 js/css 引用统一加 ?v=<cacheTag>，确保切版本后不会命中旧缓存。 */
+            if (rel.endsWith(".html") || rel.endsWith(".htm")) {
+                WebResourceResponse versioned = serveVersionedHtml(rel);
+                if (versioned != null) return versioned;
+            }
             java.io.InputStream in = getAssets().open(rel);
             WebResourceResponse r = new WebResourceResponse(mimeOf(rel), "utf-8", in);
             try {
@@ -1290,6 +1308,395 @@ public class MainActivity extends Activity {
         if (mime == null) return false;
         return mime.startsWith("text/") || mime.contains("javascript") || mime.contains("json")
                 || mime.contains("xml") || mime.contains("svg");
+    }
+
+    /* ================= App 资源库热更新：强制 asset origin + 自检 =================
+       真机结论：file:///android_asset 的子资源（<script src>/<link href>）不保证回调
+       shouldInterceptRequest，热文件会被静默忽略。因此：
+         · 有热版本 → 强制走 https://appassets.local/assets（intercept 一定被调用）；
+         · 没热版本且 origin 是热更新强开的 → 反向迁移数据后还原 file://；
+         · 页面加载后探针自检，发现「有热版本但页面仍用内置」→ 记错 + 自动修复一次。 */
+
+    /** onCreate 末尾的加载决策（必须在 loadUrl 之前完成）。 */
+    private void loadInitialPage() {
+        String hot = hotAssets == null ? "" : hotAssets.currentVersion();
+        android.content.SharedPreferences sp = getSharedPreferences(SEC_PREFS, MODE_PRIVATE);
+        boolean origin = assetOriginOn();
+        boolean forced = sp.getBoolean(K_HOT_FORCED, false);
+        if (!hot.isEmpty()) {
+            if (!origin) {
+                sp.edit().putBoolean(K_HOT_FORCED, true).commit();
+                enableOriginForHot();
+                return;
+            }
+            loadAssetOriginPage();
+            return;
+        }
+        if (forced) {
+            revertOriginAfterHot();
+            return;
+        }
+        web.loadUrl(origin ? (ASSET_BASE + "index.html") : "file:///android_asset/index.html");
+    }
+
+    private void loadAssetOriginPage() {
+        String tag = hotAssets == null ? "" : hotAssets.cacheTag();
+        String url = ASSET_BASE + "index.html" + (tag.isEmpty() ? "" : "?v=" + tag);
+        Log.i(TAG, "加载 asset origin: " + url);
+        try { web.loadUrl(url); } catch (Throwable e) { Log.w(TAG, "asset origin load failed: " + e); }
+    }
+
+    /** 有热版本但 origin 没开：迁移 file:// 数据 → 置 true → 加载 asset origin。 */
+    private void enableOriginForHot() {
+        if (hotOriginJob) return;
+        hotOriginJob = true;
+        final android.content.SharedPreferences sp = getSharedPreferences(SEC_PREFS, MODE_PRIVATE);
+        final Runnable ok = new Runnable() {
+            @Override public void run() {
+                if (!hotOriginJob) return;
+                hotOriginJob = false;
+                sp.edit().putBoolean("asset_origin", true).apply();
+                Log.i(TAG, "热更新：asset origin 已启用（完成迁移）");
+                loadAssetOriginPage();
+            }
+        };
+        final Runnable fail = new Runnable() {
+            @Override public void run() {
+                if (!hotOriginJob) return;
+                hotOriginJob = false;
+                sp.edit().putBoolean("asset_origin", false).apply();
+                Log.e(TAG, "热更新：asset origin 启用失败，退回 file://");
+                if (hotAssets != null) hotAssets.recordOriginError("origin_enable_failed",
+                        "无法启用 asset origin（数据迁移失败），热资源未生效");
+                try { web.loadUrl("file:///android_asset/index.html"); } catch (Throwable e) { }
+            }
+        };
+        ui.postDelayed(fail, 8000L);
+        try { beginOriginMigration(null, ok, fail); } catch (Throwable e) { fail.run(); }
+    }
+
+    /**
+     * 热资源没了（回滚/无热版本）且 origin 是热更新强开的：反向迁移 origin → file 后关闭 origin，
+     * 回到内置资源的默认 file:// 加载，不把用户的 origin 开关强留成开启。
+     * 反向迁移失败时保留 origin（避免丢已迁移数据），但清掉强开标记并写状态说明。
+     */
+    private void revertOriginAfterHot() {
+        if (hotOriginJob) return;
+        final android.content.SharedPreferences sp = getSharedPreferences(SEC_PREFS, MODE_PRIVATE);
+        if (!assetOriginOn()) {
+            sp.edit().putBoolean(K_HOT_FORCED, false).apply();
+            try { web.loadUrl("file:///android_asset/index.html"); } catch (Throwable e) { }
+            return;
+        }
+        hotOriginJob = true;
+        final Runnable ok = new Runnable() {
+            @Override public void run() {
+                if (!hotOriginJob) return;
+                hotOriginJob = false;
+                sp.edit().putBoolean("asset_origin", false).putBoolean(K_HOT_FORCED, false).commit();
+                try { migrateFile().delete(); } catch (Throwable e) { }
+                Log.i(TAG, "热更新：asset origin 已还原（数据已写回），加载 file://");
+                try { web.loadUrl("file:///android_asset/index.html"); } catch (Throwable e) { }
+            }
+        };
+        final Runnable fail = new Runnable() {
+            @Override public void run() {
+                if (!hotOriginJob) return;
+                hotOriginJob = false;
+                sp.edit().putBoolean(K_HOT_FORCED, false).apply();
+                Log.e(TAG, "热更新：asset origin 还原失败，保留 origin 以保护已迁移数据");
+                if (hotAssets != null) hotAssets.recordOriginError("origin_revert_failed",
+                        "已回到内置资源，但保留 asset origin 以避免已迁移数据丢失");
+                loadAssetOriginPage();
+            }
+        };
+        ui.postDelayed(fail, 12000L);
+        beginOriginReverseMigration(ok, fail);
+    }
+
+    /** 反向迁移第 1 步：隐藏 WebView 在 asset origin 里读 localStorage（复用 mig.html 的 SvMig）。 */
+    private void beginOriginReverseMigration(final Runnable ok, final Runnable fail) {
+        try {
+            final WebView exp = new WebView(this);
+            hotMigWeb = exp;
+            WebSettings s = exp.getSettings();
+            s.setJavaScriptEnabled(true);
+            s.setDomStorageEnabled(true);
+            s.setDatabaseEnabled(true);
+            s.setAllowFileAccess(true);
+            s.setAllowFileAccessFromFileURLs(true);
+            s.setAllowUniversalAccessFromFileURLs(true);
+            exp.setWebViewClient(new WebViewClient() {
+                @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
+                    try {
+                        Uri u = req.getUrl();
+                        if (u != null && ASSET_HOST.equalsIgnoreCase(u.getHost())) return serveAsset(u.getPath());
+                    } catch (Throwable ignore) { }
+                    return null;
+                }
+                @Override public void onPageFinished(WebView v, String url) {
+                    readMigCount(exp, 0, new JSONObject(), new Runnable() {
+                        @Override public void run() { writeMigrationBack(ok, fail); }
+                    }, fail);
+                }
+            });
+            exp.loadUrl(ASSET_BASE + "mig.html");
+        } catch (Throwable e) {
+            Log.w(TAG, "reverse migration start failed: " + e);
+            try { fail.run(); } catch (Throwable ignored) { }
+        }
+    }
+
+    /** 反向迁移第 2 步：把 dump 的 JSON 通过 mig-write.html 写回 file:// origin。 */
+    private void writeMigrationBack(final Runnable ok, final Runnable fail) {
+        String json = "";
+        try {
+            java.io.File f = migrateFile();
+            if (f.exists()) {
+                java.io.FileInputStream in = new java.io.FileInputStream(f);
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                in.close();
+                json = new String(bo.toByteArray(), "UTF-8");
+            }
+        } catch (Throwable e) {
+            Log.w(TAG, "read migration dump failed: " + e);
+        }
+        destroyQuiet(hotMigWeb);
+        hotMigWeb = null;
+        String trimmed = json == null ? "" : json.trim();
+        if (trimmed.isEmpty() || "{}".equals(trimmed)) {
+            try { ok.run(); } catch (Throwable ignored) { }
+            return;
+        }
+        try {
+            final WebView w = new WebView(this);
+            hotWriteWeb = w;
+            WebSettings s = w.getSettings();
+            s.setJavaScriptEnabled(true);
+            s.setDomStorageEnabled(true);
+            s.setDatabaseEnabled(true);
+            s.setAllowFileAccess(true);
+            final String data = json;
+            w.setWebViewClient(new WebViewClient() {
+                @Override public void onPageFinished(WebView v, String url) {
+                    pushMigChunk(w, data, 0, ok, fail);
+                }
+            });
+            w.loadUrl("file:///android_asset/mig-write.html");
+        } catch (Throwable e) {
+            Log.w(TAG, "mig-write start failed: " + e);
+            try { fail.run(); } catch (Throwable ignored) { }
+        }
+    }
+
+    /** 分块写入（evaluateJavascript 单次别太大）；全部写完调 SvMigWrite.apply()。 */
+    private void pushMigChunk(final WebView w, final String data, final int offset,
+                              final Runnable ok, final Runnable fail) {
+        try {
+            if (offset >= data.length()) {
+                w.evaluateJavascript(
+                        "JSON.stringify(window.SvMigWrite?SvMigWrite.apply():{ok:false,error:'no-writer'})",
+                        new ValueCallback<String>() {
+                            @Override public void onReceiveValue(String value) {
+                                boolean good = false;
+                                try {
+                                    String s = String.valueOf(value);
+                                    if (s.startsWith("\"") && s.endsWith("\"")) s = s.substring(1, s.length() - 1);
+                                    s = s.replace("\\\"", "\"");
+                                    JSONObject o = new JSONObject(s);
+                                    good = o.optBoolean("ok", false);
+                                    Log.i(TAG, "mig-write back: " + s);
+                                } catch (Throwable e) {
+                                    Log.w(TAG, "mig-write result parse: " + e);
+                                }
+                                destroyQuiet(w);
+                                if (hotWriteWeb == w) hotWriteWeb = null;
+                                try { (good ? ok : fail).run(); } catch (Throwable ignored) { }
+                            }
+                        });
+                return;
+            }
+            int end = Math.min(data.length(), offset + 128 * 1024);
+            final String chunk = data.substring(offset, end);
+            w.evaluateJavascript("window.SvMigWrite&&SvMigWrite.chunk(" + JSONObject.quote(chunk) + ")",
+                    new ValueCallback<String>() {
+                        @Override public void onReceiveValue(String value) {
+                            pushMigChunk(w, data, end, ok, fail);
+                        }
+                    });
+        } catch (Throwable e) {
+            Log.w(TAG, "pushMigChunk failed: " + e);
+            destroyQuiet(w);
+            try { fail.run(); } catch (Throwable ignored) { }
+        }
+    }
+
+    private void destroyQuiet(WebView w) {
+        try { if (w != null) { w.stopLoading(); w.destroy(); } } catch (Throwable ignored) { }
+    }
+
+    /* ---------------- 热资源页面自检（probe） ---------------- */
+
+    /** 页面加载完：把期望版本/origin 交给 hot.js 的 __hotProbeInit，由它加载 __hot_probe.js 做实测。 */
+    private void runHotAssetsProbe(String url) {
+        try {
+            if (hotAssets == null) return;
+            String hot = hotAssets.currentVersion();
+            if (hot.isEmpty()) { cancelHotProbeFallback(); return; }
+            JSONObject st;
+            try { st = new JSONObject(hotAssets.statusJson()); } catch (Throwable e) { st = new JSONObject(); }
+            String js = "(function(){try{var p={expected:" + JSONObject.quote(hot)
+                    + ",builtin:" + JSONObject.quote(st.optString("builtin", ""))
+                    + ",requiredOrigin:" + JSONObject.quote(ASSET_ORIGIN)
+                    + ",expectedTag:" + JSONObject.quote(st.optString("cacheTag", ""))
+                    + ",origin:String(location.origin||'')"
+                    + ",href:String(location.href||'')"
+                    + ",assetOrigin:" + assetOriginOn()
+                    + ",at:Date.now()};"
+                    + "if(window.__hotProbeInit){window.__hotProbeInit(p)}else{window.__hotProbe=p;}"
+                    + "}catch(e){}})()";
+            web.evaluateJavascript(js, null);
+            cancelHotProbeFallback();
+            /* 兜底：hot.js 没跑起来（语法错误/被跳过）时也要报「未生效」，不能静默通过。 */
+            hotProbeFallback = new Runnable() {
+                @Override public void run() {
+                    try {
+                        web.evaluateJavascript("(function(){try{var p=window.__hotProbe||null;"
+                                + "return JSON.stringify({p:p,origin:String(location.origin||'')})}catch(e){return ''}})()",
+                                new ValueCallback<String>() {
+                                    @Override public void onReceiveValue(String value) {
+                                        try {
+                                            String s = String.valueOf(value);
+                                            if (s.startsWith("\"") && s.endsWith("\"")) s = s.substring(1, s.length() - 1);
+                                            s = s.replace("\\\"", "\"");
+                                            JSONObject o = new JSONObject(s);
+                                            JSONObject p = o.optJSONObject("p");
+                                            if (p != null && p.optBoolean("reported", false)) return;
+                                            if (p == null && hotAssets != null) {
+                                                JSONObject r = new JSONObject();
+                                                r.put("applied", false);
+                                                r.put("reason", "js_missing");
+                                                r.put("origin", o.optString("origin", ""));
+                                                hotAssets.recordProbe(r.toString());
+                                            }
+                                        } catch (Throwable ignore) { }
+                                    }
+                                });
+                    } catch (Throwable ignore) { }
+                }
+            };
+            web.postDelayed(hotProbeFallback, 2000L);
+        } catch (Throwable e) {
+            Log.w(TAG, "runHotAssetsProbe failed: " + e);
+        }
+    }
+
+    private void cancelHotProbeFallback() {
+        if (hotProbeFallback != null) {
+            try { web.removeCallbacks(hotProbeFallback); } catch (Throwable ignored) { }
+            hotProbeFallback = null;
+        }
+    }
+
+    /** hot.js 自检回报：记状态；有热版本但 origin 没开时自动修复一次（带节流防 reload 循环）。 */
+    private String hotAssetsProbeReportImpl(String json) {
+        try {
+            if (hotAssets != null) hotAssets.recordProbe(json);
+            JSONObject o = new JSONObject(json == null || json.trim().isEmpty() ? "{}" : json);
+            boolean applied = o.optBoolean("applied", true);
+            if (!applied && hotAssets != null && !hotAssets.currentVersion().isEmpty() && !assetOriginOn()) {
+                long now = System.currentTimeMillis();
+                android.content.SharedPreferences sp = getSharedPreferences(SEC_PREFS, MODE_PRIVATE);
+                long last = sp.getLong(K_HOT_FIX_AT, 0L);
+                if (now - last > 10 * 60 * 1000L) {
+                    sp.edit().putLong(K_HOT_FIX_AT, now).apply();
+                    Log.e(TAG, "热资源未生效，自动修复一次（开 asset origin）: " + json);
+                    runOnUiThread(new Runnable() {
+                        @Override public void run() {
+                            if (hotOriginJob) return;
+                            getSharedPreferences(SEC_PREFS, MODE_PRIVATE).edit()
+                                    .putBoolean(K_HOT_FORCED, true).apply();
+                            enableOriginForHot();
+                        }
+                    });
+                } else {
+                    Log.e(TAG, "热资源未生效，自动修复已节流: " + json);
+                }
+            } else if (!applied) {
+                Log.e(TAG, "热资源未生效（origin 已开或非 file://）: " + json);
+            }
+        } catch (Throwable e) {
+            Log.w(TAG, "hotAssetsProbeReport failed: " + e);
+        }
+        return hotAssets == null ? "{}" : hotAssets.statusJson();
+    }
+
+    /** 加载 HTML 时的 URL 版本化（asset origin 下 append ?v=tag），防止命中旧缓存。 */
+    private WebResourceResponse serveVersionedHtml(String rel) {
+        try {
+            if (hotAssets == null) return null;
+            String tag = hotAssets.cacheTag();
+            if (tag == null || tag.isEmpty()) return null;
+            String html = readAssetText(rel);
+            if (html == null) return null;
+            byte[] bytes = com.rou.parser.update.HotAssets.versionHtml(html, tag).getBytes("UTF-8");
+            WebResourceResponse r = new WebResourceResponse(mimeOf(rel), "utf-8",
+                    new ByteArrayInputStream(bytes));
+            java.util.Map<String, String> h = new java.util.HashMap<String, String>();
+            h.put("Cache-Control", "no-store, no-cache, must-revalidate");
+            h.put("Access-Control-Allow-Origin", "*");
+            h.put("X-Hot-Asset", tag);
+            r.setResponseHeaders(h);
+            return r;
+        } catch (Throwable e) {
+            Log.w(TAG, "serveVersionedHtml " + rel + " failed: " + e);
+            return null;
+        }
+    }
+
+    private String readAssetText(String rel) {
+        java.io.InputStream in = null;
+        try {
+            in = getAssets().open(rel);
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[16 * 1024];
+            int n, total = 0;
+            while ((n = in.read(buf)) > 0) {
+                total += n;
+                if (total > 8 * 1024 * 1024) return null;
+                bo.write(buf, 0, n);
+            }
+            return new String(bo.toByteArray(), "UTF-8");
+        } catch (Throwable e) {
+            return null;
+        } finally {
+            try { if (in != null) in.close(); } catch (Throwable ignored) { }
+        }
+    }
+
+    /** 探针脚本：只有 active 热版本存在时才提供；返回的 tag 必须与页面期望一致。 */
+    private WebResourceResponse serveHotProbe() {
+        try {
+            if (hotAssets == null || hotAssets.currentVersion().isEmpty()) return null;
+            String active = hotAssets.currentVersion();
+            String tag = hotAssets.cacheTag();
+            String js = "try{window.__HOT_APPLIED={active:" + JSONObject.quote(active)
+                    + ",tag:" + JSONObject.quote(tag) + ",at:Date.now()};"
+                    + "if(window.__hotProbe){window.__hotProbe.assetLoaded=true;"
+                    + "window.__hotProbe.assetTag=" + JSONObject.quote(tag) + ";}}catch(e){}";
+            WebResourceResponse r = new WebResourceResponse("application/javascript", "utf-8",
+                    new ByteArrayInputStream(js.getBytes("UTF-8")));
+            java.util.Map<String, String> h = new java.util.HashMap<String, String>();
+            h.put("Cache-Control", "no-store, no-cache, must-revalidate");
+            h.put("Access-Control-Allow-Origin", "*");
+            r.setResponseHeaders(h);
+            return r;
+        } catch (Throwable e) {
+            return null;
+        }
     }
 
     /* ---------------- 安全源迁移：把 file:// 的 localStorage 搬到新 origin ----------------
@@ -1428,7 +1835,13 @@ public class MainActivity extends Activity {
                 String p0 = u.getPath();
                 String prefix = "/android_asset/";
                 if (p0 != null && p0.startsWith(prefix)) {
-                    return serveHotAsset(p0.substring(prefix.length()));
+                    String rel = p0.substring(prefix.length());
+                    if ("__hot_probe.js".equals(rel)) return serveHotProbe();
+                    if (rel.endsWith(".html") || rel.endsWith(".htm")) {
+                        WebResourceResponse versioned = serveVersionedHtml(rel);
+                        if (versioned != null) return versioned;
+                    }
+                    return serveHotAsset(rel);
                 }
                 return null;
             }
@@ -1867,7 +2280,28 @@ public class MainActivity extends Activity {
     }
 
     String hotAssetsRollback() {
-        return hotAssets == null ? hotAssetsStatus() : hotAssets.rollback();
+        String out = hotAssets == null ? hotAssetsStatus() : hotAssets.rollback();
+        /* 回滚到内置（没有热版本）且 origin 是热更新强开的 → 反向迁移并还原 file://。 */
+        try {
+            if (hotAssets != null && hotAssets.currentVersion().isEmpty()) {
+                boolean forced = getSharedPreferences(SEC_PREFS, MODE_PRIVATE)
+                        .getBoolean(K_HOT_FORCED, false);
+                if (forced) {
+                    runOnUiThread(new Runnable() {
+                        @Override public void run() {
+                            if (!hotOriginJob) revertOriginAfterHot();
+                        }
+                    });
+                }
+            }
+        } catch (Throwable e) {
+            Log.w(TAG, "rollback origin reconcile failed: " + e);
+        }
+        return out;
+    }
+
+    String hotAssetsProbeReport(String json) {
+        return hotAssetsProbeReportImpl(json);
     }
 
     String hotAssetsSetAuto(boolean on) {

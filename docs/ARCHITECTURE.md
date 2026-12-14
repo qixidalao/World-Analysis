@@ -8,7 +8,7 @@
 ```text
 Android Java / Kotlin
   MainActivity / WebView（只渲染，不执行用户脚本）
-  JsBridge / NetClient / TermBridge / HotFix / FileProvider?（未用）
+  JsBridge / NetClient / TermBridge / HotFix / update.HotAssets / FileProvider?（未用）
   runtime/  engine-v2 统一运行时
     RuntimeRouter      node/python/webview 派发 + 崩溃计数/降级
     NodeRuntime        node::Start 线程 + loopback JSON-Lines + watchdog + assets 解压
@@ -23,6 +23,7 @@ WebView SPA
   net.js         原生请求桥
   runtime.js     运行时派发/状态/app 回调（window.__rtCb/__rtApp）
   engine.js      Engine.run → Runtime.dispatch；旧 WebView 链保留为 legacy
+  site-update.js 站点脚本热更新（site.update 双份 / SV.site / 条件请求 / 安全替换 / 回滚）
   view.js        纯容器渲染层：render(ctx) → 挂载/sanitize/绑事件；无视图 → 最小空态
   pages/*        页面容器（browse/list/detail 只取数 + 挂脚本视图，不生成页面模板）
   packs          扩展包注册
@@ -138,10 +139,22 @@ JS 只保留门面（详见 [CACHE](CACHE.md)）。
 
 ## 热修复
 
-- WebView 加载后注入 CSS/JS
+- WebView 加载后注入 CSS/JS（`HotFix`）
 - RSA-SHA256
 - rollout
 - 版本标记检查/回滚
+
+## App 资源库热更新（0.9.0）
+
+- 只替换 App 前端 `js/`、`css/`、`assets/docs/`，java/native 不在范围内
+- 清单来自 GitHub `hot-assets` 分支：raw 主源 + jsDelivr 镜像回退；`base` 可显式指定文件根
+- 服务器 `resources.json`：逐文件 sha256 + 整份 HMAC-SHA256；任一不符整批丢弃
+- 下载到 `filesDir/hot/<assets>/`（临时目录 rename 原子落地），`apply` 只写 pending，下次启动切 active
+- **热版本强制 asset origin**（file:// 子资源在真机不保证走 shouldInterceptRequest），
+  `onPageFinished` 注入探针自检，未生效时记 error + 自动修复一次；回滚到内置时反向迁移并还原 origin
+- 启动成功率守卫：同一版本连续 3 次启动未写 `boot_ok` → 自动回滚并提示
+- 站点脚本只有 `SV.hot.status()` / `SV.hot.check()` 只读入口
+- 详见 [HOT-UPDATE.md](HOT-UPDATE.md)
 
 ## 更新
 

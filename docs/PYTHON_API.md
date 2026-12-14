@@ -105,9 +105,18 @@ def parse(url, html):
     sv.app.open('https://example.com/v/1')
     sv.app.play('https://example.com/a.m3u8')
     sv.app.download('https://example.com/a.mp4', 'a.mp4')
+
+    # 站点脚本热更新（与 App 资源热更新无关，见 SITE-UPDATE.md）
+    info = sv.site.updateInfo()                 # {'source','mode','from','hash','checkedAt','latest',...}
+    sv.site.update({'source': 'https://cdn.example.com/site.py', 'mode': 'auto'})
+    chk = sv.site.checkUpdate()                 # 条件请求：{'ok','hasUpdate','notModified','latestHash'}
+    sv.site.applyUpdate()                       # 下载 + 写 pending 替换指令（WebView 校验后落库）
     return {'type': 'list', 'title': 'ok', 'cards': []}
 ```
 
+- `sv.site` 与 WebView 的 `SV.site`、Node 的 `sv.site` 同名：查询来源是引擎带进 job 的
+  站点配置（`opts.siteUpdate`），写入落到 `<filesDir>/home/site-update/<id>.json`，
+  由 WebView `SiteUpdate.consumePending` 落库并同步到站点配置；zip 更新源请在 App 内操作；
 - `sv.fetch` 走宿主 `NetClient`（共享代理/DoH/UA/超时；Cookie 由引擎侧 headers 注入），
   失败抛 `RuntimeError`；无 Android 环境（headless 测试）自动退化为 urllib；
 - `sv.fs` 只允许 `filesDir` 内相对路径，越界抛错；

@@ -509,25 +509,65 @@ const DB = {
 
   /* ---------------- 站点（脚本） ---------------- */
   /* 站点脚本热更新配置（与 App 资源热更新无关）。
-     字段：source 脚本地址 / mode auto|prompt|off / from api|config（当前值来源）
-           hash 本地脚本 sha256 / checkedAt 上次检查 / latest 远端版本 /
-           latestHash 远端 hash / pending 有新版待确认 / etag,lastMod 条件请求缓存。
+     双份存储（用户口径「双份」）：
+       api    脚本 SV.site.update() 最近一次写入的值（持久，直到脚本再设）
+       config 站点配置/UI 显式写入的值（用户清空 = null，回到 api 值）
+     生效值 = config 存在则用 config（from='config'），否则 api（from='api'），都没有就是默认。
+     —— 即：脚本没设置时以站点配置为主；脚本设置过（api）时以脚本为主；UI 改过则以 UI 为准，
+        清空 UI 覆盖后回落到脚本设置（qa/tmp/site-update-api.mjs 冲突矩阵）。
+     其它字段：hash 本地脚本 sha256 / checkedAt 上次检查 / latest 远端版本 /
+       latestHash 远端 hash / pending 有新版待确认 / etag,lastMod 条件请求缓存 /
+       lastResult ok|new|current|fail|invalid + lastAt + error + failCount + nextTryAt（失败退避）。
      旧站点在 _sanitize('sites') 里补默认值（一次性迁移，写回 localStorage）。 */
   UPDATE_MODES: ['auto', 'prompt', 'off'],
+  UPDATE_RESULTS: ['ok', 'new', 'current', 'fail', 'invalid'],
   defaultUpdate() {
     return {
       source: '', mode: 'prompt', from: 'config', hash: '', checkedAt: 0,
-      latest: '', latestHash: '', pending: false, etag: '', lastMod: ''
+      latest: '', latestHash: '', pending: false, etag: '', lastMod: '',
+      api: null, config: null,
+      lastResult: '', lastAt: 0, error: '', failCount: 0, nextTryAt: 0
     };
+  },
+  normUpdateLayer(l) {
+    if (!this._plain(l)) return null;
+    const src = String(l.source == null ? '' : l.source).trim();
+    const mode = String(l.mode == null ? '' : l.mode).trim().toLowerCase();
+    return {
+      source: /^https?:\/\//i.test(src) ? src : '',
+      mode: this.UPDATE_MODES.indexOf(mode) >= 0 ? mode : 'prompt',
+      at: isFinite(+l.at) ? +l.at : 0
+    };
+  },
+  /* 生效值解析（唯一真源）：双份 → 一个生效值 + from 来源标注 */
+  resolveUpdate(api, config) {
+    if (config) return { source: config.source, mode: config.mode, from: 'config' };
+    if (api) return { source: api.source, mode: api.mode, from: 'api' };
+    return { source: '', mode: 'prompt', from: 'config' };
   },
   normUpdate(u) {
     const d = this.defaultUpdate();
     if (!this._plain(u)) return d;
-    const src = String(u.source == null ? '' : u.source).trim();
-    d.source = /^https?:\/\//i.test(src) ? src : '';
-    const mode = String(u.mode == null ? '' : u.mode).trim().toLowerCase();
-    d.mode = this.UPDATE_MODES.indexOf(mode) >= 0 ? mode : 'prompt';
-    d.from = (String(u.from || '').toLowerCase() === 'api') ? 'api' : 'config';
+    let api = this.normUpdateLayer(u.api);
+    let config = this.normUpdateLayer(u.config);
+    if (!api && !config) {
+      /* 迁移：单层旧结构（0.8.x 早期）→ 按 from 归到对应层，已有值不丢 */
+      const src = String(u.source == null ? '' : u.source).trim();
+      const mode = String(u.mode == null ? '' : u.mode).trim().toLowerCase();
+      const layer = {
+        source: /^https?:\/\//i.test(src) ? src : '',
+        mode: this.UPDATE_MODES.indexOf(mode) >= 0 ? mode : 'prompt',
+        at: 0
+      };
+      if (String(u.from || '').toLowerCase() === 'api') api = layer;
+      else if (layer.source || layer.mode !== 'prompt') config = layer;
+    }
+    d.api = api;
+    d.config = config;
+    const eff = this.resolveUpdate(api, config);
+    d.source = eff.source;
+    d.mode = eff.mode;
+    d.from = eff.from;
     d.hash = String(u.hash == null ? '' : u.hash);
     d.checkedAt = isFinite(+u.checkedAt) ? +u.checkedAt : 0;
     d.latest = String(u.latest == null ? '' : u.latest);
@@ -535,7 +575,38 @@ const DB = {
     d.pending = !!u.pending;
     d.etag = String(u.etag == null ? '' : u.etag);
     d.lastMod = String(u.lastMod == null ? '' : u.lastMod);
+    const res = String(u.lastResult == null ? '' : u.lastResult);
+    d.lastResult = this.UPDATE_RESULTS.indexOf(res) >= 0 ? res : '';
+    d.lastAt = isFinite(+u.lastAt) ? +u.lastAt : 0;
+    d.error = String(u.error == null ? '' : u.error).slice(0, 400);
+    d.failCount = isFinite(+u.failCount) && +u.failCount > 0 ? Math.min(99, Math.floor(+u.failCount)) : 0;
+    d.nextTryAt = isFinite(+u.nextTryAt) && +u.nextTryAt > 0 ? +u.nextTryAt : 0;
     return d;
+  },
+  /* site.update 合并（保存/导入/zip 覆盖都走这里）：
+     - 带 api/config 层（SV.site / UI 写入）→ 直接按层合并；
+     - 单层 patch（导入 manifest、旧调用方 {source,mode,from}）→ 按 from 写入对应层，
+       未给的字段沿用当前生效值；这样「重新导入/zip 覆盖」不会丢掉脚本设置过的源。 */
+  mergeUpdate(oldValue, incoming) {
+    const oldU = this.normUpdate(oldValue);
+    if (incoming === undefined || incoming === null) return oldU;
+    if (!this._plain(incoming)) return oldU;
+    const hasLayers = Object.prototype.hasOwnProperty.call(incoming, 'api')
+      || Object.prototype.hasOwnProperty.call(incoming, 'config');
+    if (hasLayers) return this.normUpdate(Object.assign({}, oldU, incoming));
+    const cur = this.resolveUpdate(oldU.api, oldU.config);
+    const src = incoming.source !== undefined ? String(incoming.source).trim() : cur.source;
+    const modeRaw = incoming.mode !== undefined ? String(incoming.mode).toLowerCase() : cur.mode;
+    const mode = this.UPDATE_MODES.indexOf(modeRaw) >= 0 ? modeRaw : 'prompt';
+    const wantApi = String(incoming.from || '').toLowerCase() === 'api';
+    const layer = { source: /^https?:\/\//i.test(src) ? src : '', mode: mode, at: 0 };
+    const next = Object.assign({}, oldU);
+    if (wantApi) { next.api = layer; next.config = null; } else { next.config = layer; }
+    ['hash', 'checkedAt', 'latest', 'latestHash', 'pending', 'etag', 'lastMod',
+      'lastResult', 'lastAt', 'error', 'failCount', 'nextTryAt'].forEach(k => {
+        if (incoming[k] !== undefined) next[k] = incoming[k];
+      });
+    return this.normUpdate(next);
   },
   /* 回滚快照：只保留 1 版（替换前写入，见 js/site-update.js） */
   normPrev(p) {
@@ -599,7 +670,7 @@ const DB = {
     const oldUpdate = (old && this._plain(old.update)) ? old.update : null;
     if (s.update !== undefined && s.update !== null) {
       if (!this._plain(s.update)) { this._warn('saveSite: update 结构无效，已用默认值'); s.update = this.normUpdate(null); }
-      else s.update = this.normUpdate(Object.assign({}, oldUpdate || {}, s.update));
+      else s.update = this.mergeUpdate(oldUpdate, s.update);
     } else {
       s.update = oldUpdate ? this.normUpdate(oldUpdate) : this.normUpdate(null);
     }

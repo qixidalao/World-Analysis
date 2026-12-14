@@ -232,6 +232,7 @@ Java -> Node : {t:'rpc-result', id, ok, ...}
 | `cache` | `await sv.cache.get/set/del` | 同名同步 | Kotlin `CacheService`（SQLite，与页面缓存同一张表） |
 | `info` | `await sv.info()` | `sv.info()` | `{abi,filesDir,cacheDir,sdk,model,pid,pageSize,nodeVersion,appVersion}` |
 | `app` | `await sv.app.toast/open/play/download` | 同名同步 | `window.__rtApp` → App/UI/播放器/`Native.downloadMedia` |
+| `site` | `await sv.site.updateInfo/update/checkUpdate/applyUpdate` | 同名同步 | 查询来源是 job `opts.siteUpdate`（引擎从站点配置带入）；写入 pending 文件 `<filesDir>/home/site-update/<id>.json` → WebView `SiteUpdate.consumePending` 落库（[SITE-UPDATE.md](SITE-UPDATE.md)） |
 
 ### 6.2 示例
 
@@ -265,7 +266,11 @@ def parse(url, html):
 - 响应默认上限 12 MB，超限报错；
 - `sv.fs` 只能访问 `filesDir`（Node 的 `--sandbox`、Python 的 `root`）；不允许绝对路径/`..`；
 - `sv.cache` 写的是 App 统一缓存表（`kind` 区分 page/hls/doc…），清缓存会一起清；
-- `sv.app` 是 fire-and-forget：宿主返回 `{ok:true}` 表示已派发，不保证页面动作成功。
+- `sv.app` 是 fire-and-forget：宿主返回 `{ok:true}` 表示已派发，不保证页面动作成功；
+- `sv.site` 在原生运行时里没有 DB：`update()`/`applyUpdate()` 只写 pending 文件，
+  WebView 下一次运行/打开站点时 `SiteUpdate.consumePending` 校验后落库；
+  zip 更新源不支持（原生侧没有解压器，需在 App 内「立即更新」）；
+  回滚请在 App 内操作（`sv.site.rollback()` 返回明确错误）。
 
 ### 6.4 网络边界（0.8.1 路线 E：V2EX 真机问题）
 

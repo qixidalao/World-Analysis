@@ -38,6 +38,20 @@ defaultSite（启用中）
 - 主题/语法配色/自定义 CSS 由 `UI.applyTheme` 应用
 - 站点启停由 `App.afterSiteChange` 重选/刷新
 
+## 站点脚本更新状态（site.update）
+
+站点记录新增 `update` 字段，由 `js/site-update.js`（`SiteUpdate` / `SV.site`）维护：
+
+```text
+api 层    ← 脚本 SV.site.update({source, mode})   （from='api'，同步到站点配置）
+config 层 ← 站点详情「脚本更新」里的源/模式        （from='config'，清空后回落 api）
+生效值    = DB.resolveUpdate(api, config)；写入后广播 sv:site-update + App.dataChanged('sites')
+```
+
+- 打开站点（browse）时按 `mode`（auto/prompt/off）检查；条件请求 + 失败退避 + 并发保护；
+- 旧站点由 `DB._sanitize('sites')` 惰性迁移补默认值；保存/导入/zip 都经过 `DB.mergeUpdate`；
+- 完整规则见 [SITE-UPDATE.md](SITE-UPDATE.md)。
+
 ## 个人中心/设置
 
 - 个人中心：资料、收藏、历史、反馈

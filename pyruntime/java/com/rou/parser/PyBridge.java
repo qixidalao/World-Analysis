@@ -238,19 +238,38 @@ public final class PyBridge {
         return id != null && id.matches("^[a-z][a-z0-9_]{2,31}$");
     }
 
+    /**
+     * 站点 id → 脚本文件名（**与 app/src/main/python/engine.py 的 _id_key 完全一致**）。
+     *
+     * 规则：非 [0-9A-Za-z_.-] 折叠为 '_'，最多 48 字符，空值回落 default。
+     * 之前这里用 ^[a-z][a-z0-9_]{2,31}$ 直接报错，导致名字里带大写/点/空格的站点
+     * （例如 "Bad.news v3"）整站「脚本落盘失败」；而 engine 侧读的是折叠后的键，
+     * 两边必须用同一规则才不会「写得进、读不到」。
+     */
+    static String safeId(String id) {
+        String raw = id == null ? "" : id;
+        StringBuilder b = new StringBuilder(raw.length());
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            boolean ok = (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')
+                    || c == '_' || c == '.' || c == '-';
+            b.append(ok ? c : '_');
+        }
+        String out = b.toString();
+        if (out.length() > 48) out = out.substring(0, 48);
+        return out.isEmpty() ? "default" : out;
+    }
+
     /** 写入用户脚本 <filesDir>/py/<id>.py（App 内新建/编辑后调用）。 */
     public static String putScriptJson(String id, String src, Context any) {
         if (!ensureStarted(any)) return notStarted().toString();
         JSONObject out = base(true);
         try {
-            if (!validId(id)) {
-                out.put("ok", false);
-                out.put("err", "脚本 id 不合法（^[a-z][a-z0-9_]{2,31}$）");
-                return out.toString();
-            }
+            String sid = safeId(id);
+            if (!sid.equals(id)) out.put("mappedId", sid);
             File d = new File(getUserDir(any));
             if (!d.exists() && !d.mkdirs()) throw new Exception("无法创建目录: " + d);
-            File f = new File(d, id + ".py");
+            File f = new File(d, sid + ".py");
             FileOutputStream fos = new FileOutputStream(f);
             try {
                 fos.write((src == null ? "" : src).getBytes(StandardCharsets.UTF_8));
@@ -273,12 +292,9 @@ public final class PyBridge {
     public static String readScriptJson(String id, Context any) {
         JSONObject out = base(true);
         try {
-            if (!validId(id)) {
-                out.put("ok", false);
-                out.put("err", "id 不合法");
-                return out.toString();
-            }
-            File f = new File(getUserDir(any), id + ".py");
+            String sid2 = safeId(id);
+            if (!sid2.equals(id)) out.put("mappedId", sid2);
+            File f = new File(getUserDir(any), sid2 + ".py");
             if (!f.exists()) {
                 out.put("ok", false);
                 out.put("err", "not found");

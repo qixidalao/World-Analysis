@@ -47,6 +47,10 @@ Step '原生下拉门禁（0.6.8）' {
   & node scripts/lint-native-select.js
 }
 
+Step 'Python 站点 id 映射一致性（0.9.1）' {
+  & node qa/tmp/py-id-mapping.mjs $root
+}
+
 Step '站点脚本防泄漏（私有脚本禁止入库）' {
   & node scripts/audit-site-scripts.js $root
 }

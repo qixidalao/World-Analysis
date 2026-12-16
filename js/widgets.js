@@ -2,13 +2,13 @@
  *
  * 设计目标（用户要求）：
  *   var btn = W.Button('保存').icon('💾').tooltip('保存草稿').onClick('save');
- *   return { type: 'detail', detail: { blocks: [ btn.build() ] } };
+ *   return { blocks: [ btn.build() ] };   // parse() 顶层或 render(ctx) 返回
  *
  * - 每个 blocks 类型对应一个构造函数，参数名与渲染器读取的字段一一对应
  *   （清单来自 js/blocks-manifest.js，运行时生成，因此永远不会"漏参数"）。
  * - setter 一律返回 this，可链式；setter 名字就是参数名。
  * - 另有 Qt 风格别名 setText()/setIcon()/setEnabled()/setToolTip()…
- * - .build() 返回纯对象，可直接放进 detail.blocks。
+ * - .build() 返回纯对象，可直接放进 blocks 数组。
  * - .prop(k,v) / .props(obj) 通用写入；未知参数会抛出并列出合法参数名。
  * - W.of(type) 拿到任意类型（含未在 W 上暴露别名的），W.describe(type) 返回签名，
  *   W.list() 返回全部类型。

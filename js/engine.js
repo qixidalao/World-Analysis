@@ -1314,24 +1314,17 @@ return __ret;`;
   const parseHtml = function (h, u) {
     return Promise.resolve(mod.parse(u, h, window.CFG)).then(function (d) { return attachView(d); });
   };
-  /* 0.8.1 静默失败修复保留：纯文字详情（content/desc/kind）不得被判空。
-     容器化之后引擎不再用「判空」决定重抓/兜底/报错（页面归脚本 render），
-     这个修正后的判定只用于调试摘要 empty 标记，防止旧判空语义被误引入。 */
+  /* 调试摘要的 empty 标记：只看当前视图契约（render / html / blocks / content 兜底），
+     不再读 0.7.x 的页面分发字段（type/kind 等）。
+     引擎不会用这个结果决定重抓/兜底/报错（页面归脚本 render）。 */
   const isEmptyData = function (d) {
     if (!d) return true;
-    /* 视图模式优先：render / html / blocks 都是脚本自己的页面，
-       即使没有 type 字段也算"有内容"（Python 脚本就是直接返回 {html, css}）。 */
     if (typeof d.render === "function") return false;
     if (d.html && String(d.html).trim()) return false;
     if (Array.isArray(d.blocks) && d.blocks.length) return false;
-    if (!d.type) return true;
-    if (d.type === "home") return !(d.sections || []).some(function (s) { return s && s.cards && s.cards.length; });
-    if (d.type === "list") return !(d.cards || []).length && !(d.cats || []).length && !(d.tags || []).length;
-    if (d.type === "detail") return !(d.detail && (d.detail.play || (d.detail.blocks || []).length ||
-      (d.detail.content && String(d.detail.content).trim()) ||
-      (d.detail.desc && String(d.detail.desc).trim()) ||
-      (d.detail.kind && String(d.detail.kind).trim())));
-    return false;
+    const body = (d.detail && d.detail.content != null) ? d.detail.content : d.content;
+    if (body != null && String(body).trim()) return false;
+    return true;
   };
       if (self._dbg) await dbg('parse', { url: finalUrl, htmlLen: String(html || '').length, fn: 'parse' });
       let data;
@@ -1398,7 +1391,7 @@ return __ret;`;
       try { st = (typeof Runtime !== 'undefined' && Runtime.status) ? Runtime.status() : {}; } catch (e) { st = {}; }
       const node = (st && st.node) || {};
       if (code === 'no-node') {
-        if (node.pageSize === 16384 || node.pageSupported === false) {
+        if (node.nativeErr && String(node.nativeErr).indexOf('16KB') >= 0) {
           msg = '本设备 16KB 页，Node 暂不支持，已用兼容模式';
         } else {
           msg = '本安装包未带 Node（lean），已用兼容模式；需要 Node 请安装全量包';

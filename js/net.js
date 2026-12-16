@@ -263,7 +263,10 @@ const Net = {
   },
   pendingCount() { return this.pending.size },
 
-  /* Java 回调入口 */
+  /* Java 回调入口
+     小负载（<=256KB）：沿用旧内联 b64 / txt 路径。
+     大负载（>256KB，0.8.3）：Java 把数据写 filesDir/spool，只回调 spool 摘要；
+     这里通过 SvBridge.readSpool 异步分块读回（不把整段字符串塞进 evaluateJavascript）。 */
   _cb(id, json) {
     const p = this._drop(id);
     if (!p) return;
@@ -277,18 +280,41 @@ const Net = {
       const code = this.normCode(d.code) || this.classify({ message: String(d.err), status: d.status });
       return p.reject(this.err(code, String(d.err), { url: p.url, ms: d.ms }));
     }
-    const out = { status: d.status || 0, url: d.url || p.url, ms: d.ms != null ? d.ms : (Date.now() - p.t0), headers: d.headers || {} };
-    if (d.b64) {
-      out.bytes = this.b64bytes(d.b64);
-      out.txt = '';
-    } else {
-      out.txt = d.txt != null ? d.txt : '';
-      out.bytes = null;
+    const self = this;
+    const finish = function (bytes, txt, spooled) {
+      const out = {
+        status: d.status || 0, url: d.url || p.url,
+        ms: d.ms != null ? d.ms : (Date.now() - p.t0),
+        headers: d.headers || {},
+        spooled: !!spooled
+      };
+      out.bytes = bytes;
+      out.txt = txt != null ? txt : '';
+      if (d.status && d.status >= 400) {
+        return p.reject(self.err('http', 'HTTP ' + d.status + ' ' + (out.url || ''), { status: d.status, url: out.url, body: out.txt }));
+      }
+      p.resolve(out);
+    };
+    if (d.spool && d.spoolPath) {
+      const Sv = window.SvBridge;
+      if (!Sv || typeof Sv.readSpool !== 'function') {
+        return p.reject(this.err('unknown', '当前安装包不支持大负载文件通道', { url: p.url }));
+      }
+      Sv.readSpool(d.spoolPath).then(function (u8) {
+        try { Sv.deleteSpool(d.spoolPath); } catch (e) { }
+        if (d.spoolKind === 'binary') finish(u8, '', true);
+        else {
+          const text = Sv.decodeText ? Sv.decodeText(u8) : new TextDecoder('utf-8', { fatal: false }).decode(u8);
+          finish(null, text, true);
+        }
+      }, function (e) {
+        try { Sv.deleteSpool(d.spoolPath); } catch (x) { }
+        p.reject(self.err('unknown', '读取大负载临时文件失败：' + ((e && e.message) || e), { url: p.url }));
+      });
+      return;
     }
-    if (d.status && d.status >= 400) {
-      return p.reject(this.err('http', 'HTTP ' + d.status + ' ' + (out.url || ''), { status: d.status, url: out.url, body: out.txt }));
-    }
-    p.resolve(out);
+    if (d.b64) finish(this.b64bytes(d.b64), '', false);
+    else finish(null, d.txt != null ? d.txt : '', false);
   },
 
   b64bytes(b64) {
@@ -368,13 +394,27 @@ const Net = {
       }, Number(opt.timeout) > 0 ? Number(opt.timeout) : 120000);
       this._wf[id] = { resolve: resolve, reject: reject, timer: timer, url: target, t0: Date.now() };
       if (!window.__svWebFetchResult) {
-        window.__svWebFetchResult = function (wid, html, finalUrl, err) {
+        window.__svWebFetchResult = function (wid, html, finalUrl, err, spoolPath) {
           const rec = self._wf && self._wf[wid];
           if (!rec) return;
           delete self._wf[wid];
           clearTimeout(rec.timer);
           if (err) { rec.reject(self.err('webview', String(err), { url: rec.url })); return; }
-          rec.resolve({ txt: String(html || ''), url: String(finalUrl || rec.url), status: 200, webview: true, ms: Date.now() - rec.t0 });
+          const settle = function (txt) {
+            rec.resolve({ txt: String(txt == null ? '' : txt), url: String(finalUrl || rec.url), status: 200, webview: true, ms: Date.now() - rec.t0 });
+          };
+          /* 0.8.3：隐藏 WebView 抓到的 >256KB 大 HTML 由 Java 写 spool，这里异步分块读回。 */
+          if (spoolPath && window.SvBridge && typeof window.SvBridge.readSpool === 'function') {
+            window.SvBridge.readSpool(spoolPath).then(function (u8) {
+              try { window.SvBridge.deleteSpool(spoolPath); } catch (e) { }
+              settle(window.SvBridge.decodeText ? window.SvBridge.decodeText(u8) : '');
+            }, function (e) {
+              try { window.SvBridge.deleteSpool(spoolPath); } catch (x) { }
+              rec.reject(self.err('webview', '读取大 HTML 临时文件失败：' + ((e && e.message) || e), { url: rec.url }));
+            });
+            return;
+          }
+          settle(html);
         };
       }
       try { if (n.webFetchUa) n.webFetchUa(target, id, opt.ua || ''); else n.webFetch(target, id); } catch (e) {

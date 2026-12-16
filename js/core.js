@@ -383,7 +383,6 @@ const App = {
     dlTest: ['downloads'],
     packdocs: ['sites'],
     'site-console': ['sites'],
-    tryit: ['sites'],
     search: ['sites'],
     player: ['downloads'],
     /* 设置类页面：根页显示站点数/下载数/存储/扩展包数，子页各自回读配置 */
@@ -634,16 +633,10 @@ const App = {
     const app = $('#app');
     if (app) app.style.bottom = st.length ? '0' : 'var(--tabbar-h)';
     if (!st.length) {
-      try { if (window.__docDockCleanup) window.__docDockCleanup(); } catch (e) { }
       box.innerHTML = '';
       return;
     }
     const top = st[st.length - 1];
-    /* 文档阅读器仍在当前 Tab 的栈里时，保留悬浮调试条：
-       从控制台/日志/终端返回文档页不应该把入口弄丢。
-       只有文档页真正被弹出/清栈后才清理。 */
-    const hasDocPage = st.some(function (p) { return p && p.name === 'doc' });
-    if (!hasDocPage) { try { if (window.__docDockCleanup) window.__docDockCleanup(); } catch (e) { } }
     /* 数据变更时标记过期的页面：这里重建，保证返回时看到的是新数据 */
     if (top.node && top.stale) { top.stale = false; this._dropPageNode(top); }
     /* 已有缓存的页面 DOM：直接放回，不再执行页面函数（避免返回时重复请求/重建） */
@@ -2242,7 +2235,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '0.9.0', versionCode: 164, packageName: 'com.rou.parser' };
+App.info = { version: '0.9.3', versionCode: 167, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

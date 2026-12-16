@@ -80,7 +80,7 @@
   }
 
   function get(site, url, sig) {
-    return Promise.resolve().then(function () {
+    return Promise.resolve().then(async function () {
       const k = keyOf(site, url);
       const ttl = ttlSec();
       if (!(ttl > 0)) return null;
@@ -93,7 +93,8 @@
           return { d: mem.d, at: mem.at, sig: mem.sig, size: mem.size, tier: 'mem' };
         }
       }
-      const r = N() ? N().get(k) : null;
+      /* 0.8.3：大正文由 Java 导出 spool 后分块异步读；小负载/旧 APK 仍走旧同步 cacheGet。 */
+      const r = N() ? (typeof N().getAsync === 'function' ? await N().getAsync(k) : N().get(k)) : null;
       if (!r || !r.hit) { decoded.delete(k); return null; }
       let p = null;
       try { p = JSON.parse(r.body); } catch (e) { p = null; }
@@ -119,7 +120,7 @@
 
   /* ---------------- 写 ---------------- */
   function put(site, url, d, sig, ep) {
-    return Promise.resolve().then(function () {
+    return Promise.resolve().then(async function () {
       const hasEpoch = ep != null;
       if (!window.CachePolicy) return false;
       const ttl = ttlSec();
@@ -130,11 +131,17 @@
       if (!norm) return false;
       const k = keyOf(site, url);
       const body = JSON.stringify({ d: norm.data, sig: sig == null ? '' : String(sig) });
-      const r = N()
-        ? (hasEpoch
-          ? N().setIf(k, site, 'page', url, body, norm.size, ttl, Number(ep))
-          : N().set(k, site, 'page', url, body, norm.size, ttl))
-        : null;
+      /* 0.8.3：大 body 先分块写 spool 再异步导入；小 body/旧 APK 回退旧同步 cacheSet(If)。 */
+      let r;
+      if (typeof N === 'function' && N() && typeof N().setAsync === 'function') {
+        r = await N().setAsync(k, site, 'page', url, body, norm.size, ttl, hasEpoch ? Number(ep) : null);
+      } else {
+        r = N()
+          ? (hasEpoch
+            ? N().setIf(k, site, 'page', url, body, norm.size, ttl, Number(ep))
+            : N().set(k, site, 'page', url, body, norm.size, ttl))
+          : null;
+      }
       if (!r || !r.ok) return false;
       remember(k, { d: norm.data, at: Date.now(), sig: sig == null ? '' : String(sig), size: norm.size });
       return true;

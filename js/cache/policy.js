@@ -46,6 +46,8 @@
   /* 与 0.6.11 相同的估算口径：UTF-16 字符数 * 2 */
   function sizeOf(d) { return charCount(d, 0) * 2; }
 
+  /* 缓存瘦身/摘要要能处理用户本地残留的 0.7.x 条目（旧 type/detail 形状），
+     这是数据兼容，不是页面契约；当前视图脚本按 cards/items/groups/blocks/html 处理。 */
   function slim(d) {
     const out = Object.assign({}, d);
     if (out.type === 'detail' && out.detail) {

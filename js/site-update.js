@@ -334,7 +334,7 @@
 
     /* zip：多文件包（.zip / PK 头），交给 import-pack 的解压器，和「导入 zip」同一套校验 */
     if ((bytes && bytes.length > 3 && bytes[0] === 0x50 && bytes[1] === 0x4b) || /\.zip$/i.test(urlPath)) {
-      if (!window.ImportPack || typeof ImportPack.readZip !== 'function') throw new Error('当前环境不支持 zip 解压（DecompressionStream 缺失）');
+      if (!window.ImportPack || typeof ImportPack.readZip !== 'function') throw new Error('当前环境不支持 zip 解压（import-pack.js 未加载）');
       var z = await ImportPack.readZip(bytes && bytes.length ? bytes : textBytes(text));
       var mf = z.manifest || {};
       var typ = guessType(z.files, mf.entry, mf.type);

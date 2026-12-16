@@ -178,6 +178,9 @@
       clear: function () { return window.CacheDocs.clearSync(); },
       getRawSync: function (k) { return window.CacheDocs.getRawSync(k); },
       putRawSync: function (k, raw) { return window.CacheDocs.putRawSync(k, raw); },
+      getRawAsync: function (k) { return window.CacheDocs.getRawAsync(k); },
+      putRawAsync: function (k, raw) { return window.CacheDocs.putRawAsync(k, raw); },
+      meta: function (k) { return window.CacheDocs.meta(k); },
       delRawSync: function (k) { return window.CacheDocs.delRawSync(k); },
       get: function (key) { return window.CacheDocs.get(key); },
       put: function (key, obj) { return window.CacheDocs.put(key, obj); }

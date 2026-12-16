@@ -1198,7 +1198,7 @@ const RULE_FORM = [
       /* ================= 组件库（manifest 驱动 · 默认收起 · 全量示例） =================
          用户要求：①示例文档要是"所有组件"的示例，不是一个；
                   ②组件列表默认收起、可展开查阅，不然太长太乱；
-                  ③参数要全。参数与示例都来自 js/blocks-manifest.js（59 类型 1250 字段）。 */
+                  ③参数要全。参数与示例都来自 js/blocks-manifest.js（60 类型 1274 字段）。 */
       function blocksM() {
         const M = window.BlocksManifest;
         return (M && M.types && M.types.length) ? M : null;
@@ -1253,7 +1253,7 @@ const RULE_FORM = [
             '<div class="lib-exlab">示例（' + (libIsPy() ? 'Python' : 'JS') + '）</div>' +
             '<pre class="lib-ex">' + esc(libExample(d)) + '</pre>' +
             '<div class="lib-acts">' +
-              '<button type="button" class="btn pri" data-insert>插入到 detail.blocks</button>' +
+              '<button type="button" class="btn pri" data-insert>插入到 blocks</button>' +
               '<button type="button" class="btn ghost" data-copy>复制</button>' +
               '<button type="button" class="btn ghost" data-pv>预览</button>' +
             '</div>' +
@@ -1278,7 +1278,7 @@ const RULE_FORM = [
             '<div class="d1-sheet-h" style="padding:0;flex:1">组件库 <em class="lib-cnt">' + M.types.length + ' 类型 · ' + totalFields + ' 参数</em></div>' +
             '<button type="button" class="lib-docbtn" data-lib-doc>组件文档 ›</button>' +
           '</div>' +
-          '<div class="lib-note">插入位置：脚本 <code>parse()</code> 返回的 <code>detail.blocks</code> 数组。' +
+          '<div class="lib-note">插入位置：脚本 <code>parse()</code> 顶层或 <code>render(ctx)</code> 返回的 <code>blocks</code> 数组。' +
             '也可用 <code>W.Button(\'文字\').icon(...).build()</code>（JS）或 <code>import widgets</code>（Python）在代码里构建。<br>' +
             'CSS 美化：没写 <code>id</code> 的组件会自动得到 <code>sv-&lt;type&gt;-&lt;序号&gt;</code>（如 <code>#sv-image-0</code>），' +
             '写了 <code>id</code> 就用你的；<code>cssId</code> 会额外加 <code>data-css-id</code> 与 <code>.ui-css-&lt;名字&gt;</code>。</div>' +
@@ -1389,11 +1389,11 @@ const RULE_FORM = [
         }).join('');
         const usage = js
           ? "用构建器（推荐）：\nvar btn = W.Button('保存').icon('💾').tooltip('保存草稿').onClick('save');\n" +
-            "return { type: 'detail', detail: { blocks: [ btn.build() ] } };\n\n" +
-            "直接写对象也行：\nreturn { type: 'detail', detail: { blocks: [ { type: 'button', text: '保存', action: 'save' } ] } };"
+            "return { blocks: [ btn.build() ] };\n\n" +
+            "直接写对象也行：\nreturn { blocks: [ { type: 'button', text: '保存', action: 'save' } ] };"
           : "用构建器（推荐）：\nfrom widgets import Button, Image, row\n\nbtn = Button('保存').icon('💾').tooltip('保存草稿').onClick('save')\n" +
-            "return {'type': 'detail', 'detail': {'blocks': [btn.build()]}}\n\n" +
-            "直接写字典也行：\nreturn {'type': 'detail', 'detail': {'blocks': [{'type': 'button', 'text': '保存', 'action': 'save'}]}}";
+            "return {'blocks': [btn.build()]}\n\n" +
+            "直接写字典也行：\nreturn {'blocks': [{'type': 'button', 'text': '保存', 'action': 'save'}]}";
         const h = '<div class="d1-pad" style="padding-bottom:0">' +
           '<div class="lib-hd"><div class="d1-sheet-h" style="padding:0;flex:1">组件库示例（全部 ' + M.types.length + ' 个）</div>' +
           '<button type="button" class="lib-docbtn" data-lb-lang>' + (js ? '切换到 Python' : '切换到 JS') + '</button></div>' +
@@ -1850,7 +1850,7 @@ const RULE_FORM = [
         btn.textContent = '收起预览';
       }
 
-      /* 兼容 detail: { blocks: [...] }、detail["blocks"] = [...]、detail.blocks = [...] */
+      /* 查找 blocks 数组：parse() 顶层、render(ctx) 返回对象、以及 blocks 变量赋值都支持。 */
       function blocksRange(text) {
         text = String(text || '');
         var re = /["']?blocks["']?\s*:\s*\[|(?:\.\s*blocks|\[\s*["']blocks["']\s*\]|\bblocks)\s*=\s*\[/g, m, best = null;
@@ -1882,17 +1882,16 @@ const RULE_FORM = [
           "export default {",
           "  name: 'demo', site: 'https://example.com',",
           "  async parse(url, html) {",
+          "    return { /* 数据 */ };",
+          "  },",
+          "  render(ctx) {",
           "    return {",
-          "      type: 'detail',",
-          "      detail: {",
-          "        title: '示例标题',",
-          "        blocks: [",
-          "          { type: 'title', text: '正文标题' },",
-          "          { type: 'text',  text: '一段说明文字。' },",
-          "          { type: 'image', url: 'https://x/cover.jpg', caption: '图注' },",
-          "          { type: 'btn',   text: '打开原站', url: SITE + '/a/1' }",
-          "        ]",
-          "      }",
+          "      blocks: [",
+          "        { type: 'title', text: '正文标题' },",
+          "        { type: 'text',  text: '一段说明文字。' },",
+          "        { type: 'image', url: 'https://x/cover.jpg', caption: '图注' },",
+          "        { type: 'btn',   text: '打开原站', url: SITE + '/a/1' }",
+          "      ]",
           "    };",
           "  }",
           "};"
@@ -1903,16 +1902,12 @@ const RULE_FORM = [
           "",
           "def parse(url, html):",
           "    return {",
-          "        'type': 'detail',",
-          "        'detail': {",
-          "            'title': '示例标题',",
-          "            'blocks': [",
-          "                {'type': 'title', 'text': '正文标题'},",
-          "                {'type': 'text',  'text': '一段说明文字。'},",
-          "                {'type': 'image', 'url': 'https://x/cover.jpg', 'caption': '图注'},",
-          "                {'type': 'btn',   'text': '打开原站', 'url': SITE + '/a/1'},",
-          "            ],",
-          "        },",
+          "        'blocks': [",
+          "            {'type': 'title', 'text': '正文标题'},",
+          "            {'type': 'text',  'text': '一段说明文字。'},",
+          "            {'type': 'image', 'url': 'https://x/cover.jpg', 'caption': '图注'},",
+          "            {'type': 'btn',   'text': '打开原站', 'url': SITE + '/a/1'},",
+          "        ],",
           "    }"
         ].join('\n');
         const code = function (t) {
@@ -1922,7 +1917,7 @@ const RULE_FORM = [
           '<div class="d1-pad">' +
           '<div class="d1-sheet-h">组件库示例文档</div>' +
           '<div style="font:var(--cap);color:var(--txt3);line-height:1.7">' +
-          '组件是 <b>普通字典对象</b>，放在 <code>parse()</code> 返回值的 <code>detail.blocks</code> 数组里；' +
+          '组件是 <b>普通字典对象</b>，放在 <code>parse()</code> 顶层或 <code>render(ctx)</code> 返回的 <code>blocks</code> 数组里；' +
           'App 用 <code>UI.blocks()</code> 按 <code>type</code> 渲染。' +
           '<br>JS 与 Python 的写法只差引号与逗号，字段名完全一样。' +
           '</div>' +
@@ -1943,18 +1938,18 @@ const RULE_FORM = [
       }
 
 
-      /* 找不到 detail.blocks 时：说清"它是什么、写在哪"，并直接把组件代码给到手
-         （用户反馈：只弹一句「仍没找到 detail.blocks 数组」完全不知道前置条件）。 */
+      /* 找不到 blocks 数组时：说清"它是什么、写在哪"，并直接把组件代码给到手
+         （用户反馈：只弹一句「仍没找到 blocks 数组」完全不知道前置条件）。 */
       function showBlocksMissingHelp(def) {
         const pyNow = type === 'py';
         const sample = def ? pretty(def.sample) : '';
         const where = pyNow
-          ? "放在 parse() 返回的字典里：\nreturn {'type': 'detail', 'detail': {'blocks': [ …这里… ]}}"
-          : "放在 parse() 返回的对象里：\nreturn { type: 'detail', detail: { blocks: [ …这里… ] } }";
+          ? "放在 parse() 返回的字典里（或 render 返回值里）：\nreturn {'blocks': [ …这里… ]}"
+          : "放在 parse() 顶层或 render(ctx) 返回对象里：\nreturn { blocks: [ …这里… ] }";
         UI.sheet(
           '<div class="d1-pad"><div class="d1-sheet-h">组件要插到哪里？</div>' +
-          '<div class="d1-note">组件库插入的是 <b>detail.blocks</b> 数组里的一项。' +
-          '这个数组不是全局变量，它必须作为 parse() 返回值的 detail.blocks 存在——当前脚本里没找到它，所以没有可插入的位置。</div>' +
+          '<div class="d1-note">组件库插入的是 <b>blocks</b> 数组里的一项。' +
+          '这个数组不是全局变量，它必须作为 parse() 顶层或 render(ctx) 返回的 blocks 存在——当前脚本里没找到它，所以没有可插入的位置。</div>' +
           '<div class="d1-note" style="margin-top:8px">写法：</div>' +
           '<pre style="margin:4px 0 0;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);font:10.5px/1.5 var(--mono-font);white-space:pre-wrap;word-break:break-word">' + esc(where) + '</pre>' +
           (sample ? '<div class="d1-note" style="margin-top:8px">刚才选的组件代码（可直接粘进去）：</div>' +
@@ -1968,7 +1963,7 @@ const RULE_FORM = [
               const cp = pb.querySelector('[data-copy]');
               if (cp) cp.onclick = function () {
                 UI.closeSheet();
-                UI.copyText(sample, '已复制，粘到 detail.blocks 数组里即可');
+                UI.copyText(sample, '已复制，粘到 blocks 数组里即可');
               };
               const dc = pb.querySelector('[data-doc]');
               if (dc) dc.onclick = function () { UI.closeSheet(); openBlocksDoc(); };
@@ -1977,7 +1972,7 @@ const RULE_FORM = [
         );
       }
 
-      /* 插入到当前 detail.blocks 数组末尾；用 replaceRange 保留撤销并定位光标。 */
+      /* 插入到当前 blocks 数组末尾；用 replaceRange 保留撤销并定位光标。 */
       function insertBlock(def) {
         if (!ceEd) { UI.toast('编辑器未就绪'); return }
         const text = String(ceEd.getValue() || '');
@@ -2020,7 +2015,7 @@ const RULE_FORM = [
           if (ceShell && ceShell.select) { try { ceShell.select(bodyStart, 0) } catch (e) { } }
           else if (ceEd && ceEd.focus) { try { ceEd.focus() } catch (e) { } }
         }, 60);
-        UI.toast('已插入「' + def.name + '」到 detail.blocks 末尾');
+        UI.toast('已插入「' + def.name + '」到 blocks 末尾');
       }
 
       const cardsHTML = catalog.map(function (def, i) { return cardHTML(def, i); }).join('');
@@ -2030,11 +2025,11 @@ const RULE_FORM = [
           /* 用户要求的「右上角一行」：一行说明 + 示例文档入口（JS / Python 两版） */
           '<button type="button" data-blk-doc style="border:0;background:none;color:var(--accent);font:var(--cap);padding:2px 0">示例文档（JS / PY）</button>' +
         '</div>' +
-        '<div style="padding:2px var(--pad) 8px;font:var(--cap);color:var(--txt3);line-height:1.55">插入位置：脚本 <code>parse()</code> 返回的 <code>detail.blocks</code> 数组。点卡片选中，底部「插入」追加到数组末尾。</div>' +
+        '<div style="padding:2px var(--pad) 8px;font:var(--cap);color:var(--txt3);line-height:1.55">插入位置：脚本 <code>parse()</code> 顶层或 <code>render(ctx)</code> 返回的 <code>blocks</code> 数组。点卡片选中，底部「插入」追加到数组末尾。</div>' +
         '<details style="margin:0 var(--pad) 8px;border:1px solid var(--line);border-radius:10px;background:var(--surface2)">' +
           '<summary style="padding:8px 10px;font:var(--cap);color:var(--txt2);cursor:pointer">通用字段与三种写法</summary>' +
           '<div style="padding:0 10px 10px;font:var(--cap);color:var(--txt3);line-height:1.7">' +
-            '<div>放在 detail 返回值的 blocks 数组里：<code>detail: { blocks: [ ... ] }</code>（JS）或 <code>return {"blocks": [ ... ]}</code>（Python）。</div>' +
+            '<div>放在 parse() 顶层或 render(ctx) 返回的 blocks 数组里：<code>{ blocks: [ ... ] }</code>（JS / Python 均可）。</div>' +
             '<div style="margin-top:4px">core 渲染的组件都支持通用外观：<code>mt mb padding bg border borderColor radius shadow width(half|third) align(center|right)</code>；通用属性：<code>id cssId className style tip on</code>。</div>' +
             '<div style="margin-top:4px">标「已注册」的类型由 component-lib.js 覆盖渲染：支持自己的字段与 <code>id cssId className style on</code>，但不吃上面的 mt/mb/… 外观字段。</div>' +
           '</div>' +

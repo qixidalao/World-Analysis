@@ -93,6 +93,8 @@
   }
   function fail(msg) { return textResult(String(msg || '执行失败'), true); }
 
+  /* data_parse 摘要：规则/旧脚本仍可能返回 0.7.x 形状（保留兼容，不宣传）；
+     当前 render/视图脚本没有 type，走下方通用视图字段摘要。 */
   function summarize(d) {
     if (!d || typeof d !== 'object') return { type: 'unknown', text: clip(d, 1000) };
     if (d.type === 'home') {
@@ -124,6 +126,16 @@
       };
     }
     if (d.type === 'player') return { type: 'player', title: d.title || '', play: d.play || '', eps: (d.episodes || d.eps || []).length };
+    /* 当前容器契约：摘要视图字段与脚本自产数据，不要求 type。 */
+    const view = {};
+    if (typeof d.render === 'function') view.render = true;
+    if (typeof d.html === 'string' && d.html.trim()) view.html = d.html.length;
+    if (Array.isArray(d.blocks)) view.blocks = d.blocks.length;
+    const cards = Array.isArray(d.cards) ? d.cards : (Array.isArray(d.items) ? d.items : null);
+    if (cards) view.cards = cards.slice(0, 30).map(function (c) { return { title: c.title || '', desc: clip(c.desc || '', 160), url: c.url || '' } });
+    if (Array.isArray(d.groups)) view.groups = d.groups.length;
+    if (d.content != null) view.content = clip(String(d.content), 1500);
+    if (Object.keys(view).length) return Object.assign({ type: 'view', title: d.title || '' }, view);
     return { type: d.type || 'unknown', keys: Object.keys(d).slice(0, 30) };
   }
 

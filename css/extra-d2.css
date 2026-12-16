@@ -244,9 +244,6 @@
 .site-console-form{display:flex;gap:8px;padding:10px var(--pad);position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line)}
 .site-console-form .input{flex:1;min-width:0;font:12px var(--mono)}
 .site-console-form .btn{flex:0 0 auto}
-.tryit-page{position:absolute;inset:calc(var(--topbar-h) + env(safe-area-inset-top)) 0 0 0;display:flex;flex-direction:column;min-height:0}
-.tryit-meta{flex:0 0 auto;padding:8px var(--pad);font:11px var(--sans);color:var(--txt3);border-bottom:1px solid var(--line)}
-.tryit-frame{flex:1;width:100%;border:0;background:var(--knob);min-height:0}
 .st-log-row .tm{flex:0 0 auto;font:var(--cap);color:var(--txt3)}
 .st-log-row .ms{flex:1;min-width:0;white-space:pre-wrap;word-break:break-all}
 .st-log-row.lv-ok .ms{color:var(--ok-ink)}
@@ -589,8 +586,7 @@ body.code-editor-open #toast{z-index:var(--z-toast)}
 .cb-banner-c small{font-size:11px;opacity:.8;line-height:1.4}
 .cb-banner[data-cb-url]{cursor:pointer}
 
-/* 通用文档阅读页 */
-.doc-page{width:100%;max-width:720px;margin:0 auto;padding:4px 14px 36px;box-sizing:border-box;overflow-x:hidden}
+/* 通用正文排版（内置 runoob 示例等脚本自己的 render 复用；0.8.1 无内置 doc 页） */
 .doc-article{width:100%;max-width:100%;font-size:14px;line-height:1.85;color:var(--txt2);word-break:break-word;overflow-wrap:anywhere}
 .doc-article h1,.doc-article h2,.doc-article h3,.doc-article h4{color:var(--txt);line-height:1.35;margin:1.1em 0 .45em}
 .doc-article h1{font-size:24px}.doc-article h2{font-size:17px;border-left:3px solid var(--accent);padding-left:9px;margin-top:26px}.doc-article h3{font-size:17px;margin-top:20px}
@@ -603,20 +599,8 @@ body.code-editor-open #toast{z-index:var(--z-toast)}
 .doc-article th,.doc-article td{border:1px solid var(--line);padding:6px 8px;text-align:left}
 .doc-article blockquote{border-left:3px solid var(--accent);margin:.8em 0;padding:.2em .8em;color:var(--txt3);background:var(--surface)}
 .doc-code{margin:10px 0;border:1px solid var(--line);border-radius:11px;overflow:hidden;background:#0b0f13}
-.doc-code-bar{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;min-width:0;min-height:36px;padding:4px 8px;background:var(--surface2);border-bottom:1px solid var(--line);overflow:hidden}
-.doc-lang{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:600 10px var(--mono);letter-spacing:1px;color:var(--txt3)}
-.doc-code-bar button{flex:0 0 auto;white-space:nowrap;min-width:48px;min-height:28px;border:0;border-radius:7px;background:var(--surface);color:var(--txt2);font:600 11px var(--sans);padding:4px 7px}
-.doc-code-bar .doc-run{background:var(--accent);color:var(--on-accent)}
 .doc-code pre{max-width:100%;box-sizing:border-box;margin:0;padding:10px 12px;overflow:auto;font:12px/1.6 var(--mono);color:#dbe7ef;white-space:pre}
-.doc-run-out{display:none;max-width:100%;box-sizing:border-box;margin:0;padding:10px 12px;border-top:1px solid var(--line);background:#05080a;font:12px/1.6 var(--mono);color:#9fe6b0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;overflow-x:hidden}
-.doc-run-out.on{display:block}
 .doc-loading{padding:30px 0;color:var(--txt3);font-size:12.5px}
-
-.doc-error{padding:28px 16px;border:1px solid rgba(255,90,60,.35);border-radius:12px;background:rgba(255,90,60,.08);margin:14px 0;text-align:center}
-.doc-error b{display:block;font-size:14px;color:var(--err-ink);margin-bottom:6px}
-.doc-error p{font-size:12.5px;color:var(--txt2);line-height:1.6;word-break:break-all;margin:0 0 12px}
-.doc-error-acts{display:flex;justify-content:center;gap:8px}
-.doc-error-acts .btn{min-height:32px;height:32px;padding:0 14px;font-size:12.5px}
 
 .btn.busy,.btn[disabled]{cursor:default;opacity:.75}
 .btn.busy:before{content:"";display:inline-block;width:12px;height:12px;margin-right:6px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;vertical-align:-2px;animation:btn-spin .7s linear infinite}
@@ -633,63 +617,12 @@ body.code-editor-open #toast{z-index:var(--z-toast)}
 .doc-code pre .num{color:#7dcfff}
 .doc-code pre .cm{color:#5f6b78;font-style:italic}
 
-/* 文档页上下文与导航 */
+/* 文档元信息（docs-remote 的只读文档面板仍在用） */
 .doc-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 8px;font-size:11px;color:var(--txt3)}
-.doc-crumb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.doc-crumb span:first-child{color:var(--accent-ink);font-weight:600}
-.doc-crumb i{font-style:normal;margin:0 4px;opacity:.45}
-.doc-pos{flex:0 0 auto;color:var(--txt3);font:10px var(--mono)}
-.doc-outline{display:none;margin:4px 0 12px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
-.doc-outline-h{font-size:11px;letter-spacing:1px;color:var(--txt3);margin-bottom:4px;text-transform:uppercase}
-.doc-outline-list{display:flex;flex-wrap:wrap;gap:4px}
-.doc-outline-list button{border:0;background:transparent;color:var(--txt2);font-size:11px;padding:4px 6px;border-radius:6px;text-align:left}
-.doc-outline-list button.lv2{font-weight:600;color:var(--txt)}
-.doc-outline-list button:active{background:var(--surface2)}
-.doc-botnav{display:flex;align-items:stretch;gap:8px;margin:20px 0 6px}
-.doc-navbtn{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:8px 10px;text-align:left;color:var(--txt2);display:flex;flex-direction:column;gap:2px}
-.doc-navbtn.next{text-align:right;align-items:flex-end}
-.doc-navbtn small{font-size:11px;color:var(--txt3);letter-spacing:1px}
-.doc-navbtn b{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.doc-navbtn:active{background:var(--surface2)}
-.doc-current{background:rgba(255,116,86,.10);border-radius:8px}
-.doc-current .nm{color:var(--accent-ink);font-weight:600}
 
-/* 代码卡片：行号、语言点、复制反馈、折叠 */
+/* 代码卡片（doc-code 仍被 packdocs / editor-shell 复用；仅保留基础外观） */
 .doc-code{position:relative;border-radius:12px;background:linear-gradient(180deg,#101820,var(--code-bg2));border:1px solid rgba(255,255,255,.08);box-shadow:0 8px 24px rgba(0,0,0,.18);overflow:hidden}
-.doc-code-bar{background:rgba(255,255,255,.035);border-bottom:1px solid rgba(255,255,255,.07)}
-.doc-lang{display:flex;align-items:center;gap:6px;color:#aebdca;font-weight:600}
-.doc-lang i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#ff7456;box-shadow:0 0 0 3px rgba(255,116,86,.12)}
-.doc-lines{flex:0 0 auto;color:#5f6e7b;font:10px var(--mono);white-space:nowrap;margin-right:2px}
-.doc-code-bar button{transition:background .12s ease,color .12s ease,transform .12s ease}
-.doc-code-bar button:active{transform:scale(.95)}
-.doc-code-bar .doc-cp.ok{background:rgba(90,200,140,.16);color:#8fe3b0}
-.doc-code-bar .doc-expand{color:#ffb08e}
-.doc-code pre{counter-reset:docln;padding:10px 12px 10px 44px;background:#0a0f14}
-.doc-line{display:block;position:relative;min-height:1.6em;white-space:pre}
-.doc-line:before{counter-increment:docln;content:counter(docln);position:absolute;left:-32px;width:22px;text-align:right;color:#43515e;font:10px/1.9 var(--mono);user-select:none;pointer-events:none}
-.doc-line:first-child:before{color:#7d8b98}
-.doc-code.is-long:not(.open) pre{max-height:320px;overflow:hidden}
-.doc-code.is-long:not(.open):after{content:"";position:absolute;left:0;right:0;bottom:0;height:54px;background:linear-gradient(transparent,#0a0f14);pointer-events:none}
-.doc-code.is-long:not(.open) .doc-expand{position:relative;z-index:2}
-
-/* 文档页通用终端入口 */
-.doc-term-entry{position:fixed;right:12px;top:calc(env(safe-area-inset-top) + 62px);z-index:var(--z-overlay);display:flex;align-items:center;gap:4px;padding:4px;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:rgba(16,24,30,.94);box-shadow:0 8px 24px rgba(0,0,0,.35);backdrop-filter:blur(8px)}
-.doc-dev-dock{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 62px);z-index:var(--z-overlay);display:flex;align-items:center;gap:4px;padding:4px 5px;
-  border:1px solid color-mix(in srgb,var(--accent) 26%,rgba(255,255,255,.12));border-radius:12px;
-  background:color-mix(in srgb,var(--surface) 92%,transparent);box-shadow:0 8px 24px rgba(0,0,0,.35);
-  backdrop-filter:blur(10px);max-width:calc(100vw - 24px);overflow:auto;
-  touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
-.doc-dev-dock.dragging{opacity:.9;cursor:grabbing;box-shadow:0 12px 32px rgba(0,0,0,.5),0 0 0 1px var(--accent)}
-.doc-dev-dock.dragging .doc-dev-btn{pointer-events:none}
-.doc-dev-dock.inline{position:relative;right:auto;top:auto;margin:8px var(--pad);display:inline-flex}
-.doc-dev-label{font:10px var(--sans);color:var(--txt3);padding:0 4px;white-space:nowrap}
-.doc-dev-btn{height:28px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--txt2);font:11px var(--sans);padding:0 8px;white-space:nowrap}
-.doc-dev-btn:active{background:color-mix(in srgb,var(--accent) 15%,var(--surface2));border-color:color-mix(in srgb,var(--accent) 30%,transparent);color:var(--accent-ink)}
-.doc-term-label{font:600 9px var(--mono);letter-spacing:1px;color:#8a9aa8;padding:0 4px 0 5px}
-.doc-term-btn{min-width:34px;height:28px;padding:0 7px;border:0;border-radius:8px;background:rgba(255,255,255,.06);color:#c8d5df;font:700 10px var(--mono);letter-spacing:.5px}
-.doc-term-btn.py{color:#8fe3b0;background:rgba(90,200,140,.12)}
-.doc-term-btn.js{color:#ffd28a;background:rgba(255,190,90,.12)}
-.doc-term-btn:active{transform:scale(.94);filter:brightness(1.2)}
+.doc-code pre{padding:10px 12px;background:#0a0f14}
 
 /* 通用组件库 */
 .ui-title{font-size:20px;font-weight:800;color:var(--txt);line-height:1.3;margin:2px 0 8px}
@@ -725,13 +658,6 @@ body.code-editor-open #toast{z-index:var(--z-toast)}
 .ui-code-line{display:block;position:relative;min-height:1.65em}
 .ui-code-line:before{counter-increment:uicode;content:counter(uicode);position:absolute;left:-30px;width:22px;text-align:right;color:#43515e;font:10px/1.65 var(--mono);user-select:none}
 .ui-code-line:first-child:before{color:#7d8b98}
-
-/* 解析器沙箱嵌入：本地 HTML 游戏/工具，不进 App DOM */
-.doc-embed-frame{display:block;width:100%;border:1px solid var(--line);border-radius:12px;background:var(--media-bg);margin:8px 0;
-  /* 脚本返回的 embed 高度是固定 vh（86vh/82vh）；小屏上会伸到 Tab 栏/系统导航栏下面。
-     这里按可视高度夹紧，iframe 内部由脚本自己的 flex 布局压缩，按钮仍完整可见。 */
-  max-height:calc(100vh - var(--tabbar-h) - var(--topbar-h) - var(--s4));
-  max-height:calc(100dvh - var(--tabbar-h) - var(--topbar-h) - var(--s4))}
 
 .dl-row{display:flex;gap:6px;align-items:center}.dl-row .t{flex:1;min-width:0}.dl-row .btn{flex:0 0 auto;padding:6px 9px;font-size:11px}
 

@@ -44,6 +44,38 @@
     try { const r = N() ? N().del(k) : null; return !!(r && r.ok); } catch (e) { return false; }
   }
 
+  /* 0.8.3：文档正文/索引可能 >256KB。异步读走 getAsync（大正文由 Java 导出 spool 分块读），
+     写走 setAsync（大文本分块写 spool 后异步导入）。同步 facade 只留给小元数据与旧调用方。 */
+  function rawGetAsync(k) {
+    if (!N()) return Promise.resolve(null);
+    if (typeof N().getAsync !== 'function') {
+      return Promise.resolve().then(function () { return rawGet(k); });
+    }
+    return N().getAsync(k).then(function (r) {
+      return r && r.hit ? String(r.body == null ? '' : r.body) : null;
+    }, function () { return null; });
+  }
+
+  function rawPutAsync(k, raw) {
+    return Promise.resolve().then(async function () {
+      if (!N()) return false;
+      const text = String(raw == null ? '' : raw);
+      let r;
+      if (typeof N().setAsync === 'function') {
+        r = await N().setAsync(k, '', kindOf(k), '', text, text.length, 0, N().gen());
+      } else {
+        r = N().setIf(k, '', kindOf(k), '', text, text.length, 0, N().gen());
+      }
+      return !!(r && r.ok);
+    }).catch(function () { return false; });
+  }
+
+  /* 只查元信息（不含正文）：列表/是否存在判断用，避免为了显示"已缓存"把正文拉过桥。 */
+  function rawMeta(k) {
+    if (!N() || typeof N().meta !== 'function') return null;
+    try { return N().meta(k); } catch (e) { return null; }
+  }
+
   function statsSync() {
     const st = N() ? N().stats() : null;
     const by = (st && st.byKind) || {};
@@ -67,12 +99,15 @@
     P_DOC: P_DOC,
     getRawSync: rawGet,
     putRawSync: rawPut,
+    getRawAsync: rawGetAsync,
+    putRawAsync: rawPutAsync,
+    meta: rawMeta,
     delRawSync: rawDel,
     statsSync: statsSync,
     clearSync: clearSync,
     /* 异步门面（新代码/外部脚本用） */
-    get: function (key) { return Promise.resolve().then(function () { return rawGet(P_DOC + key); }); },
-    put: function (key, raw) { return Promise.resolve().then(function () { return rawPut(P_DOC + key, raw); }); },
+    get: function (key) { return rawGetAsync(P_DOC + key); },
+    put: function (key, raw) { return rawPutAsync(P_DOC + key, raw); },
     remove: function (key) { return Promise.resolve().then(function () { return rawDel(P_DOC + key); }); },
     stats: function () { return Promise.resolve().then(statsSync); },
     clear: function () { return Promise.resolve().then(clearSync); }

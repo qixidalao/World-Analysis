@@ -20,6 +20,10 @@
 
 校验值和安装说明见 [releases/README.md](releases/README.md)。
 
+**下载入口页**（App 三包 + 站点脚本 + 学习包 + 更新说明一处汇总）：
+
+http://lenv.top:8080/pub/sites/sites/index.html
+
 APK 不打进 Git 工作树（`.gitignore` 排除 `*.apk`），文件在 **GitHub Releases**。
 点上面表格里的链接下载，然后任选一种安装：
 

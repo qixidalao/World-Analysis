@@ -1,6 +1,6 @@
 # 源界用户手册
 
-> 版本：0.3.29 / versionCode 41  
+> 版本：0.9.1 / versionCode 165  
 > 面向：日常用户、站点脚本作者、排障人员。
 
 ## 1. 产品是什么
@@ -8,8 +8,8 @@
 源界是一个 Android 通用解析客户端：
 
 ```text
-App 提供通用页面/网络/播放/文件/终端/扩展
-站点差异由规则、JS 或 Python 解析器提供
+App 提供容器/网络/播放/文件/终端/扩展
+站点页面由规则、JS 或 Python 脚本产出（0.8.1 起引擎不提供任何现成页面）
 ```
 
 它不内置某个站点的私有内容，也不绕过登录、付费或权限。
@@ -81,9 +81,9 @@ lean          小体积，无 Python
 
 类型：
 
-- **规则**：CSS 选择器；
-- **JavaScript**：`parse(url, html)`；
-- **Python**：`parse(url, html)`，需含 Python 的包。
+- **规则**：CSS 选择器（只产出数据，不提供页面）；
+- **JavaScript**：`parse(url, html)` 取数据 + `render(ctx)` 产出页面；
+- **Python**：`parse(url, html)` 返回 `html`/`blocks`/`content`，需含 Python 的包。
 
 ### 4.2 编辑
 
@@ -127,55 +127,29 @@ lean          小体积，无 Python
 
 - 主页内容默认缓存 30 分钟；
 - `设置 → 浏览缓存` 可调 0–1440 分钟；
-- 列表到距底 200px 自动下一页；
-- 下一页失败保留已有卡片并提供重试；
+- 页面内容由站点脚本的 `render(ctx)` 产出；分类、筛选、分页、滚动加载都是脚本页面的一部分；
+- 页面跳转由脚本用 `ctx.open(url)`（压栈）/ `ctx.page(url)`（原地）决定；
+- 没有 `render`/`html`/`blocks`/`content` 时只显示最小空态「该站点未实现页面」；
 - 搜索调用解析器的 `search(keyword)`；
 - 没有 `search` 时提示当前站点不支持搜索。
 
-## 6. 详情
+## 6. 详情 / 列表 / 播放页
 
-解析器返回 `type:'detail'` 后，App 按 `kind` 分发：
-
-| kind | 页面 |
-|---|---|
-| `doc` / `document` | 文档阅读器 |
-| `video` | 视频播放器 |
-| `image` / `images` | 图片浏览 |
-| `audio` | 音频播放 |
-| `novel` / `book` | 小说阅读 |
-
-普通详情支持：
+0.8.1 起引擎不再按 `type` / `kind` 分发详情页，也没有内置的文档/图片/音频/小说详情模板：
 
 ```text
-标题 / 封面 / 简介 / 标签
-相关推荐
-收藏 / 分享
-详情按钮
-blocks 自定义布局
+一级、二级、三级、播放页全部由脚本 render(ctx) 按 ctx.url 自己画
+引擎只负责取数、缓存、挂载、sanitize 与事件绑定
+只有 detail.content 或顶层 content 时，容器按正文兜底显示
 ```
 
-## 7. 文档阅读器
+要标题/封面/简介/标签/选集/播放/相关推荐，请在 `render(ctx)` 返回的 `html` 或 `blocks` 里自己排版。
 
-能力：
+## 7. 文档 / 章节页面
 
-```text
-目录
-上一节 / 下一节
-代码高亮
-行号 / 复制 / 展开
-站内链接识别
-章节缓存
-试一下 sandbox
-调试悬浮入口
-```
-
-章节加载顺序：
-
-```text
-parse_chapter(url, html)
-→ parse(url, html).detail.content
-→ 通用正文提取
-```
+0.8.1 起没有“引擎自动进入文档阅读器”这条路径。需要目录、上一节/下一节、代码高亮、章节加载时，
+由脚本自己用 `render(ctx)` 实现（可复用组件库的 `code`/`tabs`/`accordion`/`steps`）；
+跳转章节用 `ctx.open(url)` / `ctx.page(url)`。组件见 [COMPONENT_LIBRARY.md](COMPONENT_LIBRARY.md)。
 
 ## 8. 播放器
 
@@ -349,8 +323,8 @@ MCP 完全权限
 入口：
 
 ```text
-文档页 devtools 入口（脚本 detail.devtools）
-或日志页「站点控制台」（若站点已产生日志）
+日志页「站点控制台」（若站点已产生日志）
+或 设置 → 开发者选项 → 当前站点
 ```
 
 命令：
@@ -419,8 +393,8 @@ data_terminal
 | 现象 | 处理 |
 |---|---|
 | 安装降级 | 换同版本或更高版本，必要时卸载 |
-| 首页空白 | 检查网络、代理、解析器返回 |
-| 下一章失败 | 检查章节 URL、parse_chapter、Referer |
+| 页面空白/「该站点未实现页面」 | 检查网络、代理、`render(ctx)` 或 `html`/`blocks`/`content` |
+| 下一章失败 | 章节由脚本路由：检查章节 URL、`ctx.open`/`ctx.page`、Referer |
 | Python 不执行 | lean 包无 Python，或导错站点类型 |
 | 语法入口找不到 | 设置 → 编辑器 → 语法 |
 | MCP 401 | 令牌不完整/重复 Bearer |
@@ -445,6 +419,7 @@ data_terminal
 - [零基础入门](GETTING_STARTED.md)
 - [通用 API](API_REFERENCE.md)
 - [脚本 API](SCRIPT_API.md)
+- [视图 API](VIEW-API.md)
 - [规则 API](RULE_API.md)
 - [Python API](PYTHON_API.md)
 - [组件库](COMPONENT_LIBRARY.md)

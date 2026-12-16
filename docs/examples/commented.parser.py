@@ -1,9 +1,10 @@
 # ============================================================
 #   参考实现 · Python（全文注释版）
 #   ------------------------------------------------------------
-#   与 commented.parser.js 一一对应，展示 Python 侧同样的契约。
+#   与 commented.parser.js 对应，展示 Python 侧同样的契约。
 #   覆盖页面：首页 /、列表 /page-N、详情 /t/<id>、搜索 /search?q=
 #   依赖：优先用 requests + lxml；没有时退回标准库 re（App 内默认可用）
+#   容器契约：Python 没有 render(ctx)；parse() 直接返回 html / blocks / content
 #   已知限制：正则按示例结构写；真实站点改版需同步改下方常量
 # ============================================================
 
@@ -65,11 +66,17 @@ def base_of(url):
     return m.group(0) if m else SITE
 
 
+def esc(s):
+    """HTML 转义：把数据拼进 HTML 前必须转义，避免 XSS/结构破坏。"""
+    return (str(s or "").replace("&", "&amp;").replace("<", "&lt;")
+            .replace(">", "&gt;").replace('"', "&quot;"))
+
+
 def parse_list(html, base):
     """解析列表页，返回卡片数组。
 
-    容错策略：容器没命中 → 返回空数组（上层显示"没解析到卡片"，不白屏）；
-             单条缺标题或链接 → 跳过该条，不塞空卡片。
+    容错策略：容器没命中 → 返回空数组（上层渲染"没解析到卡片"，不白屏）；
+              单条缺标题或链接 → 跳过该条，不塞空卡片。
     """
     cards = []
     for m in RE_CARD.finditer(html):
@@ -92,26 +99,48 @@ def parse_list(html, base):
 
 
 def parse_detail(html, base):
-    """解析详情页，返回 detail 结构。
-
-    字段取舍：title/pic 必给；play 有直链才填，多集填 eps；都没有就留空。
-    """
+    """解析详情页，返回数据对象（title/pic/desc）。"""
     h1 = RE_H1.search(html)
     og = RE_OG.search(html)
-    title = text_of(h1.group(1) if h1 else "")
-    detail = {
-        "title": title,
+    return {
+        "title": text_of(h1.group(1) if h1 else "") or "详情",
         "pic": abs_url(og.group(1), base) if og else "",
         "desc": "",
-        "play": "",
-        "eps": [],
-        # blocks：需要图文混排时填组件数组；类型见 docs/BLOCKS.md，写错会被忽略。
-        "blocks": ([
-            {"type": "title", "text": title, "size": "lg"},
-            {"type": "text", "text": "示例说明：此处可放简介、标签、按钮。", "muted": True},
-        ] if title else []),
     }
-    return detail
+
+
+def render_home():
+    """首页视图：返回顶层 html（Python 直接返回视图字段，没有 render）。"""
+    return {
+        "html": '<div class="ref-home"><h1>首页</h1>'
+                '<button data-page="' + esc(SITE + '/list/1') + '">列表</button></div>',
+        "css": ".ref-home{padding:12px}",
+    }
+
+
+def render_list(data):
+    """列表视图：用顶层 blocks 画卡片；点击协议仍由 View 绑定。"""
+    cards = data.get("cards") or []
+    if not cards:
+        return {"html": '<div class="ui-callout warn"><span>没有解析到卡片</span></div>'}
+    return {
+        "blocks": [
+            {"type": "list", "items": cards},
+        ],
+        "css": ".ref-list{padding:12px}",
+    }
+
+
+def render_detail(data):
+    """详情视图：标题 + 封面 + 简介。"""
+    parts = ['<div class="ref-detail">',
+             '<h1>' + esc(data.get("title") or "详情") + '</h1>']
+    if data.get("pic"):
+        parts.append('<img src="' + esc(data["pic"]) + '" alt="">')
+    if data.get("desc"):
+        parts.append('<p>' + esc(data["desc"]) + '</p>')
+    parts.append('<button data-cb="back">返回</button></div>')
+    return {"html": "".join(parts), "css": ".ref-detail{padding:12px}"}
 
 
 def home():
@@ -126,7 +155,7 @@ def search(kw):
 
 
 def parse(url, html):
-    """入口函数：按 URL 判断页面类型，返回 home / list / detail / player 之一。
+    """入口函数：按 URL 取数据并返回视图字段（html/blocks）；不再按 type 分发页面。
 
     url  = 请求最终地址（可能被重定向）
     html = 完整 HTML 文本
@@ -135,12 +164,11 @@ def parse(url, html):
 
     # ---------- 分支 1：详情页（路径含 /t/ 或 /video/） ----------
     if re.search(r"/(t|video|detail)/", str(url or "")):
-        return {"type": "detail", "detail": parse_detail(html, base)}
+        return render_detail(parse_detail(html, base))
 
     # ---------- 分支 2：列表页（带 page/p 参数，或路径含 /list/） ----------
     if re.search(r"[?&](page|p)=|/(list|page)/", str(url or "")):
-        return {"type": "list", "title": "列表", "cards": parse_list(html, base)}
+        return render_list({"title": "列表", "cards": parse_list(html, base)})
 
-    # ---------- 分支 3：首页兜底 ----------
-    # 想做首页推荐位就填 heroes/sections；不做就返回空结构。
-    return {"type": "home", "heroes": [], "cats": [], "sections": []}
+    # ---------- 分支 3：首页 ----------
+    return render_home()

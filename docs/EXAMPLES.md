@@ -1,30 +1,32 @@
 # 示例脚本索引
 
 > 所有示例都在 `docs/examples/`。导入路径：`主页 → 脚本 → 导入 → 从文件选择`。
+> 0.8.1 起引擎不提供任何现成页面：JS 示例用 `render(ctx)` 出页面，Python 示例直接返回 `html`/`blocks`。
 
 ## 1. 选择哪个示例
 
 | 示例 | 语言 | 覆盖 | 是否联网 |
 |---|---|---|---|
-| `showcase.parser.js` | JS | 全部 UI.C 组件、blocks、文档章节、终端、tryit、devtools | ❌ 离线 |
-| `showcase.parser.py` | Python | CONFIG/CFG、blocks、文档、终端、tryit、devtools | 优先离线，带 seed 回退 |
+| `showcase.parser.js` | JS | `render(ctx)`、全部 UI.C 组件、blocks、多页面导航 | ❌ 离线 |
+| `showcase.parser.py` | Python | CONFIG/CFG、blocks、HTML 页面 | ❌ 离线 |
 | `component-gallery.parser.js` | JS | 组件库画廊 | ❌ 离线 |
-| `tetris.parser.js` | JS | 脚本站点示例：`offline:true` + `detail.embed` 沙箱游戏 | ❌ 离线 |
-| `generic-api.parser.js` | JS | 最小通用 API 演示 | ❌ 离线 |
+| `tetris.parser.js` | JS | 脚本站点示例：`offline:true` + render 返回 sandbox iframe 游戏 | ❌ 离线 |
+| `generic-api.parser.js` | JS | 最小通用 API 演示（blocks / UI.C / styles） | ❌ 离线 |
+| `commented.parser.js` | JS | 全文注释参考实现（parse + render） | ✅ 示例结构 |
+| `commented.parser.py` | Python | 全文注释参考实现（parse 返回 html/blocks） | ✅ 示例结构 |
 
 ## 2. showcase.parser.js
 
 ```text
-home()
-list()
-detail(doc)
-chapters
-terminal
-tryit
-devtools
+parse(url, html)        数据
+render(ctx)             页面出口
+  ├─ 首页：UI.C 全组件 + blocks
+  ├─ /blocks：纯 blocks
+  ├─ /doc：文档页面（data-page 切章节）
+  └─ /search：列表页面
 UI.C 全组件
 blocks
-styles/cssId
+css / styles / cssId
 ```
 
 导入后打开站点，能看到：
@@ -32,9 +34,8 @@ styles/cssId
 ```text
 组件示例
 blocks 示例
-文档章节
-终端入口
-调试入口
+文档页面
+列表页面
 ```
 
 ## 3. showcase.parser.py
@@ -70,7 +71,7 @@ C.button / C.image
 
 ![俄罗斯方块脚本站点](images/tetris-parser.png)
 
-> 截图：内置示例站点通过 `detail.embed` 运行本地游戏。
+> 截图：脚本站点通过 `render(ctx)` 返回 sandbox iframe 运行本地游戏。
 
 这是一个 **脚本站点示例**，不是 App 功能页。
 
@@ -78,46 +79,38 @@ C.button / C.image
 
 ```text
 offline:true
-自定义 detail.embed HTML
-sandbox iframe 本地游戏
+parse 只返回数据
+render(ctx) 返回整页 HTML
+sandbox iframe 运行游戏
 不访问网络
 ```
 
-解析器返回：
+`render(ctx)` 返回：
 
 ```js
-detail: {
-  kind: 'doc',
-  title: '俄罗斯方块 · 脚本站点示例',
-  embed: {
-    html: GAME_HTML,
-    height: '82vh'
-  }
+render(ctx) {
+  return {
+    html: '<iframe sandbox="allow-scripts allow-forms allow-modals allow-popups" ' +
+      'srcdoc="' + ctx.esc(GAME_HTML) + '"></iframe>'
+  };
 }
 ```
 
-文档页用：
-
-```text
-sandbox="allow-scripts allow-forms allow-modals allow-popups"
-```
-
-运行游戏，不把游戏脚本注入 App 自身 WebView。
+`sandbox` 不带 `allow-same-origin`，游戏脚本不注入 App 自身上下文。
 
 ## 6. generic-api.parser.js
 
 最小可读示例：
 
 ```text
-home / list / detail
-styles
+parse() 数据
+render(ctx) 返回 blocks / {html,css}
+styles / css
+UI.C
 blocks
-terminal
-devtools
-tryit
 ```
 
-适合复制后改 `SITE` 和 `parse()`。
+适合复制后改 `SITE`、`parse()` 和 `render(ctx)`。
 
 ## 7. 最小规则示例
 
@@ -138,6 +131,8 @@ tryit
 }
 ```
 
+> 规则只产出数据，不提供页面；需要页面请用 JS/Python 脚本。
+
 ## 8. 最小 JS 示例
 
 ```js
@@ -146,7 +141,14 @@ export default {
   site: 'https://example.com',
   home() { return this.site + '/'; },
   parse(url, html) {
-    return { type: 'home', heroes: [], cats: [], sections: [] };
+    return { cards: [{ title: '条目', url: this.site + '/a' }] };
+  },
+  render(ctx) {
+    return {
+      html: (ctx.data.cards || []).map(c =>
+        '<div data-u="' + ctx.esc(c.url) + '">' + ctx.esc(c.title) + '</div>'
+      ).join('')
+    };
   }
 };
 ```
@@ -161,7 +163,10 @@ def home():
     return SITE + '/'
 
 def parse(url, html):
-    return {'type': 'home', 'heroes': [], 'cats': [], 'sections': []}
+    return {
+        'html': '<h1>首页</h1><p>由 Python 直接返回页面</p>',
+        # 或：'blocks': [{'type': 'title', 'text': '首页'}]
+    }
 ```
 
 ## 10. MCP 示例
@@ -198,16 +203,16 @@ curl -s http://127.0.0.1:8765/mcp \
 [ ] 站点类型正确（JS/Python）
 [ ] 站点已经启用
 [ ] 主页选择器能选到
-[ ] 首页不是空白
-[ ] 卡片能进详情
-[ ] 详情有正文/播放/图片
-[ ] 需要章节时能下一节
+[ ] 首页不是空白/不是「该站点未实现页面」
+[ ] 页面里的按钮/链接能进入下一级
+[ ] 需要多页面时 render(ctx) 按 ctx.url 分支正确
 ```
 
 ## 12. 继续学习
 
 - [零基础入门](GETTING_STARTED.md)
 - [脚本 API](SCRIPT_API.md)
+- [视图 API](VIEW-API.md)
 - [通用 API](API_REFERENCE.md)
 - [组件库](COMPONENT_LIBRARY.md)
 - [FAQ](FAQ.md)

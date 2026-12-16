@@ -2,7 +2,7 @@
 
 站点脚本、文档正文和自定义 HTML 都可以使用同一套组件。实现文件：
 
-> 完整 API 总表、返回结构、Net/Log/tryit/devtools 示例见 [通用 API 参考](API_REFERENCE.md)。
+> 完整 API 总表、返回结构与 Net/Log 示例见 [通用 API 参考](API_REFERENCE.md)。
 
 ```text
 app/src/main/assets/js/component-lib.js
@@ -55,11 +55,10 @@ UI.picker       // 应用内下拉选择器（0.6.8，替代原生 select）
 
 ## 页面级样式
 
-`parse()` 返回的 `home` / `list` / `detail` 对象可以带 `styles`：
+`parse()` 顶层返回的视图数据可以带 `styles`（`render(ctx)` 返回值用 `css` 字符串）：
 
 ```js
 return {
-  type: 'home',
   styles: {
     'my-theme': `
       [data-css-id="hero"] { background: #102018; }
@@ -78,7 +77,7 @@ return {
 styles: [{ id: 'my-theme', css: '...' }]
 ```
 
-浏览页、列表页、文档页都会注入；样式标签 id 为：
+容器挂载页面时都会注入（`View.mount` 统一处理）；样式标签 id 为：
 
 ```text
 ui-css-<scope>-<id>
@@ -129,7 +128,8 @@ C.code('print("Hello")\nprint("World")', {
 })
 ```
 
-不会执行代码，只展示和复制；文档页里的普通 `<pre>` 仍会自动生成行号、语言标签、复制和长代码折叠。
+不会执行代码，只展示和复制；脚本自己返回的正文 HTML 若需要行号/语言标签/复制按钮，请使用 `code` 组件或自行排版。
+0.8.1 起引擎不再提供内置文档页（`doc.js` 已移除），也不会自动增强脚本正文里的 `<pre>`。
 
 ## UI.picker（应用内下拉选择器）
 
@@ -184,14 +184,15 @@ if (value == null) { /* 用户按 Esc / 点遮罩取消 */ }
 组件同时注册到 `UI.blocks`：
 
 ```js
-return {
-  type: 'home',
-  blocks: [
-    { type: 'callout', text: '欢迎', kind: 'success', cssId: 'welcome' },
-    { type: 'steps', items: ['安装', '配置', '运行'] },
-    { type: 'code', code: 'print(1)', lang: 'python' }
-  ]
-};
+render(ctx) {
+  return {
+    blocks: [
+      { type: 'callout', text: '欢迎', kind: 'success', cssId: 'welcome' },
+      { type: 'steps', items: ['安装', '配置', '运行'] },
+      { type: 'code', code: 'print(1)', lang: 'python' }
+    ]
+  };
+}
 ```
 
 已注册的类型：
@@ -206,33 +207,26 @@ split / quote / button
 `html` 分支里可以直接使用 `UI.C`：
 
 ```js
-return {
-  type: 'home',
-  html: UI.C.callout('自定义 HTML 也可以复用组件') +
-        UI.C.code('console.log(1)', { lang: 'js' }),
-  styles: { 'my-home': '[data-css-id="my-home"] { padding: 12px; }' }
-};
-```
-
-## 解析器元数据
-
-终端入口由解析器声明，不按站点名写死：
-
-```js
-detail: {
-  kind: 'doc',
-  content: body,
-  terminal: { langs: ['py', 'js'], default: 'py' }
+render(ctx) {
+  return {
+    html: UI.C.callout('自定义 HTML 也可以复用组件') +
+          UI.C.code('console.log(1)', { lang: 'js' }),
+    css: '[data-css-id="my-home"] { padding: 12px; }'
+  };
 }
 ```
 
-文档页会在页顶显示通用 `终端 PY JS` 入口，点击后进入对应解释器模式。
+## 页面元数据（0.8.1 起由脚本自己画）
+
+0.8.1 起引擎不再按 `detail.kind`/`terminal`/`tryit`/`devtools` 自动跳转到内置文档页，
+也不提供“终端入口”等页面级元数据。需要终端/日志入口时，在 `render(ctx)` 返回的 HTML/blocks 里
+自己放按钮，点击后调用 `ctx.go('terminal', …)` / `ctx.log()` / `ctx.action(...)`。
 
 ## 原则
 
 ```text
-站点差异 → parser 返回的 html / blocks / styles
-通用渲染 → component-lib + doc.js
+站点差异 → 脚本 render(ctx) 返回的 html / blocks / css/styles
+通用渲染 → component-lib + View.mount
 新增组件 → 更新 component-lib.js（需要 App 内置）
 ```
 

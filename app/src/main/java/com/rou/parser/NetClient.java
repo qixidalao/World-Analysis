@@ -1,5 +1,6 @@
 package com.rou.parser;
 
+import android.content.Context;
 import android.util.Base64;
 import android.util.Log;
 import android.webkit.WebView;
@@ -90,6 +91,8 @@ public final class NetClient {
     /* ---------------- 运行态 ---------------- */
     private final OkHttpClient base;                 // 基础客户端：默认 DNS，不带代理
     private volatile OkHttpClient client;            // 实际使用（按配置派生）
+    /** 0.8.3 大负载 spool 目录（filesDir/spool）；未 attach 时保持旧的内联回调。 */
+    private volatile File spoolDir;
     private final ExecutorService pool;              // 固定 4 线程
     private final Set<Call> active = new CopyOnWriteArraySet<Call>();
     /** JS 请求 id → Call，供 Native.reqCancel / Net.cancel 真取消（否则只能等超时）。 */
@@ -117,7 +120,19 @@ public final class NetClient {
         });
     }
 
-    /* ---------------- 配置应用（Native.cfg） ---------------- */
+    /* ---------------- 大负载 spool（0.8.3） ---------------- */
+
+    /** 由 JsBridge 构造时调用；之后 >256KB 的响应写 filesDir/spool，只把路径摘要回调给 JS。 */
+    public void attachSpool(Context ctx) {
+        if (ctx == null) return;
+        try {
+            File d = SpoolStore.dir(ctx.getFilesDir());
+            spoolDir = d;
+            SpoolStore.cleanup(d);
+        } catch (Throwable e) {
+            Log.w(TAG, "attachSpool 失败: " + e);
+        }
+    }
 
     /** 解析 JS 传来的 {mode,proxy,doh,timeout,ua} 并重建客户端。 */
     public synchronized void apply(String json) {
@@ -288,7 +303,8 @@ public final class NetClient {
                 try {
                     JSONObject out = doRequest(id, method, url, headersJson, t0, proxy, bodyB64);
                     status = out.optInt("status", 0);
-                    bytesLen = out.has("b64") ? out.optString("b64", "").length() : out.optString("txt", "").length();
+                    if (out.has("spool")) bytesLen = out.optLong("bytes", 0L);
+                    else bytesLen = out.has("b64") ? out.optString("b64", "").length() : out.optString("txt", "").length();
                     json = out.toString();
                 } catch (Throwable e) {
                     json = errJson(e, t0);
@@ -361,7 +377,31 @@ public final class NetClient {
                 out.put("url", finalUrl);
                 out.put("ms", System.currentTimeMillis() - t0);
                 String ct = ctype != null ? ctype : (mt != null ? mt.toString() : "");
-                if (isBinary(finalUrl, ct, bytes)) {
+                boolean binary = isBinary(finalUrl, ct, bytes);
+                /* 0.8.3：大负载不把整段 Base64 / 正文塞进 evaluateJavascript。
+                   写 filesDir/spool 临时文件，回调只带路径/类型/大小；JS 用 Native.spoolRead
+                   在后台线程分块读取（每块 64KB，仍 < 256KB 阈值）。小负载保持旧内联路径。 */
+                File sd = spoolDir;
+                if (BridgePolicy.isLarge(bytes.length) && sd != null) {
+                    if (binary) {
+                        File f = SpoolStore.writeBytes(sd, SpoolStore.newName("net"), bytes);
+                        out.put("spool", true);
+                        out.put("spoolKind", "binary");
+                        out.put("spoolPath", f.getAbsolutePath());
+                        out.put("bytes", bytes.length);
+                    } else {
+                        /* 文本先在 Java 侧按原编码规则解出来，再以 UTF-8 写 spool，
+                           JS 侧只做 UTF-8 解码，保证与旧 txt 路径完全一致。 */
+                        String text = decodeText(bytes, mt, forcedEnc);
+                        File f = SpoolStore.writeText(sd, SpoolStore.newName("net"), text);
+                        out.put("spool", true);
+                        out.put("spoolKind", "text");
+                        out.put("spoolPath", f.getAbsolutePath());
+                        out.put("bytes", bytes.length);
+                        out.put("chars", text.length());
+                    }
+                    SpoolStore.cleanup(sd);
+                } else if (binary) {
                     out.put("b64", Base64.encodeToString(bytes, Base64.NO_WRAP));
                 } else {
                     out.put("txt", decodeText(bytes, mt, forcedEnc));

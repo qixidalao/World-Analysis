@@ -1,6 +1,6 @@
 # 表现层组件库（blocks）
 
-> 状态：0.0.7 起  
+> 状态：0.0.7 起（0.8.1 起页面由脚本 `render(ctx)` 产出）  
 > 目标：表现层只消费脚本给出的结构化结果，不依赖任何站点私有数据；同一套组件 / 布局 / 主题 / 交互
 > 同时服务三种场景：脚本作者快速搭页面、用户在本地开发自己的解析页面、高级用户覆写样式。
 
@@ -8,7 +8,7 @@
 
 | 场景 | 写法 |
 |---|---|
-| 脚本作者快速搭页面 | `parse()` 返回 `{type:'list', blocks:[...]}`，用 `Sui.*`（JS）或 `sui.*`（Python）写 blocks |
+| 脚本作者快速搭页面 | JS 用 `render(ctx)` 返回 `Sui.page([...])`（含 `blocks`）；Python 直接在 `parse()` 返回 `sui.page([...])`；也可只返回 blocks 数组 |
 | 用户本地开发页面 | 同上；`App → 脚本管理 → 新建`，保存后即时预览，可热改 |
 | 高级用户覆写样式 | 组件 `cssId` + 脚本返回 `styles: {id: css}`，或直接用 `style/className`；不改组件代码 |
 
@@ -17,7 +17,7 @@
 JS（脚本里全局可用）：
 
 ```js
-parse(url, html) {
+render(ctx) {
   return Sui.page([
     Sui.title('演示页'),
     Sui.chips(['标签A', '标签B']),
@@ -41,14 +41,16 @@ def parse(url, html):
     ])
 ```
 
-两端函数同名、字段同名；`sui.page()` = `{"type":"list","blocks":[…]}`，`sui.home()` = `{"type":"home",…}`。
+两端函数同名、字段同名；`sui.page()` / `Sui.page()` 返回含 `blocks` 的对象（`type` 只作脚本自用，引擎不读），
+`home()` 同理。渲染只消费 `blocks`/`html`。
 
 ## 3. 组件（blocks type）
 
 | type | 主要字段 |
 |---|---|
 | `title` | text, size(xs…xxl), weight, color |
-| `text` | text, size, muted, lines, lineHeight, color |
+| `text` | text, size, muted, maxLines（别名 lines）, lineHeight, color |
+| `html`（别名 `richtext` / `rich`） | html（别名 text/content）, maxLines（别名 lines）, color, lineHeight；渲染时统一 sanitize，保留链接/加粗/表格/图注/图片 |
 | `badge` | text |
 | `chips` | items（字符串或 `{text}`） |
 | `divider` / `spacer` | thickness/dashed/inset；height |
@@ -82,7 +84,8 @@ def parse(url, html):
 
 | 组件 | 说明 |
 |---|---|
-| text / label | 文本/标题 |
+| text / label | 文本/标题（`maxLines` / 旧别名 `lines` 限行） |
+| html / richtext / rich | 富文本 HTML 片段（统一 sanitize；支持 maxLines 限行） |
 | button | 按钮 |
 | iconbutton | 图标按钮 |
 | checkbox | 复选 |
@@ -124,7 +127,7 @@ def parse(url, html):
 `listView`→list、`tableView`→table、`treeView`→tree、`groupBox`→group、`tabWidget`→tabs、
 `stackedWidget`→stack、`scrollArea`→scroll、`splitter`→split、`messageBox`→dialog、
 `dateEdit`→date、`timeEdit`→time、`vBox`→vstack、`hBox`→hstack、`gridLayout`→grid、
-`formLayout`→form、`radioButton`→radio。
+`formLayout`→form、`radioButton`→radio、`richtext`/`rich`→html。
 
 容器组件（frame/group/tabs/stack/scroll/split）都支持子 blocks；事件与回调见
 [COMPONENT_EVENTS](COMPONENT_EVENTS.md)。
@@ -133,10 +136,10 @@ def parse(url, html):
 
 > 组件也支持完整事件模型（任意事件 → 命名回调，可局部 patch）：见 [COMPONENT_EVENTS](COMPONENT_EVENTS.md)。
 
-- `url` / `link` 字段：点击进详情（老行为）；
+- `url` / `link` 字段：点击压栈打开站点页面（由同一脚本的 `render(ctx)` 接管）；
 - 复杂交互（目录、面板、菜单）：返回 `html` 整页接管，用 `data-cb` 点击协议
-  （`detail / list / load / fn / external / back`），`data-cb="fn"` 调脚本 `actions[name]` 回调（参数 ctx）；
-- 具体协议见 [FILTER_UI.md](FILTER_UI.md) 与浏览页实现。
+  （`detail / open / list / push` 压栈，`page / load` 原地，`fn` 调脚本 `actions[name]`，`external`，`back`）；
+- 具体协议见 [VIEW-API.md](VIEW-API.md) §3 与 [COMPONENT_EVENTS.md](COMPONENT_EVENTS.md)。
 
 ## 5. 主题
 
@@ -144,8 +147,10 @@ def parse(url, html):
 不写死颜色；换主题/皮肤时自动跟随。要局部覆写：
 
 ```js
-return { type: 'list', blocks: [Sui.section('推荐', [...], { cssId: 'my-sec' })],
-         styles: { 'my-sec': '.ui-css-my-sec{padding:4px 0}' } };
+render(ctx) {
+  return { blocks: [Sui.section('推荐', [...], { cssId: 'my-sec' })],
+           css: '.ui-css-my-sec{padding:4px 0}' };
+}
 ```
 
 或用 `style: { padding: '8px' }` 做一次性微调。用户不改脚本也能用默认主题；

@@ -42,7 +42,17 @@ function note(p, status, req) {
   stats.log.push({ p: p, status: status });
 }
 
-/* 最小 stored zip（ImportPack.readZip 用 method 0 直读；不校验 CRC） */
+/* IEEE CRC32：ImportPack.readZip 现在对每个条目校验 CRC（0.9.x），测试 zip 必须写真值 */
+function crc32(buf) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < buf.length; i++) {
+    c ^= buf[i];
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+  }
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+/* 最小 stored zip（ImportPack.readZip 用 method 0 直读；CRC 必须正确） */
 function zipStore(files) {
   const chunks = [];
   const central = [];
@@ -51,12 +61,13 @@ function zipStore(files) {
   for (const name of names) {
     const nameBuf = Buffer.from(name, 'utf8');
     const data = Buffer.from(files[name], 'utf8');
+    const crc = crc32(data);
     const local = Buffer.alloc(30);
     local.writeUInt32LE(0x04034b50, 0);
     local.writeUInt16LE(20, 4);
     local.writeUInt16LE(0, 6);
     local.writeUInt16LE(0, 8);
-    local.writeUInt32LE(0, 14);
+    local.writeUInt32LE(crc, 14);
     local.writeUInt32LE(data.length, 18);
     local.writeUInt32LE(data.length, 22);
     local.writeUInt16LE(nameBuf.length, 26);
@@ -68,7 +79,7 @@ function zipStore(files) {
     cd.writeUInt16LE(20, 6);
     cd.writeUInt16LE(0, 8);
     cd.writeUInt16LE(0, 10);
-    cd.writeUInt32LE(0, 16);
+    cd.writeUInt32LE(crc, 16);
     cd.writeUInt32LE(data.length, 20);
     cd.writeUInt32LE(data.length, 24);
     cd.writeUInt16LE(nameBuf.length, 28);

@@ -1,7 +1,7 @@
 # 上下文同步报告
 
-- 版本: 3.1.36/346
-- 节点: 25
+- 版本: 0.0.1/1
+- 节点: 26
 
 ## 版本与构建 (`version`)
 - 文件: `app/src/main/AndroidManifest.xml`, `app/build.gradle`, `app/src/main/assets/js/core.js`
@@ -22,16 +22,16 @@
 - 说明: 站点/收藏/历史/配置；重名 guard 在此
 
 ## 网络层 (`net`)
-- 文件: `app/src/main/assets/js/net.js`, `app/src/main/java/com/rou/parser/NetClient.java`, `app/src/main/java/com/rou/parser/JsBridge.java`
+- 文件: `app/src/main/assets/js/net.js`, `app/src/main/java/com/rou/parser/NetClient.java`, `app/src/main/java/com/rou/parser/JsBridge.java`, `app/src/main/java/com/rou/parser/MediaProxy.java`
 - 影响: engine, terminal, mcp, player
 - 必同步: `docs/SCRIPT_API.md`, `docs/SITE-CONFIG.md`, `docs/ARCHITECTURE.md`
 - 说明: WebView Cookie/代理/DoH；改请求契约影响解析器
 
 ## 脚本引擎 (`engine`)
 - 文件: `app/src/main/assets/js/engine.js`, `app/src/main/assets/js/pyr.js`, `app/src/main/java/com/rou/parser/PipBridge.java`
-- 影响: browse, list, detail, search, tryit
+- 影响: browse, list, detail, search
 - 必同步: `docs/SCRIPT_API.md`, `docs/PYTHON_API.md`, `docs/ARCHITECTURE.md`
-- 说明: JS/规则/Python 三种解析器；通用 DOM 兜底
+- 说明: JS/规则/Python 脚本：parse 取数 + 视图契约；引擎不提供页面
 
 ## 编辑器核心 (`editor-core`)
 - 文件: `app/src/main/assets/js/editor.js`, `app/src/main/assets/js/code-intel.js`
@@ -73,10 +73,10 @@
 - 文件: `app/src/main/assets/js/pages/browse.js`, `app/src/main/assets/js/pages/list.js`, `app/src/main/assets/js/pages/detail.js`, `app/src/main/assets/js/pages/search.js`
 - 影响: home, fav, mcp
 - 必同步: `docs/SCRIPT_API.md`, `docs/CUSTOM_LAYOUT.md`, `docs/INVENTORY.md`
-- 说明: sections/cards/cats/more；分类标签在此渲染
+- 说明: 容器取数 + 脚本 render(ctx) 挂载；分类/筛选由脚本自绘
 
 ## 播放器/媒体 (`player`)
-- 文件: `app/src/main/assets/js/pages/player.js`, `app/src/main/assets/js/pages/media.js`, `app/src/main/assets/java/com/rou/parser/HlsDownloader.java`
+- 文件: `app/src/main/assets/js/pages/player.js`, `app/src/main/assets/js/pages/media.js`, `app/src/main/java/com/rou/parser/HlsDownloader.java`, `app/src/main/java/com/rou/parser/MediaProxy.java`
 - 影响: browse, downloads
 - 必同步: `docs/PIP.md`, `docs/SCRIPT_API.md`, `docs/INVENTORY.md`
 - 说明: HLS/小窗/音乐/图片/书籍；detail player block
@@ -112,7 +112,7 @@
 - 说明: WebApp/内嵌运行/文件来源
 
 ## 文件系统 (`files`)
-- 文件: `app/src/main/assets/js/pages/file-explorer.js`, `app/src/main/assets/js/pages/doc.js`, `app/src/main/assets/js/pages/packdocs.js`, `app/src/main/java/com/rou/parser/TermBridge.java`
+- 文件: `app/src/main/assets/js/pages/file-explorer.js`, `app/src/main/assets/js/pages/packdocs.js`, `app/src/main/java/com/rou/parser/TermBridge.java`
 - 影响: editor, apps, settings
 - 必同步: `docs/EDITOR-FILES.md`, `docs/INVENTORY.md`
 - 说明: 读写/编码/zip/MIME/文档
@@ -142,7 +142,7 @@
 - 说明: 3 APK/哈希/GitHub Release/Pages
 
 ## 文档/思维导图 (`docs`)
-- 文件: `README.md`, `docs/MINDMAP.md`, `docs/INVENTORY.md`, `docs/CONTEXT-MAP.json`, `docs/mindmap.html`
+- 文件: `README.md`, `docs/INVENTORY.md`, `docs/CONTEXT-MAP.json`
 - 影响: users, release
 - 必同步: `docs/DOCS_MAP.md`
 - 说明: 改功能必须同步清单/导图
@@ -151,3 +151,8 @@
 - 影响: browse
 - 必同步: `docs/INVENTORY.md`
 - 说明: 用户 localStorage 数据；删除后仓库和 APK 不会知道，必须读设备 data_sites 或 App 内站点列表
+
+## 运行时请求参数 (`request-profile`)
+- 文件: `app/src/main/assets/js/engine.js`, `app/src/main/assets/js/net.js`, `app/src/main/assets/js/pages/list.js`, `app/src/main/java/com/rou/parser/JsBridge.java`
+- 影响: engine, browse, scripts
+- 必同步: `docs/REQUEST-PROFILE.md`, `docs/VIEW-API.md`

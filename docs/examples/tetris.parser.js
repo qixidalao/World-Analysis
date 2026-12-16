@@ -1,7 +1,7 @@
 /* 内置“俄罗斯方块”脚本站点示例
  *
  * 这是解析器/站点示例，不是 App 功能页。
- * 首页返回一个入口，详情页通过通用 detail.embed 在 sandbox iframe 中运行游戏。
+ * 0.8.1 容器契约：parse() 取数据；render(ctx) 返回整页 HTML，在 sandbox iframe 中运行游戏。
  * offline:true：不需要网络，也不会访问任何站点。
  */
 const SITE = 'https://tetris-demo.invalid';
@@ -68,20 +68,20 @@ export default {
 
   home() { return SITE + '/'; },
 
+  /* 只取数据；页面由下面的 render(ctx) 产出。 */
   parse(url) {
-    if (String(url || '').replace(/\/+$/, '') === SITE) return {
-      type: 'home',
-      embed: { html: GAME_HTML, height: '86vh' }
-    };
+    return { title: '俄罗斯方块 · 脚本站点示例' };
+  },
+
+  /* 唯一页面出口：直接返回带 sandbox iframe 的整页 HTML。 */
+  render(ctx) {
     return {
-      type: 'detail',
-      detail: {
-        kind: 'doc',
-        title: '俄罗斯方块 · 脚本站点示例',
-        content: '',
-        chapters: [],
-        embed: { html: GAME_HTML, height: '82vh' }
-      }
+      html: '<!doctype html><html><head><meta charset="utf-8">' +
+        '<style>html,body{margin:0;height:100%;background:#0b1118}iframe{border:0;width:100vw;height:86vh;display:block}</style>' +
+        '</head><body>' +
+        '<iframe sandbox="allow-scripts allow-forms allow-modals allow-popups" ' +
+        'referrerpolicy="no-referrer" srcdoc="' + ctx.esc(GAME_HTML) + '"></iframe>' +
+        '</body></html>'
     };
   }
 };

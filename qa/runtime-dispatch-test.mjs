@@ -179,7 +179,9 @@ check('engine.js 先决定 _rtKind 再 get（原生分支不执行 WebView 脚�
 check('bundleCode 标记 deprecated', /@deprecated engine-v2[\s\S]{0,200}bundleCode/s.test(engineSrc) || /bundleCode[\s\S]{0,200}@deprecated engine-v2/s.test(engineSrc));
 check('new Function 旧编译标记 deprecated', /@deprecated engine-v2[\s\S]{0,120}compile/s.test(engineSrc));
 check('NodeRuntime 通过 PageSizeGate 门禁', nodeSrc.indexOf('PageSizeGate.nativeAllowed') >= 0);
-check('NodeRuntime 16KB 时不加载 native', /if \(!PageSizeGate\.nativeAllowed\(sPageSize\)\)/.test(nodeSrc));
+check('NodeRuntime 16KB 判定按 libnode ELF 对齐（NodeElf + 新语义）',
+  nodeSrc.indexOf('NodeElf.maxPageSize') >= 0 && nodeSrc.indexOf('PageSizeGate.nativeAllowed(sPageSize, maxAlign)') >= 0);
+check('NodeRuntime 主进程不加载 libnode（独立 :node 进程）', !nodeSrc.includes('System.loadLibrary("node")'));
 
 console.log('');
 console.log(failed === 0 ? 'RESULT: ALL PASS' : ('RESULT: FAILED (' + failed + ')'));

@@ -1,31 +1,31 @@
 {
   "schema": 1,
-  "updated": "2026-12-10T00:43:17.150Z",
+  "updated": "2026-12-16T13:38:25.356Z",
   "version": "0.3.42",
   "docs": [
     {
       "key": "blocks",
-      "title": "详情页组件（detail.blocks）",
+      "title": "组件块清单（blocks）",
       "file": "BLOCKS.md",
-      "sha256": "4263b741b67793f92a8c7a9b75a15ed650c00604a0d37439fe3a66549b358200",
-      "size": 49100,
-      "lines": 1865
+      "sha256": "67332cf4a0b3c6b7b9244bb6cb6fc158476e6fe348af3a6ff0fdfff34cf14762",
+      "size": 53119,
+      "lines": 1954
     },
     {
       "key": "editor",
       "title": "编辑器与代码智能",
       "file": "EDITOR.md",
-      "sha256": "25a9d66136950f53c020b135daafa6ecb06e17ee3bc9dc33ff1a1b79df035763",
-      "size": 6267,
-      "lines": 121
+      "sha256": "75d6a3f45bb36a64d2cc7cc630a43dcadc1b7b34613e476ddcbd327dad06209b",
+      "size": 7680,
+      "lines": 141
     },
     {
       "key": "security",
       "title": "安全模型",
       "file": "SECURITY.md",
-      "sha256": "556e79627d45da150c56b0cd400051cc8e40a627d9c09ea4b7e4c226d44e9239",
-      "size": 4186,
-      "lines": 135
+      "sha256": "58e605b1e54e0e6bfd459a68e612b391d666d98e176e21004688254132bca5b7",
+      "size": 8024,
+      "lines": 188
     },
     {
       "key": "cache",
@@ -36,27 +36,11 @@
       "lines": 83
     },
     {
-      "key": "browse",
-      "title": "浏览页协议",
-      "file": "BROWSE.md",
-      "sha256": "8e7f9f2d8164cf44ec6de5a45b3fd89c66e45dae8602f4aa51a812de7728d25a",
-      "size": 5045,
-      "lines": 94
-    },
-    {
-      "key": "filter_ui",
-      "title": "筛选条与标签页",
-      "file": "FILTER_UI.md",
-      "sha256": "0de1ff994738bfc6f5a3736b85d2bc4ebb5d2d37f83d93fc3a96f9de24c8047f",
-      "size": 4917,
-      "lines": 118
-    },
-    {
       "key": "loading",
       "title": "加载与骨架屏",
       "file": "LOADING.md",
-      "sha256": "bd58dd1dae94bde5c0164c74a548bb3c237dd60182c9363af7fe914625939a35",
-      "size": 2729,
+      "sha256": "5e91183f0460710ac090c47172c08481bdd310096b81390cf10fab670daa8d6d",
+      "size": 2816,
       "lines": 78
     },
     {

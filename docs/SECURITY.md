@@ -117,8 +117,8 @@ Android 的 `addJavascriptInterface` 会注入到**同一个 WebView 的所有 f
 
 ```text
 trusted   用户自己写的 webapp（app-run）     脚本 ✓   原生桥 ✓
-untrusted 抓来的远端页面（tryit）            脚本 ✓   原生桥 ✗（先 delete，再用 CSP 封嵌套 frame）
-site      站点返回的 embed（doc）            脚本 ✗（需显式 allowScripts）  原生桥 ✗
+untrusted 抓来的远端页面 / 第三方 HTML       脚本 ✓   原生桥 ✗（先 delete，再用 CSP 封嵌套 frame）
+site      站点脚本返回的 embed / 沙箱 iframe   脚本 ✗（需显式 allowScripts）  原生桥 ✗
 ```
 
 ## 4.2 站点 view.html：统一 sanitize + CSP

@@ -47,6 +47,81 @@
   const MISS = { hit: false, gen: 0 };
   const FAIL = { ok: false, error: 'no_native' };
 
+  /* ---- 0.8.3 大负载缓存通道（filesDir/spool，见 js/bridge-channel.js） ---- */
+  const pendingCb = new Map();
+  let cbSeq = 0;
+
+  function nextCbId() {
+    return 'cc' + (++cbSeq).toString(36) + '_' + Date.now().toString(36);
+  }
+
+  window.__cacheCb = function (id, raw) {
+    const key = String(id == null ? '' : id);
+    const rec = pendingCb.get(key);
+    if (!rec) return;
+    pendingCb.delete(key);
+    if (rec.timer) { try { clearTimeout(rec.timer); } catch (e) { } }
+    let v = null;
+    try { v = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { v = null; }
+    rec.resolve(v == null ? FAIL : v);
+  };
+
+  /* 调一个 Java 异步方法：cbId 由这里生成并作为第一个参数，结果经 window.__cacheCb 回来。 */
+  function asyncNative(method, args, timeoutMs) {
+    return new Promise(function (resolve) {
+      const b = bridge();
+      if (!b || typeof b[method] !== 'function') { resolve(FAIL); return; }
+      const id = nextCbId();
+      const timer = setTimeout(function () {
+        if (!pendingCb.has(id)) return;
+        pendingCb.delete(id);
+        resolve({ ok: false, error: 'timeout' });
+      }, Number(timeoutMs) > 0 ? Number(timeoutMs) : 60000);
+      pendingCb.set(id, { resolve: resolve, timer: timer });
+      try {
+        b[method].apply(b, [id].concat(args || []));
+      } catch (e) {
+        try { clearTimeout(timer); } catch (x) { }
+        pendingCb.delete(id);
+        resolve(FAIL);
+      }
+    });
+  }
+
+  function largeThreshold() {
+    try {
+      if (window.SvBridge && Number(window.SvBridge.THRESHOLD) > 0) return Number(window.SvBridge.THRESHOLD);
+    } catch (e) { }
+    return 256 * 1024;
+  }
+
+  function canSpoolWrite() {
+    try {
+      const Sv = window.SvBridge;
+      return !!(Sv && typeof Sv.hasSpool === 'function' && Sv.hasSpool());
+    } catch (e) { return false; }
+  }
+
+  function canSpoolRead() {
+    try {
+      const Sv = window.SvBridge;
+      return !!(Sv && typeof Sv.canReadSpool === 'function' && Sv.canReadSpool());
+    } catch (e) { return false; }
+  }
+
+  function bytesOfString(s) {
+    try {
+      if (window.SvBridge && typeof window.SvBridge.byteLength === 'function') return window.SvBridge.byteLength(s);
+    } catch (e) { }
+    return byteLen(s);
+  }
+
+  function asArrayBuffer(u8) {
+    if (!u8) return new ArrayBuffer(0);
+    if (u8 instanceof ArrayBuffer) return u8;
+    return u8.buffer.slice(u8.byteOffset || 0, (u8.byteOffset || 0) + u8.byteLength);
+  }
+
   /* ---- Base64（HLS 分片跨桥用；文本类走 UTF-8 字符串） ---- */
   function b64encode(ab) {
     if (!ab) return '';
@@ -84,6 +159,65 @@
     get: function (key) { return call('cacheGet', [String(key)], MISS); },
     has: function (key) { return call('cacheHas', [String(key)], { has: false }); },
 
+    /* 0.8.3：不含正文的元信息（bodyBytes 用来判断 >256KB 走文件通道）。 */
+    meta: function (key) {
+      const b = bridge();
+      if (!b) return MISS;
+      if (typeof b.cacheMeta === 'function') {
+        try {
+          const raw = b.cacheMeta(String(key));
+          return typeof raw === 'string' ? parse(raw, MISS) : (raw || MISS);
+        } catch (e) { return MISS; }
+      }
+      const r = call('cacheGet', [String(key)], MISS);
+      if (r && r.hit) {
+        const out = Object.assign({}, r);
+        out.bodyBytes = byteLen(r.body || '');
+        delete out.body;
+        return out;
+      }
+      return r;
+    },
+
+    /* 0.8.3：小负载仍走旧同步 cacheGet；大负载走 cacheGetFile + spool 分块异步读。
+       文本结果仍给 body 字符串；kind=hls 的二进制结果给 bytes(ArrayBuffer) 便于直接给 hls.js。 */
+    getAsync: function (key) {
+      return Promise.resolve().then(function () {
+        const b = bridge();
+        if (!b) return MISS;
+        const k = String(key);
+        if (typeof b.cacheMeta !== 'function') return call('cacheGet', [k], MISS);
+        let meta = MISS;
+        try {
+          const raw = b.cacheMeta(k);
+          meta = typeof raw === 'string' ? parse(raw, MISS) : (raw || MISS);
+        } catch (e) { meta = MISS; }
+        if (!meta || !meta.hit) return meta || MISS;
+        const large = Number(meta.bodyBytes || 0) > largeThreshold();
+        if (!large) return call('cacheGet', [k], MISS);
+        if (!canSpoolRead() || typeof b.cacheGetFile !== 'function') return call('cacheGet', [k], MISS);
+        return asyncNative('cacheGetFile', [k], 60000).then(function (meta2) {
+          if (!meta2 || !meta2.hit) return meta2 || MISS;
+          if (!meta2.spoolPath) return meta2;
+          const Sv = window.SvBridge;
+          return Sv.readSpool(meta2.spoolPath).then(function (u8) {
+            try { Sv.deleteSpool(meta2.spoolPath); } catch (e) { }
+            const out = Object.assign({}, meta2);
+            delete out.spoolPath;
+            delete out.spoolKind;
+            if (meta2.spoolKind === 'binary') {
+              out.bytes = asArrayBuffer(u8);
+              out.body = '';
+            } else {
+              out.body = Sv.decodeText ? Sv.decodeText(u8) : '';
+              out.bytes = null;
+            }
+            return out;
+          });
+        });
+      }).catch(function () { return MISS; });
+    },
+
     /* 7 参版本：不带代际校验（兼容规范签名） */
     set: function (key, site, kind, url, body, bytes, ttlSec) {
       return call('cacheSet', [key, site, kind, url, body, bytes, ttlSec], FAIL);
@@ -91,6 +225,48 @@
     /* 8 参版本：带 expectGen，清空后在途响应写不回来 */
     setIf: function (key, site, kind, url, body, bytes, ttlSec, expectGen) {
       return call('cacheSetIf', [key, site, kind, url, body, bytes, ttlSec, expectGen], FAIL);
+    },
+
+    /* 0.8.3：大文本 body 先分块写 spool，再异步 cacheSetFile；小负载/旧 APK 仍走旧同步路径。 */
+    setAsync: function (key, site, kind, url, body, bytes, ttlSec, expectGen) {
+      return Promise.resolve().then(function () {
+        const b = bridge();
+        if (!b) return FAIL;
+        const hasGen = expectGen != null;
+        const text = String(body == null ? '' : body);
+        const large = bytesOfString(text) > largeThreshold();
+        if (!large || !canSpoolWrite() || typeof b.cacheSetFile !== 'function') {
+          return hasGen
+            ? call('cacheSetIf', [key, site, kind, url, text, bytes, ttlSec, expectGen], FAIL)
+            : call('cacheSet', [key, site, kind, url, text, bytes, ttlSec], FAIL);
+        }
+        const Sv = window.SvBridge;
+        return Sv.writeSpoolText(text).then(function (w) {
+          return asyncNative('cacheSetFile', [w.id, key, site, kind, url, bytes, ttlSec, hasGen ? Number(expectGen) : -1], 120000);
+        });
+      }).catch(function () { return FAIL; });
+    },
+
+    /* 0.8.3：HLS 分片二进制（不做整段 Base64 同步过桥）。小负载/旧 APK 回退旧签名。 */
+    setBytesAsync: function (key, site, kind, url, u8, bytes, ttlSec, expectGen) {
+      return Promise.resolve().then(function () {
+        const b = bridge();
+        if (!b) return FAIL;
+        const hasGen = expectGen != null;
+        const arr = u8 instanceof Uint8Array ? u8 : new Uint8Array(u8 || 0);
+        const len = arr.byteLength || 0;
+        const useBytes = bytes > 0 ? bytes : len;
+        if (len <= largeThreshold() || !canSpoolWrite() || typeof b.cacheSetFile !== 'function') {
+          const b64 = b64encode(arr);
+          return hasGen
+            ? call('cacheSetIf', [key, site, kind, url, b64, useBytes, ttlSec, expectGen], FAIL)
+            : call('cacheSet', [key, site, kind, url, b64, useBytes, ttlSec], FAIL);
+        }
+        const Sv = window.SvBridge;
+        return Sv.writeSpool(arr).then(function (w) {
+          return asyncNative('cacheSetFile', [w.id, key, site, kind, url, useBytes, ttlSec, hasGen ? Number(expectGen) : -1], 120000);
+        });
+      }).catch(function () { return FAIL; });
     },
     del: function (key) { return call('cacheDel', [String(key)], { ok: false }); },
 

@@ -156,22 +156,32 @@
   }
 
   function hlsGet(key) {
-    return Promise.resolve().then(function () {
+    return Promise.resolve().then(async function () {
       if (!N()) return null;
-      const r = N().get(key);
+      /* 0.8.3：大分片走 getAsync（Java 导出 spool 文件 + 分块异步读，不把 Base64 整段同步回传）；
+         旧 APK / 小分片回退旧的同步 cacheGet。 */
+      const r = (typeof N().getAsync === 'function') ? await N().getAsync(key) : N().get(key);
       if (!r || !r.hit) return null;
-      try { return N().b64decode(r.body); } catch (e) { return null; }
+      if (r.bytes) return r.bytes;
+      if (r.body) { try { return N().b64decode(r.body); } catch (e) { return null; } }
+      return null;
     });
   }
 
   function hlsPut(key, ab) {
-    return Promise.resolve().then(function () {
+    return Promise.resolve().then(async function () {
       if (!N() || !ab || !ab.byteLength) return false;
       const limit = hlsLimit();
       if (!(limit > 0)) return false;
-      let b64;
-      try { b64 = N().b64encode(ab); } catch (e) { return false; }
-      const r = N().setIf(key, '', 'hls', key, b64, ab.byteLength, 0, N().gen());
+      let r;
+      if (typeof N().setBytesAsync === 'function') {
+        /* 大分片：JS 分块写 spool → Java 异步导入 SQLite；小分片内部回退旧 Base64 路径。 */
+        r = await N().setBytesAsync(key, '', 'hls', key, new Uint8Array(ab), ab.byteLength, 0, N().gen());
+      } else {
+        let b64;
+        try { b64 = N().b64encode(ab); } catch (e) { return false; }
+        r = N().setIf(key, '', 'hls', key, b64, ab.byteLength, 0, N().gen());
+      }
       if (!r || !r.ok) return false;
       try { N().trim('hls', limit); } catch (e) { }
       return true;

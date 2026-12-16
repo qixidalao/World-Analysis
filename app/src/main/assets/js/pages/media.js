@@ -1,7 +1,8 @@
 /* media.js — P-21 图片查看器 / P-22 音频播放器 / P-23 阅读器
    规格：docs/09 §1-§4（数据结构、手势、TTS）、docs/07 P-21/22/23、docs/08（token）
    三个页面都是独立全屏覆盖层（position:fixed，z-index 低于 #sheet=80 / #dialog=90 / #toast=95），
-   进入路由：detail.js 里 kind=image/audio/novel 时 App.replace('images'|'audio'|'book', {...})。 */
+   0.8.1 起引擎不再按旧页面的 kind 元数据自动分发；需要时由脚本显式
+   ctx.go('images'|'audio'|'book', {...}) 进入（参数保留 params.detail 兼容旧调用）。 */
 (function () {
   'use strict';
 
@@ -735,18 +736,21 @@ function hideState(el) { el.classList.remove('on'); el.innerHTML = '' }
       savePos();
     }
 
-    /* 章节正文：优先脚本 parse_chapter，其次 <article>/.content/<p> 拼接 */
+    /* 章节正文：优先脚本 parse() 返回的正文（当前契约；顶层 content / 旧 detail.content 兜底），
+       其次 <article>/.content/<p> 拼接。0.8.1 起不再有独立的旧章节钩子。 */
     async function fetchChapter(url, idx) {
       const r = await Net.request('GET', url, { site: site, headers: Net.headersFor(site) });
       const html = r.txt || '';
       let mod = null;
       try { mod = Engine.get(site) } catch (e) { mod = null }
-      if (mod && typeof mod.parse_chapter === 'function') {
+      if (mod && typeof mod.parse === 'function') {
         try {
-          const d2 = await mod.parse_chapter(url, html);
-          let t = typeof d2 === 'string' ? d2 : (d2 && (d2.content || d2.text || d2.html || d2.body)) || '';
+          const d2 = await mod.parse(url, html);
+          let t = '';
+          if (typeof d2 === 'string') t = d2;
+          else if (d2) t = d2.content || (d2.detail && d2.detail.content) || d2.text || d2.html || '';
           if (t && t !== html) return htmlToText(t);
-        } catch (e) { Log.err('parse_chapter 失败: ' + firstLine(e.message)) }
+        } catch (e) { Log.err('章节解析失败: ' + firstLine(e.message)) }
       }
       /* 通用正文解析：article / .content / #content / .chapter-content / 全部 <p> */
       let seg = '';

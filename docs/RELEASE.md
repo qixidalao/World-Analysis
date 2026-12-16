@@ -1,5 +1,15 @@
 ﻿# 发布记录
 
+## 0.9.2 / 166
+
+- **Node 独立进程（:node）**：Node 运行在独立进程（NodeProcessService + NodeNative，Messenger 控制 + loopback JSON-Lines 数据面），崩溃/超时只影响 :node，主进程清理 pending 并自动拉起（300ms→5s，60s 内最多 5 次）；「重启 Node」不再重启 App；:node 内保留 node::Start 单次启动门禁（NodeStartGate）。
+- **16KB 页兼容**：libnode 改用官方 18.20.4-2（PT_LOAD 0x4000），JNI 以 -Wl,-z,max-page-size=16384 编译；NodeRuntime.probeNative 运行时逐库校验对齐；不满足时状态卡明确提示。Node 22 自建脚本 scripts/build_node_22_android.sh 已提供（默认引擎仍为 18.20.4-2）。
+- **同步桥大负载移出**：阈值 256KB，>256KB 走 filesDir/spool 分块文件通道（64KB 分块，读后即删 + 1h TTL）；HLS 分片本地 part 合并（HlsMerger），回调仅路径/大小/分片数/SHA-256；NetClient / Runtime / Python / WebFetch / Cache 大正文均改文件通道，小负载保持旧路径。
+- **旧 WebView zip 导入降级**：内置纯 JS inflate（RFC 1951，store/deflate），无 DecompressionStream 也可导入；CRC32 校验、zip64/加密/炸弹/截断明确报错；UTF-8/GBK 文件名兼容。
+- **blocks 文档与 Python 同步**：html/richtext/rich 与 maxLines 同步到 widgets.py、BLOCKS.md 与生成器；60 种类型 / 1274 参数，JS/Python/文档清单一致。
+- **旧机制清理**：删除死代码 pages/doc.js、pages/tryit.js、assets/parsers/runoob.js；index.html 内联示例改为当前契约（parse 产数据 + render(ctx) 自绘）；新增 legacy-code 与 docs-legacy 门禁；补加载 code-intel.js。
+- **文档**：清理 0.7.x「引擎提供页面」残留表述，废弃协议页保留占位；ARCHITECTURE / SECURITY 同步独立 :node 进程与 16KB 现状。
+
 ## 0.9.1 / 165
 
 - 修复「脚本落盘失败：脚本 id 不合法（^[a-z][a-z0-9_]{2,31}$）」：站点 id 含大写/点/空格（例如 "Bad.news v3"）时，PyBridge 不再直接拒绝，改为与 `engine.py` 的 `_id_key` **完全一致**的折叠规则（非 `[0-9A-Za-z_.-]` → `_`，截断 48，空值 default），避免「写得进、读不到」。

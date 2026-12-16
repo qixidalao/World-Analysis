@@ -36,10 +36,10 @@ Python：
 ### 1.2 函数头：入参、返回、异常
 
 ```js
-/* parse(url, html)：入口，必须返回 home / list / detail / player 之一。
+/* parse(url, html)：入口，只负责取数据；页面由 render(ctx) 产出（0.8.1 容器契约）。
    url  = 请求最终地址（可能被重定向）
    html = 完整 HTML 文本
-   返回：{ type: 'list', title, cards: [{ title, pic, desc, url }] }
+   返回：{ title, cards: [{ title, pic, desc, url }] }   // 结构自由；cards/items 互为别名
    异常：结构不符时 throw new Error('页面结构变化：未找到卡片容器')  */
 ```
 

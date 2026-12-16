@@ -27,13 +27,22 @@
     return out.slice(-200);
   }
 
+  /* 0.8.1 容器契约：摘要只看视图字段（render/html/blocks/content）与脚本自产的数据。 */
   function summarize(r) {
-    if (!r) return '空结果';
-    if (r.type === 'home') return 'home · sections=' + (r.sections || []).length + ' · blocks=' + (r.blocks || []).length;
-    if (r.type === 'list') return 'list · cards=' + (r.cards || []).length;
-    if (r.type === 'detail') return 'detail · ' + (r.detail && r.detail.title || '(无标题)') +
-      ' · chapters=' + ((r.detail && r.detail.chapters) || []).length;
-    return String(r.type || '未知');
+    if (!r || typeof r !== 'object') return '空结果';
+    var bits = [];
+    if (typeof r.render === 'function') bits.push('render');
+    if (typeof r.html === 'string' && r.html.trim()) bits.push('html=' + r.html.length + 'B');
+    if (Array.isArray(r.blocks)) bits.push('blocks=' + r.blocks.length);
+    if (r.content != null && String(r.content).trim()) bits.push('content=' + String(r.content).length + 'B');
+    var cards = Array.isArray(r.cards) ? r.cards : (Array.isArray(r.items) ? r.items : null);
+    if (cards) bits.push('cards=' + cards.length);
+    if (Array.isArray(r.groups)) bits.push('groups=' + r.groups.length);
+    if (!bits.length) {
+      var keys = Object.keys(r).slice(0, 8);
+      return keys.length ? ('数据 · ' + keys.join(', ')) : '空结果';
+    }
+    return bits.join(' · ');
   }
 
   App.pages['site-console'] = function (root, params) {

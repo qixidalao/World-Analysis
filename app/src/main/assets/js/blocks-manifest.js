@@ -1,4 +1,4 @@
-/* blocks-manifest.js — detail.blocks 组件清单（权威版 v1）
+/* blocks-manifest.js — blocks 组件清单（权威版 v1）
  * 数据来源：core.js 的 UI.block() switch（52 个 case 分支）与 component-lib.js 的
  * reg() 注册渲染器（10 种）。core.js 先加载、component-lib.js 后注册，同名类型
  * 走注册渲染器（button / split / quote 的 core 分支字段已标注“被覆盖，不生效”）。
@@ -43,12 +43,22 @@
     gridlayout: 'grid',
     formlayout: 'form',
     radiobutton: 'radio',
-    splitter: 'split'
+    splitter: 'split',
+    iconbutton: 'iconbutton',
+    menubar: 'menubar',
+    toolbar: 'toolbar',
+    statusbar: 'statusbar',
+    checkbox: 'checkbox',
+    dialog: 'dialog',
+    /* 富文本：html 是规范名，richtext / rich 是别名（与 core.js _aliases 保持一致） */
+    richtext: 'html',
+    rich: 'html'
   };
   var MAP = null;
 
   var BlocksManifest = {
     version: 1,
+    aliases: TYPE_ALIASES,
     types: [
       {
         type: 'image',
@@ -218,7 +228,7 @@
           { name: 'text', type: 'string', required: true, doc: '正文内容（纯文本，换行用 \\n）', def: '' },
           { name: 'size', type: 'string', doc: 'xs / sm / md / lg', def: 'md' },
           { name: 'muted', type: 'boolean', doc: 'true 时使用次要文字色' },
-          { name: 'maxLines', type: 'number', doc: '最多显示行数；不写=不限（完整显示）。别名 lines', def: 0 },
+          { name: 'maxLines', type: 'number', alias: ['lines'], doc: '最多显示行数；不写=不限（完整显示）。别名 lines', def: 0 },
           { name: 'color', type: 'color', doc: '文字颜色' },
           { name: 'lineHeight', type: 'number', doc: '行高倍数 1–3（不写时用样式表默认 1.6）' },
           { name: 'id', type: 'string', doc: '实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位' },
@@ -254,7 +264,7 @@
         source: 'core.js',
         params: [
           { name: 'html', type: 'string', required: true, alias: ['text', 'content'], doc: 'HTML 片段；内联标签保留，<script>/on*/javascript: 由统一 sanitize 清掉。也可写 text/content', def: '' },
-          { name: 'maxLines', type: 'number', doc: '最多显示行数；不写=不限（完整显示）。别名 lines', def: 0 },
+          { name: 'maxLines', type: 'number', alias: ['lines'], doc: '最多显示行数；不写=不限（完整显示）。别名 lines', def: 0 },
           { name: 'color', type: 'color', doc: '正文颜色 #hex / rgb() / var(--x)' },
           { name: 'lineHeight', type: 'number', doc: '行高倍数 1–3（不写时用样式表默认 1.7）' },
           { name: 'id', type: 'string', doc: '实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位' },

@@ -14,15 +14,16 @@
  *      避免历史脚本调用 ctx.mark('A') 时报错；mark 改为写一条 info 日志，在日志窗可见。
  *
  * 站点页白名单（0.5.4 起沿用）：browse Tab 根，或栈顶为
- * list / detail / search / doc / player / book / images / audio。
+ * list / detail / search / player / book / images / audio。
  * 主页、设置、脚本管理、日志、终端、文件系统、编辑器一律不是站点页。
+ * 0.8.1 起 doc 旧内置文档页已移除；媒体页（book/images/audio）仍由脚本显式进入。
  */
 (function () {
   'use strict';
 
   /* 只按页面类型判断，不认任何具体站点 id / 域名 */
   var SITE_PAGES = {
-    list: 1, detail: 1, search: 1, doc: 1, player: 1,
+    list: 1, detail: 1, search: 1, player: 1,
     book: 1, images: 1, audio: 1
   };
 

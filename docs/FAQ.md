@@ -46,6 +46,15 @@ lean        无 Python，体积小
 解析器是否抛异常
 ```
 
+### 页面显示「该站点未实现页面」
+
+```text
+脚本没有 render(ctx)
+也没有 html / blocks / content 这些视图字段
+```
+
+> 0.8.1 起引擎不提供任何默认页面；`parse()` 只返回数据不会自动渲染页面。
+
 日志：
 
 ```text
@@ -57,9 +66,10 @@ lean        无 Python，体积小
 可能：
 
 ```text
+脚本没有 render(ctx)，也没有 html/blocks/content
 home() 返回空
-parse() 返回的 type 不对
-cards/heroes/sections 为空
+render(ctx) 返回了空字符串/空数组
+parse() 只有数据：数据不会自动变成页面
 链接为空被过滤
 ```
 
@@ -74,9 +84,9 @@ url 不是 http(s)
 ### 列表不翻页
 
 ```text
-列表页没有下一页数据
-解析器没有返回 cards
-下一页请求失败（保留已有卡片，底部可重试）
+分页由脚本自己实现：页面里必须有“下一页”按钮/链接并调用 ctx.page(url) 或 ctx.open(url)
+脚本没有把下一页地址渲染出来
+下一页请求失败（由脚本决定保留旧内容或提示重试）
 ```
 
 ### 搜索提示不支持
@@ -88,9 +98,9 @@ url 不是 http(s)
 ### 详情空白
 
 ```text
-detail.content 为空
+render(ctx) 返回空，或没有 render 且 html/blocks/content 都为空
 返回了 blocks 但结构不合法
-正文被 sanitize 清空（script/iframe/on* 等）
+content 被 sanitize 清空（script/iframe/on* 等）
 ```
 
 ### 图片不显示
@@ -104,18 +114,12 @@ URL 相对路径没有拼成绝对地址
 ### 下一章失败
 
 ```text
-chapters 的 URL 不对
-parse_chapter 返回空
+章节由脚本自己的 render/ctx.open/ctx.page 路由
+章节 URL 不对，或请求失败
 章节页需要 Referer/Cookie
 ```
 
-阅读器会依次尝试：
-
-```text
-parse_chapter
-→ parse().detail.content
-→ 通用正文提取
-```
+引擎不再自动跳转到文档阅读器，也不会从 HTML 兜底抽取正文；章节内容需要脚本自己抓取并返回页面。
 
 ### 代码块没有行号/复制
 

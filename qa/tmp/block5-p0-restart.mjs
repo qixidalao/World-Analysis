@@ -1,15 +1,19 @@
 #!/usr/bin/env node
 /*
- * block5-p0-restart.mjs — P0 断言：Node 进程内只能启动一次（真机二次 restart 闪退）。
+ * block5-p0-restart.mjs — 0.8.3 独立 :node 进程 / 重启语义门禁（替代旧「重启 App 才能重启 Node」断言）。
  *
- * 真机复现（lead，设备 ibkva6c6uchaskkz）：
- *   restart("node") → ready(255ms) → dispatch ping ok → 再 restart("node") → App 进程消失
- *   tombstone: libnode.so (node::InitializeOncePerProcess(...)) / node::Start(int,char**)
+ * 背景：0.8.1 时 node::Start 在 App 进程内只能调用一次，二次 restart 会崩在
+ * node::InitializeOncePerProcess（真机已复现，设备 ibkva6c6uchaskkz）。0.8.3 起：
+ *   - Node 跑在 android:process=":node" 的 NodeProcessService 里；
+ *   - 主进程 NodeRuntime 通过 Binder/Messenger 控制 + loopback JSON-Lines 数据面；
+ *   - 重启 Node = 结束旧 :node 进程 + 绑定新 :node 进程（新进程可再次 node::Start），
+ *     不再需要重启 App；
+ *   - :node 进程内仍保留 NodeStartGate 单次启动门禁（node::Start 每进程只一次）。
  *
- * 本文件做两件事：
- *   1) 编译并运行 NodeStartGate 纯 Java 单测：第一次放行、第二次返回 -1、startCalls 仍为 1；
- *   2) 静态顺序断言：doStart 守卫 / beginStart 在 nodeThread.start() 之前 / restart 返回
- *      restart-requires-app-restart / 超时与崩溃路径不再 ensureStarted() / 状态字段与 UI 文案。
+ * 本文件：
+ *   1) 编译运行 NodeStartGate 纯 Java 单测（per-process 单次启动仍成立）；
+ *   2) 源码断言：进程隔离/绑定/杀旧进程/新 generation+token/自动重启/状态字段/Manifest/JNI；
+ *   3) UI/文档断言：不再引导用户「重启 App」来重启 Node。
  *
  * 用法：node qa/tmp/block5-p0-restart.mjs
  */
@@ -41,15 +45,9 @@ const JAVA = findTool(['java.exe', 'java']);
 
 function read(p) { return fs.readFileSync(p, 'utf8'); }
 function idxOf(s, needle) { return s.indexOf(needle); }
-function between(s, a, b) {
-  const i = idxOf(s, a);
-  if (i < 0) return '';
-  const j = idxOf(s, b) >= 0 ? idxOf(s, b) : s.length;
-  return s.slice(i, j);
-}
 
 {
-  /* ---------- 1) 纯 Java 门禁单测 ---------- */
+  /* ---------- 1) 纯 Java 单次启动门禁（:node 进程内仍成立） ---------- */
   const gate = path.join(WT, 'app/src/main/java/com/rou/parser/runtime/NodeStartGate.java');
   check('NodeStartGate.java 存在', fs.existsSync(gate), path.relative(WT, gate));
   if (JAVAC && JAVA && fs.existsSync(gate)) {
@@ -83,65 +81,99 @@ function between(s, a, b) {
     check('javac 编译 NodeStartGate + 单测', c.status === 0, (c.stderr || c.stdout || '').trim().slice(0, 200));
     if (c.status === 0) {
       const r = spawnSync(JAVA, ['-cp', OUTDIR, 'NodeStartGateTest'], { encoding: 'utf8' });
-      check('Java 门禁单测: 首次放行→第二次 -1→calls=1→restart 返回 restart-requires-app-restart',
+      check('Java 门禁单测: 首次放行→第二次 -1→calls=1（同一 OS 进程仍只允许一次 node::Start）',
         r.status === 0 && /first=1 second=-1 canBefore=false calls=1 blocked=restart-requires-app-restart allowedEmpty=true callsAfter=1/.test(r.stdout || ''),
         (r.stdout || r.stderr || '').trim().slice(0, 240));
     }
   } else {
-    check('javac/java 可用（C:\\Users\\one\\apkdev\\tools\\jdk17 或 JAVA_HOME）', false, '缺少 JDK，无法跑 NodeStartGate 单测');
+    check('javac/java 可用（C:\\Users\\one\\apkdev\\tools\\jdk17 或 JAVA_HOME）', false, '缺少 JDK');
   }
 
-  /* ---------- 2) NodeRuntime 启动守卫与顺序 ---------- */
+  /* ---------- 2) NodeRuntime 独立进程/重启语义 ---------- */
   const nr = read(path.join(WT, 'app/src/main/java/com/rou/parser/runtime/NodeRuntime.java'));
-  const doStart = between(nr, 'private boolean doStart()', 'private void fail(');
-  const restartFn = between(nr, 'public String restart(final Context context)', 'public void stop()');
-  const iGuard = idxOf(doStart, 'NodeStartGate.canStart(startedEver)');
-  const iStartNode = idxOf(doStart, 'code = startNode(argv');
-  check('doStart 入口有 NodeStartGate.canStart 守卫', iGuard >= 0, iGuard);
-  check('守卫早于唯一 startNode 调用', iGuard >= 0 && iStartNode > iGuard, 'guard=' + iGuard + ' startNode=' + iStartNode);
-  const startNodeCalls = (nr.match(/startNode\(argv/g) || []).length;
-  check('全文件只有一处 startNode(argv) 调用', startNodeCalls === 1, startNodeCalls);
-  const iBegin = idxOf(doStart, 'NodeStartGate.beginStart(startedEver)');
-  const iThreadStart = idxOf(doStart, 'nodeThread.start()');
-  check('beginStart 在 nodeThread.start() 之前', iBegin > 0 && iThreadStart > iBegin, 'begin=' + iBegin + ' thread=' + iThreadStart);
-  const iSetEver = idxOf(doStart, 'startedEver = true;');
-  check('startedEver=true 在 beginStart 之后、线程启动之前', iSetEver > iBegin && iSetEver < iThreadStart, 'ever=' + iSetEver);
-  check('restart 已启动分支套用 restart-requires-app-restart', restartFn.indexOf('NodeStartGate.restartBlockCode(startedEver)') >= 0 && read(gate).indexOf('restart-requires-app-restart') >= 0);
-  check('restart 走 NodeStartGate.restartBlockCode', restartFn.indexOf('NodeStartGate.restartBlockCode(startedEver)') >= 0);
-  const iStartedBranch = idxOf(restartFn, 'if (!blocked.isEmpty())');
-  const iEnsure = idxOf(restartFn, 'ensureStarted(c)');
-  check('restart 已启动时先拒绝、不落到 ensureStarted', iStartedBranch >= 0 && iEnsure > iStartedBranch, 'branch=' + iStartedBranch + ' ensure=' + iEnsure);
-  check('超时/崩溃路径不再 ensureStarted(app)', nr.indexOf('ensureStarted(app)') < 0, nr.indexOf('ensureStarted(app)'));
-  check('状态字段 startedEver', nr.indexOf('o.put("startedEver", startedEver)') >= 0);
-  check('状态字段 canRestartInProcess=false', nr.indexOf('o.put("canRestartInProcess", false)') >= 0);
-  check('状态字段 startCalls', nr.indexOf('o.put("startCalls", startCalls)') >= 0);
-  check('状态字段 crashTotal', nr.indexOf('o.put("crashTotal", totalCrashes)') >= 0);
-  check('canRestartInProcess() 恒 false', /public boolean canRestartInProcess\(\)\s*\{\s*return false;/.test(nr));
+  const svc = read(path.join(WT, 'app/src/main/java/com/rou/parser/runtime/NodeProcessService.java'));
+  const nat = read(path.join(WT, 'app/src/main/java/com/rou/parser/runtime/NodeNative.java'));
+  const cpp = read(path.join(WT, 'app/src/main/cpp/rou_node.cpp'));
+  const mani = read(path.join(WT, 'app/src/main/AndroidManifest.xml'));
+  const restartFn = nr.slice(idxOf(nr, 'public String restart(final Context context)'), idxOf(nr, 'public void stop()'));
 
-  /* ---------- 3) Router / Bridge / UI 透传 ---------- */
+  check('主进程 NodeRuntime 不再加载 libnode（无 System.loadLibrary("node")）', !nr.includes('System.loadLibrary("node")'));
+  check('主进程 NodeRuntime 不再声明 native startNode', !/native\s+int\s+startNode/.test(nr));
+  check('主进程不再直接 node::Start（无 startNode(argv 调用）', !nr.includes('startNode(argv'));
+  check(':node Service 在 Manifest 中且 process=":node"',
+    /NodeProcessService[\s\S]{0,200}?android:process=":node"/.test(mani));
+  check('NodeRuntime 通过 bindService 绑定 NodeProcessService',
+    nr.includes('app.bindService(new Intent(app, NodeProcessService.class)') && nr.includes('ServiceConnection'));
+  check('NodeRuntime 控制面走 Messenger（MSG_START/STOP/PING/EXIT/FAILED）',
+    nr.includes('new Messenger(') && nr.includes('MSG_START') && nr.includes('MSG_STOP') && nr.includes('MSG_EXIT'));
+  check('NodeRuntime 启动前结束旧 :node 进程（killServiceSync + killProcess pid）',
+    nr.includes('killServiceSync()') && nr.includes('Process.killProcess(pid)') && nr.includes('waitForPidGone'));
+  check('每次启动新 generation + 新 token（旧连接迟到消息按代丢弃）',
+    nr.includes('generation++') && nr.includes('newToken()') && nr.includes('currentToken = token'));
+  check('启动/重启状态机使用 NodeSupervisorPolicy（退避 + 预算）',
+    nr.includes('NodeSupervisorPolicy') && nr.includes('policy.onStartBegin') && nr.includes('scheduleAutoRestart'));
+  check('重启 Node 不再要求重启 App（restart 返回 ok:true + restarting）',
+    restartFn.includes('.put("ok", true)') && restartFn.includes('"restarting"') && !nr.includes('restart-requires-app-restart'));
+  check('restart 调 startInternal(true, true)（force 换新 :node 进程）', restartFn.includes('startInternal(true, true)'));
+  check('超时重启走 timeoutRestartNode（结束 :node 进程后自动拉起）', nr.includes('timeoutRestartNode()') && nr.includes('Node job 超时'));
+  check('Node 进程死亡隔离处理（handleReadyDeath → notifyCrash + failAllPending + scheduleAutoRestart）',
+    nr.includes('handleReadyDeath') && nr.includes('notifyCrash(reason)') && nr.includes('failAllPending') && nr.includes('scheduleAutoRestart'));
+  check('READY 死亡只影响 :node：主进程状态机转 EXITED/FAILED',
+    nr.includes('policy.onUnexpectedExit') && nr.includes('policy.onAutoRestartExhausted'));
+  check('状态字段 startedEver', nr.includes('o.put("startedEver", startedEver)'));
+  check('状态字段 canRestartInProcess=false', nr.includes('o.put("canRestartInProcess", false)'));
+  check('状态字段 canRestartProcess=true', nr.includes('o.put("canRestartProcess", true)'));
+  check('状态字段 startCalls', nr.includes('o.put("startCalls", startCalls)'));
+  check('状态字段 crashTotal', nr.includes('o.put("crashTotal", totalCrashes)'));
+  check('状态字段 processIsolated/servicePid', nr.includes('o.put("processIsolated", true)') && nr.includes('o.put("servicePid", servicePid)'));
+  check('状态字段 libnode 对齐/16KB', nr.includes('o.put("libnodeMaxPageSize"') && nr.includes('o.put("pageSupported"'));
+  check('canRestartInProcess() 仍 false（进程内单次启动语义）', /public boolean canRestartInProcess\(\)\s*\{\s*return false;\s*\}/.test(nr));
+  check('RSS 读 :node 进程 /proc/<pid>/status', nr.includes('/proc/" + pid + "/status'));
+
+  /* ---------- 3) :node Service / NodeNative / JNI ---------- */
+  check('NodeProcessService 调 NodeNative.startNode（只在 :node 进程）', svc.includes('NodeNative.startNode(argv'));
+  check('NodeProcessService 保留 NodeStartGate 单进程门禁', svc.includes('NodeStartGate.canStart') && svc.includes('NodeStartGate.beginStart'));
+  check('NodeProcessService onDestroy 结束 :node 进程（无孤儿）', /onDestroy\(\)[\s\S]{0,400}?killSelf\(\)/.test(svc));
+  check('NodeProcessService 不读写 SharedPreferences（多进程一致性）', !svc.includes('getSharedPreferences'));
+  check('NodeProcessService 不引用 NodeRuntime（主进程类不在 :node 加载）', !svc.includes('NodeRuntime.'));
+  check('NodeNative 加载 libnode + librou_node', nat.includes('System.loadLibrary("node")') && nat.includes('System.loadLibrary("rou_node")'));
+  check('JNI 符号改为 NodeNative_startNode/currentAbi',
+    cpp.includes('Java_com_rou_parser_runtime_NodeNative_startNode') && cpp.includes('Java_com_rou_parser_runtime_NodeNative_currentAbi'));
+  check('JNI 不再导出 NodeRuntime_*', !cpp.includes('Java_com_rou_parser_runtime_NodeRuntime_'));
+
+  /* ---------- 4) Router / Bridge / UI 透传 ---------- */
   const rr = read(path.join(WT, 'app/src/main/java/com/rou/parser/runtime/RuntimeRouter.java'));
   check('RuntimeRouter.restart 返回 String', /public String restart\(String kind\)/.test(rr));
-  check('RuntimeRouter.restart 调 NodeRuntime.restart', rr.indexOf('NodeRuntime.get().restart(app)') >= 0);
-  check('RuntimeRouter degraded 文案提示重启 App', rr.indexOf('请重启 App 恢复') >= 0);
+  check('RuntimeRouter.restart 调 NodeRuntime.restart', rr.includes('NodeRuntime.get().restart(app)'));
+  check('RuntimeRouter 成功重启后清 crashStreak/degraded', rr.includes('crashStreak.set(0)') && rr.includes('degraded = false'));
+  check('RuntimeRouter degraded 文案提示重启 :node 进程（不再是重启 App）',
+    rr.includes('重启 :node 进程恢复') && !rr.includes('请重启 App 恢复'));
+  check('RuntimeRouter 状态顶层声明独立进程', rr.includes('"processIsolated"') && rr.includes('"processMode"'));
 
   const jb = read(path.join(WT, 'app/src/main/java/com/rou/parser/JsBridge.java'));
-  check('JsBridge.runtimeRestart 返回 String（透传 JSON）', /public String runtimeRestart\(String kind\)/.test(jb) && jb.indexOf('return RuntimeRouter.get().restart(kind)') >= 0);
-  check('JsBridge.restartApp 一键重启 App', /public void restartApp\(\)/.test(jb) && jb.indexOf('AlarmManager') >= 0 && jb.indexOf('killProcess') >= 0);
+  check('JsBridge.runtimeRestart 返回 String（透传 JSON）', /public String runtimeRestart\(String kind\)/.test(jb) && jb.includes('return RuntimeRouter.get().restart(kind)'));
+  check('JsBridge.restartApp 保留为兜底', /public void restartApp\(\)/.test(jb) && jb.includes('AlarmManager') && jb.includes('killProcess'));
 
   const rt = read(path.join(WT, 'app/src/main/assets/js/runtime.js'));
-  check('runtime.js 解析 runtimeRestart JSON', rt.indexOf('JSON.parse(raw)') >= 0);
-  check('runtime.js 暴露 restartApp', rt.indexOf('restartApp: restartApp') >= 0);
+  check('runtime.js 解析 runtimeRestart JSON', rt.includes('JSON.parse(raw)'));
+  check('runtime.js 保留 restartApp（兜底）', rt.includes('restartApp: restartApp'));
+  check('runtime.js 16KB 判定改用 nativeErr（16KB 对齐 lib 不再误报）',
+    rt.includes("indexOf('16KB')") && !rt.includes('n.pageSize === 16384 || n.pageSupported === false'));
+  check('runtime.js 降级提示不再要求重启 App', !rt.includes('Node 进程内不能重启，请重启 App 恢复'));
+
   const sd = read(path.join(WT, 'app/src/main/assets/js/pages/settings-dev.js'));
-  check('状态卡入口「Node 重启（需重启 App）」', sd.indexOf('Node 重启（需重启 App）') >= 0);
-  check('状态卡提供「立即重启 App」', sd.indexOf('立即重启 App') >= 0 && sd.indexOf('data-rt-restart-app') >= 0);
-  check('状态卡显示已启动过/进程内重启字段', sd.indexOf('已启动过') >= 0 && sd.indexOf('不支持（重启 App 生效）') >= 0);
+  check('设置页有「Node 重启（:node 进程）」入口', sd.includes('Node 重启（:node 进程）'));
+  check('设置页启动器文案说明独立 :node 进程', sd.includes('独立 :node 进程') && sd.includes('Binder + 127.0.0.1 JSON-Lines'));
+  check('设置页不再显示「Node 重启（需重启 App）」误导文案', !sd.includes('Node 重启（需重启 App）'));
+  check('设置页超时说明改为结束/重启 :node 进程', sd.includes('结束当前 :node 进程') && sd.includes('自动拉起新进程'));
+  check('设置页状态卡展示进程模型/自动重启/Service', sd.includes('进程模型') && sd.includes('自动重启') && sd.includes('Service / PID'));
 
   const doc = read(path.join(WT, 'docs/NODE_RUNTIME.md'));
-  check('文档 §5.2 Node 单次启动语义', doc.indexOf('Node 单次启动语义') >= 0);
-  check('文档写明 node::Start 只能调用一次 / 重启 App', doc.indexOf('只能安全调用一次') >= 0 && doc.indexOf('重启 Node 必须重启 App') >= 0);
-  check('文档记录真机复现与 tombstone', doc.indexOf('InitializeOncePerProcess') >= 0 && doc.indexOf('ibkva6c6uchaskkz') >= 0);
-  check('文档给出 0.8.3 独立 :node 进程方案', doc.indexOf('0.8.3') >= 0 && doc.indexOf(':node') >= 0);
-  check('文档记录 restart-requires-app-restart', doc.indexOf('restart-requires-app-restart') >= 0);
+  check('文档记录独立 :node 进程模型', doc.includes('NodeProcessService') && doc.includes('android:process=":node"'));
+  check('文档记录 Binder/Messenger 控制面 + JSON-Lines 数据面', doc.includes('Messenger') && doc.includes('JSON-Lines'));
+  check('文档记录 16KB 页演进（4KB→16KB 对齐）', doc.includes('16KB') && doc.includes('0x4000'));
+  check('文档记录 Node 22 评估/自建方案', doc.includes('Node 22') || doc.includes('22.23.2'));
+  check('文档记录 0.8.1 P0 证据与 0.8.3 方案', doc.includes('InitializeOncePerProcess') && doc.includes('ibkva6c6uchaskkz') && doc.includes('0.8.3'));
 }
 
 log('');

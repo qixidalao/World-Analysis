@@ -19,7 +19,7 @@
 |---|---|
 | `CacheDb.kt` | `SQLiteOpenHelper`：库名 `sv-cache.db`、版本 1、WAL；建表/索引/种 gen；`readGen`；selfTest 内存库复用 `createSchema` |
 | `CacheService.kt` | 进程单例 + 一把锁串行化所有读写；get/set/has/del/clear*/stats/list/siteStats/prune/trim/import/selfTest/dbInfo；所有清空都是「DELETE + gen+1」单事务 |
-| `CacheBridge.kt` | 16 个 `@JavascriptInterface` 方法，返回 JSON 字符串（`cacheGen` 返回整数）；异常绝不抛回 JS |
+| `CacheBridge.kt` | 19 个 `@JavascriptInterface` 方法，返回 JSON 字符串（`cacheGen` 返回整数）；异常绝不抛回 JS |
 
 注册（`MainActivity`）：
 
@@ -74,19 +74,25 @@ INSERT OR IGNORE INTO meta(key, gen) VALUES('gen', 0);
 | `cacheImport(entriesJson)` | 迁移专用，单事务批量导入 → `{ok,imported,skipped,gen}` |
 | `cacheList()` / `cacheSiteStats(site)` / `cacheDbInfo()` | 诊断/统计辅助 |
 | `cacheSelfTest()` | 设备侧自检：写→读→过期→清空→gen 递增→统计→防回填 → `{ok,pass,checks,gen,dbBytes,durationMs}` |
+| `cacheMeta(key)` | 0.8.3：不含正文的元信息（含 `bodyBytes`、`createdAt`、`kind`、`b64`）；大负载分流前先查 |
+| `cacheExportToFile(key,path)` | 0.8.3：把正文 BLOB 写到 spool 文件，返回元信息 + `spoolPath/spoolKind`（无正文） |
+| `cacheImportFromFile(key,site,kind,url,path,bytes,ttlSec,expectGen)` | 0.8.3：从 spool 文件读取正文 BLOB 写入 SQLite（HLS=原始字节，文本=UTF-8），走同一事务/gen 校验 |
 
 `body`：除 `kind='hls'` 外都是 UTF-8 文本；HLS 在桥层用 Base64，落盘是原始 BLOB。
+**0.8.3 起 >256KB 的读取/写入改走 `filesDir/spool` 文件通道（见 ARCHITECTURE.md「同步桥大负载通道」）**：
+读取用 `cacheGetFile` + `Native.spoolRead` 分块异步读；写入用 `Native.spoolWriteChunk` 分块写后
+`cacheSetFile` 后台导入。小 body（<=256KB）仍走上面的同步 `cacheGet/cacheSet(If)`。
 
 ## 3. JS 入口（`js/cache/`）
 
 | 文件 | 职责 |
 |---|---|
-| `native.js` | **唯一**桥接层：`CacheNative.get/set/setIf/clear*/stats/prune/trim/gen/import/list/siteStats/b64*`；无原生桥时读 miss、写 false（不偷偷退回 IndexedDB） |
+| `native.js` | **唯一**桥接层：`CacheNative.get/set/setIf/clear*/stats/prune/trim/gen/import/list/siteStats/b64*`；0.8.3 新增 `meta/getAsync/setAsync/setBytesAsync`（大负载走 spool 文件通道，小负载仍回退旧同步路径）；无原生桥时读 miss、写 false（不偷偷退回 IndexedDB） |
 | `memory.js` | 热层（最近 2 页 decoded）、`epoch/isHeld`、`defer/drain`、`get/put/remove/purgeSite/clear`、`audit` |
 | `policy.js` | `normalize/slim/summary`（写前裁剪）、`ttlSec/ttlMs`、`pruneExpired`、`maintain`（超预算 trim） |
 | `persist.js` | **仅迁移**：扫描旧 `rouparser.cache.*` / `sv.docv1.*`，清旧键 |
 | `idb.js` | **仅迁移**：读旧 `sv-cache` / `rou_hls_v1`，删旧库；HLS `get/put/clear/stats` 转 Native（kind=hls） |
-| `docs.js` | 文档正文/索引/开关的 Native 适配（kind=docs/docidx/docmeta），保持同步语义 |
+| `docs.js` | 文档正文/索引/开关的 Native 适配（kind=docs/docidx/docmeta）；元数据保留同步 facade，正文/索引提供 `getRawAsync/putRawAsync`（大正文走文件通道） |
 | `stats.js` | 统一字节+条目口径、`display()` |
 | `events.js` | 唯一失效广播：`markStale` + `App.dataChanged('cache')` |
 | `migrate.js` | 一次性迁移编排 + 日志 + 失败保留旧数据 |

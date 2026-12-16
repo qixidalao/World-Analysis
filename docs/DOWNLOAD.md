@@ -105,6 +105,12 @@ HlsDownloader 每 1 片/每 3 片回调
 window.__hlsDl({ progress:true, done,total,bytes })
 ```
 
+0.8.3：分片合并改由纯 Java `HlsMerger.merge(parts, out)` 在后台线程本地文件完成并计算 SHA-256，
+完成回调 `window.__hlsDl(cb,json)` 只带 `{ok,path,uri,bytes,segments,sha256,name}` 摘要，不再回传
+分片内容；进度仍是事件（不阻塞主线程）。内置 mp4 回退下载同样只回传进度/完成元数据。
+阈值与通道细节见 `docs/ARCHITECTURE.md`「同步桥大负载通道（0.8.3）」，断言见
+`qa/tmp/sync-bridge-large.mjs`。
+
 ## 5. 分享
 
 HLS：

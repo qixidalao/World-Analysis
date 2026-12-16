@@ -2,6 +2,10 @@
 
 规则是 CSS 选择器驱动的解析配置，不执行远程代码。
 
+> **0.8.1 起规则只产出数据，不提供页面**：规则脚本没有 `render(ctx)`，单独使用时页面显示最小空态
+> 「该站点未实现页面」。需要页面时请改用 JS/Python 脚本的 `render(ctx)`；当前页面契约见
+> [VIEW-API.md](VIEW-API.md)、[SCRIPT_API.md](SCRIPT_API.md)。
+
 ## 最小规则
 
 ```json
@@ -84,31 +88,11 @@
 
 App 会自动构造 `?page=n` 或 `&page=n`。
 
-## 频道
+## 页面与频道（0.8.1 起）
 
-脚本可返回：
-
-```js
-{
-  type: 'home',
-  cats: [
-    { title: '电影', url: 'https://example.com/movie' }
-  ]
-}
-```
-
-浏览页会显示频道横条。
-
-站点级自定义频道：
-
-```json
-{
-  "tabs": [
-    { "title": "推荐", "url": "https://example.com/" },
-    { "title": "分类", "url": "https://example.com/list" }
-  ]
-}
-```
+规则只产出列表/详情数据；分类、频道、筛选条和页面布局属于脚本 `render(ctx)` 的职责，
+引擎不再读取 `cats` 字段，也不再渲染频道横条。需要频道/分类时，请用 JS/Python 脚本在
+`render(ctx)` 中自己生成节点并调用 `ctx.open` / `ctx.page`。
 
 ## 远程规则源
 

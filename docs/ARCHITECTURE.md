@@ -11,7 +11,7 @@ Android Java / Kotlin
   JsBridge / NetClient / TermBridge / HotFix / update.HotAssets / FileProvider?（未用）
   runtime/  engine-v2 统一运行时
     RuntimeRouter      node/python/webview 派发 + 崩溃计数/降级
-    NodeRuntime        node::Start 线程 + loopback JSON-Lines + watchdog + assets 解压
+    NodeRuntime        :node 独立进程控制器（Messenger 控制 + loopback JSON-Lines 数据面；崩溃/超时只影响 :node，自动重启 300ms→5s，60s 内最多 5 次）
     RuntimeBridge      sv.fetch/log/fs/cache/info/app（Node RPC 与 Python 共用）
     PyRuntime          CPython 适配（反射 PyBridge.runtimeJson）
   cache/  Kotlin 缓存后端：CacheDb / CacheService / CacheBridge（SQLite，进程内唯一）
@@ -100,6 +100,41 @@ JS 只保留门面（详见 [CACHE](CACHE.md)）。
 - 全局模式：直连 / DoH / 代理
 - 站点覆盖：UA / Referer / Cookie / headers / proxy
 - 外链走系统浏览器，不导航 SPA
+
+## 同步桥大负载通道（0.8.3）
+
+`@JavascriptInterface` 同步返回与 `evaluateJavascript` 一次性回传只走控制面。超过阈值的数据面
+统一走 `filesDir/spool` 临时文件 + 异步分块，阈值与块大小在 Java/JS 两侧各有一份并互相断言：
+
+| 常量 | 值 | 位置 |
+|---|---:|---|
+| 大负载阈值 | **256 KB**（`> 262144 B` 走文件通道，`<=` 保留旧内联路径） | `BridgePolicy.LARGE_THRESHOLD` / `bridge-channel.js` `THRESHOLD` |
+| 文件通道块 | **64 KB**（Base64 约 87KB，单次跨桥仍 < 阈值） | `BridgePolicy.CHUNK_BYTES` / `bridge-channel.js` `CHUNK` |
+| 临时目录 | `filesDir/spool`（`sp_<id>.bin`，1h TTL 清理 + 读后即删） | `SpoolStore.java` / `JsBridge.spool*` |
+
+- **Java → JS（大正文 / 大 HTML / HLS 分片 / 下载）**：`NetClient.doRequest` 对 >256KB 响应不再把
+  整段 `b64`/`txt` 放进 `window.__netCb(id,json)`，而是把字节（二进制）或已按原编码解出的文本
+  （UTF-8）写 spool，回调只带 `{spool:true, spoolKind, spoolPath, bytes}`；
+  JS 侧 `Net._cb` 调 `SvBridge.readSpool`，Java 后台线程按 64KB 通过 `window.__spoolCb(id,seq,b64,eof,err)`
+  分块推送，JS 拼回 `Uint8Array` / 文本后 resolve 原 Promise。小负载内联路径完全不变。
+  同类大结果回调也统一走 `{__svSpool:true, spoolPath, bytes}` 信封：`RuntimeRouter.onResult`
+  → `runtime.js __rtCb`（Node/Python 运行时 view/JSON）、`pyAsync` → `pyr.js __pyCb`、
+  隐藏 WebView `fetchReply` → `net.js __svWebFetchResult`。
+- **JS → Java（Cache 大 body）**：`CacheNative.meta`（`CacheBridge.cacheMeta`）先拿不含正文的
+  `bodyBytes`；大文本走 `CacheNative.setAsync`、HLS 原始字节走 `CacheNative.setBytesAsync`，JS 先
+  `Native.spoolWriteChunk` 分块写 spool，再 `Native.cacheSetFile` 在后台线程调
+  `CacheService.importFromFile`；读取走 `Native.cacheGetFile` 导出 + 分块异步读。
+  旧的同步 `cacheGet/cacheSet/cacheSetIf` 保留给小负载与旧调用方。
+- **HLS 下载/合并**：`HlsDownloader` 仍在后台线程拉分片；简单链路（无 KEY/MAP）先把分片落到
+  `<name>.parts/pN`，结束时由纯 Java `HlsMerger.merge(parts, out)` 合并并算 SHA-256；
+  回调 `window.__hlsDl(cb,json)` 只带路径/大小/分片数/SHA-256，进度事件只带
+  `{progress:true,done,total,bytes}`，不再回传分片内容。内置 mp4 下载同理：进度 `window.__mediaProg`、
+  完成 `window.__mediaDl` 都只有元数据。
+- **有界清理**：`SpoolStore.cleanup` 按 TTL 删除残留；`spoolRead/spoolDelete/cacheGetToFile` 都校验
+  路径必须位于 `filesDir/spool` 内，拒绝越界路径。
+- **断言**：`qa/tmp/sync-bridge-large.mjs`（已接入 `scripts/qa-all.ps1`）在 headless JS 的假 Native 上
+  断言 2MB 大负载只回调摘要、分块读回逐字节一致、小负载仍走旧路径、HLS 分片合并=直接下载（字节与
+  SHA-256）；同时用 host JVM 跑 `BridgePolicy/SpoolStore/HlsMerger` 的纯 Java 单测。
 
 ## 运行时（engine-v2，0.8.0）
 

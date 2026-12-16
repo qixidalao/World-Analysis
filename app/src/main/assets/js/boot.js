@@ -371,7 +371,7 @@ try { window.addEventListener('pagehide', function () { try { if (DB.cfg().logPe
 
 /* 轻量视觉反馈：按下时的细涟漪 + 轻微按压，不做震动。 */
 try {
-  var __tapSel = 'button,.btn,.row,.tile,.card,.tb,.seg b,.channels b,.doc-row,.cb-li,.hrow,.swipe-item,.pl-btn,.pli,a[href],[role="button"],.doc-run,.doc-cp,.cb-banner[data-cb-url],.cb-link[data-cb-url]';
+  var __tapSel = 'button,.btn,.row,.tile,.card,.tb,.seg b,.channels b,.cb-li,.hrow,.swipe-item,.pl-btn,.pli,a[href],[role="button"],.cb-banner[data-cb-url],.cb-link[data-cb-url]';
   var __tapEl = null;
   function __tapHit(t) {
     if (!t || !t.closest || t.closest('input,textarea,select')) return null;

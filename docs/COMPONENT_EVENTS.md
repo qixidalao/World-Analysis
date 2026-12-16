@@ -1,8 +1,9 @@
 # 组件事件与回调
 
-> 状态：canonical（0.2.0）  
+> 状态：canonical（0.2.0；0.8.1 起组件由脚本 `render(ctx)` 返回）  
 > 组件是「实例」：有 id、属性、样式、几何，以及**任意事件 → 命名回调**。
 > 回调在脚本里执行，可返回局部更新、导航、提示、重渲染等结果。
+> 引擎不提供任何默认页面：组件只是脚本页面里的积木。
 
 ## 1. 组件实例
 
@@ -112,7 +113,7 @@ JS 回调可以是 `async`；Python 为同步。
 
 | 返回 | 效果 |
 |---|---|
-| `'https://…'` 或 `{url}` | 浏览页原地加载 |
+| `'https://…'` 或 `{url}` | 当前页原地加载（`ctx.page`） |
 | `{navigate:{url, mode}}` | mode: `load` / `push` / `replace` / `external` / `back` |
 | `{render:{id, blocks}}` | 整体替换容器内容 |
 | `{append:{id, blocks}}` / `{prepend:…}` | 追加 / 前插 |
@@ -147,7 +148,7 @@ JS 回调可以是 `async`；Python 为同步。
 ## 5. 示例
 
 ```js
-parse() {
+render(ctx) {
   return Sui.page([
     Sui.text('未保存', { id: 'status' }),
     Sui.button('保存', { id: 'btn1', on: { click: 'save' } }),

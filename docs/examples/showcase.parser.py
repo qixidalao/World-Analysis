@@ -1,7 +1,7 @@
-# 源界通用能力完整示例（Python）
+# 源界通用能力完整示例（Python，0.8.1 容器契约）
 # 需要 with-python APK；lean 包没有 Python 运行时。
 # OFFLINE = True：Engine 不请求网络，直接调用 parse(url, ' ')。
-# SITE 是给旧版 APK / 未识别 OFFLINE 时的网络 seed；新版 OFFLINE 不请求。
+# Python 没有 render(ctx)：parse() 直接返回 html / blocks / styles 等视图字段。
 
 NAME = '完整示例 Python'
 SITE = 'https://www.runoob.com'
@@ -29,33 +29,31 @@ def _home_page():
     mode = CFG.get('mode', 'demo') if isinstance(CFG, dict) else 'demo'
     note = CFG.get('note', '') if isinstance(CFG, dict) else ''
     return {
-        'type': 'home',
         'styles': {
             'py-demo': '[data-css-id="py-demo"]{border-color:rgba(85,247,210,.45);border-radius:16px}'
         },
         'blocks': [
             {'type': 'banner', 'kicker': 'PYTHON', 'title': '完整示例 Python',
-             'desc': 'blocks / styles / detail / terminal / devtools / tryit',
+             'desc': 'blocks / styles / CONFIG / CFG',
              'cssId': 'py-demo'},
             {'type': 'notice', 'kind': 'ok', 'text': 'OFFLINE=True，不请求网络'},
-            {'type': 'chips', 'items': ['blocks', 'CFG', 'styles', 'terminal', 'tryit', 'devtools']},
+            {'type': 'chips', 'items': ['blocks', 'CFG', 'styles', 'html']},
             {'type': 'callout', 'kind': 'success', 'title': 'Python parser',
-             'text': '入口是 parse(url, html)；也可声明 CONFIG。'},
+             'text': '入口是 parse(url, html)；返回 blocks/html 即出页面。'},
             {'type': 'meta', 'cols': 2, 'items': [
                 {'label': '模式', 'value': mode},
                 {'label': '备注', 'value': note or '(空)'}
             ]},
             {'type': 'grid', 'cols': 2, 'items': [
                 {'type': 'card', 'title': '卡片 A', 'desc': 'blocks 也可以嵌套'},
-                {'type': 'card', 'title': '卡片 B', 'desc': 'App 负责渲染'}
+                {'type': 'card', 'title': '卡片 B', 'desc': '组件库负责渲染'}
             ]},
             {'type': 'progress', 'value': 64, 'max': 100, 'label': '示例进度'},
             {'type': 'rating', 'value': 4, 'max': 5},
             {'type': 'table', 'headers': ['能力', '入口'], 'rows': [
                 ['结构化布局', 'blocks'],
                 ['站点配置', 'CONFIG / CFG'],
-                ['演示协议', 'tryit'],
-                ['调试入口', 'devtools']
+                ['页面出口', 'parse 返回 html/blocks']
             ]},
             {'type': 'section', 'title': '阅读与列表', 'items': [
                 {'type': 'button', 'text': '打开文档', 'url': SITE + '/python3/python3-tutorial.html', 'style': 'pri'},
@@ -68,7 +66,6 @@ def _home_page():
 
 def _blocks_page():
     return {
-        'type': 'home',
         'blocks': [
             {'type': 'banner', 'title': 'blocks 完整示例', 'desc': '不写 HTML 的页面'},
             {'type': 'notice', 'kind': 'info', 'text': '同一套 blocks 在 JS/Python 之间共用'},
@@ -94,31 +91,33 @@ def _blocks_page():
     }
 
 
-def _detail_page(url):
+def _doc_page(url):
     second = str(url or '').endswith('#two')
     title = '第二节' if second else '第一节'
     body = (
+        '<div class="pad">'
+        '<h1>Python 文档示例</h1>'
         '<div class="ui-callout info"><b>章节</b><span>当前是%s。</span></div>'
         '<p>这是 Python 解析器返回的正文。</p>'
         '<pre><code>print(%r)</code></pre>'
-    ) % (title, 'second' if second else 'first')
+        '<button data-page="%s/doc#one">第一节</button>'
+        '<button data-page="%s/doc#two">第二节</button>'
+        '<button data-cb="back">返回</button>'
+        '</div>'
+    ) % (title, 'second' if second else 'first', SITE, SITE)
+    return {'html': body, 'css': '.pad{padding:12px}'}
+
+
+def _list_page():
     return {
-        'type': 'detail',
-        'detail': {
-            'kind': 'doc',
-            'title': 'Python 文档示例',
-            'desc': '正文 HTML、终端、tryit、devtools',
-            'content': body,
-            'chapters': [],
-            'terminal': {'langs': ['py', 'js'], 'default': 'py'},
-            'devtools': {'enabled': True, 'floating': True},
-            'tryit': {
-                'selector': 'textarea#textareaCode',
-                'urlPattern': '/try/try\\.php'
-            },
-            'tags': ['Python', '示例'],
-            'related': []
-        }
+        'blocks': [
+            {'type': 'title', 'text': 'Python 示例列表'},
+            {'type': 'list', 'items': [
+                {'title': '文档', 'desc': '章节/组件', 'url': SITE + '/python3/python3-tutorial.html'},
+                {'title': '块', 'desc': 'blocks', 'url': SITE + '/python3/python3-basic-syntax.html'}
+            ]},
+            {'type': 'button', 'text': '返回', 'url': SITE + '/'}
+        ]
     }
 
 
@@ -129,18 +128,7 @@ def parse(url, html):
     if 'basic-syntax' in u or '/blocks' in u:
         return _blocks_page()
     if 'python3-tutorial' in u or '/doc' in u:
-        return _detail_page(u)
+        return _doc_page(u)
     if '?s=' in u or '/search' in u:
-        return {
-            'type': 'list',
-            'title': 'Python 示例列表',
-            'cards': [
-                {'title': '文档', 'pic': '', 'desc': '章节/终端', 'url': SITE + '/python3/python3-tutorial.html'},
-                {'title': '块', 'pic': '', 'desc': 'blocks', 'url': SITE + '/python3/python3-basic-syntax.html'}
-            ]
-        }
-    return _detail_page(u)
-
-
-def parse_chapter(url, html):
-    return _detail_page(url)['detail']['content']
+        return _list_page()
+    return _doc_page(u)

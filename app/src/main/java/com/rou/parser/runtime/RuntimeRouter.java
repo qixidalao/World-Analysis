@@ -5,9 +5,14 @@ import android.content.SharedPreferences;
 import android.util.Log;
 import android.webkit.WebView;
 
+import com.rou.parser.BridgePolicy;
+import com.rou.parser.SpoolStore;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -128,14 +133,33 @@ public final class RuntimeRouter implements NodeRuntime.Sink, NodeRuntime.CrashL
         final WebView w = web;
         if (w == null) return;
         final String id = cbId == null ? "" : cbId;
-        final String payload = json == null ? "{}" : json;
+        String payload = json == null ? "{}" : json;
+        /* 0.8.3：>256KB 的运行时结果（view.html/JSON）写 spool，只回调小信封；
+           runtime.js 的 __rtCb 识别 __svSpool 后经 SvBridge.readSpool 分块异步读。 */
+        try {
+            Context c = app;
+            if (c != null) {
+                byte[] bytes = payload.getBytes(StandardCharsets.UTF_8);
+                if (BridgePolicy.isLarge(bytes.length)) {
+                    File dir = SpoolStore.dir(c.getFilesDir());
+                    File f = SpoolStore.writeBytes(dir, SpoolStore.newName("rt"), bytes);
+                    SpoolStore.cleanup(dir);
+                    JSONObject env = new JSONObject();
+                    env.put("__svSpool", true);
+                    env.put("spoolPath", f.getAbsolutePath());
+                    env.put("bytes", bytes.length);
+                    payload = env.toString();
+                }
+            }
+        } catch (Throwable ignored) { }
+        final String out = payload;
         try {
             w.post(new Runnable() {
                 @Override
                 public void run() {
                     try {
                         w.evaluateJavascript("window.__rtCb&&window.__rtCb(" +
-                                JSONObject.quote(id) + "," + JSONObject.quote(payload) + ");", null);
+                                JSONObject.quote(id) + "," + JSONObject.quote(out) + ");", null);
                     } catch (Throwable ignored) { }
                 }
             });
@@ -158,11 +182,15 @@ public final class RuntimeRouter implements NodeRuntime.Sink, NodeRuntime.CrashL
            JS 的 Runtime.pick 已经决定显式 runtime 优先；这里不再因为 compat 开关拒绝 node/python。 */
         if ("node".equals(k)) {
             if (!NodeRuntime.nativeAvailable()) {
-                deliverError(cbId, "no-node", "本安装包未带 Node 运行时（lean 包）；请安装 arm64/x86_64 全量包，或在站点设置里切换到 Python/旧 JS 引擎");
+                String detail = NodeRuntime.nativeError();
+                String msg = (detail == null || detail.isEmpty())
+                        ? "本安装包未带 Node 运行时（lean 包）；请安装 arm64/x86_64 全量包，或在站点设置里切换到 Python/旧 JS 引擎"
+                        : ("Node 运行时不可用：" + detail + "（可安装全量包，或切换到 Python/旧 JS 引擎）");
+                deliverError(cbId, "no-node", msg);
                 return;
             }
             if (degraded) {
-                deliverError(cbId, "degraded", "Node 连续崩溃 3 次，已临时降级为旧 JS 引擎；Node 进程内不能重启，请重启 App 恢复（或继续使用兼容模式）");
+                deliverError(cbId, "degraded", "Node 连续崩溃 3 次，已临时降级为旧 JS 引擎；可在设置 → 运行时 → Node 重启 :node 进程恢复（或继续使用兼容模式）");
                 return;
             }
             NodeRuntime.get().submitRequest(requestJson, cbId);
@@ -209,15 +237,23 @@ public final class RuntimeRouter implements NodeRuntime.Sink, NodeRuntime.CrashL
 
     /**
      * 重启某个原生运行时。
-     * <p>P0：Node 的 {@code node::Start} 在进程内只能调用一次，因此已启动过时不重启，
-     * 直接返回 {@code {ok:false, code:'restart-requires-app-restart'}}；UI 改为「重启 App 生效」。
-     * 只有从未启动过时才允许首次启动。
+     * <p>0.8.3：Node 跑在独立 {@code :node} 进程，{@code restart("node")} 会结束旧 :node
+     * 进程并拉起新进程（新进程可再次 {@code node::Start}），不需要重启 App。
+     * 成功受理后清掉连续崩溃计数与 degraded（新的 Node 进程是干净的恢复点）。
      */
     public String restart(String kind) {
         String k = kind == null ? "" : kind.trim().toLowerCase();
         if ("node".equals(k)) {
-            /* 不清 crashStreak/degraded：进程内已无法真正重启，状态要如实保留给状态卡。 */
-            return NodeRuntime.get().restart(app);
+            String r = NodeRuntime.get().restart(app);
+            try {
+                if (new JSONObject(r).optBoolean("ok", false)) {
+                    crashStreak.set(0);
+                    degraded = false;
+                    lastError = "";
+                }
+            } catch (Throwable ignored) {
+            }
+            return r;
         }
         if ("python".equals(k)) {
             return "{\"ok\":false,\"code\":\"not-supported\",\"message\":\"Python 解释器进程内常驻，不可重启；重启 App 生效\"}";
@@ -276,6 +312,11 @@ public final class RuntimeRouter implements NodeRuntime.Sink, NodeRuntime.CrashL
             out.put("lastRoute", lastRoute);
             out.put("lastError", lastError);
             out.put("pageSize", NodeRuntime.pageSize());
+            try {
+                out.put("processMode", NodeRuntime.PROCESS_MODE);
+                out.put("processIsolated", true);
+                out.put("ipc", NodeRuntime.IPC_DESCRIPTION);
+            } catch (Throwable ignored) { }
             /* Node 进程级能力/降级（与 crashStreak 的「连续崩溃降级」是两件事）。
                状态卡可读 node.degraded / node.capabilities；这里同时给顶层镜像，方便诊断 JSON。 */
             try {

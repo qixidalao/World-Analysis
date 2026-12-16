@@ -135,8 +135,7 @@
         "browse",
         "list",
         "detail",
-        "search",
-        "tryit"
+        "search"
       ],
       "docs": [
         "docs/SCRIPT_API.md",
@@ -147,7 +146,7 @@
         "js-syntax",
         "regression"
       ],
-      "notes": "JS/规则/Python 三种解析器；通用 DOM 兜底"
+      "notes": "JS/规则/Python 脚本：parse 取数 + 视图契约；引擎不提供页面"
     },
     {
       "id": "editor-core",
@@ -345,7 +344,7 @@
         "js-syntax",
         "regression"
       ],
-      "notes": "sections/cards/cats/more；分类标签在此渲染"
+      "notes": "容器取数 + 脚本 render(ctx) 挂载；分类/筛选由脚本自绘"
     },
     {
       "id": "player",
@@ -532,7 +531,6 @@
       "title": "文件系统",
       "files": [
         "app/src/main/assets/js/pages/file-explorer.js",
-        "app/src/main/assets/js/pages/doc.js",
         "app/src/main/assets/js/pages/packdocs.js",
         "app/src/main/java/com/rou/parser/TermBridge.java"
       ],
@@ -733,7 +731,7 @@
       ],
       "docs": [
         "docs/REQUEST-PROFILE.md",
-        "docs/UNIVERSAL.md"
+        "docs/VIEW-API.md"
       ],
       "checks": [
         "request-profile",

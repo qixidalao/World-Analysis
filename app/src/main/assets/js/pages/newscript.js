@@ -901,30 +901,56 @@
         '<div class="d1-note">这只是启发式猜测，不保证正确；请点「测试抓取」核对。详情 / 搜索选择器需要手动补。</div>'));
     }
 
+    /* 解析结果摘要：按当前视图契约读数据（cards/items/groups/render/html/blocks/content）。 */
+    function dataCards(data) {
+      if (!data || typeof data !== 'object') return [];
+      if (Array.isArray(data.cards)) return data.cards;
+      if (Array.isArray(data.items)) return data.items;
+      return [];
+    }
+    function dataGroups(data) {
+      return (data && Array.isArray(data.groups)) ? data.groups : [];
+    }
     function countCards(data) {
       if (!data || typeof data !== 'object') return 0;
-      if (data.cards && data.cards.length) return data.cards.length;
-      if (data.sections && data.sections.length) {
+      const cards = dataCards(data);
+      if (cards.length) return cards.length;
+      const groups = dataGroups(data);
+      if (groups.length) {
         let n = 0;
-        for (let i = 0; i < data.sections.length; i++) n += (data.sections[i].cards || []).length;
+        for (let i = 0; i < groups.length; i++) {
+          const g = groups[i] || {};
+          n += Array.isArray(g.cards) ? g.cards.length : (Array.isArray(g.items) ? g.items.length : 0);
+        }
         return n;
       }
-      if (data.detail) return 1;
-      if (data.heroes && data.heroes.length) return data.heroes.length;
+      if (Array.isArray(data.blocks)) return data.blocks.length;
+      if (typeof data.render === 'function' || data.content != null || (typeof data.html === 'string' && data.html.trim())) return 1;
       return 0;
     }
     function firstCards(data, n) {
       const out = [];
       const push = function (c) { if (c && out.length < n) out.push(c) };
       if (!data || typeof data !== 'object') return out;
-      if (data.cards && data.cards.length) { for (let i = 0; i < data.cards.length; i++) push(data.cards[i]) }
-      else if (data.sections && data.sections.length) {
-        for (let i = 0; i < data.sections.length; i++) {
-          const cs = data.sections[i].cards || [];
+      const cards = dataCards(data);
+      for (let i = 0; i < cards.length; i++) push(cards[i]);
+      if (out.length < n) {
+        const groups = dataGroups(data);
+        for (let i = 0; i < groups.length; i++) {
+          const g = groups[i] || {};
+          const cs = Array.isArray(g.cards) ? g.cards : (Array.isArray(g.items) ? g.items : []);
           for (let j = 0; j < cs.length; j++) push(cs[j]);
         }
-      } else if (data.detail) push(data.detail);
-      else if (data.heroes) { for (let i = 0; i < data.heroes.length; i++) push(data.heroes[i]) }
+      }
+      if (!out.length && Array.isArray(data.blocks)) {
+        for (let i = 0; i < data.blocks.length; i++) {
+          const b = data.blocks[i] || {};
+          push({ title: b.text || b.title || b.type || '组件' });
+        }
+      }
+      if (!out.length && (typeof data.render === 'function' || data.content != null || data.html)) {
+        push({ title: data.title || '页面' });
+      }
       return out;
     }
 
@@ -946,7 +972,7 @@
       if (W.type === 'rule') {
         const out = previewRule(W.rule, html, siteUrl);
         if (out.error) err = out.error;
-        else data = { type: 'list', title: '前端预览', cards: out.cards };
+        else data = { title: '前端预览', cards: out.cards };
       } else if (W.type === 'py') {
         try {
           const chk = await Py.check(W.code);

@@ -1,6 +1,6 @@
 # 组件库（blocks）
 
-> 版本：0.3.38 · 组件 59 个 / 参数 1250 个 · 本文件由 `js/blocks-manifest.js` 生成，勿手改
+> 组件 60 个 / 参数 1274 个 · 权威清单：`app/src/main/assets/js/blocks-manifest.js`
 
 站点脚本的 `render(ctx)` 可以返回 blocks 数组来画整页（引擎只负责挂载、绑事件、sanitize）。
 `parse()` 返回 `{blocks:[...]}` 的旧写法仍可直接挂载，但没有 `render` 时不会再有默认页面。
@@ -18,7 +18,7 @@ render(ctx) { return { blocks: [{ type: 'button', text: '保存', action: { type
 
 ```python
 # Python：同名构建器
-from widgets import Button, Image
+from widgets import Button, Image, Html
 
 btn = Button('保存').icon('💾').tooltip('保存草稿').onClick('save')
 img = Image('https://example.com/a.jpg').ratio(1.5)
@@ -50,6 +50,15 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 > 自动 id 在结构不变时是稳定的：增删中间某个块会让它后面的序号顺移，
 > 需要长期稳定就显式写 `id`。
 
+## 富文本块与限行
+
+- `html` 块（类型别名 `richtext` / `rich`）接受任意 HTML 片段。`html` 字段也可写 `text` / `content`。
+- 渲染时统一走 `UI.sanitizeHtml`（与整页 HTML 同一份规则）：`<script>/<object>/<embed>/<base>/<meta>/<link>`、
+  `on*` 事件属性、`javascript:` / `vbscript:` / `data:text/html` 链接协议会被清掉；
+  正文需要的 `a` / `b` / `strong` / `em` / `table` / `figure` / `figcaption` / `img` 等标签保留。
+- `maxLines` 限制显示行数：不写或 `0` = 不限行（完整显示）；旧别名 `lines` 等价。
+- Python 侧 `Html(...)` / `Richtext(...)` / `Rich(...)` 都产出 `type: "html"` 的块，`build()` 结果一致。
+
 ## 通用参数（所有组件都支持）
 
 下面 20 个参数每个组件都支持，组件表里不再重复列：
@@ -60,8 +69,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `bg` | color | 背景色 #hex / rgb() / var(--x) |
 | `border` | number | 边框宽度 0–10px；不写就没有边框（默认 `1`） |
 | `borderColor` | color | 边框颜色，默认 var(--line)，仅在写了 border 时生效 |
-| `className` | string | 额外 CSS 类，也可写 cls |
-| `cssId` | string | UI.injectStyles 的样式 id，也可写 styleId |
+| `className` <br>别名：`cls` | string | 额外 CSS 类，也可写 cls |
+| `cssId` <br>别名：`styleId` | string | UI.injectStyles 的样式 id，也可写 styleId |
 | `id` | string | 实例 id（字母开头，≤64 字符），事件回调与局部 patch 靠它定位 |
 | `mb` | number | 下边距 0–80px（默认 `10`） |
 | `mt` | number | 上边距 0–80px（默认 `0`） |
@@ -86,6 +95,7 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `hero` | 头图 | 5 | 内容 |
 | `title` | 标题 | 4 | 内容 |
 | `text` | 段落 | 6 | 内容 |
+| `html` | 富文本 | 4 | 内容 |
 | `badge` | 标签 | 1 | 内容 |
 | `banner` | 横幅 | 6 | 内容 |
 | `chips` | 标签组 | 5 | 内容 |
@@ -269,11 +279,13 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `text` | string | 是 |  | 正文内容（纯文本，换行用 \n） |
 | `size` | string |  | `md` | xs / sm / md / lg |
 | `muted` | boolean |  |  | true 时使用次要文字色 |
-| `maxLines` | number |  | 不限 | 最多显示行数；不写 = 完整显示，旧别名 `lines` |
+| `maxLines` <br>别名：`lines` | number |  | `0` | 最多显示行数；不写=不限（完整显示）。别名 lines |
 | `color` | color |  |  | 文字颜色 |
 | `lineHeight` | number |  |  | 行高倍数 1–3（不写时用样式表默认 1.6） |
 
 > 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
+
+> 类型别名：`label` 与 `text` 等价（大小写不敏感）。
 
 ```js
 {
@@ -286,6 +298,32 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 
 ```python
 {'type': 'text', 'text': '一段说明文字。', 'muted': False, 'maxLines': 3}
+```
+
+### 富文本 · `html`
+
+任意 HTML 片段（正文链接/加粗/表格/图注），统一 sanitize；可选限行。type 也可写 richtext。
+
+| 参数 | 类型 | 必填 | 默认 | 说明 |
+|---|---|---|---|---|
+| `html` <br>别名：`text` `content` | string | 是 |  | HTML 片段；内联标签保留，<script>/on*/javascript: 由统一 sanitize 清掉。也可写 text/content |
+| `maxLines` <br>别名：`lines` | number |  | `0` | 最多显示行数；不写=不限（完整显示）。别名 lines |
+| `color` | color |  |  | 正文颜色 #hex / rgb() / var(--x) |
+| `lineHeight` | number |  |  | 行高倍数 1–3（不写时用样式表默认 1.7） |
+
+> 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
+
+> 类型别名：`rich`、`richtext` 与 `html` 等价（大小写不敏感）。
+
+```js
+{
+  "type": "html",
+  "html": "<p>正文 <b>加粗</b>、<a href=\"https://example.com/a\">链接</a>，表格和图注都能保留。</p>"
+}
+```
+
+```python
+{'type': 'html', 'html': '<p>正文 <b>加粗</b>、<a href="https://example.com/a">链接</a></p>'}
 ```
 
 ### 标签 · `badge`
@@ -472,6 +510,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 
 > 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
+> 类型别名：`listview` 与 `list` 等价（大小写不敏感）。
+
 ```js
 {
   "type": "list",
@@ -607,6 +647,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 
 > 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
+> 类型别名：`hbox` 与 `row` 等价（大小写不敏感）。
+
 ```js
 {
   "type": "row",
@@ -639,6 +681,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `gap` | number |  | `8` | 间距 0–40px |
 
 > 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
+
+> 类型别名：`gridlayout` 与 `grid` 等价（大小写不敏感）。
 
 ```js
 {
@@ -701,6 +745,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 
 > 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
+> 类型别名：`frameset` 与 `frame` 等价（大小写不敏感）。
+
 ```js
 {
   "type": "frame",
@@ -727,6 +773,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `children` | array | 是 |  | 子组件数组 |
 
 > 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
+
+> 类型别名：`groupbox` 与 `group` 等价（大小写不敏感）。
 
 ```js
 {
@@ -755,6 +803,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `gap` | number |  | `8` | 间距 0–40px |
 
 > 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
+
+> 类型别名：`column`、`vbox` 与 `vstack` 等价（大小写不敏感）。
 
 ```js
 {
@@ -787,6 +837,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `index` | number |  | `0` | 当前显示的面板序号 0–50 |
 
 > 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
+
+> 类型别名：`stackedwidget` 与 `stack` 等价（大小写不敏感）。
 
 ```js
 {
@@ -823,6 +875,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `maxHeight` | number |  | `300` | 最大高度 20–4000px；不写时用样式表默认 320px |
 
 > 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
+
+> 类型别名：`scrollarea` 与 `scroll` 等价（大小写不敏感）。
 
 ```js
 {
@@ -907,6 +961,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 
 > 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
+> 类型别名：`splitter` 与 `split` 等价（大小写不敏感）。
+
 ```js
 {
   "type": "split",
@@ -933,6 +989,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `items[].items` | array |  |  | 右侧控件的另一种写法 |
 
 > 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
+
+> 类型别名：`formlayout` 与 `form` 等价（大小写不敏感）。
 
 ```js
 {
@@ -973,6 +1031,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 
 > 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
+> 类型别名：`pushbutton` 与 `button` 等价（大小写不敏感）。
+
 ```js
 {
   "type": "button",
@@ -1000,6 +1060,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 
 > 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
+> 类型别名：`toolbutton` 与 `iconbutton` 等价（大小写不敏感）。
+
 ```js
 {
   "type": "iconbutton",
@@ -1024,6 +1086,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `disabled` | boolean |  |  | true 时禁用 |
 
 > 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
+
+> 类型别名：`lineedit` 与 `input` 等价（大小写不敏感）。
 
 ```js
 {
@@ -1051,6 +1115,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 
 > 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
+> 类型别名：`textedit` 与 `textarea` 等价（大小写不敏感）。
+
 ```js
 {
   "type": "textarea",
@@ -1077,6 +1143,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `disabled` | boolean |  |  | true 时禁用 |
 
 > 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
+
+> 类型别名：`combobox` 与 `select` 等价（大小写不敏感）。
 
 ```js
 {
@@ -1138,6 +1206,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 
 > 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
+> 类型别名：`radiobutton` 与 `radio` 等价（大小写不敏感）。
+
 ```js
 {
   "type": "radio",
@@ -1198,6 +1268,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 
 > 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
+> 类型别名：`spinbox` 与 `number` 等价（大小写不敏感）。
+
 ```js
 {
   "type": "number",
@@ -1250,6 +1322,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 
 > 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
+> 类型别名：`dateedit` 与 `date` 等价（大小写不敏感）。
+
 ```js
 {
   "type": "date",
@@ -1271,6 +1345,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `disabled` | boolean |  |  | true 时禁用 |
 
 > 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
+
+> 类型别名：`timeedit` 与 `time` 等价（大小写不敏感）。
 
 ```js
 {
@@ -1474,6 +1550,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 
 > 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
+> 类型别名：`treeview` 与 `tree` 等价（大小写不敏感）。
+
 ```js
 {
   "type": "tree",
@@ -1511,6 +1589,8 @@ W.Button('保存').cssId('save').build();   // 额外得到 data-css-id="save" �
 | `attrs` | object |  |  | 额外 HTML 属性；on* 开头与非法属性名会被丢弃 |
 
 > 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
+
+> 类型别名：`tabwidget` 与 `tabs` 等价（大小写不敏感）。
 
 ```js
 {
@@ -1574,6 +1654,8 @@ info / warn / err / ok 四态提示条。
 
 > 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
 
+> 类型别名：`progressbar` 与 `progress` 等价（大小写不敏感）。
+
 ```js
 {
   "type": "progress",
@@ -1625,6 +1707,8 @@ info / warn / err / ok 四态提示条。
 | `buttons[].action` | string |  |  | 按钮动作名（data-act） |
 
 > 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
+
+> 类型别名：`messagebox` 与 `dialog` 等价（大小写不敏感）。
 
 ```js
 {
@@ -1734,6 +1818,8 @@ info / warn / err / ok 四态提示条。
 | `attrs` | object |  |  | 额外 HTML 属性；on* 开头与非法属性名会被丢弃 |
 
 > 另有 20 个通用参数（id/css/间距/圆角/阴影…），见上面的「通用参数」。
+
+> 类型别名：`tableview` 与 `table` 等价（大小写不敏感）。
 
 ```js
 {

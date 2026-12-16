@@ -1,12 +1,14 @@
 # NODE_RUNTIME.md — engine-v2 统一运行时（Node + CPython）
 
-> 状态：0.8.1 / 160 正式实现（不再是 spike）。真机验证清单见文末；本文描述**已交付**的架构、协议、宿主能力、体积与风险。
+> 状态：0.8.1 / 160 正式实现；**0.8.3 起 Node 迁移到独立 `:node` 进程**（`NodeProcessService` + Binder/Messenger 控制面 + loopback JSON-Lines 数据面），并改用 16KB 对齐的 `libnode.so`。真机验证清单见文末；本文描述**已交付**的架构、协议、宿主能力、体积与风险。
 > 本轮原则：**默认不回归**——兼容模式默认开启（0.7.1 行为），Node 为站点可选运行时；失败自动回退。
-> 相关文档：[SCRIPT_API](SCRIPT_API.md) · [PYTHON_API](PYTHON_API.md) · [ARCHITECTURE](ARCHITECTURE.md) · [SECURITY](SECURITY.md)
+> 相关文档：[SCRIPT_API](SCRIPT_API.md) · [PYTHON_API](PYTHON_API.md) · [ARCHITECTURE](ARCHITECTURE.md) · [SECURITY](SECURITY.md) · [HANDOFF-NODE-ISOLATION](../qa/HANDOFF-NODE-ISOLATION.md)
 
 ## 1. 一句话
 
-站点脚本默认仍由 0.7.1 的 WebView 执行链运行（兼容模式）；站点可显式选择 `runtime: 'node'` 使用 nodejs-mobile 18.20.4（真 Node），或 `runtime: 'python'` 使用现有 CPython 3.14（不改解释器）的统一协议适配层。两者遵守同一 `RuntimeRequest / RuntimeResponse` 协议；Node/Python 运行时只返回 `view` 数据，WebView 只负责渲染。旧 `new Function` / `Engine.bundleCode` / `pyr.js` 路径标 deprecated，由「兼容模式」开关控制（默认开）。
+站点脚本默认仍由 0.7.1 的 WebView 执行链运行（兼容模式）；站点可显式选择 `runtime: 'node'` 使用 nodejs-mobile 18.20.4（真 Node，**运行在独立 `:node` 进程**），或 `runtime: 'python'` 使用现有 CPython 3.14（不改解释器）的统一协议适配层。两者遵守同一 `RuntimeRequest / RuntimeResponse` 协议；Node/Python 运行时只返回 `view` 数据，WebView 只负责渲染。旧 `new Function` / `Engine.bundleCode` / `pyr.js` 路径标 deprecated，由「兼容模式」开关控制（默认开）。
+
+**0.8.3 进程模型**：主进程只做控制器与宿主能力（`NodeRuntime` / `RuntimeBridge`），Node 的 `node::Start` 在 `:node` 进程（`android:process=":node"` 的 `NodeProcessService`）里执行。`node::Start` 每 OS 进程只能调用一次的限制不变，但新 `:node` 进程可以重新 `node::Start`，所以**重启 Node = 结束旧 `:node` 进程 + 拉起新 `:node` 进程，不再需要重启 App**；Node 崩溃/超时/`process.exit` 也只结束 `:node` 进程，主进程与 WebView 不受影响。
 
 ## 2. 运行时分发（默认不回归）
 
@@ -22,8 +24,8 @@
 2. 未显式声明且**兼容模式开启（默认）**→ `webview`，行为与 0.7.1 完全一致；
 3. 兼容模式关闭后按类型自动：`py → python`、`rule → webview`（规则执行器仍在 WebView）、其他 → `node`；
 4. **失败自动回退**：显式选了 `node`/`python` 但运行时不可用或解析失败（含首次启动失败）→ 本次请求自动回退旧引擎并 toast 明确原因（16KB 页 / lean 无 Node / 无 Python / 连续崩溃 / 其他错误），不白屏、不空列表；
-5. **16KB 页设备**：启动时读页大小，≥16384 时**不加载 libnode.so**，状态卡显示「本设备 16KB 页，Node 暂不支持，已用兼容模式」；
-6. **连续崩溃降级**：Node 连续 3 次崩溃后置 `degraded`，本次请求自动回退 legacy 并提示；**重启 App 后恢复**（Node 进程内不能重启，见 §5.2）。
+5. **16KB 页设备**：启动时读设备页大小并读 `libnode.so` 的 ELF `PT_LOAD` 对齐（`NodeElf`）。官方 18.20.4-2 是 16KB（0x4000）对齐，16KB 页设备可正常加载；若装的是旧 4KB 对齐 lib，则**不加载**，状态卡显示「本设备 16KB 页，当前 libnode.so 对齐不支持，已用兼容模式」；
+6. **连续崩溃降级**：Node 连续 3 次崩溃后置 `degraded`，本次请求自动回退 legacy 并提示；崩溃后 `NodeSupervisorPolicy` 会自动重启 `:node` 进程（退避 300ms→…→5s，60 秒内最多 5 次），也可在设置页手动「Node 重启」恢复，**不再需要重启 App**。连续崩溃计数仍按旧逻辑保留（成功 job 或显式重启清零）。
 
 「兼容模式（旧 JS 引擎）」开关：设置 → 运行时，**默认开启**；关闭后未显式指定 runtime 的 JS 站点默认走 Node。
 
@@ -37,19 +39,34 @@
 | `assets/js/engine.js` → `Engine._fallbackFromRuntime` | 失败自动回退旧引擎 + 原因 toast（同站点同运行时 10 分钟去重） |
 | `JsBridge.runtimeDispatch/Status/Selftest/Restart/Config/Legacy/Diagnostics` | `@JavascriptInterface` 薄桥 |
 | `runtime/RuntimeRouter.java` | 按 runtime 派发 + 崩溃计数/降级 + 状态/诊断 |
-| `runtime/NodeRuntime.java` / `PageSizeGate.java` | 线程、loopback、watchdog、解压、RSS、16KB 门禁 |
+| `runtime/NodeRuntime.java` | 主进程控制器：绑定 `:node` Service、generation/token、loopback server、job/watchdog、状态与自动重启 |
+| `runtime/NodeProcessService.java` | `android:process=":node"` 的 Node 宿主：Messenger 控制面 + `NodeNative.startNode` |
+| `runtime/NodeNative.java` | 只在 `:node` 进程加载 `libnode.so` / `librou_node.so`（JNI 符号 `NodeNative_*`） |
+| `runtime/NodeSupervisorPolicy.java` | 状态机 + 自动重启退避预算（纯 Java，可主机单测） |
+| `runtime/PageSizeGate.java` / `NodeElf.java` | 页大小门禁 + libnode ELF PT_LOAD 对齐探测（纯 Java，可主机单测） |
 | `runtime/PyRuntime.java` + `pyruntime/java/PyBridge.runtimeJson` | 反射调用 Python 适配层 |
 | `python/runtime_server.py` | RuntimeRequest → engine.dispatch → RuntimeResponse |
 | `python/sv.py` | Python 侧 `sv.*`（Node 同名同语义） |
 
+**大结果回传（0.8.3）**：`RuntimeRouter.onResult` 在把 `RuntimeResponse` JSON 经
+`evaluateJavascript` 回传前检查大小；>256KB 时写 `filesDir/spool` 并只回调
+`{__svSpool:true, spoolPath, bytes}` 信封，`assets/js/runtime.js` 的 `window.__rtCb` 用
+`SvBridge.readSpool` 分块异步读回原 JSON。阈值/分块见 `docs/ARCHITECTURE.md`
+「同步桥大负载通道（0.8.3）」。同样处理旧 Python 兼容链 `pyAsync → window.__pyCb`
+（`pyr.js`）与隐藏 WebView 抓取 `__svWebFetchResult`（`net.js`）。
+
 ## 3. 文件清单
 
 ```text
-app/src/main/cpp/rou_node.cpp                 JNI 外壳（node::Start / ABI / stdout→logcat）
+app/src/main/cpp/rou_node.cpp                 JNI 外壳（NodeNative：node::Start / ABI / stdout→logcat）
 app/src/main/java/com/rou/parser/runtime/
-  NodeRuntime.java                            Node 线程/loopback/握手/watchdog/解压/RSS/崩溃计数
-  NodeStartGate.java                          Node 单次启动门禁（node::Start 进程内只允许一次，可主机单测）
-  PageSizeGate.java                           16KB 页门禁（纯 Java，可主机单测）
+  NodeRuntime.java                            主进程控制器（bindService/Messenger + loopback server/握手/watchdog/解压/RSS/状态）
+  NodeProcessService.java                     :node 进程 Service（node::Start 唯一调用点；Messenger 控制面）
+  NodeNative.java                             仅 :node 进程加载 libnode/librou_node
+  NodeSupervisorPolicy.java                   状态机 + 自动重启退避预算（纯 Java）
+  NodeElf.java                                libnode.so ELF PT_LOAD 对齐探测（纯 Java）
+  NodeStartGate.java                          :node 进程内单次启动门禁（node::Start 每进程只允许一次，可主机单测）
+  PageSizeGate.java                           页大小门禁（纯 Java；按 libnode 实际对齐判断 16KB）
   RuntimeBridge.java                          sv.fetch/log/fs/cache/info/app 的宿主实现
   RuntimeRouter.java                          统一派发、状态、3 次崩溃降级、诊断 JSON
   PyRuntime.java                              Python 适配层（反射，lean 包可编译）
@@ -63,38 +80,72 @@ app/src/main/python/
   runtime_server.py                           Python 统一协议适配（不改 engine.py 路径逻辑）
   sv.py                                       Python 宿主能力
 app/src/main/assets/js/runtime.js             前端派发/状态/日志分类/app 回调
-scripts/node_prep.ps1                         下载/strip/JNI/ESBuild 单文件 DOM 库
+scripts/node_prep.ps1                         取 16KB 对齐 libnode/strip/JNI/ESBuild 单文件 DOM 库（校验 PT_LOAD 对齐）
+scripts/build_node_22_android.sh               Node 22 16KB 对齐自建脚本（Linux/WSL + NDK；见 §9）
 qa/node-runtime-host-test.mjs                 Node 主机侧协议/能力/DOM 断言
+qa/node-isolation-test.mjs + qa/NodeIsolationTest.java  独立进程/16KB/自动重启的 JVM+源码断言
+qa/node-process-ipc-test.mjs                  host Node 子进程重启/新 token/旧 token 拒绝断言
 qa/runtime-dispatch-test.mjs                  前端派发/legacy/lean 文案断言
 qa/test-runtime-py.py                         Python 适配层断言（22 项）
 ```
 
-## 4. 线程与启动
+## 4. 进程、线程与启动
+
+### 4.1 两个进程
 
 ```text
-App 进程（com.rou.parser）
-├─ UI 线程                 WebView 渲染 + 输入（不执行用户脚本）
-├─ rou-node-main           node::Start(argv) 阻塞到事件循环退出
-├─ rou-node-accept          accept 一次 loopback + 逐行读 JSON
-├─ rou-node-submit         每次 submit 一条短命线程
-├─ rou-node-rpc            每次宿主能力调用一条短命线程
-├─ rou-node-watchdog       单线程 ScheduledExecutor（默认 60s，设置页可改 5s–300s）
-├─ rou-py-runtime          Python 请求（Chaquopy 进程内调用）
-└─ runtime-router          Java 侧统一派发
+主进程 com.rou.parser                         :node 进程（android:process=":node"）
+├─ UI 线程 / WebView                          ├─ NodeProcessService（主线程 Handler + Messenger 控制面）
+├─ rou-node-accept   loopback server          ├─ rou-node-main   NodeNative.startNode → node::Start(argv)
+├─ rou-node-submit / rou-node-rpc             └─ bootstrap.js（Node 侧运行时）
+├─ rou-node-watchdog（job 超时）                  └─ TCP 客户端连回主进程 127.0.0.1:<port>
+├─ rou-node-restart（ScheduledExecutor：自动重启）
+├─ rou-py-runtime（Python，仍进程内）
+└─ RuntimeBridge（宿主 RPC：fetch/cache/fs/info/app）
 ```
 
-启动时序（首启）：
+- **控制面**：Binder/Messenger。主进程 `bindService(Intent(app, NodeProcessService.class))`，通过
+  `Messenger` 发 `MSG_START/MSG_STOP/MSG_PING`；`:node` 回 `MSG_STARTED/MSG_EXIT/MSG_FAILED/MSG_PONG`。
+- **数据面**：仍是 loopback JSON-Lines（`127.0.0.1` 随机端口，主进程是 TCP server，Node 是 client）。
+  协议与 0.8.x 完全一致，`bootstrap.js` 不用改；宿主能力 RPC 仍在主进程 `RuntimeBridge` 执行
+  （WebView Cookie、Kotlin `CacheService`、`NetClient` 都只在主进程）。
+- **多进程 SharedPreferences**：全部配置/计数（job 超时、崩溃次数、资产版本）只在主进程
+  `NodeRuntime` 读写；`NodeProcessService` 不碰 SharedPreferences。脚本/缓存/沙箱通过主进程传入的
+  同一个 `filesDir` 绝对路径访问（同 UID、同应用）。
+- **崩溃隔离**：Node 原生崩溃、`process.exit`、事件循环退出只结束 `:node` 进程；主进程通过
+  Binder 断开 / TCP 断开 / `MSG_EXIT` 检测（按 generation 去重），状态转 `EXITED` 并通知
+  `RuntimeRouter` 记崩溃；主进程、WebView、Python 不受影响。
+- **重启**：每次启动生成新的 `generation` 与随机 token；主进程先
+  `Process.killProcess(servicePid)` + `MSG_STOP` + `unbindService` 结束旧 `:node` 进程并等其消失，
+  再绑定新进程、发 `MSG_START`。新进程可再次 `node::Start`；**不需要重启 App**。
+  `:node` 内仍用 `NodeStartGate` 兜底（同一 OS 进程 node::Start 只允许一次）。
+- **自动拉起**：READY 状态死亡时 `NodeSupervisorPolicy` 记录并调度自动重启（300ms→600ms→…→5s，
+  60 秒窗口最多 5 次）；预算用尽转 `FAILED`，需显式「Node 重启」或成功 job 恢复。job 超时也走
+  「结束当前 `:node` 进程 → 自动拉起」路径（不计入连续崩溃，但计入自动重启预算）。
+- **无孤儿**：`NodeProcessService.onDestroy()` 结束 `:node` 进程；主进程死亡/解绑不会留下无人控制的 Node。
 
-1. **16KB 页门禁**：`PageSizeGate.effectivePageSize(Os.sysconf(_SC_PAGESIZE), SV_PAGE_SIZE)`；
-   页大小 ≥16384 时**不调用** `System.loadLibrary`，直接进入兼容模式（状态卡可见）；
-2. `System.loadLibrary("node")` + `"rou_node"`；失败只置 `sNativeOk=false`，**不崩**（lean 包正常路径）；
+### 4.2 启动时序
+
+1. **运行时探测（主进程，不加载 libnode）**：`NodeRuntime.probeNative()` 依次读
+   `ApplicationInfo.nativeLibraryDir` 下 `libnode.so` / `librou_node.so` / `libc++_shared.so`
+   的 ELF program header（`NodeElf`），得到各自 PT_LOAD 最大页对齐；
+   `PageSizeGate.effectivePageSize(Os.sysconf(_SC_PAGESIZE), SV_PAGE_SIZE)` 得设备页大小；
+   `PageSizeGate.nativeAllowed(pageSize, maxPageSize)` 判断能否加载（三项都必须是 16KB 对齐才能上 16KB 页设备）。
+   lean 包 / 任一库页对齐不匹配只置 `sNativeOk=false`（状态卡/`nativeErr` 可见），
+   主进程**不 dlopen libnode**。
 2. 解压 `assets/node/**` → `filesDir/node/<RUNTIME_VERSION>@<APK lastUpdateTime>/`；
-   `RUNTIME_VERSION` 或 APK 更新时间变化才重解压（幂等；升级自动覆盖）；
-3. `new ServerSocket(0, 1, 127.0.0.1)` 随机端口 + 随机令牌；
-4. 起 `rou-node-main` 调 `node::Start`，`bootstrap.js` 连回 loopback 发 `hello`；
-5. 25s 内握手成功 → `READY`，记录启动耗时；失败 → `FAILED`（可重启，不影响 App）。
+   `RUNTIME_VERSION` 或 APK 更新时间变化才重解压（幂等；升级自动覆盖）。
+3. `new ServerSocket(0, 4, 127.0.0.1)` 随机端口；accept 线程常驻，跨多次 Node 重启复用同一端口。
+4. `generation++` + 新 token + 新 `helloLatch`；`killServiceSync()` 结束旧 `:node` 进程（首次启动为空操作）。
+5. `bindService` → `onServiceConnected` → 发 `MSG_PING`（拿 service pid）和 `MSG_START`
+   （Bundle：port/token/root/abi/runtime-version/sandbox）；`:node` 检查 `NodeNative.available()`、
+   `NodeStartGate.beginStart`，回 `MSG_STARTED(pid,startNo)` 后起 `rou-node-main` 调 `NodeNative.startNode`。
+6. `bootstrap.js` 连回 loopback 发 `hello`（token 校验）；25s 内握手成功 → `READY`，记录启动耗时；
+   失败/超时 → `FAILED` + 按预算自动重启，不影响 App。
+7. 退出/崩溃：`:node` 发 `MSG_EXIT` 后进程可能仍在（等待主进程回收）；TCP EOF/Binder 断开触发
+   `handleReadyDeath`；`NodeSupervisorPolicy.onUnexpectedExit` 计算退避并调度新 generation。
 
-Node 参数（Java → Node）：
+Node 参数（主进程 → `:node` Service → Node）：
 
 ```text
 node bootstrap.js --port <port> --token <token> --root <filesDir/node/...>
@@ -161,64 +212,82 @@ node bootstrap.js --port <port> --token <token> --root <filesDir/node/...>
   返回 `{html}`/字符串时取返回值，返回 undefined 时取 `root.innerHTML`；
 - `view.blocks`：`render()` 返回的组件树，原样回传给 WebView 用 `UI.blocks` 挂载；
 - 没有 `html`/`blocks`：WebView 只显示最小空态「该站点未实现页面」——0.8.1 起引擎
-  **不再**按 `type` 走任何列表/详情/首页模板，也不再从 HTML 通用抽取内容。
+  **不再**按 `type` 走任何列表/详情/首页模板，也不再从 HTML 做任何内容抽取。
 
-### 5.3 Node loopback JSON-Lines
+### 5.3 Node IPC：Binder/Messenger 控制面 + loopback JSON-Lines 数据面
 
-一条 TCP 连接 = 一条 JSON/行；只监听 `127.0.0.1`，端口随机，握手校验令牌。
+**控制面（Binder/Messenger，`NodeProcessService`）**
 
-```text
-Java -> Node : {t:'job', ...}
-Node -> Java : {t:'hello', token, node, abi, pid, capabilities, degraded, degradedReasons}
-               {t:'log', level, job, msg}
-               {t:'rpc', id, op, ...args}
-               {t:'result', id, ok, view?, logs?, stats?, error?, capabilities, degraded, degradedReasons}
-Java -> Node : {t:'rpc-result', id, ok, ...}
-```
+| 方向 | what | 关键字段 | 语义 |
+| --- | --- | --- | --- |
+| 主进程 → `:node` | `MSG_START` | `arg1=generation`；Bundle：`port/token/root/abi/runtimeVersion/sandbox`；`replyTo=主进程 Messenger` | 启动唯一一次 `node::Start` |
+| 主进程 → `:node` | `MSG_STOP` | — | 结束 `:node` 进程（重启/停止时） |
+| 主进程 → `:node` | `MSG_PING` | `arg1=generation`；`replyTo` | 拿 `Process.myPid()`（主进程用来精确 kill 旧进程） |
+| `:node` → 主进程 | `MSG_STARTED` | `arg1=gen`、`arg2=startNo`、`pid` | `NodeStartGate` 放行、即将调 `node::Start` |
+| `:node` → 主进程 | `MSG_EXIT` | `arg1=gen`、`arg2=exitCode`、`msg` | `node::Start` 返回（事件循环退出） |
+| `:node` → 主进程 | `MSG_FAILED` | `arg1=gen`、`msg` | native 加载失败 / 重复启动 / 参数缺失 |
+| `:node` → 主进程 | `MSG_PONG` | `arg1=gen`、`pid` | ping 回复 |
 
-- job 失败不杀 Node；Node 崩溃/退出只让 `NodeRuntime` 进 `FAILED/EXITED`；
-- watchdog 超时：本次请求按失败回传；若事件循环疑似卡死，只关闭连接并置 `EXITED`，
-  **不再自动调用 `ensureStarted()` / 二次 `node::Start`**（`timeoutRestart` 仅控制是否关连接）；
-- 协议错误（非 JSON 行/未知消息）记日志并忽略，不影响后续请求。
+- 主进程只接受 `gen == generation` 的消息；旧进程/旧连接的迟到消息按代丢弃。
+- 数据面（127.0.0.1 JSON-Lines）：
+  ```text
+  Java -> Node : {t:'job', ...}
+  Node -> Java : {t:'hello', token, node, abi, pid, capabilities, degraded, degradedReasons}
+                 {t:'log', level, job, msg}
+                 {t:'rpc', id, op, ...args}
+                 {t:'result', id, ok, view?, logs?, stats?, error?, capabilities, degraded, degradedReasons}
+  Java -> Node : {t:'rpc-result', id, ok, ...}
+  ```
+  一条 TCP 连接 = 一条 JSON/行；只监听 `127.0.0.1`，端口随机；每次 Node 启动生成新 token，写在
+  `hello.token` 里校验；token 不匹配的连接被关闭。一个 ServerSocket 跨多代 Node 复用（旧连接 EOF
+  后 accept 下一条）。
+- job 失败不杀 Node；Node 崩溃/退出只结束 `:node` 进程；主进程 `handleReadyDeath` 负责记崩溃、
+  清理 pending（回错误）、按预算自动重启。
+- watchdog 超时：本次请求按失败回传；若 `timeoutRestart` 开启（默认），主进程结束当前 `:node`
+  进程并自动拉起新进程（`timeoutRestartNode`，不计连续崩溃、计入自动重启预算）。
+- 协议错误（非 JSON 行/未知消息/token 不匹配）记日志、关闭/忽略该连接，不影响后续请求。
 
-### 5.1 退出语义（0.8.1 修复）
+### 5.4 退出语义（0.8.1 修复 → 0.8.3 独立进程强化）
 
-- in-process Node 调 `process.exit(...)` 会直接结束**整个 App 进程**（「重启 Node」/超时重启/bye 时闪退）。
-- 现在 `bootstrap.js` 的退出路径只有 `shutdown()`：清宿主 RPC 定时器 → `sock.end()/destroy()`，
+- 0.8.1 时 Node 与 App 同进程，Node 调 `process.exit(...)` 会直接结束**整个 App 进程**。
+- 0.8.1 起 `bootstrap.js` 的退出路径只有 `shutdown()`：清宿主 RPC 定时器 → `sock.end()/destroy()`，
   libuv 事件循环排空后 `node::Start` 自然返回，`rou-node-main` 线程结束；App 进程不受影响。
-- nodejs-mobile 18.20.4 的公开头文件只暴露 `node::Stop(Environment*)`，拿不到 `Environment*`，
-  因此本工程不使用 native 硬停；Java 的 `stop()`/超时清理只关连接，靠事件循环自然退出。
+- 0.8.3 起 Node 在独立 `:node` 进程：即使原生崩溃或 `process.exit`，也只会结束 `:node` 进程；
+  主进程通过 Binder/TCP 断开感知并自动拉起新进程。`bootstrap.js` 仍不调 `process.exit`
+  （`scripts/lint-node-exit.js` 门禁保留）。
+- nodejs-mobile 18.20.4 的公开头文件只暴露 `node::Stop(Environment*)`，JNI 拿不到 `Environment*`，
+  因此本工程不做 native 硬停；重启靠结束 `:node` 进程（`Process.killProcess(servicePid)` + `MSG_STOP`）。
 
-### 5.2 Node 单次启动语义（P0：真机二次 restart 闪退）
+### 5.5 Node 单次启动语义的历史与 0.8.3 方案（P0：真机二次 restart 闪退）
 
-**结论：`node::Start` 在同一进程内只能安全调用一次；重启 Node 必须重启 App。**
+**结论：`node::Start` 在同一个 OS 进程内只能安全调用一次；0.8.3 重启 Node = 换一个新的 `:node` 进程，不再重启 App。**
 
-- **真机复现**（0.8.1 debug 带 Node，设备 `ibkva6c6uchaskkz`）：
+- **0.8.1 真机复现**（debug 带 Node，设备 `ibkva6c6uchaskkz`）：
   1. `Runtime.restart("node")` → `state=ready`，`startMs≈255`；
   2. `Runtime.dispatch("node",{op:"ping"})` → `{"ok":true,"view":{"pong":…}}`；
   3. 再调 `Runtime.restart("node")` → CDP 断开、App 进程消失回到桌面；`pidof com.rou.parser` 为空，
      tombstone `libnode.so (node::InitializeOncePerProcess(...))` / `libnode.so (node::Start(int,char**)+)`。
 - **根因**：`node::Start` 进程内只能调用一次；nodejs-mobile 18.20.4 只暴露 `node::Stop(Environment*)`，
-  JNI 拿不到 `Environment*`。旧 `restart()` 只是再起线程再调 `node::Start`，没有真正 Stop。
-- **修复**：
-  - `runtime/NodeStartGate.java`：唯一放行点；`beginStart(startedEver)` 在已启动时返回 `-1`，
-    `startCalls()` 用于断言「二次 restart 后仍只调用了一次 `node::Start`」；
-  - `NodeRuntime.doStart()`：入口 `NodeStartGate.canStart(startedEver)` 守卫；`beginStart(...)` 在
-    `nodeThread.start()` **之前**把 `startedEver` 置真；全工程只有这一处调用 `node::Start`；
-  - 已启动/已崩溃/已退出后 `restart()` 返回
-    `{"ok":false,"code":"restart-requires-app-restart","startedEver":true,"canRestartInProcess":false}`，
-    **不进入 `node::Start`**；从未启动时仍允许首次启动；
-  - 连续 3 次崩溃降级逻辑保留，但每次崩溃后**不再尝试启动**；watchdog 超时也只关连接（见 §5.3）；
-  - 状态卡：`Runtime.status().node` 新增 `startedEver` / `canRestartInProcess`（恒为 `false`）/
-    `startCalls` / `lastStartBlockReason` / `crashTotal`；设置 → 开发者选项的入口改为
-    「Node 重启（需重启 App）」，点按弹「立即重启 App」（`Native.restartApp()`：AlarmManager
-    800ms 后拉起新任务 + 结束当前进程；新进程 = 新的一次 `node::Start`）。
-- **后续（0.8.3）**：真正的进程内重启需要把 Node 放到独立 `:node` 进程（AIDL/Messenger 或
-  local socket IPC），主进程只做代理；或换用暴露并保存 `Environment*` 的 nodejs-mobile 版本，
-  才能安全 `node::Stop()` 后再次 `node::Start`。当前版本不做，UI 不给「进程内重启」假象。
-- 门禁：`qa/tmp/block5-p0-restart.mjs`（纯 Java `NodeStartGate` 单测 + 源码顺序断言）。
-- 门禁：`scripts/lint-node-exit.js`（assets 禁止 `process.exit`；cpp 出现 `node::Start` 时必须
-  有 native `node::Stop(` 或 bootstrap 的干净 shutdown 路径），已接入 `scripts/qa-all.ps1`。
+  JNI 拿不到 `Environment*`。0.8.1 的 `restart()` 只是再起线程再调 `node::Start`，没有真正 Stop。
+- **0.8.1 修复（仍保留）**：`runtime/NodeStartGate.java` 唯一放行点（`beginStart` 已启动返回 `-1`/
+  `canStart=false`）；`NodeRuntime` 拒绝进程内二次启动（`restart-requires-app-restart`），
+  状态卡 `canRestartInProcess=false`、`startedEver`、`startCalls`；`scripts/lint-node-exit.js` 保留。
+- **0.8.3 方案（本版本）**：
+  - `:node` 进程内的 `NodeProcessService` 持有唯一一次 `node::Start`（`NodeStartGate` 兜底），
+    `NodeRuntime` 主进程不再加载 libnode、不再声明 native `startNode`；
+  - `restart("node")` 返回 `{ok:true, restarting:true, processIsolated:true, canRestartProcess:true,
+    canRestartInProcess:false}`，后台线程 `startInternal(true, true)` 结束旧 `:node` 进程并绑定新进程；
+  - 自动重启：`NodeSupervisorPolicy` 退避 + 预算；READY 死亡/超时都触发；预算用尽转 `FAILED`，
+    显式重启重置预算、成功 job 清空预算；
+  - `RuntimeRouter.restart("node")` 受理后清 `crashStreak/degraded`；设置页入口改为
+    「Node 重启（:node 进程）」（不再要求「立即重启 App」）；`Native.restartApp()` 仅作为其他故障兜底保留；
+  - 状态字段：`processMode/processIsolated/ipc/serviceConnected/servicePid/canRestartProcess/
+    autoRestarts/autoRestartBudget/libnodeMaxPageSize/libnode16k/pageSupported`（原字段全部保留）。
+- 门禁：
+  - `qa/node-isolation-test.mjs` + `qa/NodeIsolationTest.java`：状态机/退避/预算、ELF 对齐、PageSizeGate、单次启动门禁、源码断言；
+  - `qa/node-process-ipc-test.mjs`：真实 Node 子进程被 `SIGKILL` 后同端口/新 token 拉起新进程并 selftest；
+  - `qa/tmp/block5-p0-restart.mjs`：0.8.3 语义断言（per-process `NodeStartGate` 单测 + 独立进程/重启源码）；
+  - `scripts/lint-node-exit.js`（assets 禁止 `process.exit`），已接入 `scripts/qa-all.ps1`。
 
 ## 6. 宿主能力（Node 与 Python 同名）
 
@@ -244,19 +313,22 @@ export default {
     const r = await sv.fetch(url + '?page=2', { headers: { Referer: url } });
     sv.log('第二页 ' + r.status, 'warn');
     await sv.cache.set('home:' + url, html, { kind: 'page', ttlSec: 300 });
-    return { type: 'list', title: r.json().title, cards: [] };
+    return { title: r.json().title, cards: [] };
+  },
+  render(ctx) {
+    return { html: '<h1>' + ctx.esc(ctx.data.title || '') + '</h1>' };
   }
 };
 ```
 
-Python（站点脚本）：
+Python（站点脚本，直接返回视图字段）：
 
 ```python
 def parse(url, html):
     r = sv.fetch(url + '?page=2')
     sv.log('第二页 %s' % r.status, 'warn')
     sv.cache.set('home:' + url, html, {'kind': 'page', 'ttlSec': 300})
-    return {'type': 'list', 'title': r.json()['title'], 'cards': []}
+    return {'title': r.json()['title'], 'cards': [], 'html': '<h1>第二页</h1>'}
 ```
 
 ### 6.3 边界
@@ -289,7 +361,7 @@ def parse(url, html):
 
 - `render(ctx)` 兼容：Node 在 linkedom 无头 document 上执行，提供 `root/url/html/ua/site/siteId/data/esc/open/go/page/load/mount/blocks/log/console/debugger/mark`；`ctx.ua` 与 `sv.fetch` 使用同一个 UA（`opts.net.ua`，空串=系统默认），与 WebView 侧 `View.makeCtx` 语义一致；返回 `{html,css}`/字符串时作为 `view.html`，返回 blocks 时作为 `view.blocks`，返回 undefined 时取 `root.innerHTML`；
 - 事件/open/page 在无头环境是 no-op（返回 HTML 后由 WebView 重新绑定 `data-u`/`data-open`/`data-page`/`data-cb`）；
-- 引擎不再从 HTML 提取分类树/轮播（`navTree` 已删除）：页面结构完全由脚本 `render` 产出；
+- 引擎不再从 HTML 提取分类树/轮播（旧导航树/轮播抽取已删除）：页面结构完全由脚本 `render` 产出；
 - 脚本仍可使用 `var`/ESM/相对 import；多文件站点由 Node 原生 ESM 加载（真 `import`，不是字符串替换）。
 
 ### 7.1 DOM 缺失：启动自检 + 降级（不再等 ReferenceError）
@@ -323,14 +395,13 @@ def parse(url, html):
 
 设置 → 运行时（`settings-main`）与 设置 → 开发者选项（`settings-dev`）：
 
-- **Node 状态卡**（详情用 `UI.sheet`）：状态/版本/ABI/启动耗时/进程 RSS/Java 堆/崩溃次数/连续崩溃/**已启动过/进程内重启（不支持，重启 App 生效）**/端口 PID/页大小/资产目录；进程能力降级（DOM 缺失）显示为「降级（dom 缺失）」，诊断 JSON 带 `node.degraded` / `node.capabilities` / `node.degradedReasons` / `node.startedEver` / `node.startCalls`；
+- **Node 状态卡**（详情用 `UI.sheet`）：状态/版本/ABI/**进程模型（独立 :node 进程）**/启动耗时/`:node` 进程 RSS/Java 堆/崩溃次数/连续崩溃/**已启动过/重启 Node（:node 进程，无需重启 App）/自动重启次数与预算/Service 与 PID/端口/页大小与 libnode 对齐/资产目录**；进程能力降级（DOM 缺失）显示为「降级（dom 缺失）」，诊断 JSON 带 `node.processMode` / `node.processIsolated` / `node.ipc` / `node.servicePid` / `node.autoRestarts` / `node.libnodeMaxPageSize` / `node.degraded` / `node.capabilities` / `node.degradedReasons` / `node.startedEver` / `node.startCalls`；
 - **Python 状态卡**：版本/ABI/用户脚本目录/协议说明；
 - **运行自检**：走 `selftest` 协议，逐项显示 PASS/FAIL（require、DOMParser、node-html-parser、sv 注入、fs 沙箱、cache 读写、info RPC…）；
 - **兼容模式（旧 JS 引擎）**：默认开启（与 0.7.1 完全一致）；关闭后未显式指定 runtime 的 JS 站点默认走 Node；
-- **16KB 页**：状态卡显示页大小与「Node 暂不支持，已用兼容模式」；
+- **16KB 页**：状态卡显示页大小、libnode 的 PT_LOAD 最大页对齐与是否可加载；16KB 对齐 lib 在 16KB 页设备上可正常启用，旧 4KB 对齐 lib 则显示「Node 不可加载，已用兼容模式」；
 - **失败回退**：显式 Node 失败时 toast 原因并自动回退（同站点 10 分钟去重）；
-- **重启 Node（需重启 App）**：Node 已启动过时进程内拒绝重启并返回 `restart-requires-app-restart`；
-  UI 提供「立即重启 App」（`Native.restartApp()`，约 1 秒后自动重新打开）；不影响其他页面数据；
+- **重启 Node（:node 进程）**：`restart("node")` 结束旧 `:node` 进程并拉起新进程（异步，返回 `{ok:true,restarting:true}`）；不要求重启 App，不影响其他页面数据；`Native.restartApp()` 保留为其他故障兜底；
 - **请求超时**：`UI.picker` 选 15s/30s/60s/2min/5min；
 - **复制诊断 JSON**：`Native.runtimeDiagnostics()` = 状态 + 最近 200 条宿主日志 + 设备信息 + Python 信息；
 - **lean 包**：Node 卡显示「本包未带 Node」，自检 Node 项不可用，其余功能正常；
@@ -340,23 +411,40 @@ def parse(url, html):
 
 | 包 | Node | Python | APK 实测/预估 |
 | --- | --- | --- | --- |
-| arm64 全量 | +47.2 MB 原始 `.so`（包内 deflate ≈14.7 MB）+ DOM 0.76 MB | CPython 3.14 | 见 `delivery/SourceVerse-0.8.1/` 实测 |
-| x86_64 全量 | `.so` 51.7 MB（包内 ≈15.9 MB） | CPython 3.14 | 同上 |
+| arm64 全量 | 官方 18.20.4-2 16KB 对齐 `.so`：strip 后 **47.7 MB**（源 60.1 MB）+ DOM 0.76 MB | CPython 3.14 | 待 0.8.3 出包实测 |
+| x86_64 全量 | 官方 18.20.4-2 `.so`（同源，约 51.7 MB） | CPython 3.14 | 同上 |
 | lean | 0 | CPython 3.14（保持 0.7.x） | 同上 |
 
-- `extractNativeLibs=true`：APK 内 `.so` 用 deflate，安装时解压；安装后约 +49.7 MB（Node arm64）；
-- `libc++_shared.so` 必须与 `libnode.so` 同包（NDK r27 提供）；
-- nodejs-mobile 没有 20/22 预编译；升级 Node 需自编（见风险）。
+- `extractNativeLibs=true`：APK 内 `.so` 用 deflate，安装时解压；安装后约 +49 MB（Node arm64）；
+- `libc++_shared.so` 必须与 `libnode.so` 同包（NDK r27 提供，实测 0x4000）；
+- **`librou_node.so` 也要 16KB**：NDK r27 默认仍把 JNI 外壳编成 4KB 对齐（`PT_LOAD 0x1000`），
+  16KB 页设备会 `dlopen` 失败；`node_prep.ps1` 已加 `-Wl,-z,max-page-size=16384` 并校验对齐。
+  当前 `:node` 进程加载的 `libnode.so` / `librou_node.so` / `libc++_shared.so` 三项均为 0x4000；
+- **Node 版本**：默认引擎从 nodejs-mobile `v18.20.4`（2024，4KB 对齐）升级为
+  **官方 `18.20.4-2`**（npm `@comapeo/nodejs-mobile-react-native@18.20.4-2` 的 `android/libnode`，
+  2025-11 重编为 16KB 对齐；`node_prep.ps1` 默认使用并校验 PT_LOAD ≥ 0x4000）。
+  该包仍是 Node 18.20.4（已 EOL）。
+- **Node 22 评估（2026-12 实查）**：
+  - 上游 nodejs-mobile 仍只发到 18.20.4；社区 fork `AtFlun/nodejs-mobile` 发布了
+    `v22.23.2`（以及 v24/v26）Android 预编译 `android-libnode.zip`，支持 arm64-v8a / x86_64，
+    但实测 v22.23.2 的 libnode.so 仍是 **0x1000（4KB）PT_LOAD 对齐**，不能用于 16KB 页设备；
+    它还有 Node 22 的 ABI 变化（NODE_MODULE_VERSION 127）与 rn-bridge loader 补丁；
+  - 自建：官方 nodejs-mobile 的 16KB 修法（commit `d9552e0`、PR #154）是构建时设置
+    `LDFLAGS='-Wl,-z,max-page-size=16384'`。仓库提供 `scripts/build_node_22_android.sh`
+    （WSL/Linux + NDK + fork v22.23.2 源码，同样设置该 LDFLAGS），产物可用
+    `node_prep.ps1 -Version 22.23.2 -LibnodeRoot <out_android>` 打包（脚本会校验对齐）。
+    本机未完成自建二进制（见交接单「已验证/未验证」）；无 16KB 对齐产物前默认引擎仍是 18.20.4-2。
 
 ## 10. 风险
 
 | 风险 | 影响 | 现状/处置 |
 | --- | --- | --- |
-| **16 KB 页设备** | `libnode.so` 当前是 4 KB LOAD 对齐，Android 15 16 KB 页设备 `dlopen` 失败 | **启动前探测页大小，≥16384 直接不加载**，站点自动兼容模式；状态卡可见；16KB 重编留待后续升级 |
-| **Node 18 已 EOL**（2025-04） | 无上游安全更新 | 接受；后续排期自编 Node 20/22 |
-| 体积 | 全量包 +15–17 MB/ABI，安装 +~50 MB | arm64/x86_64 全量 + lean 三包；文档/README 标注 |
-| 内存 | Node RSS 与 App 同进程（无法单独计量），低端机压力 | 状态卡显示进程 RSS；可调 `--max-old-space-size`（后续） |
-| loopback 端口 | 同机 App 理论可探测 | 随机端口 + 随机令牌 + 只监听 127.0.0.1；后续可换 `LocalSocket` |
+| **16 KB 页设备** | 旧 v18.20.4 libnode `PT_LOAD` 是 0x1000 对齐，Android 15 16KB 页设备 `dlopen` 失败 | **0.8.3 已升级官方 16KB 对齐的 18.20.4-2**（`node_prep` 校验 0x4000）；仍保留运行时探测：16KB 页 + 4KB 对齐 lib → 不加载并走兼容模式（状态卡/诊断可见） |
+| **Node 18 已 EOL**（2025-04） | 无上游安全更新 | 官方仍只发 18.20.4（16KB 对齐版）；Node 22 社区预编译可用但 4KB 对齐，自建脚本见 §9/`scripts/build_node_22_android.sh`；默认引擎切换待 16KB 对齐 Node 22 产物验收 |
+| **独立 `:node` 进程** | 多一个进程的内存/启动开销；Android 后台对 bound service 的回收；Binder 断开后的重启时序 | 只处理 `:node` 进程生命周期；组件 `android:process=":node"`+`exported=false`；主进程绑定/代际 token 去重；`onDestroy` 结束进程防孤儿；`NodeSupervisorPolicy` 退避预算防崩溃风暴；真机步骤见 §13 |
+| 体积 | 全量包 +48 MB 未压缩/ABI（安装后约 +49 MB） | arm64/x86_64 全量 + lean 三包；文档/README 标注 |
+| 内存 | `:node` 进程 RSS 现在可单独计量（`/proc/<nodePid>/status`），但仍是低端机压力 | 状态卡显示 `:node` 进程 RSS；可调 `--max-old-space-size`（后续） |
+| loopback 端口 | 同机 App 理论可探测 | 随机端口 + 每次启动随机 token + 只监听 127.0.0.1；后续可换 `LocalSocket` |
 | SELinux W^X | `child_process` 不能 exec App 私有目录二进制 | 与 0.7.x 一致；需要时用 `/system/bin/sh` |
 | 脚本信任模型 | 脚本仍能读 filesDir、访问网络、调 `sv.app` | 与旧引擎同级（见 SECURITY.md）；只运行信任脚本 |
 
@@ -365,10 +453,12 @@ def parse(url, html):
 | 症状 | 检查 | 期望/处理 |
 | --- | --- | --- |
 | 打开站点报「本包未带 Node」 | `adb shell dumpsys package com.rou.parser | grep versionName`；设置 → 运行时 | 安装 arm64/x86_64 全量包；lean 包正常行为 |
-| `libnode.so 加载失败` | `adb logcat -s RouNode` + 状态卡页大小 | 16 KB 页设备无法加载（已知）；其他记录完整异常 |
-| 首次解析慢 | 状态卡「启动耗时」；logcat `首次/升级解压 Node assets` | 首启解压 + 1–3s 握手；再次应 ≤1.5s |
-| 超时 | 设置 → 请求超时；日志窗 `node` 分类 | 调大超时；watchdog 只关连接，重启 App 恢复事件循环 |
-| 连续崩溃降级 | 状态卡连续崩溃/最近崩溃 | 看诊断 JSON 的 `lastCrash`/`stack`；**重启 App** 恢复（进程内不能重启 Node） |
+| `libnode.so 加载失败` | `adb logcat -s RouNode RouNodeService RouNodeNative` + 状态卡页大小/对齐 | 16KB 页 + 4KB 对齐 lib 已知不兼容（装 16KB 对齐版）；其他记录完整异常 |
+| 首次解析慢 | 状态卡「启动耗时」；logcat `首次/升级解压 Node assets` | 首启解压 + 绑定 `:node` + 1–3s 握手；再次应 ≤1.5s |
+| 超时 | 设置 → 请求超时；日志窗 `node` 分类 | 调大超时；watchdog 结束当前 `:node` 进程并自动拉起新进程（`autoRestarts` 增加） |
+| 连续崩溃降级 | 状态卡连续崩溃/最近崩溃/自动重启 | 看诊断 JSON 的 `lastCrash`/`stack`；自动重启预算用尽时可在设置里「Node 重启（:node 进程）」或重启 App |
+| `:node` 服务未连接 | 状态卡 `serviceConnected/servicePid`；logcat `RouNode` | 检查 Manifest `android:process=":node"`、bindService 是否被系统拒绝；看 `nativeErr` 是否页对齐/lean |
+| 重启后旧 PID 仍在 | 诊断 JSON `servicePid/pid`；`adb shell ps -A \| grep rou.parser` | 主进程 `killServiceSync` 应 kill 旧进程并等 `/proc/<pid>` 消失；记录机型/系统版本 |
 | `sv.fetch` 401/403 | 诊断 JSON 的 net headers；站点 UA/Cookie | 站点级 UA/headers 是否配置；Cookie 是否被清除 |
 | Python 站点 import 失败 | 日志窗 `py` 分类 + traceback | 0.7.1 多级包规则：UTF-8 子模块、入口清单；`sv` 已注入 builtins |
 | 设置页 Python 显示未启动 | 安装包是否 `-WithPython` | lean/无 Python 包正常 |
@@ -376,8 +466,19 @@ def parse(url, html):
 ## 12. 测试与复跑
 
 ```powershell
-# Node 资产（首次下载 57MB，之后复用）
+# Node 资产（默认官方 18.20.4-2 16KB 对齐包，首次下载约 108MB tarball，之后复用；
+# 脚本会校验 libnode.so PT_LOAD 最小对齐 = 0x4000）
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\node_prep.ps1 -Abi arm64-v8a
+
+# 独立 :node 进程 / 16KB / 自动重启状态机（JVM + 源码断言）
+node qa\node-isolation-test.mjs
+
+# 独立 Node 进程重启 IPC：SIGKILL 子进程后同端口/新 token 拉起新进程并 selftest
+node qa\node-process-ipc-test.mjs
+
+# Node 22 16KB 对齐自建（WSL/Linux + Android NDK；见脚本头注释）
+# bash scripts/build_node_22_android.sh --ndk /path/to/android-ndk-r27b --abi arm64-v8a
+# powershell ... scripts\node_prep.ps1 -Abi arm64-v8a -Version 22.23.2 -LibnodeRoot C:\path\to\out_android
 
 # 主机 Node 18.20.4：协议/宿主能力/DOM/多文件/render→html/崩溃隔离
 C:\Users\one\apkdev\node-runtime\node18\node.exe qa\node-runtime-host-test.mjs --assets build\node\assets\node
@@ -409,9 +510,11 @@ powershell ... -Debuggable -WithNode -NodeAbi arm64-v8a -WithPython -PyAbi arm64
 > 前置：`adb` 可用；安装 `delivery/SourceVerse-0.8.1/SourceVerse-0.8.1-arm64.apk`（arm64 真机）。
 > 全程「怎么点 → 期望 → 失败抓什么」。
 
-1. **页大小**：`adb shell getconf PAGE_SIZE` → 期望 `4096`。若 `16384`：Node 包加载失败属已知风险，记机型/系统版本，改用 lean。
-2. **Node 启动**：设置 → 运行时 → 点「Node 运行时」→ 详情显示 `就绪`、`18.20.4`、`arm64-v8a`、启动耗时 ≤3s；点「Node 重启（需重启 App）」→ 弹「重启 Node 需重启 App」→「立即重启 App」→ App 自动重开且 Node 回到 `就绪`（**绝不能出现第二次 `node::Start` 崩溃**）。
-   失败抓：状态卡 + 「复制诊断 JSON」+ `adb logcat -d -s RouNode RouRuntime`。
+1. **页大小**：`adb shell getconf PAGE_SIZE` → 期望 `4096` 或 `16384`；状态卡「页大小 / libnode 对齐」应显示 `0x4000` 且 `16KB 页支持=是`（16KB 页设备用 16KB 对齐包；旧 4KB 包应显示兼容模式）。
+2. **Node 启动**：设置 → 运行时 → 点「Node 运行时」→ 详情显示 `就绪`、`18.20.4`、`arm64-v8a`、**进程模型=独立 :node 进程**、启动耗时 ≤3s；
+   点「Node 重启（:node 进程）」→ 显示重启中→回到 `就绪`，**不重启 App**；观察 `servicePid/pid` 变化；
+   再点一次（连续两次重启）也不崩、无 tombstone。
+   失败抓：状态卡 + 「复制诊断 JSON」+ `adb logcat -d -s RouNode RouNodeService RouNodeNative RouRuntime`。
 3. **自检**：设置 → 运行时 → 「运行时自检」→ Node 全部 ✓（require/DOM/sv 注入/fs/cache/info）。
    失败抓：自检结果截图 + 诊断 JSON。
 4. **打开 JS 站点**：首页点一个 `runtime=node` 的站点 → 期望首页正常出内容（真实站点 `home 112 条/11 分区`）；日志窗可见 `node` 分类「node 18.20.4 ready」。
@@ -419,17 +522,19 @@ powershell ... -Debuggable -WithNode -NodeAbi arm64-v8a -WithPython -PyAbi arm64
 5. **分类切换**：点首页分类/「更多」→ 期望列表页正常；返回首页不白屏。失败抓：该请求 URL + 诊断 JSON。
 6. **详情/播放**：点卡片进详情 → 期望标题/封面/播放源；点播放 → 播放器起播。失败抓：详情页截图 + 日志窗。
 7. **错误页**：找一个会 404 的地址（或在站点里改坏选择器）→ 期望出现错误态卡片，不闪退；日志窗有 `node/fetch` 或 `node/parse` 记录。
-8. **超时/重启**：设置 → 请求超时改为 15 秒；打开一个慢站点 → 期望 15s 后错误态；状态卡显示最近崩溃/连续崩溃不累加到 3；**重启 App 后恢复**（进程内不能重启 Node）。
-9. **崩溃隔离**：连续触发 3 次 Node 失败（例如断网后反复进站点）→ 期望第 3 次后 toast「已降级为旧 JS 引擎」，App 不闪退；**重启 App** 后回 node（进程内不允许重启 Node）。
-10. **单次启动回归（P0）**：ready 状态下点两次「Node 重启（需重启 App）」→ 第二次只弹「立即重启 App」，`Runtime.status().node.startCalls` 始终为 1；`pidof com.rou.parser` 不消失、无 tombstone。
+8. **超时/重启**：设置 → 请求超时改为 15 秒；打开一个慢站点 → 期望 15s 后错误态；状态卡显示 `:node` 进程重启（`autoRestarts` 增加、pid 变化），无需重启 App；连续崩溃计数不应因超时累加到 3。
+9. **崩溃隔离**：连续触发 3 次 Node 失败（例如断网后反复进站点）→ 期望第 3 次后 toast「已降级为旧 JS 引擎」，App 不闪退；可在设置里「Node 重启（:node 进程）」恢复（不再需要重启 App）。
+10. **单次启动回归（P0）**：ready 状态下点两次「Node 重启（:node 进程）」→ 两次都成功；`Runtime.status().node.startCalls` 随每次新 `:node` 进程增加、`canRestartInProcess` 始终 false、`canRestartProcess=true`；`pidof com.rou.parser` 不消失、无 tombstone（主进程和 :node 进程 pid 分别记录；`adb shell ps -A | grep rou.parser` 应有主进程 + `:node` 两个条目）。
 10. **Python 站点**：打开 `runtime=python` 的多文件站点（0.7.1 样例）→ 期望首页有条目、日志窗无 `ModuleNotFoundError`、`sv` 可用。
 11. **兼容模式**：默认开启（与 0.7.1 一致）→ 打开任意 JS 站点行为不变；关闭后默认走 Node；
     站点显式 `runtime=node` 时即使兼容模式开启也用 Node；失败自动回退并 toast。
-12. **16KB 页模拟**：`adb shell setprop` 无法改页大小；用 `SV_PAGE_SIZE=16384` 启动 App（或测试 APK 内 `-Dsv.pageSize=16384`）→
-    期望状态卡「本设备 16KB 页，Node 暂不支持，已用兼容模式」，`libnode.so` 不加载，站点照常打开。
+12. **16KB 页模拟/真机**：`adb shell setprop` 无法改页大小；模拟可用 `SV_PAGE_SIZE=16384` 启动（或测试 APK 内 `-Dsv.pageSize=16384`）→
+    用 16KB 对齐包应**允许加载**（状态卡 `16KB 页支持=是`）；用旧 4KB 包应显示「本设备 16KB 页…兼容模式」，`libnode.so` 不加载，站点照常打开。
+    若手头有 Android 15 16KB 页真机（`adb shell getconf PAGE_SIZE` = 16384），重复 2/3/4 并记录 `node.pid`/`servicePid`。
 13. **lean 包**：装 `SourceVerse-0.8.1-lean.apk` → 设置 → 运行时：Node 卡显示「本包未带 Node」；默认站点仍按 0.7.1 正常打开；显式 node 时 toast「本包未带 Node（lean），已用兼容模式」。
 14. **x86_64 包**：模拟器安装 `SourceVerse-0.8.1-x86_64.apk` → 重复 2/3/4。
 15. **debug 包**：安装 `qa-dbg-080.apk` → 确认 `application-debuggable` 且 Node 自检通过。
+16. **系统杀 `:node` 自动拉起**：取得 `Runtime.status().node.pid`/`servicePid` 后执行 `adb shell kill -9 <servicePid>`（或系统低内存回收）→ 期望主进程不崩、状态先 `exited` 再 `ready`、`autoRestarts` 增加、pid 变化；若 60 秒内连续杀 6 次，第 6 次后应停在 `failed`（预算用尽），点「Node 重启」可恢复。失败抓 logcat 与诊断 JSON。
 
 ## 14. 已知限制
 

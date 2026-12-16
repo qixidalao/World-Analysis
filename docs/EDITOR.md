@@ -53,22 +53,26 @@
 ## 5. 内置 API 目录与组件库（0.3.31 起）
 
 **组件库升级（0.3.38 起）**：组件清单与参数改为由 `js/blocks-manifest.js` 提供
-（**59 个类型 / 1250 个参数**，覆盖渲染器全部 `case` 与 component-lib 注册类型），面板默认
+（**60 个类型 / 1274 个参数**，覆盖渲染器全部 `case` 与 component-lib 注册类型，含 `html` 富文本块），面板默认
 **收起**、点开才显示参数表与示例；「全部示例」一次列出所有组件（JS / PY 两版）。
 代码里也可以直接用 PyQt 风格的构建器：
 
 ```js
 var btn = W.Button('保存').icon('💾').tooltip('保存草稿').onClick('save');
-return { type: 'detail', detail: { blocks: [btn.build()] } };
+render(ctx) {
+  return { blocks: [btn.build()] };
+}
 ```
 
 ```python
 from widgets import Button
 btn = Button('保存').icon('💾').tooltip('保存草稿').onClick('save')
-return {'type': 'detail', 'detail': {'blocks': [btn.build()]}}
+
+def parse(url, html):
+    return {'blocks': [btn.build()]}
 ```
 
-`widgets.py` 由 `js/blocks-manifest.js` 生成（`qa/gen_widgets_py.cjs`），两侧类型与参数名保证一致；
+`widgets.py` 与 `js/blocks-manifest.js` 保持同一份类型与参数表（`scripts/gen_widgets_py.cjs`，可用 `--check` 校验），两侧类型与参数名一致；
 支持 Qt6 风格别名 `setText/setIcon/setToolTip/setEnabled/setValue/...`，未知参数会报错并列出合法名字。
 全量参数表见 [BLOCKS.md](BLOCKS.md)。
 

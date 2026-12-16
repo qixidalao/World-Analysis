@@ -24,6 +24,21 @@ const _pyPend = {};
 window.__pyCb = function (id, raw) {
   const f = _pyPend[id];
   if (!f) return;
+  /* 0.8.3：>256KB 的结果（大正文/大 HTML）Java 写 spool 后只回 {__svSpool,spoolPath} 信封；
+     这里异步分块读回文本再交给调用方。小负载仍直接解析原 JSON。 */
+  let env = null;
+  try { env = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { env = null; }
+  if (env && env.__svSpool && env.spoolPath && window.SvBridge) {
+    const Sv = window.SvBridge;
+    Sv.readSpool(env.spoolPath).then(function (u8) {
+      try { Sv.deleteSpool(env.spoolPath); } catch (e) { }
+      try { f(Sv.decodeText ? Sv.decodeText(u8) : ''); } catch (e) { }
+    }, function (e) {
+      try { Sv.deleteSpool(env.spoolPath); } catch (x) { }
+      try { f(JSON.stringify({ ok: false, err: '读取大负载临时文件失败：' + ((e && e.message) || e) })); } catch (x) { }
+    });
+    return;
+  }
   try { f(raw); } catch (e) { }
 };
 

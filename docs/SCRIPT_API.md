@@ -97,7 +97,7 @@ export default {
 | `play` | string | 引擎不自动播放；`pages/player.js` 只读**显式传入**的 `params.play` | 在 `render` 里放 `<video controls src=…>`，或 `ctx.go('player', {play, url, title})` |
 | `episodes` | array | 播放器页参数（`ctx.go('player', {episodes})`） | `parse()` 返回值不会自动进播放器；必须显式传 |
 | `related` | array | 播放器页参数（`ctx.go('player', {related})`） | 同上；只认 `{title,pic,desc,url}` 列表 |
-| `tags` | array | 引擎不读 | 脚本自己画 chips，或显式传给播放器；不再自动生成标签行 |
+| `tags` | array | 引擎不读 | 脚本自己画 chips，或显式传给播放器；标签行由脚本自己生成 |
 
 补充：
 

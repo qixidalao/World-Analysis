@@ -232,6 +232,6 @@ function saveCustomThing(v) {
 ## 9. 相关文档
 
 - [CACHE](CACHE.md)：页面缓存分层与 SWR，`cache` kind 的数据来源。
-- [BROWSE](BROWSE.md)：浏览页缓存与分类交互，`browse` Tab 只依赖 `sites`。
+- [VIEW-API](VIEW-API.md)：页面由脚本 `render(ctx)` 产出；`browse` Tab 只依赖 `sites`（分类/筛选已归脚本）。
 - [ARCHITECTURE](ARCHITECTURE.md)：分层与路由（历史文档）。
 - `App.dataChanged` / `invalidateHome` 的 API 条目见 `app/src/main/assets/js/api-manifest.js`。

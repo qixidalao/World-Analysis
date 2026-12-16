@@ -1,7 +1,9 @@
 # 页面树
 
-> 当前 0.3.29。页面文件 40 个，`index.html` 加载 39 个，注册路由 34 个。
+> 当前 0.9.1。页面文件 43 个，`index.html` 加载 42 个，注册路由 37 个。
 > `editor-test.js` 是可选择不加载的自测页。
+> 0.8.1 起引擎是纯容器：站点一级/二级/三级页面都由脚本 `render(ctx)` 画出，
+> `detail` 只是通用取数+挂载页，不再按 `detail.kind` 分发到内置文档/媒体页。
 
 ## 底部 Tab
 
@@ -28,16 +30,11 @@ home
 
 ```text
 browse
-├─ list
-├─ search
-├─ detail
-│  ├─ doc
-│  ├─ media
-│  ├─ images
-│  ├─ audio
-│  └─ book
+├─ list（脚本 render 的列表页）
+├─ search（脚本 render 的搜索页）
+├─ detail（脚本 render(ctx) 的通用页面）
 ├─ player
-└─ tryit（沙箱代码）
+└─ images / audio / book（脚本显式 ctx.go 进入的媒体页）
 ```
 
 ## 收藏 / 个人中心

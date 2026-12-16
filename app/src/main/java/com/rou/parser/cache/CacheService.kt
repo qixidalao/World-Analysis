@@ -156,6 +156,14 @@ class CacheService private constructor(context: Context) {
         } catch (e: Throwable) {
             return err("bad_body")
         }
+        return putBlob(k, s, kd, u, blob, bytes, ttlSec, expectGen)
+    }
+
+    /** 事务写入原始 BLOB（set / importFromFile 共用）。 */
+    private fun putBlob(
+        k: String, s: String, kd: String, u: String,
+        blob: ByteArray, bytes: Int, ttlSec: Int, expectGen: Int
+    ): String {
         val useBytes = if (bytes > 0) bytes else blob.size
         val now = System.currentTimeMillis()
         val expiresAt = if (ttlSec > 0) now + ttlSec * 1000L else 0L
@@ -199,6 +207,139 @@ class CacheService private constructor(context: Context) {
                 try { database.endTransaction() } catch (e: Throwable) { }
             }
         }
+    }
+
+    /**
+     * 0.8.3：不含正文的元信息。JS 用 bodyBytes 判定 > 256KB 时改走文件通道。
+     */
+    fun meta(key: String?): String {
+        val k = key ?: ""
+        if (k.isEmpty()) return miss(gen())
+        synchronized(lock) {
+            var c: Cursor? = null
+            try {
+                val database = db()
+                c = database.rawQuery(
+                    "SELECT kind, site, url, bytes, created_at, expires_at, gen, length(body) " +
+                        "FROM ${CacheDb.T_ENTRIES} WHERE ${CacheDb.C_KEY}=?",
+                    arrayOf(k)
+                )
+                if (!c.moveToFirst()) return miss(CacheDb.readGen(database))
+                val kind = c.getString(0) ?: ""
+                val bytes = c.getLong(3)
+                val createdAt = c.getLong(4)
+                val expiresAt = c.getLong(5)
+                val rowGen = c.getInt(6)
+                val bodyBytes = c.getLong(7)
+                val now = System.currentTimeMillis()
+                if (expiresAt > 0 && expiresAt <= now) {
+                    try { database.delete(CacheDb.T_ENTRIES, "${CacheDb.C_KEY}=?", arrayOf(k)) } catch (e: Throwable) { }
+                    return miss(CacheDb.readGen(database))
+                }
+                return JSONObject()
+                    .put("hit", true)
+                    .put("kind", kind)
+                    .put("site", c.getString(1) ?: "")
+                    .put("url", c.getString(2) ?: "")
+                    .put("bytes", bytes)
+                    .put("bodyBytes", bodyBytes)
+                    .put("createdAt", createdAt)
+                    .put("expiresAt", expiresAt)
+                    .put("gen", CacheDb.readGen(database))
+                    .put("rowGen", rowGen)
+                    .put("b64", kind == "hls")
+                    .toString()
+            } catch (e: Throwable) {
+                Log.w(TAG, "cacheMeta 失败: " + e)
+                return miss(0)
+            } finally {
+                try { c?.close() } catch (e: Throwable) { }
+            }
+        }
+    }
+
+    /**
+     * 0.8.3：把一条缓存的正文 BLOB 写到 spool 文件，返回不含正文的元信息 + spoolPath/spoolKind。
+     */
+    fun exportToFile(key: String?, path: String?): String {
+        val k = key ?: ""
+        val p = path ?: ""
+        if (k.isEmpty() || p.isEmpty()) return err("bad_args")
+        val dest = File(p)
+        synchronized(lock) {
+            var c: Cursor? = null
+            try {
+                val database = db()
+                c = database.rawQuery(
+                    "SELECT kind, site, url, bytes, created_at, expires_at, gen, body " +
+                        "FROM ${CacheDb.T_ENTRIES} WHERE ${CacheDb.C_KEY}=?",
+                    arrayOf(k)
+                )
+                if (!c.moveToFirst()) return miss(CacheDb.readGen(database))
+                val kind = c.getString(0) ?: ""
+                val bytes = c.getLong(3)
+                val createdAt = c.getLong(4)
+                val expiresAt = c.getLong(5)
+                val rowGen = c.getInt(6)
+                val blob = c.getBlob(7)
+                val now = System.currentTimeMillis()
+                if (expiresAt > 0 && expiresAt <= now) {
+                    try { database.delete(CacheDb.T_ENTRIES, "${CacheDb.C_KEY}=?", arrayOf(k)) } catch (e: Throwable) { }
+                    return miss(CacheDb.readGen(database))
+                }
+                try {
+                    val parent = dest.parentFile
+                    if (parent != null && !parent.exists()) parent.mkdirs()
+                    dest.outputStream().use { it.write(blob ?: ByteArray(0)) }
+                } catch (e: Throwable) {
+                    Log.w(TAG, "cacheExportToFile 写文件失败: " + e)
+                    return err("write_failed")
+                }
+                return JSONObject()
+                    .put("hit", true)
+                    .put("kind", kind)
+                    .put("site", c.getString(1) ?: "")
+                    .put("url", c.getString(2) ?: "")
+                    .put("bytes", bytes)
+                    .put("bodyBytes", blob?.size ?: 0)
+                    .put("createdAt", createdAt)
+                    .put("expiresAt", expiresAt)
+                    .put("gen", CacheDb.readGen(database))
+                    .put("rowGen", rowGen)
+                    .put("b64", kind == "hls")
+                    .put("spoolPath", dest.absolutePath)
+                    .put("spoolKind", if (kind == "hls") "binary" else "text")
+                    .toString()
+            } catch (e: Throwable) {
+                Log.w(TAG, "cacheExportToFile 失败: " + e)
+                return err("export_failed")
+            } finally {
+                try { c?.close() } catch (e: Throwable) { }
+            }
+        }
+    }
+
+    /**
+     * 0.8.3：从 spool 文件导入正文 BLOB（HLS 原始字节 / 文本 UTF-8），避免大字符串过桥。
+     */
+    fun importFromFile(
+        key: String?, site: String?, kind: String?, url: String?,
+        path: String?, bytes: Int, ttlSec: Int, expectGen: Int
+    ): String {
+        val k = key ?: ""
+        if (k.isEmpty() || k.length > 2048) return err("bad_key")
+        val p = path ?: ""
+        if (p.isEmpty()) return err("bad_args")
+        val kd = normKind(kind)
+        val s = (site ?: "").take(200)
+        val u = (url ?: "").take(8192)
+        val blob = try {
+            File(p).readBytes()
+        } catch (e: Throwable) {
+            Log.w(TAG, "cacheImportFromFile 读文件失败: " + e)
+            return err("read_failed")
+        }
+        return putBlob(k, s, kd, u, blob, bytes, ttlSec, expectGen)
     }
 
     fun del(key: String?): String {

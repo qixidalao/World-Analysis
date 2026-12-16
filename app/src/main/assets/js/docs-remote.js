@@ -35,11 +35,38 @@
       return raw ? JSON.parse(raw) : null;
     } catch (e) { return null; }
   }
+  /* 0.8.3：索引/文档正文可能 >256KB。写走 putRawAsync（大文本分块 spool → 异步导入）；
+     读正文走 getRawAsync（Java 导出 spool → 分块异步读），不再整段同步过桥。 */
   function jset(k, o) {
     try {
-      if (!window.CacheDocs) return false;
-      return window.CacheDocs.putRawSync(k, JSON.stringify(o));
-    } catch (e) { return false; }
+      if (!window.CacheDocs) return Promise.resolve(false);
+      var text = JSON.stringify(o);
+      if (typeof window.CacheDocs.putRawAsync === 'function') {
+        return window.CacheDocs.putRawAsync(k, text).then(function (ok) { return !!ok; }, function () { return false; });
+      }
+      return Promise.resolve(!!window.CacheDocs.putRawSync(k, text));
+    } catch (e) { return Promise.resolve(false); }
+  }
+  function getCached(key) {
+    var k = P_DOC + key;
+    var cd = window.CacheDocs;
+    if (!cd) return Promise.resolve(null);
+    if (typeof cd.getRawAsync === 'function') {
+      return cd.getRawAsync(k).then(function (raw) {
+        try { return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+      }, function () { return null; });
+    }
+    return Promise.resolve(cached(key));
+  }
+  function cachedMetaOf(key) {
+    var cd = window.CacheDocs;
+    if (cd && typeof cd.meta === 'function') {
+      var m = cd.meta(P_DOC + key);
+      if (m) return m.hit ? { at: Number(m.createdAt) || 0, size: Number(m.bytes) || 0 } : null;
+    }
+    /* 旧 APK 没有 meta：退回旧的同步读取（只为兼容） */
+    var c = cached(key);
+    return c ? { at: c.at || 0, size: c.size || 0 } : null;
   }
 
   function autoFollow() {
@@ -85,7 +112,12 @@
       var base = order[i];
       return getOne(base + rel, timeout).then(function (txt) {
         BASE = base;
-        try { if (window.CacheDocs) window.CacheDocs.putRawSync(P_BASE, base); } catch (e) { }
+        try {
+          if (window.CacheDocs) {
+            if (typeof window.CacheDocs.putRawAsync === 'function') window.CacheDocs.putRawAsync(P_BASE, base);
+            else window.CacheDocs.putRawSync(P_BASE, base);
+          }
+        } catch (e) { }
         return txt;
       }, function (e) {
         lastErr = e;
@@ -110,8 +142,7 @@
       var j = parse(txt);
       if (!j || !j.docs) throw new Error('文档索引格式不对');
       j._at = new Date().toISOString();
-      jset(P_IDX, j);
-      return j;
+      return jset(P_IDX, j).then(function () { return j; });
     });
   }
 
@@ -133,8 +164,7 @@
         size: txt.length,
         at: new Date().toISOString(),
       };
-      jset(P_DOC + entry.key, o);
-      return o;
+      return jset(P_DOC + entry.key, o).then(function () { return o; });
     });
   }
 
@@ -153,9 +183,10 @@
     }) + '</pre>';
   }
 
-  /* 打开一份远程文档：缓存秒显 → 后台查更新 → 自动替换或提示 */
+  /* 打开一份远程文档：缓存秒显 → 后台查更新 → 自动替换或提示
+     0.8.3：缓存正文改异步读（大正文经 spool 分块回 JS），所以先显示加载占位，读到后再贴正文。 */
   function open(key) {
-    var c = cached(key);
+    var c = null;
     var idx = jget(P_IDX);
     var entry = entryOf(idx, key) || { key: key, title: key, file: key + '.md' };
     var state = { busy: false, update: null };
@@ -163,11 +194,10 @@
     var bodyId = 'doc-body-' + Date.now();
     var head = '<div class="doc-hd"><div class="doc-title">' + esc(entry.title || key) + '</div>' +
       '<a class="doc-src" href="' + esc(BASE + encodeURIComponent(entry.file || '')) + '" target="_blank" rel="noopener">原始链接</a></div>';
-    var meta = '<div class="doc-meta" data-doc-meta>' +
-      (c ? '缓存于 ' + esc(fmtTime(c.at)) + ' · ' + (c.size ? Math.round(c.size / 1024) + ' KB' : '') : '正在获取…') + '</div>';
+    var meta = '<div class="doc-meta" data-doc-meta>正在读取本地缓存…</div>';
     var banner = '<div class="doc-upd" data-doc-upd hidden></div>';
     var body = '<div class="md" id="' + bodyId + '">' +
-      (c ? md(c.text) : '<div class="doc-loading">正在从远程获取文档…</div>') + '</div>';
+      '<div class="doc-loading">正在读取本地缓存…</div></div>';
     var foot = '<div class="doc-foot">' +
       '<button type="button" class="btn ghost" data-doc-check>检查更新</button>' +
       '<button type="button" class="btn ghost" data-doc-list>全部文档</button>' +
@@ -183,6 +213,7 @@
         function setMeta(s) { if (metaEl) metaEl.textContent = s; }
 
         function applyNew(o, auto) {
+          c = o;
           paint(o.text);
           setMeta('已更新 · ' + fmtTime(o.at) + ' · ' + Math.round(o.size / 1024) + ' KB');
           if (updEl) updEl.hidden = true;
@@ -196,38 +227,43 @@
           fetchIndex().then(function (ix) {
             var e = entryOf(ix, key);
             if (!e) throw new Error('远程清单里没有这份文档');
-            var cur = cached(key);
-            if (!isNewer(e, cur)) {
-              if (!silent) UI.toast('已是最新（' + fmtTime(e.updated) + '）');
-              if (cur) setMeta('缓存于 ' + fmtTime(cur.at) + ' · ' + Math.round(cur.size / 1024) + ' KB · 已是最新');
+            return (c ? Promise.resolve(c) : getCached(key)).then(function (cur) {
+              c = cur;
+              if (!isNewer(e, cur)) {
+                if (!silent) UI.toast('已是最新（' + fmtTime(e.updated) + '）');
+                if (cur) {
+                  paint(cur.text);
+                  setMeta('缓存于 ' + fmtTime(cur.at) + ' · ' + Math.round(cur.size / 1024) + ' KB · 已是最新');
+                }
+                return null;
+              }
+              if (!cur) return fetchDoc(e).then(function (o) { applyNew(o, false); return null; });
+              if (autoFollow()) {
+                return fetchDoc(e).then(function (o) { applyNew(o, true); return null; });
+              }
+              /* 手动模式：只提示，不自动覆盖 */
+              if (updEl) {
+                updEl.hidden = false;
+                updEl.innerHTML = '<span>远程文档有更新（' + esc(fmtTime(e.updated)) + '）</span>' +
+                  '<button type="button" data-doc-apply>立即更新</button>';
+                var ap = updEl.querySelector('[data-doc-apply]');
+                if (ap) ap.onclick = function () {
+                  if (ap.disabled) return;
+                  ap.disabled = true; ap.textContent = '更新中…';
+                  fetchDoc(e).then(function (o) { applyNew(o, true); }, function (err) {
+                    ap.disabled = false; ap.textContent = '立即更新';
+                    UI.toast('更新失败：' + ((err && err.message) || err));
+                  });
+                };
+              }
               return null;
-            }
-            if (!cur) return fetchDoc(e).then(function (o) { applyNew(o, false); return null; });
-            if (autoFollow()) {
-              return fetchDoc(e).then(function (o) { applyNew(o, true); return null; });
-            }
-            /* 手动模式：只提示，不自动覆盖 */
-            if (updEl) {
-              updEl.hidden = false;
-              updEl.innerHTML = '<span>远程文档有更新（' + esc(fmtTime(e.updated)) + '）</span>' +
-                '<button type="button" data-doc-apply>立即更新</button>';
-              var ap = updEl.querySelector('[data-doc-apply]');
-              if (ap) ap.onclick = function () {
-                if (ap.disabled) return;
-                ap.disabled = true; ap.textContent = '更新中…';
-                fetchDoc(e).then(function (o) { applyNew(o, true); }, function (err) {
-                  ap.disabled = false; ap.textContent = '立即更新';
-                  UI.toast('更新失败：' + ((err && err.message) || err));
-                });
-              };
-            }
-            return null;
+            });
           }).catch(function (err) {
-            if (!cached(key)) {
+            if (!c) {
               paint('# 获取失败\n\n' + ((err && err.message) || err) + '\n\n请检查网络后点「检查更新」。');
               setMeta('未能获取文档');
             } else {
-              setMeta('离线：显示缓存（' + fmtTime((cached(key) || {}).at) + '）');
+              setMeta('离线：显示缓存（' + fmtTime(c.at) + '）');
             }
             if (!silent) UI.toast('检查更新失败：' + ((err && err.message) || err));
           }).then(function () { state.busy = false; });
@@ -244,8 +280,20 @@
           e.preventDefault();
           try { if (window.Native && Native.openUrl) Native.openUrl(src.getAttribute('href')); else location.href = src.getAttribute('href'); } catch (x) { }
         };
-        /* 缓存已有 → 后台静默检查；没有 → 全屏等 */
-        check(!!c);
+        /* 先异步读本地缓存（大正文分块读）→ 有缓存则秒显并后台静默检查，没有则直接拉远程 */
+        getCached(key).then(function (cur) {
+          if (cur) {
+            c = cur;
+            paint(cur.text);
+            setMeta('缓存于 ' + fmtTime(cur.at) + ' · ' + (cur.size ? Math.round(cur.size / 1024) + ' KB' : ''));
+          } else {
+            setMeta('正在获取…');
+          }
+          check(!!cur);
+        }, function () {
+          setMeta('正在获取…');
+          check(false);
+        });
       }
     });
   }
@@ -255,7 +303,8 @@
     var idx = jget(P_IDX);
     var rows = '';
     function row(d) {
-      var c = cached(d.key);
+      /* 只查元信息（不含正文）：列表状态不再把整篇正文同步读回来。 */
+      var c = cachedMetaOf(d.key);
       var st = c ? ('已缓存 · ' + fmtTime(c.at)) : '未缓存';
       return '<div class="row tap" data-doc-key="' + esc(d.key) + '">' +
         '<div class="t"><div class="nm">' + esc(d.title || d.key) + '</div>' +
@@ -325,14 +374,15 @@
       return fetchIndex().then(function (ix) {
         var e = entryOf(ix, key);
         if (!e) throw new Error('清单里没有 ' + key);
-        var c = cached(key);
-        return { hasUpdate: isNewer(e, c), entry: e, cached: !!c };
+        return getCached(key).then(function (c) {
+          return { hasUpdate: isNewer(e, c), entry: e, cached: !!c };
+        });
       });
     },
     clear: clear,
     stats: stats,
     autoFollow: autoFollow,
     setAutoFollow: setAutoFollow,
-    cachedAt: function (key) { var c = cached(key); return c ? c.at : ''; }
+    cachedAt: function (key) { var c = cachedMetaOf(key); return c ? c.at : ''; }
   };
 })();

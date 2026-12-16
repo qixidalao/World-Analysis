@@ -112,8 +112,11 @@ public final class HlsDownloader {
                 String baseName = safe.replaceFirst("(?i)\\.(ts|mp4)$", "");
                 outFile = new File(dir, baseName + wantExt);
                 writeFile = new File(dir, outFile.getName() + ".part");
-                FileOutputStream fos = new FileOutputStream(writeFile);
+                FileOutputStream fos = null;
                 File partsDir = null;
+                /* 简单链路（无 KEY/MAP）先把分片全部落到本地 part，再用 HlsMerger 合并；
+                   合并只写本地文件，最终回调只带路径/摘要（0.8.3）。 */
+                String shaHex = null;
 
                 int seq = 0;
                 Matcher ms = Pattern.compile("#EXT-X-MEDIA-SEQUENCE:(\\d+)").matcher(playlist);
@@ -143,6 +146,7 @@ public final class HlsDownloader {
                     if (!pd.exists() && !pd.mkdirs() && !pd.isDirectory()) throw new IllegalStateException("无法创建断点目录");
                     partsDir = pd;
                     job.partsDir = pd;
+                    List<File> partFiles = new ArrayList<>();
                     ExecutorService pool = Executors.newFixedThreadPool(2);
                     List<Future<byte[]>> pending = new ArrayList<>();
                     int next = 0;
@@ -172,8 +176,7 @@ public final class HlsDownloader {
                                 next++;
                                 pending.add(pool.submit(() -> loadPart(su, pf, headersJson)));
                             }
-                            fos.write(bytes);
-                            md.update(bytes);
+                            partFiles.add(new File(pd, "p" + i));
                             total += bytes.length;
                             count++;
                             if (count > MAX_SEGMENTS) throw new IllegalStateException("分片过多");
@@ -191,11 +194,18 @@ public final class HlsDownloader {
                     } finally {
                         pool.shutdownNow();
                     }
+                    if (job.canceled) throw new IllegalStateException("已取消");
+                    if (partFiles.isEmpty()) throw new IllegalStateException("没有可用分片");
+                    HlsMerger.Result merged = HlsMerger.merge(partFiles, writeFile);
+                    if (merged.bytes > MAX_TOTAL) throw new IllegalStateException("下载超过 1GB");
+                    shaHex = merged.sha256;
+                    total = merged.bytes;
                 } else {
                 File pd2 = partsDirFor(dir, safe, url);
                 if (!pd2.exists() && !pd2.mkdirs() && !pd2.isDirectory()) throw new IllegalStateException("无法创建断点目录");
                 partsDir = pd2;
                 job.partsDir = pd2;
+                fos = new FileOutputStream(writeFile);
                 int segIndex = 0;
                 for (int i = 0; i < lines.length; i++) {
                     if (job.canceled) throw new IllegalStateException("已取消");
@@ -246,9 +256,11 @@ public final class HlsDownloader {
                     }
                 }
                 }
-                fos.flush();
-                try { fos.getFD().sync(); } catch (Throwable ignored) { }
-                fos.close();
+                if (fos != null) {
+                    fos.flush();
+                    try { fos.getFD().sync(); } catch (Throwable ignored) { }
+                    fos.close();
+                }
                 if (job.canceled) throw new IllegalStateException("已取消");
                 if (writeFile == null || !writeFile.renameTo(outFile)) throw new IllegalStateException("保存最终文件失败");
                 writeFile = null;
@@ -263,9 +275,12 @@ public final class HlsDownloader {
                 }
                 out.put("bytes", total);
                 out.put("segments", count);
-                StringBuilder hex = new StringBuilder();
-                for (byte b : md.digest()) hex.append(String.format("%02x", b));
-                out.put("sha256", hex.toString());
+                if (shaHex == null) {
+                    StringBuilder hex = new StringBuilder();
+                    for (byte b : md.digest()) hex.append(String.format("%02x", b));
+                    shaHex = hex.toString();
+                }
+                out.put("sha256", shaHex);
                 out.put("name", outFile.getName());
                 try { notifyDone(ctx, outFile.getName(), out.getString("path")); } catch (Throwable ignored) { }
             } catch (Throwable e) {

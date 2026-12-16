@@ -3,15 +3,46 @@
   "indexOrder": [
     "js/kernel.js",
     "js/core.js",
+    "js/component-lib.js",
+    "js/sui.js",
+    "js/mcp.js",
+    "js/screenshot.js",
     "js/ui/dom.js",
     "js/ui/layout.js",
     "js/ui/overlay.js",
     "js/ui/kit.js",
+    "js/bridge-channel.js",
     "js/net.js",
     "js/data.js",
+    "js/site-update.js",
+    "js/hot.js",
+    "js/cache/native.js",
+    "js/cache/idb.js",
+    "js/cache/memory.js",
+    "js/cache/policy.js",
+    "js/cache/persist.js",
+    "js/cache/docs.js",
+    "js/cache/stats.js",
+    "js/cache/events.js",
+    "js/cache/migrate.js",
+    "js/cache/index.js",
+    "js/debug-hooks.js",
+    "js/themes.js",
     "js/pyr.js",
+    "js/runtime.js",
     "js/engine.js",
+    "js/view.js",
+    "js/import-pack.js",
+    "js/logwin.js",
+    "js/sandbox-html.js",
     "js/editor.js",
+    "js/api-manifest.js",
+    "js/blocks-manifest.js",
+    "js/widgets.js",
+    "js/md.js",
+    "js/docs-remote.js",
+    "js/code-intel.js",
+    "js/language-service.js",
     "js/editor-shell.js",
     "js/plugins.js",
     "js/home-presets.js",
@@ -26,6 +57,7 @@
     "js/pages/detail.js",
     "js/pages/search.js",
     "js/pages/player.js",
+    "js/pages/downloads.js",
     "js/pages/media.js",
     "js/pages/scripts-meta.js",
     "js/pages/scripts-utils.js",
@@ -36,17 +68,26 @@
     "js/pages/modules.js",
     "js/pages/terminal.js",
     "js/pages/settings-kit.js",
+    "js/css-reference.js",
     "js/pages/settings-about.js",
     "js/pages/settings-editor.js",
+    "js/app-project.js",
+    "js/pages/apps.js",
+    "js/pages/app-run.js",
     "js/pages/settings-play.js",
     "js/pages/settings-network.js",
     "js/pages/settings-ui.js",
     "js/pages/settings-main.js",
+    "js/pages/dl-test.js",
+    "js/pages/fetchdiag.js",
+    "js/pages/settings-dev.js",
     "js/pages/settings-site.js",
     "js/pages/settings-logs.js",
+    "js/pages/site-console.js",
     "js/pages/settings-packs.js",
     "js/pages/settings-py.js",
     "js/pages/settings-storage.js",
+    "js/pages/settings-update.js",
     "js/pages/file-explorer.js",
     "js/pages/packdocs.js",
     "js/boot.js"
@@ -128,6 +169,21 @@
   },
   "modules": [
     {
+      "id": "api-manifest",
+      "file": "js/api-manifest.js",
+      "methods": []
+    },
+    {
+      "id": "app-project",
+      "file": "js/app-project.js",
+      "methods": []
+    },
+    {
+      "id": "blocks-manifest",
+      "file": "js/blocks-manifest.js",
+      "methods": []
+    },
+    {
       "id": "boot",
       "file": "js/boot.js",
       "methods": [],
@@ -139,32 +195,55 @@
       ]
     },
     {
+      "id": "bridge-channel",
+      "file": "js/bridge-channel.js",
+      "methods": []
+    },
+    {
+      "id": "code-intel",
+      "file": "js/code-intel.js",
+      "methods": []
+    },
+    {
+      "id": "component-lib",
+      "file": "js/component-lib.js",
+      "methods": []
+    },
+    {
       "id": "core",
       "file": "js/core.js",
       "methods": [
         {
+          "name": "redact",
+          "params": "msg"
+        },
+        {
           "name": "add",
-          "params": "level, msg"
+          "params": "level, msg, opt"
         },
         {
           "name": "ok",
-          "params": "m"
+          "params": "m, opt"
         },
         {
           "name": "info",
-          "params": "m"
+          "params": "m, opt"
         },
         {
           "name": "err",
-          "params": "m"
+          "params": "m, opt"
         },
         {
           "name": "all",
           "params": ""
         },
         {
+          "name": "bySite",
+          "params": "site"
+        },
+        {
           "name": "clear",
-          "params": ""
+          "params": "site"
         },
         {
           "name": "go",
@@ -207,16 +286,16 @@
           "params": ""
         },
         {
-          "name": "cachePageKey",
-          "params": "site, url"
+          "name": "cacheSig",
+          "params": "site"
         },
         {
-          "name": "cachePageGet",
-          "params": "site, url"
+          "name": "cachePageClear",
+          "params": "site"
         },
         {
-          "name": "cachePagePut",
-          "params": "site, url, d"
+          "name": "cacheEpoch",
+          "params": ""
         },
         {
           "name": "refreshSites",
@@ -225,6 +304,42 @@
         {
           "name": "invalidateHome",
           "params": ""
+        },
+        {
+          "name": "_normalizeKinds",
+          "params": "k"
+        },
+        {
+          "name": "dataChanged",
+          "params": "kinds"
+        },
+        {
+          "name": "_invalidateDataCaches",
+          "params": "list"
+        },
+        {
+          "name": "_dropPageNode",
+          "params": "p"
+        },
+        {
+          "name": "_resetStacks",
+          "params": "tab"
+        },
+        {
+          "name": "_scheduleDataFlush",
+          "params": ""
+        },
+        {
+          "name": "_flushDataChanged",
+          "params": ""
+        },
+        {
+          "name": "apps",
+          "params": ""
+        },
+        {
+          "name": "isApp",
+          "params": "id"
         },
         {
           "name": "home",
@@ -255,6 +370,10 @@
           "params": "kind"
         },
         {
+          "name": "errText",
+          "params": "e"
+        },
+        {
           "name": "stateHTML",
           "params": "kind, o = {}"
         },
@@ -281,6 +400,10 @@
         {
           "name": "closeSheet",
           "params": ""
+        },
+        {
+          "name": "picker",
+          "params": "o = {}"
         },
         {
           "name": "dialog",
@@ -315,12 +438,24 @@
           "params": "cards, cls = ''"
         },
         {
+          "name": "sanitizeHtml",
+          "params": "html"
+        },
+        {
           "name": "_num",
           "params": "v, lo, hi, dflt"
         },
         {
           "name": "_color",
           "params": "v"
+        },
+        {
+          "name": "_styleText",
+          "params": "v"
+        },
+        {
+          "name": "_cbAttrs",
+          "params": "b"
         },
         {
           "name": "_cbCommon",
@@ -337,6 +472,42 @@
         {
           "name": "block",
           "params": "b"
+        },
+        {
+          "name": "applyActionResult",
+          "params": "out, el, ctx"
+        },
+        {
+          "name": "patchBlock",
+          "params": "id, props"
+        },
+        {
+          "name": "_byId",
+          "params": "id"
+        },
+        {
+          "name": "_frameOf",
+          "params": "el"
+        },
+        {
+          "name": "renderTarget",
+          "params": "id, blocks"
+        },
+        {
+          "name": "appendTarget",
+          "params": "id, blocks, before"
+        },
+        {
+          "name": "replaceTarget",
+          "params": "id, blocks"
+        },
+        {
+          "name": "removeTarget",
+          "params": "id"
+        },
+        {
+          "name": "makeActionCtx",
+          "params": "el, base"
         },
         {
           "name": "bindBlocks",
@@ -375,22 +546,135 @@
           "params": "opt"
         },
         {
+          "name": "haptic",
+          "params": "kind"
+        },
+        {
           "name": "applyUserCss",
           "params": ""
         }
       ]
     },
     {
+      "id": "css-reference",
+      "file": "js/css-reference.js",
+      "methods": []
+    },
+    {
       "id": "data",
       "file": "js/data.js",
       "methods": [
+        {
+          "name": "_plain",
+          "params": "v"
+        },
+        {
+          "name": "_clone",
+          "params": "v"
+        },
+        {
+          "name": "_byteLen",
+          "params": "s"
+        },
+        {
+          "name": "_warn",
+          "params": "msg, toastMsg"
+        },
+        {
+          "name": "_errMsg",
+          "params": ""
+        },
+        {
+          "name": "_lsKeys",
+          "params": ""
+        },
+        {
+          "name": "_peek",
+          "params": "k"
+        },
+        {
+          "name": "_shapeOk",
+          "params": "v, dflt"
+        },
+        {
+          "name": "_tryWrite",
+          "params": "k, json"
+        },
+        {
+          "name": "_evictFor",
+          "params": "k, json"
+        },
+        {
+          "name": "_logsLite",
+          "params": ""
+        },
+        {
+          "name": "_restoreLogsDisk",
+          "params": "k"
+        },
+        {
+          "name": "_writeRaw",
+          "params": "k, json"
+        },
+        {
+          "name": "_writeBak",
+          "params": "k, payload"
+        },
+        {
+          "name": "_snapshot",
+          "params": "k, reason"
+        },
+        {
+          "name": "_quarantine",
+          "params": "k, raw, why, mark"
+        },
+        {
+          "name": "recoverFromBackup",
+          "params": "k, dflt"
+        },
         {
           "name": "_get",
           "params": "k, dflt"
         },
         {
+          "name": "_sanitize",
+          "params": "k, v"
+        },
+        {
+          "name": "_sanitizeCfg",
+          "params": "c"
+        },
+        {
+          "name": "_trimLogs",
+          "params": "list"
+        },
+        {
+          "name": "_trimMap",
+          "params": "m, max"
+        },
+        {
+          "name": "_uiKinds",
+          "params": "k"
+        },
+        {
           "name": "_set",
           "params": "k, v"
+        },
+        {
+          "name": "flush",
+          "params": ""
+        },
+        {
+          "name": "_boot",
+          "params": ""
+        },
+        {
+          "name": "_markSchema",
+          "params": ""
+        },
+        {
+          "name": "_pruneCache",
+          "params": ""
         },
         {
           "name": "cfg",
@@ -405,12 +689,48 @@
           "params": ""
         },
         {
+          "name": "defaultUpdate",
+          "params": ""
+        },
+        {
+          "name": "normUpdateLayer",
+          "params": "l"
+        },
+        {
+          "name": "resolveUpdate",
+          "params": "api, config"
+        },
+        {
+          "name": "normUpdate",
+          "params": "u"
+        },
+        {
+          "name": "mergeUpdate",
+          "params": "oldValue, incoming"
+        },
+        {
+          "name": "normPrev",
+          "params": "p"
+        },
+        {
           "name": "sites",
           "params": ""
         },
         {
           "name": "site",
           "params": "id"
+        },
+        {
+          "name": "_nameKey",
+          "params": "name"
+        },
+        {
+          "name": "nameTaken",
+          "params": "name, excludeId"
+        },
+        {
+          "name": "nameConflicts",
+          "params": ""
         },
         {
           "name": "saveSite",
@@ -421,6 +741,10 @@
           "params": "id"
         },
         {
+          "name": "_purgeSiteState",
+          "params": "sid"
+        },
+        {
           "name": "toggleSite",
           "params": "id"
         },
@@ -429,8 +753,32 @@
           "params": ""
         },
         {
+          "name": "_pushTrash",
+          "params": "site"
+        },
+        {
+          "name": "deletedSites",
+          "params": ""
+        },
+        {
+          "name": "restoreSite",
+          "params": "id"
+        },
+        {
+          "name": "_purgeSiteCache",
+          "params": "id"
+        },
+        {
           "name": "fav",
           "params": ""
+        },
+        {
+          "name": "removeFav",
+          "params": "url"
+        },
+        {
+          "name": "removeFavs",
+          "params": "urls"
         },
         {
           "name": "isFav",
@@ -445,11 +793,43 @@
           "params": ""
         },
         {
+          "name": "removeHist",
+          "params": "url"
+        },
+        {
+          "name": "removeHists",
+          "params": "urls"
+        },
+        {
           "name": "pushHist",
           "params": "it"
         },
         {
           "name": "clearHist",
+          "params": ""
+        },
+        {
+          "name": "dedupeDownloads",
+          "params": ""
+        },
+        {
+          "name": "downloads",
+          "params": ""
+        },
+        {
+          "name": "addDownload",
+          "params": "rec"
+        },
+        {
+          "name": "updateDownload",
+          "params": "id, patch"
+        },
+        {
+          "name": "removeDownload",
+          "params": "id"
+        },
+        {
+          "name": "clearDownloads",
           "params": ""
         },
         {
@@ -463,6 +843,10 @@
         {
           "name": "lastProgress",
           "params": "site, id"
+        },
+        {
+          "name": "clearProgress",
+          "params": ""
         },
         {
           "name": "intro",
@@ -505,6 +889,10 @@
           "params": "l"
         },
         {
+          "name": "isDepName",
+          "params": "pkg"
+        },
+        {
           "name": "stats",
           "params": ""
         },
@@ -515,8 +903,38 @@
         {
           "name": "importAll",
           "params": "txt"
+        },
+        {
+          "name": "backups",
+          "params": ""
+        },
+        {
+          "name": "restoreBackup",
+          "params": "k"
+        },
+        {
+          "name": "health",
+          "params": ""
+        },
+        {
+          "name": "cacheStats",
+          "params": ""
+        },
+        {
+          "name": "clearCache",
+          "params": "cats"
         }
       ]
+    },
+    {
+      "id": "debug-hooks",
+      "file": "js/debug-hooks.js",
+      "methods": []
+    },
+    {
+      "id": "docs-remote",
+      "file": "js/docs-remote.js",
+      "methods": []
     },
     {
       "id": "editor-shell",
@@ -539,6 +957,18 @@
       "file": "js/engine.js",
       "methods": [
         {
+          "name": "errorCode",
+          "params": "e"
+        },
+        {
+          "name": "errObj",
+          "params": "e, extra"
+        },
+        {
+          "name": "_tag",
+          "params": "e, code"
+        },
+        {
           "name": "init",
           "params": ""
         },
@@ -547,8 +977,64 @@
           "params": "id"
         },
         {
+          "name": "validate",
+          "params": "src, id"
+        },
+        {
           "name": "compile",
           "params": "src, id"
+        },
+        {
+          "name": "bundleCode",
+          "params": "files, entry"
+        },
+        {
+          "name": "_lineOf",
+          "params": "src, at"
+        },
+        {
+          "name": "_bundleErr",
+          "params": "name, src, at, msg"
+        },
+        {
+          "name": "_requireTop",
+          "params": "src, at, kind, name"
+        },
+        {
+          "name": "_cleanModuleText",
+          "params": "src"
+        },
+        {
+          "name": "_jsonErrorPos",
+          "params": "raw, e"
+        },
+        {
+          "name": "_checkBundleSpec",
+          "params": "name, spec, line, files"
+        },
+        {
+          "name": "_literalSpec",
+          "params": "expr"
+        },
+        {
+          "name": "_rewriteDynamicImports",
+          "params": "src, name, files"
+        },
+        {
+          "name": "_precheckModule",
+          "params": "name, src"
+        },
+        {
+          "name": "_maskCode",
+          "params": "src"
+        },
+        {
+          "name": "_subCode",
+          "params": "src, re, word, fn"
+        },
+        {
+          "name": "validateBundle",
+          "params": "files, entry"
         },
         {
           "name": "compileBundle",
@@ -559,12 +1045,44 @@
           "params": "src, files, entry"
         },
         {
+          "name": "metaFromSource",
+          "params": "src"
+        },
+        {
+          "name": "_stripComments",
+          "params": "src"
+        },
+        {
+          "name": "_matchBrace",
+          "params": "s, start"
+        },
+        {
+          "name": "_splitTop",
+          "params": "body"
+        },
+        {
+          "name": "_unescape",
+          "params": "s"
+        },
+        {
           "name": "get",
           "params": "id"
         },
         {
           "name": "invalidate",
           "params": "id"
+        },
+        {
+          "name": "beginJob",
+          "params": "id"
+        },
+        {
+          "name": "endJob",
+          "params": "id"
+        },
+        {
+          "name": "invalidateAll",
+          "params": ""
         },
         {
           "name": "ruleModule",
@@ -577,6 +1095,14 @@
         {
           "name": "list",
           "params": ""
+        },
+        {
+          "name": "_warnLegacy",
+          "params": "id"
+        },
+        {
+          "name": "_fallbackFromRuntime",
+          "params": "id, kind, rr"
         },
         {
           "name": "config",
@@ -599,8 +1125,16 @@
           "params": ""
         },
         {
+          "name": "search",
+          "params": "kw"
+        },
+        {
           "name": "parse",
           "params": "url, html"
+        },
+        {
+          "name": "render",
+          "params": "ctx"
         }
       ]
     },
@@ -613,8 +1147,38 @@
       ]
     },
     {
+      "id": "hot",
+      "file": "js/hot.js",
+      "methods": []
+    },
+    {
+      "id": "import-pack",
+      "file": "js/import-pack.js",
+      "methods": []
+    },
+    {
       "id": "kernel",
       "file": "js/kernel.js",
+      "methods": []
+    },
+    {
+      "id": "language-service",
+      "file": "js/language-service.js",
+      "methods": []
+    },
+    {
+      "id": "logwin",
+      "file": "js/logwin.js",
+      "methods": []
+    },
+    {
+      "id": "mcp",
+      "file": "js/mcp.js",
+      "methods": []
+    },
+    {
+      "id": "md",
+      "file": "js/md.js",
       "methods": []
     },
     {
@@ -634,12 +1198,52 @@
           "params": ""
         },
         {
+          "name": "err",
+          "params": "code, message, extra"
+        },
+        {
+          "name": "normCode",
+          "params": "c"
+        },
+        {
+          "name": "classify",
+          "params": "e"
+        },
+        {
+          "name": "errObj",
+          "params": "e, extra"
+        },
+        {
           "name": "headersFor",
           "params": "site"
         },
         {
+          "name": "_timeoutMs",
+          "params": "opt"
+        },
+        {
+          "name": "_b64",
+          "params": "s"
+        },
+        {
           "name": "request",
           "params": "method, url, opt = {}"
+        },
+        {
+          "name": "_drop",
+          "params": "id"
+        },
+        {
+          "name": "cancel",
+          "params": "id, msg"
+        },
+        {
+          "name": "cancelAll",
+          "params": "msg"
+        },
+        {
+          "name": "pendingCount",
+          "params": ""
         },
         {
           "name": "_cb",
@@ -652,6 +1256,22 @@
         {
           "name": "bytesb64",
           "params": "u8"
+        },
+        {
+          "name": "webOpen",
+          "params": "url"
+        },
+        {
+          "name": "cookies",
+          "params": "url"
+        },
+        {
+          "name": "mediaProxy",
+          "params": "url, site"
+        },
+        {
+          "name": "webFetch",
+          "params": "url, opt = {}"
         },
         {
           "name": "roUd",
@@ -680,6 +1300,10 @@
           "params": "force"
         },
         {
+          "name": "action",
+          "params": "site, name, args"
+        },
+        {
           "name": "available",
           "params": ""
         },
@@ -690,6 +1314,10 @@
         {
           "name": "_raw",
           "params": "name, args"
+        },
+        {
+          "name": "_async",
+          "params": "op, args, timeoutMs"
         },
         {
           "name": "eval",
@@ -708,8 +1336,16 @@
           "params": "id"
         },
         {
+          "name": "meta",
+          "params": "id"
+        },
+        {
           "name": "list",
           "params": ""
+        },
+        {
+          "name": "_emitOut",
+          "params": "site, out"
         },
         {
           "name": "run",
@@ -748,6 +1384,10 @@
           "params": "site"
         },
         {
+          "name": "homeUrl",
+          "params": "site"
+        },
+        {
           "name": "putFiles",
           "params": "site, files, entry"
         },
@@ -762,6 +1402,106 @@
       ]
     },
     {
+      "id": "runtime",
+      "file": "js/runtime.js",
+      "methods": []
+    },
+    {
+      "id": "sandbox-html",
+      "file": "js/sandbox-html.js",
+      "methods": []
+    },
+    {
+      "id": "screenshot",
+      "file": "js/screenshot.js",
+      "methods": []
+    },
+    {
+      "id": "site-update",
+      "file": "js/site-update.js",
+      "methods": []
+    },
+    {
+      "id": "sui",
+      "file": "js/sui.js",
+      "methods": []
+    },
+    {
+      "id": "themes",
+      "file": "js/themes.js",
+      "methods": []
+    },
+    {
+      "id": "view",
+      "file": "js/view.js",
+      "methods": []
+    },
+    {
+      "id": "widgets",
+      "file": "js/widgets.js",
+      "methods": []
+    },
+    {
+      "id": "cache/docs",
+      "file": "js/cache/docs.js",
+      "methods": []
+    },
+    {
+      "id": "cache/events",
+      "file": "js/cache/events.js",
+      "methods": []
+    },
+    {
+      "id": "cache/idb",
+      "file": "js/cache/idb.js",
+      "methods": []
+    },
+    {
+      "id": "cache/index",
+      "file": "js/cache/index.js",
+      "methods": []
+    },
+    {
+      "id": "cache/memory",
+      "file": "js/cache/memory.js",
+      "methods": []
+    },
+    {
+      "id": "cache/migrate",
+      "file": "js/cache/migrate.js",
+      "methods": []
+    },
+    {
+      "id": "cache/native",
+      "file": "js/cache/native.js",
+      "methods": []
+    },
+    {
+      "id": "cache/persist",
+      "file": "js/cache/persist.js",
+      "methods": []
+    },
+    {
+      "id": "cache/policy",
+      "file": "js/cache/policy.js",
+      "methods": []
+    },
+    {
+      "id": "cache/stats",
+      "file": "js/cache/stats.js",
+      "methods": []
+    },
+    {
+      "id": "pages/app-run",
+      "file": "js/pages/app-run.js",
+      "methods": []
+    },
+    {
+      "id": "pages/apps",
+      "file": "js/pages/apps.js",
+      "methods": []
+    },
+    {
       "id": "pages/browse",
       "file": "js/pages/browse.js",
       "methods": []
@@ -772,6 +1512,16 @@
       "methods": []
     },
     {
+      "id": "pages/dl-test",
+      "file": "js/pages/dl-test.js",
+      "methods": []
+    },
+    {
+      "id": "pages/downloads",
+      "file": "js/pages/downloads.js",
+      "methods": []
+    },
+    {
       "id": "pages/editor-test",
       "file": "js/pages/editor-test.js",
       "methods": []
@@ -779,6 +1529,11 @@
     {
       "id": "pages/fav",
       "file": "js/pages/fav.js",
+      "methods": []
+    },
+    {
+      "id": "pages/fetchdiag",
+      "file": "js/pages/fetchdiag.js",
       "methods": []
     },
     {
@@ -877,6 +1632,11 @@
       "methods": []
     },
     {
+      "id": "pages/settings-dev",
+      "file": "js/pages/settings-dev.js",
+      "methods": []
+    },
+    {
       "id": "pages/settings-editor",
       "file": "js/pages/settings-editor.js",
       "methods": []
@@ -932,6 +1692,16 @@
       "methods": []
     },
     {
+      "id": "pages/settings-update",
+      "file": "js/pages/settings-update.js",
+      "methods": []
+    },
+    {
+      "id": "pages/site-console",
+      "file": "js/pages/site-console.js",
+      "methods": []
+    },
+    {
       "id": "pages/terminal",
       "file": "js/pages/terminal.js",
       "methods": []
@@ -959,6 +1729,16 @@
   ],
   "pages": [
     {
+      "page": "appRun",
+      "params": "root, params",
+      "file": "js/pages/app-run.js"
+    },
+    {
+      "page": "apps",
+      "params": "root",
+      "file": "js/pages/apps.js"
+    },
+    {
       "page": "audio",
       "params": "root, params, st",
       "file": "js/pages/media.js"
@@ -975,8 +1755,13 @@
     },
     {
       "page": "detail",
-      "params": "root, params",
+      "params": "root, params, st",
       "file": "js/pages/detail.js"
+    },
+    {
+      "page": "dlTest",
+      "params": "root",
+      "file": "js/pages/dl-test.js"
     },
     {
       "page": "editortest",
@@ -994,8 +1779,13 @@
       "file": "js/pages/mine.js"
     },
     {
-      "page": "files",
+      "page": "fetchdiag",
       "params": "root",
+      "file": "js/pages/fetchdiag.js"
+    },
+    {
+      "page": "files",
+      "params": "root, params",
       "file": "js/pages/file-explorer.js"
     },
     {
@@ -1025,7 +1815,7 @@
     },
     {
       "page": "module",
-      "params": "root, params",
+      "params": "root, params, st",
       "file": "js/pages/modules.js"
     },
     {
@@ -1079,6 +1869,11 @@
       "file": "js/pages/settings-about.js"
     },
     {
+      "page": "settings.dev",
+      "params": "root",
+      "file": "js/pages/settings-dev.js"
+    },
+    {
       "page": "settings.editor",
       "params": "root, params, st",
       "file": "manual"
@@ -1119,6 +1914,16 @@
       "file": "manual"
     },
     {
+      "page": "settings.update",
+      "params": "root",
+      "file": "js/pages/settings-update.js"
+    },
+    {
+      "page": "site-console",
+      "params": "root, params",
+      "file": "js/pages/site-console.js"
+    },
+    {
       "page": "terminal",
       "params": "root, params, st",
       "file": "js/pages/terminal.js"
@@ -1128,6 +1933,46 @@
     {
       "file": "java/JsBridge.java",
       "methods": [
+        {
+          "name": "runtimeStatus",
+          "params": ""
+        },
+        {
+          "name": "runtimeDispatch",
+          "params": "String kind, String requestJson, String cbId"
+        },
+        {
+          "name": "runtimeSelftest",
+          "params": "String kind, String cbId"
+        },
+        {
+          "name": "runtimeRestart",
+          "params": "String kind"
+        },
+        {
+          "name": "restartApp",
+          "params": ""
+        },
+        {
+          "name": "runtimeConfig",
+          "params": "String json"
+        },
+        {
+          "name": "runtimeLegacy",
+          "params": "boolean on"
+        },
+        {
+          "name": "runtimeDiagnostics",
+          "params": ""
+        },
+        {
+          "name": "nodeStatus",
+          "params": ""
+        },
+        {
+          "name": "nodeStart",
+          "params": ""
+        },
         {
           "name": "pickFolder",
           "params": ""
@@ -1151,6 +1996,22 @@
         {
           "name": "writeDocJson",
           "params": "String uri, String text"
+        },
+        {
+          "name": "imeVisible",
+          "params": ""
+        },
+        {
+          "name": "treeExistsJson",
+          "params": "String treeUri"
+        },
+        {
+          "name": "renameDocJson",
+          "params": "String uri, String name"
+        },
+        {
+          "name": "deleteDocJson",
+          "params": "String uri"
         },
         {
           "name": "createDocInTreeJson",
@@ -1213,6 +2074,14 @@
           "params": "String path, String cwd"
         },
         {
+          "name": "termHome",
+          "params": ""
+        },
+        {
+          "name": "termCanonical",
+          "params": "String path, String cwd"
+        },
+        {
           "name": "termRename",
           "params": "String path, String newName, String cwd"
         },
@@ -1229,6 +2098,74 @@
           "params": "String path, String text, String cwd"
         },
         {
+          "name": "haptic",
+          "params": "int kind"
+        },
+        {
+          "name": "storageState",
+          "params": ""
+        },
+        {
+          "name": "requestStorage",
+          "params": ""
+        },
+        {
+          "name": "termCopy",
+          "params": "String src, String dest, String cwd"
+        },
+        {
+          "name": "termMove",
+          "params": "String src, String dest, String cwd"
+        },
+        {
+          "name": "termCopyEx",
+          "params": "String src, String dest, String cwd, String policy"
+        },
+        {
+          "name": "termMoveEx",
+          "params": "String src, String dest, String cwd, String policy"
+        },
+        {
+          "name": "termZip",
+          "params": "String path, String cwd"
+        },
+        {
+          "name": "termMime",
+          "params": "String path, String cwd"
+        },
+        {
+          "name": "shareUri",
+          "params": "String uri"
+        },
+        {
+          "name": "shareFile",
+          "params": "String path"
+        },
+        {
+          "name": "installApk",
+          "params": "String path"
+        },
+        {
+          "name": "openArchive",
+          "params": "String path, String pkg"
+        },
+        {
+          "name": "openWith",
+          "params": "String path"
+        },
+        {
+          "name": "extractArchive",
+          "params": "String path, String cwd"
+        },
+        {
+          "name": "termThumb",
+          "params": "String path, String cwd, int max"
+        },
+        {
+          "name": "termWriteCharset",
+          "params": "String path, String text, String charset, String cwd"
+        },
+        {
           "name": "termRead",
           "params": "String path, String cwd, int maxBytes"
         },
@@ -1237,8 +2174,16 @@
           "params": "String id, String method, String url, String headersJson"
         },
         {
+          "name": "reqBody",
+          "params": "String id, String method, String url, String headersJson, String bodyB64"
+        },
+        {
           "name": "cfg",
           "params": "String json"
+        },
+        {
+          "name": "reqCancel",
+          "params": "String id"
         },
         {
           "name": "pyEval",
@@ -1251,6 +2196,10 @@
         {
           "name": "pyDispatch",
           "params": "String script, String url, String html"
+        },
+        {
+          "name": "pyAction",
+          "params": "String script, String name, String argsJson"
         },
         {
           "name": "pyPut",
@@ -1277,6 +2226,30 @@
           "params": ""
         },
         {
+          "name": "pyDbgStart",
+          "params": "String script, String breaksJson"
+        },
+        {
+          "name": "pyDbgSend",
+          "params": "String line"
+        },
+        {
+          "name": "pyDbgPoll",
+          "params": ""
+        },
+        {
+          "name": "pyDbgStop",
+          "params": ""
+        },
+        {
+          "name": "pyDbgState",
+          "params": ""
+        },
+        {
+          "name": "pyDbgSelfTest",
+          "params": ""
+        },
+        {
           "name": "pyRepl",
           "params": "String code, String cwd"
         },
@@ -1289,7 +2262,67 @@
           "params": "String code, String argvJson, String cwd"
         },
         {
+          "name": "pyAsync",
+          "params": "final String op, final String argsJson, final String cbId"
+        },
+        {
           "name": "pyVars",
+          "params": ""
+        },
+        {
+          "name": "immersive",
+          "params": "boolean on"
+        },
+        {
+          "name": "immersiveExit",
+          "params": ""
+        },
+        {
+          "name": "pipAvailable",
+          "params": ""
+        },
+        {
+          "name": "pipEnter",
+          "params": "int w, int h"
+        },
+        {
+          "name": "pipAuto",
+          "params": "boolean on, int w, int h"
+        },
+        {
+          "name": "webDebug",
+          "params": "boolean on"
+        },
+        {
+          "name": "webDebugOn",
+          "params": ""
+        },
+        {
+          "name": "cdpSetEnabled",
+          "params": "boolean on"
+        },
+        {
+          "name": "cdpEnabled",
+          "params": ""
+        },
+        {
+          "name": "cdpListTargets",
+          "params": ""
+        },
+        {
+          "name": "cdpOpen",
+          "params": ""
+        },
+        {
+          "name": "cdpSend",
+          "params": "String text"
+        },
+        {
+          "name": "cdpClose",
+          "params": ""
+        },
+        {
+          "name": "cdpState",
           "params": ""
         },
         {
@@ -1313,12 +2346,156 @@
           "params": ""
         },
         {
+          "name": "hotAssetsStatus",
+          "params": ""
+        },
+        {
+          "name": "hotAssetsCheck",
+          "params": ""
+        },
+        {
+          "name": "hotAssetsUpdate",
+          "params": ""
+        },
+        {
+          "name": "hotAssetsApply",
+          "params": ""
+        },
+        {
+          "name": "hotAssetsRollback",
+          "params": ""
+        },
+        {
+          "name": "hotAssetsSetAuto",
+          "params": "boolean on"
+        },
+        {
+          "name": "hotAssetsNotes",
+          "params": ""
+        },
+        {
+          "name": "hotAssetsBootOk",
+          "params": ""
+        },
+        {
+          "name": "hotAssetsClearNotice",
+          "params": ""
+        },
+        {
+          "name": "hotAssetsProbeReport",
+          "params": "String json"
+        },
+        {
           "name": "pySetConfig",
           "params": "String site, String json"
         },
         {
           "name": "pyConfig",
           "params": "String site"
+        },
+        {
+          "name": "pyMeta",
+          "params": "String site"
+        },
+        {
+          "name": "siteWorkspace",
+          "params": "String id, String type"
+        },
+        {
+          "name": "pyHome",
+          "params": "String site"
+        },
+        {
+          "name": "readTextUri",
+          "params": "String uri"
+        },
+        {
+          "name": "writePublicText",
+          "params": "String name, String text"
+        },
+        {
+          "name": "mediaCancel",
+          "params": "String path"
+        },
+        {
+          "name": "downloadCancel",
+          "params": "long id"
+        },
+        {
+          "name": "fileDelete",
+          "params": "String path"
+        },
+        {
+          "name": "downloadStatus",
+          "params": "long id"
+        },
+        {
+          "name": "requestNotificationPermission",
+          "params": ""
+        },
+        {
+          "name": "mcpStart",
+          "params": "int port, boolean lan, String token"
+        },
+        {
+          "name": "mcpStop",
+          "params": ""
+        },
+        {
+          "name": "mcpStatus",
+          "params": ""
+        },
+        {
+          "name": "mcpResult",
+          "params": "String id, String json"
+        },
+        {
+          "name": "mcpScreenshot",
+          "params": ""
+        },
+        {
+          "name": "mcpFullGet",
+          "params": ""
+        },
+        {
+          "name": "mcpFullSet",
+          "params": "boolean on"
+        },
+        {
+          "name": "updateStateJson",
+          "params": ""
+        },
+        {
+          "name": "saveImage",
+          "params": "String url, String name"
+        },
+        {
+          "name": "clearWebViewCache",
+          "params": ""
+        },
+        {
+          "name": "dlKeepAlive",
+          "params": "String on"
+        },
+        {
+          "name": "localMediaUrl",
+          "params": "String path"
+        },
+        {
+          "name": "assetOriginGet",
+          "params": ""
+        },
+        {
+          "name": "assetOriginSet",
+          "params": "boolean on"
+        },
+        {
+          "name": "migrateDump",
+          "params": ""
+        },
+        {
+          "name": "migrateClear",
+          "params": ""
         },
         {
           "name": "pyPutFiles",
@@ -1341,6 +2518,70 @@
           "params": "String name, String dataUrl"
         },
         {
+          "name": "termExecSync",
+          "params": "String cmd, String cwd, int timeoutMs"
+        },
+        {
+          "name": "termExecAsync",
+          "params": "final String cmd, final String cwd, final int timeoutMs, final String cbId"
+        },
+        {
+          "name": "downloadMedia",
+          "params": "String url, String name, String headersJson"
+        },
+        {
+          "name": "downloadHls",
+          "params": "String url, String name, String headersJson, String cb"
+        },
+        {
+          "name": "hlsCancelAll",
+          "params": ""
+        },
+        {
+          "name": "spoolRead",
+          "params": "final String id, final String path"
+        },
+        {
+          "name": "spoolWriteChunk",
+          "params": "String id, int seq, String b64"
+        },
+        {
+          "name": "spoolDelete",
+          "params": "String path"
+        },
+        {
+          "name": "cacheMeta",
+          "params": "String key"
+        },
+        {
+          "name": "cacheGetToFile",
+          "params": "final String cbId, final String key"
+        },
+        {
+          "name": "cacheSetFromFile",
+          "params": "final String cbId, final String id, final String key, final String site, final String kind, final String url, final int bytes, final int ttlSec, final int expectGen"
+        },
+        {
+          "name": "storageStats",
+          "params": ""
+        },
+        {
+          "name": "mediaSessionStart",
+          "params": "String title, String artist, long durationMs, long positionMs, boolean playing"
+        },
+        {
+          "name": "mediaSessionUpdate",
+          "params": "long positionMs, boolean playing"
+        },
+        {
+          "name": "mediaSessionStop",
+          "params": ""
+        },
+        {
+          "name": "saveScreenshot",
+          "params": "String b64, String name"
+        },
+        {
           "name": "signatureInfo",
           "params": ""
         },
@@ -1357,12 +2598,116 @@
           "params": "String id, String method, String url, String headersJson, String proxy"
         },
         {
-          "name": "updateApk",
-          "params": "final String url"
+          "name": "reqProxyBody",
+          "params": "String id, String method, String url, String headersJson, String proxy, String bodyB64"
         },
         {
           "name": "openUrl",
           "params": "String url"
+        },
+        {
+          "name": "clipWrite",
+          "params": "String text"
+        },
+        {
+          "name": "clipRead",
+          "params": ""
+        },
+        {
+          "name": "webOpen",
+          "params": "final String url, final String id"
+        },
+        {
+          "name": "webCookies",
+          "params": "final String url"
+        },
+        {
+          "name": "mediaProxy",
+          "params": "String url, String proxy"
+        },
+        {
+          "name": "webFetch",
+          "params": "final String url, final String id"
+        },
+        {
+          "name": "webFetchUa",
+          "params": "final String url, final String id, final String ua"
+        },
+        {
+          "name": "updateApk",
+          "params": "final String url"
+        },
+        {
+          "name": "updateApkStatus",
+          "params": ""
+        },
+        {
+          "name": "cacheGet",
+          "params": "String key"
+        },
+        {
+          "name": "cacheSet",
+          "params": "String key, String site, String kind, String url, String body, int bytes, int ttlSec"
+        },
+        {
+          "name": "cacheSetIf",
+          "params": "String key, String site, String kind, String url, String body, int bytes, int ttlSec, int expectGen"
+        },
+        {
+          "name": "cacheHas",
+          "params": "String key"
+        },
+        {
+          "name": "cacheDel",
+          "params": "String key"
+        },
+        {
+          "name": "cacheClearAll",
+          "params": ""
+        },
+        {
+          "name": "cacheClearSite",
+          "params": "String site"
+        },
+        {
+          "name": "cacheClearKind",
+          "params": "String kind"
+        },
+        {
+          "name": "cacheStats",
+          "params": ""
+        },
+        {
+          "name": "cachePrune",
+          "params": "int ttlSec"
+        },
+        {
+          "name": "cacheTrim",
+          "params": "String kind, int maxBytes"
+        },
+        {
+          "name": "cacheGen",
+          "params": ""
+        },
+        {
+          "name": "cacheImport",
+          "params": "String entriesJson"
+        },
+        {
+          "name": "cacheList",
+          "params": ""
+        },
+        {
+          "name": "cacheSiteStats",
+          "params": "String site"
+        },
+        {
+          "name": "cacheDbInfo",
+          "params": ""
+        },
+        {
+          "name": "cacheSelfTest",
+          "params": ""
         }
       ]
     },
@@ -1379,6 +2724,10 @@
     {
       "file": "python/engine.py",
       "methods": [
+        {
+          "name": "_sv_log",
+          "params": "msg, level='info'"
+        },
         {
           "name": "set_user_dir",
           "params": "path"
@@ -1404,16 +2753,168 @@
           "params": ""
         },
         {
+          "name": "_ensure_site_dirs",
+          "params": ""
+        },
+        {
           "name": "_builtin_dir",
           "params": ""
+        },
+        {
+          "name": "_id_key",
+          "params": "sid"
         },
         {
           "name": "_user_path",
           "params": "script"
         },
         {
+          "name": "_site_dir",
+          "params": "script"
+        },
+        {
+          "name": "_user_script_exists",
+          "params": "script"
+        },
+        {
+          "name": "_norm_rel",
+          "params": "p"
+        },
+        {
+          "name": "_target_binds_parse",
+          "params": "targets"
+        },
+        {
+          "name": "_stmt_binds_parse",
+          "params": "node"
+        },
+        {
+          "name": "_body_binds_parse",
+          "params": "body"
+        },
+        {
+          "name": "_entry_has_parse",
+          "params": "src, filename='<entry>', allow_syntax_error=False"
+        },
+        {
+          "name": "_require_parse",
+          "params": "m, script=''"
+        },
+        {
+          "name": "check_entry",
+          "params": "files_json, entry=''"
+        },
+        {
+          "name": "_strip_utf16_bom_garbage",
+          "params": "text"
+        },
+        {
+          "name": "_repair_utf16_text",
+          "params": "rel, text"
+        },
+        {
+          "name": "_normalize_write_text",
+          "params": "rel, content"
+        },
+        {
+          "name": "_manifest_path",
+          "params": "d"
+        },
+        {
+          "name": "_files_manifest_path",
+          "params": "d"
+        },
+        {
+          "name": "_manifest_files",
+          "params": "d"
+        },
+        {
+          "name": "_write_files_manifest",
+          "params": "d, rels"
+        },
+        {
+          "name": "_write_manifest",
+          "params": "d, entry, site=''"
+        },
+        {
+          "name": "_manifest_entry",
+          "params": "d"
+        },
+        {
+          "name": "_manifest_site",
+          "params": "d"
+        },
+        {
+          "name": "_entry_of",
+          "params": "d, sid"
+        },
+        {
           "name": "set_files",
           "params": "script, payload_json"
+        },
+        {
+          "name": "_decode_source",
+          "params": "raw"
+        },
+        {
+          "name": "_clean_source",
+          "params": "src"
+        },
+        {
+          "name": "_json_fail_paths",
+          "params": "obj, base='$', seen=None, depth=0"
+        },
+        {
+          "name": "_dump_data",
+          "params": "d"
+        },
+        {
+          "name": "_is_under",
+          "params": "path, roots"
+        },
+        {
+          "name": "_clean_pycache",
+          "params": "roots"
+        },
+        {
+          "name": "_is_stdlib_module",
+          "params": "mod"
+        },
+        {
+          "name": "_module_from_roots",
+          "params": "mod, roots"
+        },
+        {
+          "name": "_has_py_files",
+          "params": "d, depth=0"
+        },
+        {
+          "name": "_site_top_names",
+          "params": "roots"
+        },
+        {
+          "name": "_install_site_namespaces",
+          "params": "roots"
+        },
+        {
+          "name": "_purge_site_modules",
+          "params": "roots"
+        },
+        {
+          "name": "_mount_site",
+          "params": "entry_dir, site_root"
+        },
+        {
+          "name": "reset_job",
+          "params": "sid=''"
+        },
+        {
+          "name": "_exec_source",
+          "params": "path, modname, bindir='', package=''"
+        },
+        {
+          "name": "_exec_dir",
+          "params": "entry_path, site_root, sid"
         },
         {
           "name": "_load",
@@ -1440,6 +2941,14 @@
           "params": "script"
         },
         {
+          "name": "meta",
+          "params": "script"
+        },
+        {
+          "name": "action",
+          "params": "script, name, args_json='{}'"
+        },
+        {
           "name": "parse",
           "params": "script, url, html"
         },
@@ -1464,8 +2973,80 @@
           "params": "b64"
         },
         {
+          "name": "_capture_output",
+          "params": "fn"
+        },
+        {
+          "name": "_with_stdout",
+          "params": "r, out, limit=12000"
+        },
+        {
+          "name": "_dbg_dir",
+          "params": ""
+        },
+        {
+          "name": "_dbg_write",
+          "params": "obj"
+        },
+        {
+          "name": "_dbg_read_cmd",
+          "params": ""
+        },
+        {
+          "name": "_dbg_depth",
+          "params": "frame"
+        },
+        {
+          "name": "_dbg_repr",
+          "params": "v"
+        },
+        {
+          "name": "_dbg_locals",
+          "params": "frame, limit=60"
+        },
+        {
+          "name": "_dbg_snapshot",
+          "params": "frame"
+        },
+        {
+          "name": "_dbg_pause",
+          "params": "frame"
+        },
+        {
+          "name": "_dbg_is_user",
+          "params": "frame"
+        },
+        {
+          "name": "_dbg_trace",
+          "params": "frame, event, arg"
+        },
+        {
+          "name": "dbg_start",
+          "params": "script, breaks_json='[]'"
+        },
+        {
+          "name": "dbg_stop",
+          "params": ""
+        },
+        {
+          "name": "dbg_state",
+          "params": ""
+        },
+        {
+          "name": "_dbg_write_dispatch_error",
+          "params": "exc, stage='dispatch'"
+        },
+        {
+          "name": "_dbg_write_parse_error",
+          "params": "j"
+        },
+        {
           "name": "dispatch",
           "params": "script, url, html=''"
+        },
+        {
+          "name": "dbg_selftest",
+          "params": ""
         },
         {
           "name": "_new_repl_globals",

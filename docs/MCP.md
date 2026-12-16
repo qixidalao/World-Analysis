@@ -209,7 +209,7 @@ curl -s http://127.0.0.1:8765/mcp \
 |---|---|---|
 | 首页 / 站点卡片 | 部分（status/sites） | 可以点击所有渲染出的卡片 |
 | 搜索 / 列表 / 详情 | `data_search` / `data_parse` | 可以点击结果、返回、滚动 |
-| 文档章节 / tryit | `data_parse` 摘要 | 可以点击章节/运行入口 |
+| 文档章节（脚本 render 自绘） | `data_parse` 摘要 | 可以点击脚本渲染出的章节/代码入口 |
 | 播放器 | `data_player` 播放/暂停/进度/倍速/音量/全屏 | 可以进入播放页并点击控件 |
 | 收藏 / 历史 | `data_favorites` / `data_history` 只读 | 可以点击收藏/删除 |
 | 缓存 | `data_cache` 统计/清理 | 可以点击缓存页按钮 |

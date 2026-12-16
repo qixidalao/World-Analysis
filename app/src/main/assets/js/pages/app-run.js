@@ -12,16 +12,17 @@
     if (app.entry && site.files && typeof site.files[app.entry] === 'string') {
       return { html: site.files[app.entry], from: app.entry };
     }
-    /* 2) 兼容已有脚本应用：从 detail.embed 取 HTML */
+    /* 2) 兼容已有脚本应用：当前契约读顶层 embed；
+       保留旧详情的 embed 字段兼容 0.7.x 导入的旧脚本应用（历史兼容，不再宣传）。 */
     if (app.mode === 'embed' || app.source === 'site-script') {
       try {
         var mod = Engine.get(site.id);
         var data = mod && mod.parse(site.site || 'https://app.local/', '');
-        if (data && data.detail && data.detail.embed && data.detail.embed.html) {
-          return { html: String(data.detail.embed.html), from: 'site-script' };
-        }
         if (data && data.embed && data.embed.html) {
           return { html: String(data.embed.html), from: 'site-script' };
+        }
+        if (data && data.detail && data.detail.embed && data.detail.embed.html) {
+          return { html: String(data.detail.embed.html), from: 'site-script' };
         }
       } catch (e) { }
     }

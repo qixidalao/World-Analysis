@@ -1,11 +1,11 @@
 {
-  "at": "2026-12-14T06:33:53.520Z",
+  "at": "2026-12-16T14:35:27.979Z",
   "summary": {
     "btnHeight": 0,
     "fontSize": 0,
     "zIndex": 0,
-    "hex": 391,
-    "hexComp": 144,
+    "hex": 377,
+    "hexComp": 130,
     "hexTheme": 247,
     "btnHeightValues": [],
     "fontSizeValues": []
@@ -341,289 +341,205 @@
       },
       {
         "file": "extra-d2.css",
-        "line": 519,
+        "line": 516,
         "sel": ".swipe-item.open .swipe-body",
         "value": "#0004"
       },
       {
         "file": "extra-d2.css",
-        "line": 560,
+        "line": 557,
         "sel": ".fs-badge",
         "value": "#000b"
       },
       {
         "file": "extra-d2.css",
-        "line": 569,
+        "line": 566,
         "sel": ".fs-view-bar button",
         "value": "#fff4"
       },
       {
         "file": "extra-d2.css",
-        "line": 573,
+        "line": 570,
         "sel": ".fs-perm",
         "value": "#ffb74d"
       },
       {
         "file": "extra-d2.css",
-        "line": 573,
+        "line": 570,
         "sel": ".fs-perm",
         "value": "#ffb74d"
       },
       {
         "file": "extra-d2.css",
-        "line": 581,
+        "line": 578,
         "sel": "/* 通用 banner block */ .cb-banner",
         "value": "#243d35"
       },
       {
         "file": "extra-d2.css",
-        "line": 581,
+        "line": 578,
         "sel": "/* 通用 banner block */ .cb-banner",
         "value": "#111"
       },
       {
         "file": "extra-d2.css",
-        "line": 584,
+        "line": 581,
         "sel": ".cb-banner-shade",
         "value": "#0002"
       },
       {
         "file": "extra-d2.css",
-        "line": 597,
+        "line": 593,
         "sel": ".doc-article p code,.doc-article li code",
         "value": "#ffb38a"
       },
       {
         "file": "extra-d2.css",
-        "line": 604,
+        "line": 600,
         "sel": ".doc-code",
         "value": "#0b0f13"
       },
       {
         "file": "extra-d2.css",
-        "line": 609,
+        "line": 601,
         "sel": ".doc-code pre",
         "value": "#dbe7ef"
       },
       {
         "file": "extra-d2.css",
-        "line": 610,
-        "sel": ".doc-run-out",
-        "value": "#05080a"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 610,
-        "sel": ".doc-run-out",
-        "value": "#9fe6b0"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 629,
+        "line": 613,
         "sel": ".doc-code pre .kw",
         "value": "#ff9e64"
       },
       {
         "file": "extra-d2.css",
-        "line": 631,
+        "line": 615,
         "sel": ".doc-code pre .str",
         "value": "#9ece6a"
       },
       {
         "file": "extra-d2.css",
-        "line": 632,
+        "line": 616,
         "sel": ".doc-code pre .num",
         "value": "#7dcfff"
       },
       {
         "file": "extra-d2.css",
-        "line": 633,
+        "line": 617,
         "sel": ".doc-code pre .cm",
         "value": "#5f6b78"
       },
       {
         "file": "extra-d2.css",
-        "line": 655,
-        "sel": "/* 代码卡片：行号、语言点、复制反馈、折叠 */ .doc-code",
+        "line": 621,
+        "sel": "/* 代码卡片（doc-code 仍被 packdocs / editor-shell 复用；仅保留基础外观） */ .doc-code",
         "value": "#101820"
       },
       {
         "file": "extra-d2.css",
-        "line": 659,
-        "sel": ".doc-lang",
-        "value": "#aebdca"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 660,
-        "sel": ".doc-lang i",
-        "value": "#ff7456"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 661,
-        "sel": ".doc-lines",
-        "value": "#5f6e7b"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 664,
-        "sel": ".doc-code-bar .doc-cp.ok",
-        "value": "#8fe3b0"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 665,
-        "sel": ".doc-code-bar .doc-expand",
-        "value": "#ffb08e"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 666,
+        "line": 624,
         "sel": ".doc-code pre",
         "value": "#0a0f14"
       },
       {
         "file": "extra-d2.css",
-        "line": 668,
-        "sel": ".doc-line:before",
-        "value": "#43515e"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 669,
-        "sel": ".doc-line:first-child:before",
-        "value": "#7d8b98"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 671,
-        "sel": ".doc-code.is-long:not(.open):after",
-        "value": "#0a0f14"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 687,
-        "sel": ".doc-term-label",
-        "value": "#8a9aa8"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 688,
-        "sel": ".doc-term-btn",
-        "value": "#c8d5df"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 689,
-        "sel": ".doc-term-btn.py",
-        "value": "#8fe3b0"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 690,
-        "sel": ".doc-term-btn.js",
-        "value": "#ffd28a"
-      },
-      {
-        "file": "extra-d2.css",
-        "line": 697,
+        "line": 630,
         "sel": ".ui-badge",
         "value": "#ffb09a"
       },
       {
         "file": "extra-d2.css",
-        "line": 701,
+        "line": 634,
         "sel": ".ui-callout",
         "value": "#6aa8ff"
       },
       {
         "file": "extra-d2.css",
-        "line": 703,
+        "line": 636,
         "sel": ".ui-callout.success",
         "value": "#5ac88c"
       },
       {
         "file": "extra-d2.css",
-        "line": 703,
+        "line": 636,
         "sel": ".ui-callout.warn",
         "value": "#ffbe5a"
       },
       {
         "file": "extra-d2.css",
-        "line": 703,
+        "line": 636,
         "sel": ".ui-callout.danger",
         "value": "#ff6b6b"
       },
       {
         "file": "extra-d2.css",
-        "line": 710,
+        "line": 643,
         "sel": ".ui-steps i",
         "value": "#ffb09a"
       },
       {
         "file": "extra-d2.css",
-        "line": 718,
+        "line": 651,
         "sel": ".ui-code-lang",
         "value": "#aebdca"
       },
       {
         "file": "extra-d2.css",
-        "line": 719,
+        "line": 652,
         "sel": ".ui-code-lang i",
         "value": "#ff7456"
       },
       {
         "file": "extra-d2.css",
-        "line": 720,
+        "line": 653,
         "sel": ".ui-code-count",
         "value": "#5f6e7b"
       },
       {
         "file": "extra-d2.css",
-        "line": 720,
+        "line": 653,
         "sel": ".ui-code-copy",
         "value": "#c5d2db"
       },
       {
         "file": "extra-d2.css",
-        "line": 721,
+        "line": 654,
         "sel": ".ui-code-copy.ok",
         "value": "#8fe3b0"
       },
       {
         "file": "extra-d2.css",
-        "line": 721,
+        "line": 654,
         "sel": ".ui-code pre",
         "value": "#dbe7ef"
       },
       {
         "file": "extra-d2.css",
-        "line": 725,
+        "line": 658,
         "sel": ".ui-code-line:before",
         "value": "#43515e"
       },
       {
         "file": "extra-d2.css",
-        "line": 726,
+        "line": 659,
         "sel": ".ui-code-line:first-child:before",
         "value": "#7d8b98"
       },
       {
         "file": "extra-d2.css",
-        "line": 736,
+        "line": 662,
         "sel": "/* app runtime */ .app-run",
         "value": "#0b1118"
       },
       {
         "file": "extra-d2.css",
-        "line": 739,
+        "line": 665,
         "sel": ".app-frame",
         "value": "#0b1118"
       },
       {
         "file": "extra-d2.css",
-        "line": 765,
+        "line": 691,
         "sel": ".ed-status .ed-problem.bad",
         "value": "#ff6b6b"
       },

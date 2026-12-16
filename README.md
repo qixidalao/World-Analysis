@@ -10,13 +10,13 @@
 
 ## 当前版本
 
-**0.9.1 / versionCode 165**
+**0.9.2 / versionCode 166**
 
 | 包 | 适用 |
 |---|---|
-| [SourceVerse-0.9.1-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.9.1/SourceVerse-0.9.1-arm64.apk) | 手机、arm64 设备，含 Node 18.20.4 + CPython 3.14 |
-| [SourceVerse-0.9.1-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.9.1/SourceVerse-0.9.1-x86_64.apk) | x86_64 模拟器/设备，含 Node + Python |
-| [SourceVerse-0.9.1-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.9.1/SourceVerse-0.9.1-lean.apk) | 不含 Node / Python，体积最小；默认兼容模式与 0.7.1 一致 |
+| [SourceVerse-0.9.2-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.9.2/SourceVerse-0.9.2-arm64.apk) | 手机、arm64 设备，含 Node 18.20.4 + CPython 3.14 |
+| [SourceVerse-0.9.2-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.9.2/SourceVerse-0.9.2-x86_64.apk) | x86_64 模拟器/设备，含 Node + Python |
+| [SourceVerse-0.9.2-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.9.2/SourceVerse-0.9.2-lean.apk) | 不含 Node / Python，体积最小；默认兼容模式与 0.7.1 一致 |
 
 校验值和安装说明见 [releases/README.md](releases/README.md)。
 
@@ -27,7 +27,7 @@ APK 不打进 Git 工作树（`.gitignore` 排除 `*.apk`），文件在 **GitHu
 - **电脑 / adb**：
 
   ```sh
-  adb install -r ~/Downloads/SourceVerse-0.9.1-arm64.apk
+  adb install -r ~/Downloads/SourceVerse-0.9.2-arm64.apk
   ```
 
 - minSdk：Python/Node 包 24，lean 23
@@ -114,10 +114,10 @@ App 内：**设置 → 关于 → 文档中心**（在线读取；失败提示 Q
 ## 快速跑通
 
 1. 新建站点 → 选择规则 / JS / Python；
-2. 写 `parse(url, html)`，返回 `home` / `list` / `detail` / `player`；
+2. 写 `parse(url, html)` 取数据；JS 用 `render(ctx)`（Python 直接返回 `html`/`blocks`）产出页面；
 3. 编辑器测试 URL；
 4. 回主页选择站点；
-5. 浏览、搜索、详情、播放。
+5. 浏览、搜索、多级页面、播放——0.8.1 起引擎是纯容器，页面全部由脚本 `render(ctx)` 产出。
 
 最小 JS：
 
@@ -127,12 +127,15 @@ export default {
   site: 'https://example.com',
   home() { return this.site + '/'; },
   parse(url, html) {
-    return { type: 'home', heroes: [], cats: [], sections: [] };
+    return { cards: [] };
+  },
+  render(ctx) {
+    return { html: '<h1>首页</h1><p>' + ctx.esc(ctx.url) + '</p>' };
   }
 };
 ```
 
-更多见 [快速上手](docs/QUICKSTART.md)。
+更多见 [快速上手](docs/QUICKSTART.md) 与 [视图 API](docs/VIEW-API.md)。
 
 ---
 

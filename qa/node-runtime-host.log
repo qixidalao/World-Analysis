@@ -1,7 +1,7 @@
 # host=v18.20.4 exe=C:\Users\one\apkdev\node-runtime\node18\node.exe
-# bridge=127.0.0.1:54596 assets=C:\Users\one\apkdev\wt-node\build\node\assets\node
+# bridge=127.0.0.1:54254 assets=C:\Users\one\apkdev\wt-081\build\node\assets\node
 PASS  hello 令牌  (18.20.4)
-PASS  hello 带 node/abi/pid  ({"t":"hello","token":"rt-token-mxl99qeb","node":"18.20.4","abi":"host-x64","pid":26496,"arch":"x64","cwd":"C:\\Users\\one\\apkdev\\wt-node\\build\\qa-node-tmp\\)
+PASS  hello 带 node/abi/pid  ({"t":"hello","token":"rt-token-mxq64dkq","node":"18.20.4","abi":"host-x64","pid":10092,"arch":"x64","cwd":"C:\\Users\\one\\apkdev\\wt-081\\build\\qa-node-tmp\\r)
 
 --- selftest ---
 PASS  selftest ok  ({})
@@ -11,16 +11,20 @@ PASS  selftest: require("net")  (true)
 PASS  selftest: require("crypto")  (afac70e63187b00e)
 PASS  selftest: require("child_process")  (spawn 可用（exec 受 SELinux 限制）)
 PASS  selftest: require("worker_threads")  (true)
-PASS  selftest: globalThis.fetch  (true)
+PASS  selftest: globalThis.fetch → sv.fetch（原生已禁用）  (true)
 PASS  selftest: WebAssembly  (true)
 PASS  selftest: linkedom.DOMParser  (1)
 PASS  selftest: node-html-parser  (1)
+PASS  selftest: capabilities 声明  ({"fs":true,"http":true,"crypto":true,"worker":true,"childProcess":true,"dom":true,"htmlParser":true,"wasm":true,"sanitize":true,"nativeFetch":false})
+PASS  selftest: 网络策略（eTLD+1 / 300ms / 403 不重试）  (v2ex.com/300ms/retry=1)
+PASS  selftest: view.html sanitize（去 script/on*/javascript:）  (<div id="s"><img src="a.png"><a>bad</a><video src="v.mp4" controls></video></div>)
 PASS  selftest: process.versions  (node=18.20.4 v8=10.2.154.26-node.37 uv=1.44.2)
 PASS  selftest: platform/arch  (win32/x64 abi=host-x64)
 PASS  selftest: runtime-version  (host-test)
 PASS  selftest: sv 注入（globalThis.sv）  (true)
-PASS  selftest: sv.fs 沙箱写读  (sv-ok 1797130787)
-PASS  selftest: sv.info() RPC  (filesDir=C:\Users\one\apkdev\wt-node\build\qa-node-tmp\run-ycnMGV\files pageSize=4096)
+PASS  selftest: sv.site 桥（update/updateInfo/checkUpdate/applyUpdate）  (true)
+PASS  selftest: sv.fs 沙箱写读  (sv-ok 1797427829)
+PASS  selftest: sv.info() RPC  (filesDir=C:\Users\one\apkdev\wt-081\build\qa-node-tmp\run-pn0yIv\files pageSize=4096)
 PASS  selftest: sv.cache 写读删  (set/get-ok)
 PASS  selftest 覆盖宿主能力
 PASS  selftest 覆盖 DOM
@@ -45,7 +49,7 @@ PASS  sv 站点 parse ok  ({})
 PASS  sv.fetch 走宿主 RPC  (from-host)
 PASS  sv.cache 写读
 PASS  sv.fs 沙箱写读  (fs-v1/seed-ok/blocked)
-PASS  sv.info 带回 filesDir  (C:\Users\one\apkdev\wt-node\build\qa-node-tmp\run-ycnMGV\files)
+PASS  sv.info 带回 filesDir  (C:\Users\one\apkdev\wt-081\build\qa-node-tmp\run-pn0yIv\files)
 PASS  sv.log 进 logs（级别保留）
 PASS  sv.app 动作到宿主  ([{"op":"toast","args":"{\"msg\":\"from-site\"}"}])
 PASS  宿主 http RPC 被调用  (1)
@@ -56,7 +60,7 @@ PASS  运行时抓取到 2 条  (2)
 
 --- 错误结构 ---
 PASS  未知 op 返回 ok=false
-PASS  未知 op 带 error.stage/message  ({"stage":"runtime","message":"未知 op: nope","stack":"Error: 未知 op: nope\n    at stageError (C:\\Users\\one\\apkdev\\wt-node\\build\\qa-node-tmp\\run-ycnMGV\\node)
+PASS  未知 op 带 error.stage/message  ({"stage":"runtime","message":"未知 op: nope","stack":"Error: 未知 op: nope\n    at stageError (C:\\Users\\one\\apkdev\\wt-081\\build\\qa-node-tmp\\run-pn0yIv\\node-)
 
 --- 崩溃隔离（kill Node，harness 继续） ---
       [child exit] null

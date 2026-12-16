@@ -39,6 +39,25 @@ class CacheBridge(context: Context) {
         body: String?, bytes: Int, ttlSec: Int, expectGen: Int
     ): String = safe("cacheSetIf") { svc.set(key, site, kind, url, body, bytes, ttlSec, expectGen) }
 
+    /** 0.8.3：不含正文的元信息（bodyBytes/createdAt/...），供大负载分流判断。 */
+    @JavascriptInterface
+    fun cacheMeta(key: String?): String = safe("cacheMeta") { svc.meta(key) }
+
+    /** 0.8.3：把大正文导出到 spool 文件，返回不含正文的元信息 + spoolPath/spoolKind。 */
+    @JavascriptInterface
+    fun cacheExportToFile(key: String?, path: String?): String = safe("cacheExportToFile") {
+        svc.exportToFile(key, path)
+    }
+
+    /** 0.8.3：从 spool 文件导入大正文（HLS 原始字节 / 文本 UTF-8）。 */
+    @JavascriptInterface
+    fun cacheImportFromFile(
+        key: String?, site: String?, kind: String?, url: String?,
+        path: String?, bytes: Int, ttlSec: Int, expectGen: Int
+    ): String = safe("cacheImportFromFile") {
+        svc.importFromFile(key, site, kind, url, path, bytes, ttlSec, expectGen)
+    }
+
     @JavascriptInterface
     fun cacheHas(key: String?): String = safe("cacheHas") { svc.has(key) }
 

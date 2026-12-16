@@ -276,41 +276,16 @@ function chapters(html, base) {
   return out;
 }
 
-/* 解析首页：源界 home 页面需要 heroes、cats、sections 三部分。 */
+/* 解析首页：只产出分组与卡片数据；页面结构全部由 render() 生成。 */
 function home(html, base) {
   /* 提取所有教程区块。 */
   const secs = sections(html, base);
-  /* 把所有区块卡片摊平，作为首页推荐。 */
+  /* 把所有区块卡片摊平，供列表/统计使用。 */
   const all = [];
   /* 遍历区块。 */
   secs.forEach(function (s) { s.cards.forEach(function (c) { all.push(c) }); });
-  /* 取前 6 个作为轮播/推荐卡片。 */
-  const heroes = all.slice(0, 6);
-  /* 通用布局：脚本自己决定首页长什么样，不依赖浏览页硬编码模板。
-     title/text/list/section 都是 UI.blocks 的通用组件。 */
-  const blocks = [
-    { type: 'image', url: SITE + '/pwa/icon-192.png', height: 54, fit: 'contain', alt: '菜鸟教程' },
-    { type: 'title', text: '菜鸟教程', size: 'xl' },
-    { type: 'banner', kicker: 'RUNOOB', title: '公开编程教程', desc: secs.length + ' 个分类 · ' + all.length + ' 篇教程', color: '#63b35a', cssId: 'runoob-brand' },
-    { type: 'chips', items: secs.map(function (s) { return s.title; }) },
-    { type: 'text', text: '点击分类目录进入阅读；代码示例可在本地终端运行。', muted: true },
-    { type: 'spacer', height: 4 }
-  ];
-  /* 每个技术分区变成一个 section，里面用 list 逐条展示教程。 */
-  secs.forEach(function (sec) {
-    blocks.push({
-      type: 'section',
-      title: sec.title,
-      items: [{
-        type: 'list',
-        items: sec.cards.map(function (c) {
-          return { title: c.title, desc: c.desc, url: c.url };
-        })
-      }]
-    });
-  });
-  /* 返回 home；blocks 优先，sections 仅作为其他客户端的兼容字段。 */
-  return { type: 'home', heroes: heroes, cats: [], sections: secs, blocks: blocks, styles: { 'runoob-brand': '.cb-banner{border:1px solid rgba(255,116,86,.18)}' } };
+  /* parse() 只产出本脚本 render() 要用的数据；页面结构全部在 render() 里生成。 */
+  return { title: '菜鸟教程', groups: secs, cards: all };
 }
 
 /* 解析列表页/搜索结果：把页面里的教程链接整理成卡片。 */
@@ -351,14 +326,7 @@ function listPage(html, base) {
     /* 使用通用结果。 */
     list = out;
   }
-  /* 返回 list 结构；blocks 让列表页也能使用通用文档布局。 */
-  return {
-    type: 'list', title: '搜索结果', cards: list,
-    blocks: [
-      { type: 'title', text: '搜索 / 列表', size: 'lg' },
-      { type: 'list', items: list.map(function (c) { return { title: c.title, desc: c.desc, url: c.url }; }) }
-    ]
-  };
+  return { title: '搜索结果', cards: list };
 }
 
 /* 解析详情：菜鸟教程是“教程书”结构，因此返回 kind=novel。 */
@@ -377,21 +345,76 @@ function detailOf(url, html, base) {
   const body = articleHtml(html);
   /* 从正文第一张图片取封面；没有就留空。 */
   const img = body.match(/<img[^>]+src="([^"]+)"/i);
-  /* 返回源界详情结构；kind=novel 会交给 book 阅读器。 */
+  /* parse() 只产出正文数据；目录、上下节与排版由 render() 自己画。 */
   return {
-    type: 'detail',
-    detail: {
-      kind: 'doc',
-      title: title,
-      pic: img ? abs(H(img[1]), base) : '',
-      desc: T(body).slice(0, 180),
-      author: '菜鸟教程',
-      content: body,
-      terminal: { langs: ['py', 'js'], default: 'py' },
-      chapters: chs,
-      tags: [],
-      related: []
-    }
+    title: title,
+    pic: img ? abs(H(img[1]), base) : '',
+    desc: T(body).slice(0, 180),
+    author: '菜鸟教程',
+    content: body,
+    chapters: chs
+  };
+}
+
+/* 把正文里的站内相对地址补成绝对地址；点击时由容器统一压栈打开。 */
+function fixLinks(html) {
+  return String(html || '').replace(/(\s(?:href|src)\s*=\s*["'])([^"']+)(["'])/gi, function (m, pre, u, post) {
+    if (/^(?:https?:|\/\/|data:|#|mailto:|tel:)/i.test(u)) return m;
+    return pre + abs(u, SITE) + post;
+  });
+}
+
+/* 当前详情/列表页的 URL 归一化，用于高亮当前章节。 */
+function pageKey(u) {
+  return String(u || '').replace(/#.*$/, '').replace(/\/+$/, '');
+}
+
+function cardHtml(c, ctx) {
+  const url = String(c.url || '');
+  return '<a class="rb-card" href="' + ctx.esc(url) + '">' +
+    '<span class="rb-dot"></span><span class="rb-t">' + ctx.esc(c.title || '') + '</span>' +
+    (c.desc ? '<span class="rb-d">' + ctx.esc(c.desc) + '</span>' : '') + '</a>';
+}
+
+/* 首页 / 搜索列表：分区标题 + 自己的卡片布局。 */
+function renderListPage(ctx, d) {
+  const cards = Array.isArray(d.cards) ? d.cards : [];
+  const groups = Array.isArray(d.groups) ? d.groups : [];
+  let html = '<div class="rb-wrap"><div class="rb-head"><div class="rb-h1">' + ctx.esc(d.title || '菜鸟教程') + '</div>' +
+    '<div class="rb-sub">' + (groups.length ? groups.length + ' 个分类 · ' : '') + cards.length + ' 条 · 由脚本排版</div></div>';
+  if (groups.length) {
+    html += groups.map(function (g) {
+      const list = Array.isArray(g.cards) ? g.cards : [];
+      return '<section class="rb-sec"><div class="rb-sec-h">' + ctx.esc(g.title || '教程') + '</div>' +
+        '<div class="rb-grid">' + (list.map(function (c) { return cardHtml(c, ctx) }).join('') || '<div class="rb-empty">这个分类没有条目</div>') + '</div></section>';
+    }).join('');
+  } else {
+    html += '<div class="rb-grid">' + (cards.map(function (c) { return cardHtml(c, ctx) }).join('') || '<div class="rb-empty">这个页面没有可用条目</div>') + '</div>';
+  }
+  return { html: html + '</div>' };
+}
+
+/* 教程详情：标题/简介 + 目录 + 正文 + 上一节/下一节（全部是脚本自己的页面）。 */
+function renderDetailPage(ctx, d) {
+  const chapters = Array.isArray(d.chapters) ? d.chapters : [];
+  const cur = pageKey(ctx.url);
+  const idx = chapters.findIndex(function (c) { return pageKey(c.url) === cur });
+  const toc = chapters.length ? '<details class="rb-toc" open><summary>目录 · ' + chapters.length + ' 节</summary><div class="rb-toc-list">' +
+    chapters.map(function (c) {
+      const on = pageKey(c.url) === cur;
+      return '<a class="rb-ch' + (on ? ' on' : '') + '" href="' + ctx.esc(c.url || '') + '">' + ctx.esc(c.title || '') + '</a>';
+    }).join('') + '</div></details>' : '';
+  const prev = idx > 0 ? chapters[idx - 1] : null;
+  const next = idx >= 0 && idx < chapters.length - 1 ? chapters[idx + 1] : null;
+  const nav = (prev || next) ? '<div class="rb-botnav">' +
+    (prev ? '<a class="rb-nav" href="' + ctx.esc(prev.url || '') + '"><small>上一节</small><b>' + ctx.esc(prev.title || '') + '</b></a>' : '<span></span>') +
+    (next ? '<a class="rb-nav next" href="' + ctx.esc(next.url || '') + '"><small>下一节</small><b>' + ctx.esc(next.title || '') + '</b></a>' : '<span></span>') +
+    '</div>' : '';
+  const body = fixLinks(d.content || '');
+  return {
+    html: '<div class="rb-wrap"><div class="rb-head"><div class="rb-h1">' + ctx.esc(d.title || '教程') + '</div>' +
+      (d.desc ? '<div class="rb-sub">' + ctx.esc(d.desc) + '</div>' : '') + '</div>' + toc +
+      '<div class="doc-article rb-article">' + (body || '<div class="rb-empty">没有解析到正文</div>') + '</div>' + nav + '</div>'
   };
 }
 
@@ -424,71 +447,41 @@ export default {
     return detailOf(u, html, base);
   },
 
-  /* 阅读器按章节请求正文时调用；返回正文 HTML 即可。 */
-  parse_chapter(url, html) {
-    /* 复用详情页的正文提取逻辑。 */
-    return articleHtml(html);
-  },
   /* ------------------------------------------------------------
      前端：视图模式（脚本自己排版）
      ------------------------------------------------------------
-     引擎只把容器 ctx.root 交出来；列表长什么样、要不要分类行、卡片多大，
-     全部由下面这段决定。数据解析仍然复用上面的 parse()（后端不动）。
+     ctx.data 就是上面 parse() 的返回值；首页/搜索/教程详情都在这里
+     产出 HTML，链接交给容器绑定（站内 href 压栈打开，不写站点特判）。
      ------------------------------------------------------------ */
   render(ctx) {
-    const self = this;
-    const root = ctx.root;
-    const ui = ctx.UI || {};
-    root.innerHTML = '<div class="rb-wrap"><div class="rb-head"><div class="rb-h1" data-title>菜鸟教程</div>' +
-      '<div class="rb-sub" data-sub>加载中…</div></div><div class="rb-grid" data-grid></div>' +
-      '<div class="rb-more" data-more hidden><button type="button" class="rb-btn" data-load>加载更多</button></div></div>';
-    const grid = root.querySelector('[data-grid]');
-    const sub = root.querySelector('[data-sub]');
-    const titleEl = root.querySelector('[data-title]');
-
-    function paint(d) {
-      const cards = (d && d.cards) || [];
-      if (d && d.title) titleEl.textContent = d.title;
-      sub.textContent = cards.length ? ('共 ' + cards.length + ' 条 · 由脚本排版') : '没有解析到条目';
-      grid.innerHTML = cards.map(function (c) {
-        return '<a class="rb-card" href="#" data-u="' + String(c.url || '').replace(/"/g, '&quot;') + '">' +
-          '<span class="rb-dot"></span><span class="rb-t">' + String(c.title || '').replace(/</g, '&lt;') + '</span>' +
-          '</a>';
-      }).join('') || '<div class="rb-empty">这个页面没有可用条目</div>';
-      Array.prototype.forEach.call(grid.querySelectorAll('[data-u]'), function (a) {
-        a.onclick = function (e) {
-          e.preventDefault();
-          const u = a.getAttribute('data-u');
-          if (u) ctx.open(u);
-        };
-      });
-    }
-
-    (async function () {
-      try {
-        let html = ctx.html || '';
-        if (!html) {
-          const r = await ctx.Net.request('GET', ctx.url, { site: ctx.siteId, headers: ctx.Net.headersFor(ctx.siteId) });
-          html = (r && (r.txt || r.text)) || '';
-        }
-        paint(self.parse(ctx.url, html));
-      } catch (e) {
-        sub.textContent = '抓取失败：' + ((e && e.message) || e);
-        if (ui.toast) ui.toast('示例站点抓取失败，可直接看源码学习结构');
-      }
-    })();
+    const d = ctx.data || {};
+    return d.content != null ? renderDetailPage(ctx, d) : renderListPage(ctx, d);
   },
 
   /* 脚本自带样式：类名前缀 rb-，不依赖 App 的设计令牌 */
   css: [
-    '.rb-wrap{padding:12px}',
+    '.rb-wrap{padding:12px 12px 28px}',
     '.rb-head{padding:14px 14px 10px;border-radius:14px;background:linear-gradient(135deg,#132033,#0d1826);border:1px solid #1e2c40}',
     '.rb-h1{font:700 16px/1.3 system-ui,sans-serif;color:#e8f0fb}',
     '.rb-sub{margin-top:4px;font:400 12px/1.4 system-ui,sans-serif;color:#8fa3bd}',
     '.rb-grid{display:flex;flex-direction:column;gap:6px;margin-top:12px}',
-    '.rb-card{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:10px;background:#111a28;border:1px solid #1d2937;text-decoration:none}',
+    '.rb-card{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:10px;background:#111a28;border:1px solid #1d2937;text-decoration:none;color:#dbe6f5}',
     '.rb-dot{width:6px;height:6px;border-radius:50%;background:#38bdf8;flex:0 0 auto}',
     '.rb-t{font:400 13px/1.35 system-ui,sans-serif;color:#dbe6f5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.rb-d{margin-left:auto;flex:0 1 45%;font:400 11px/1.4 system-ui,sans-serif;color:#7f8ea6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.rb-sec{margin-top:16px}',
+    '.rb-sec-h{font:700 13px/1.4 system-ui,sans-serif;color:#a9c1df;border-left:3px solid #38bdf8;padding-left:8px}',
+    '.rb-toc{margin:10px 0 0;border:1px solid #1e2c40;border-radius:12px;background:#111a28;padding:8px 10px}',
+    '.rb-toc summary{font:600 12px system-ui,sans-serif;color:#a9c1df;cursor:pointer}',
+    '.rb-toc-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}',
+    '.rb-ch{padding:5px 9px;border-radius:999px;background:#16233a;border:1px solid #24344c;font:400 11px/1.4 system-ui,sans-serif;color:#b9c8de;text-decoration:none}',
+    '.rb-ch.on{background:#3b82f6;border-color:#3b82f6;color:#fff}',
+    '.rb-article{margin-top:12px;padding:4px 2px}',
+    '.rb-botnav{display:flex;gap:8px;margin:18px 0 4px}',
+    '.rb-nav{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid #1e2c40;border-radius:10px;background:#111a28;color:#cfe0f5;text-decoration:none}',
+    '.rb-nav.next{text-align:right;align-items:flex-end}',
+    '.rb-nav small{font:400 10px/1.4 system-ui,sans-serif;color:#7f8ea6}',
+    '.rb-nav b{font:600 12px/1.4 system-ui,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}',
     '.rb-empty{padding:24px;text-align:center;color:#7f8ea6;font:400 12px system-ui,sans-serif}'
   ].join('\n')
 };
@@ -521,7 +514,7 @@ export default {
 
   /* 后端：没有网络请求，直接产出数据（换真实站点时这里改成解析 HTML） */
   parse(url, html) {
-    return { type: 'home', items: ITEMS.slice(), tags: ['全部', '演示', '布局', '样式', '交互'], url: url };
+    return { items: ITEMS.slice(), tags: ['全部', '演示', '布局', '样式', '交互'], url: url };
   },
 
   /* 前端：整页布局由这里决定（引擎不提供任何默认结构） */
@@ -617,6 +610,7 @@ export default {
 <script src="js/ui/layout.js"></script>
 <script src="js/ui/overlay.js"></script>
 <script src="js/ui/kit.js"></script>
+<script src="js/bridge-channel.js"></script>
 <script src="js/net.js"></script>
 <script src="js/data.js"></script>
 <script src="js/site-update.js"></script>
@@ -646,6 +640,7 @@ export default {
 <script src="js/widgets.js"></script>
 <script src="js/md.js"></script>
 <script src="js/docs-remote.js"></script>
+<script src="js/code-intel.js"></script>
 <script src="js/language-service.js"></script>
 <script src="js/editor-shell.js"></script>
 <script src="js/plugins.js"></script>
@@ -660,8 +655,6 @@ export default {
 <script src="js/pages/list.js"></script>
 <script src="js/pages/detail.js"></script>
 <script src="js/pages/search.js"></script>
-<script src="js/pages/doc.js"></script>
-<script src="js/pages/tryit.js"></script>
 <script src="js/pages/player.js"></script>
 <script src="js/pages/downloads.js"></script>
 <script src="js/pages/media.js"></script>
@@ -700,7 +693,7 @@ export default {
 /* 内置“俄罗斯方块”脚本站点示例
  *
  * 这是解析器/站点示例，不是 App 功能页。
- * 首页返回一个入口，详情页通过通用 detail.embed 在 sandbox iframe 中运行游戏。
+ * parse() 只产出 embed 数据；render() 返回带 sandbox iframe 的整页 HTML。
  * offline:true：不需要网络，也不会访问任何站点。
  */
 const SITE = 'https://tetris-demo.invalid';
@@ -768,19 +761,10 @@ export default {
   home() { return SITE + '/'; },
 
   parse(url) {
-    if (String(url || '').replace(/\/+$/, '') === SITE) return {
-      type: 'home',
-      embed: { html: GAME_HTML, height: '86vh' }
-    };
+    const isHome = String(url || '').replace(/\/+$/, '') === SITE;
     return {
-      type: 'detail',
-      detail: {
-        kind: 'doc',
-        title: '俄罗斯方块 · 脚本站点示例',
-        content: '',
-        chapters: [],
-        embed: { html: GAME_HTML, height: '82vh' }
-      }
+      title: isHome ? '俄罗斯方块示例' : '俄罗斯方块 · 脚本站点示例',
+      embed: { html: GAME_HTML, height: isHome ? '86vh' : '82vh' }
     };
   },
 

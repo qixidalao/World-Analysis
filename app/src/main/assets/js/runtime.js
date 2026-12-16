@@ -100,10 +100,13 @@
   function nodeStateText() {
     var s = status();
     var n = s.node || {};
-    if (n.pageSize === 16384 || n.pageSupported === false) return '本设备 16KB 页，Node 暂不支持，已用兼容模式';
-    if (!n.native) return '本包未带 Node';
+    if (!n.native) {
+      return (n.nativeErr && String(n.nativeErr).indexOf('16KB') >= 0)
+        ? '本设备 16KB 页，Node 暂不支持，已用兼容模式'
+        : '本包未带 Node';
+    }
     if (n.ok) return '就绪 · ' + (n.node || '') + ' · ' + (n.startMs || 0) + 'ms' + nodeDegradedSuffix(n);
-    if (n.state === 'starting') return '启动中…';
+    if (n.state === 'starting') return '启动中…（:node 进程）';
     if (n.state === 'failed') return '失败：' + (n.error || '') + nodeDegradedSuffix(n);
     return '未启动';
   }
@@ -201,8 +204,8 @@
   }
 
   /**
-   * 重启运行时。P0：Node 的 node::Start 进程内只能调用一次，已启动过时返回
-   * {ok:false, code:'restart-requires-app-restart'}；UI 应改为「重启 App 生效」。
+   * 重启运行时。0.8.3：Node 跑在独立 :node 进程，restart('node') 会结束旧 :node 进程
+   * 并拉起新进程（异步完成，{ok:true,restarting:true}）；不需要重启 App。
    */
   function restart(kind) {
     statusCache.at = 0;
@@ -228,7 +231,7 @@
     return { ok: false, code: 'bridge', error: { stage: 'bridge', message: '重启接口不可用' } };
   }
 
-  /** P0：一键重启 App（Node 恢复的唯一方式；新进程 = 新的一次 node::Start）。 */
+  /** 兼容保留：一键重启 App（其他故障兜底；Node 重启已不需要重启 App）。 */
   function restartApp() {
     try {
       if (Native && typeof Native.restartApp === 'function') { Native.restartApp(); return true; }
@@ -268,7 +271,23 @@
 
   window.__rtCb = function (cbId, json) {
     var f = pending[cbId];
-    if (f) f(json);
+    if (!f) return;
+    /* 0.8.3：>256KB 的运行时结果 Java 写 spool 后只回 {__svSpool,spoolPath} 信封；
+       这里异步分块读回原 JSON 再交给等待方。小负载仍直接 f(json)。 */
+    var env = null;
+    try { env = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { env = null; }
+    if (env && env.__svSpool && env.spoolPath && window.SvBridge) {
+      var Sv = window.SvBridge;
+      Sv.readSpool(env.spoolPath).then(function (u8) {
+        try { Sv.deleteSpool(env.spoolPath); } catch (e) { }
+        f(Sv.decodeText ? Sv.decodeText(u8) : '');
+      }, function (e) {
+        try { Sv.deleteSpool(env.spoolPath); } catch (x) { }
+        f(JSON.stringify({ ok: false, code: 'spool', error: { stage: 'bridge', message: '读取大负载临时文件失败：' + ((e && e.message) || e) } }));
+      });
+      return;
+    }
+    f(json);
   };
 
   window.__rtLog = function (level, msg, site) {
@@ -279,7 +298,7 @@
     if (degradedNotified) return;
     degradedNotified = true;
     try { Log.err('Node 连续崩溃 3 次，已临时降级为旧 JS 引擎：' + String(reason || '')); } catch (e) { }
-    try { UI.toast('Node 连续崩溃 3 次，已降级为旧 JS 引擎；Node 进程内不能重启，请重启 App 恢复'); } catch (e) { }
+    try { UI.toast('Node 连续崩溃 3 次，已降级为旧 JS 引擎；可在设置里重启 :node 进程恢复'); } catch (e) { }
     statusCache.at = 0;
   };
 

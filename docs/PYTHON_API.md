@@ -29,7 +29,7 @@ def search(kw):
     return SITE + '/search?q=' + str(kw)
 
 def parse(url, html):
-    return {'type': 'home', 'heroes': [], 'cats': [], 'sections': []}
+    return {'cards': []}   # 数据形态自由；要出页面需返回 html/blocks 或 content
 ```
 
 入口必须有 `parse(url, html)`。
@@ -55,7 +55,7 @@ def parse(url, html):
 |---|---|---|---|
 | `html` | str | 容器 | 每次挂载时 sanitize 后注入（Python 没有 `render`，推荐直接返回它） |
 | `css` / `styles` | str / dict | 容器 | 每次挂载前注入；换页/换站清同站点旧样式 |
-| `blocks` | list | 容器 `UI.blocks` | 没有 `html`/`render` 时挂载；Python 端可用 `sui.py` 构建 |
+| `blocks` | list | 容器 `UI.blocks` | 没有 `html`/`render` 时挂载；Python 端可用 `sui.py` 或 `widgets.py` 构建（`Html` / `Richtext` / `Rich` 都产出 `type:'html'`，支持 `maxLines`/`lines`，字段别名与 JS core.js 一致） |
 | `cards` | list | 引擎只做别名归一化；真正读它的是视图脚本/播放器 | 挂载前：只给 `cards` → 补 `items`；只给 `items` → 补 `cards`；都给则原样保留 |
 | `items` | list | 同上，`cards` 的别名 | 同上 |
 | `type` | str | 引擎不读（只有调试摘要统计） | 0.8.1 不再按 type 分发页面；脚本可自己用 |
@@ -111,7 +111,7 @@ def parse(url, html):
     sv.site.update({'source': 'https://cdn.example.com/site.py', 'mode': 'auto'})
     chk = sv.site.checkUpdate()                 # 条件请求：{'ok','hasUpdate','notModified','latestHash'}
     sv.site.applyUpdate()                       # 下载 + 写 pending 替换指令（WebView 校验后落库）
-    return {'type': 'list', 'title': 'ok', 'cards': []}
+    return {'title': 'ok', 'cards': [], 'html': '<div class="ok">ok</div>'}
 ```
 
 - `sv.site` 与 WebView 的 `SV.site`、Node 的 `sv.site` 同名：查询来源是引擎带进 job 的
@@ -127,7 +127,7 @@ def parse(url, html):
 
 - **0.8.1 起引擎不提供任何现成页面**：`parse()` 必须自己产出视图；
 - 返回 `{'html': '…', 'css': '…'}`：整页交给脚本 HTML，由 `js/view.js` sanitize + 挂载 + 绑事件；
-- 返回 `{'blocks': [...]}`：组件树交给 `UI.blocks`（Python 端可用 `sui.py` 构建）；
+- 返回 `{'blocks': [...]}`：组件树交给 `UI.blocks`（Python 端可用 `sui.py` 或 `widgets.py` 构建，见 [BLOCKS.md](BLOCKS.md)）；
 - 只返回纯数据：页面显示最小空态「该站点未实现页面」，
   不再有 `home/list/detail/player` 的默认模板；
   但 `detail.content` / 顶层 `content` 是例外——无视图字段时容器会把正文渲染出来

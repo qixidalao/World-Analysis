@@ -5,9 +5,8 @@
 ```text
 应用库 / 沙箱运行时
 编辑器 / 文件系统 / 终端 / 播放器
-通用页面提取（home / list / detail）
-1-N 级分类树
-列表页分类栏平级切换（原地刷新，不压栈）
+纯容器视图：render(ctx) 统一挂载（引擎不提供现成页面；无 render 显示最小空态）
+页面导航与交互（多级页面/分类/筛选/标签面板/分页）由脚本 render 自己实现
 运行时请求参数（UA / headers / proxy / timeout）
 loopback 媒体代理
 engine-v2 原生运行时（Node 18.20.4 / CPython 3.14，统一协议 + sv.* 宿主能力 + legacy 回退）

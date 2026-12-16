@@ -23,7 +23,6 @@
 | [MCP](MCP.md) | canonical | MCP 工具、RikkaHub、认证、安全 |
 | [FAQ](FAQ.md) | canonical | 常见错误 |
 | [EDITOR](EDITOR.md) | canonical | 编辑器渲染模型：视口渲染、rAF 合并、行偏移二分、性能约束与实测 |
-| [BROWSE](BROWSE.md) | canonical | 浏览页交互：分类/动作/筛选的判定，标签多选面板与缓存 |
 | [TERMINAL](TERMINAL.md) | reference | 终端 |
 | [MODULES](MODULES.md) | reference | 模块商店 |
 | [PLUGINS](PLUGINS.md) | reference | 扩展包 |
@@ -35,15 +34,15 @@
 |---|---|---|
 | [SCRIPT_API](SCRIPT_API.md) | canonical | JS/规则/Python 脚本契约 |
 | [SITE-UPDATE](SITE-UPDATE.md) | canonical | 站点脚本热更新：双份配置、三模式、条件请求、回滚 |
-| [PROJECT_FLOW](PROJECT_FLOW.md) | canonical | 流程、最终目标、三层交互设计与每步实现 |
+| [PROJECT_FLOW](PROJECT_FLOW.md) | canonical | 流程、最终目标与 0.8.1 容器契约交互设计 |
 | [COMPONENT_EVENTS](COMPONENT_EVENTS.md) | canonical | 组件实例、事件表、回调签名与返回值协议 |
 | [LOADING](LOADING.md) | canonical | 加载指示：默认进度条、脚本声明、ctx.loading 实时控制 |
 | [CACHE](CACHE.md) | canonical | 页面缓存：TTL、SWR、LRU、失效与清理（对标浏览器缓存） |
-| [API_REFERENCE](API_REFERENCE.md) | canonical | 通用 API 字段 |
-| [RULE_API](RULE_API.md) | reference | 规则解析 |
+| [API_REFERENCE](API_REFERENCE.md) | canonical | 通用 API 字段（0.8.1 容器契约） |
+| [RULE_API](RULE_API.md) | reference | 规则解析（只产出数据；0.8.1 起无页面） |
 | [PYTHON_API](PYTHON_API.md) | reference | Python 运行时 |
 | [COMPONENT_LIBRARY](COMPONENT_LIBRARY.md) | canonical | UI.C 组件 |
-| [CUSTOM_LAYOUT](CUSTOM_LAYOUT.md) | canonical | 浏览页自定义 HTML/blocks |
+| [CUSTOM_LAYOUT](CUSTOM_LAYOUT.md) | canonical | 站点页面自定义 HTML/blocks（render(ctx) 契约） |
 | [VIEW-API](VIEW-API.md) | canonical | 视图脚本 render(ctx) 契约；§7「日志/诊断浮窗」（ctx.log / ctx.console；SV.log / SV.console） |
 | [UI](UI.md) | reference | 页面/导航 |
 
@@ -54,7 +53,6 @@
 | [INVENTORY](INVENTORY.md) | canonical | 编辑器/终端/语言/主页/我的/设置/脚本全量清单与改动影响 |
 | [CONTEXT-MAP.json](CONTEXT-MAP.json) | canonical | 机器可读节点/依赖/镜像 |
 | [CONTEXT-SYNC](CONTEXT-SYNC.md) | generated | context-sync.py 生成的影响报告 |
-| [FILTER_UI](FILTER_UI.md) | canonical | 脚本驱动筛选/菜单/多选面板协议 |
 | [PRESENTATION](PRESENTATION.md) | canonical | JS/Python 同构组件库与 blocks 表现层 |
 
 ## 4. 架构
@@ -87,8 +85,11 @@
 
 | 文档 | 状态 | 说明 |
 |---|---|---|
-| `ARCHITECTURE.md` | history | 旧架构，当前看 ARCHITECTURE_AUDIT |
+| `ARCHITECTURE.md` | history | 旧架构 + 0.8.1 容器化/视图契约（含被删旧机制记录），当前分层看 ARCHITECTURE_AUDIT |
 | `ARCHITECTURE_V2.md` | history | 旧 V2 分层，当前看 ARCHITECTURE_AUDIT |
+| `BROWSE.md` | history | 已废弃：0.8.1 起引擎不提供浏览页；当前看 VIEW-API / SCRIPT_API |
+| `FILTER_UI.md` | history | 已废弃：0.8.1 起引擎不读脚本声明的筛选/动作/标签面板；当前看 VIEW-API / SCRIPT_API |
+| `UNIVERSAL.md` | history | 已废弃：0.8.1 起引擎不做通用 HTML 抽取；当前看 VIEW-API / SCRIPT_API |
 | `API_INDEX.md` | history | 旧模块索引，当前看 API_REFERENCE/CODE_MODULES |
 | `KIT_COMPONENTS.md` | history | 旧 Kit 组件，当前看 COMPONENT_LIBRARY |
 | `AUDIT.md` | history | 0.3.29 历史审计快照 |
@@ -102,7 +103,7 @@
 ## 7. 已知文档问题
 
 ```text
-APP_TREE 缺 settings.editor/dev/logs/tryit
+APP_TREE 页面树/计数需随 audit-modules 输出同步
 API_INDEX 与 API_REFERENCE/CODE_MODULES 重叠
 KIT_COMPONENTS 与 COMPONENT_LIBRARY 重叠
 ARCHITECTURE/ARCHITECTURE_V2 与 ARCHITECTURE_AUDIT 重叠

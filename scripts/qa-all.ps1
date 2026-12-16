@@ -35,6 +35,34 @@ Step '版本与文档审计' {
   & powershell -NoProfile -ExecutionPolicy Bypass -File scripts/audit-info.ps1
 }
 
+Step '文档旧契约术语清理（0.8.1 纯容器）' {
+  & node qa/tmp/docs-legacy.mjs $root
+}
+
+Step '功能代码旧机制清理（0.7.x 内置页/旧解析器残留）' {
+  & node qa/tmp/legacy-code.mjs $root
+}
+
+Step '模块清单/页面路由审计（audit-modules）' {
+  & python scripts/audit-modules.py
+}
+
+Step '编码审计（UTF-8 / 乱码）' {
+  & python scripts/audit-encoding.py
+}
+
+Step '文档一致性（check-docs）' {
+  & python scripts/check-docs.py
+}
+
+Step '上下文同步（context-sync）' {
+  & python scripts/context-sync.py --check
+}
+
+Step 'blocks 清单 / Python 构建器 / BLOCKS.md 同步（生成器幂等 + 渲染等价）' {
+  & node qa/tmp/blocks-doc-sync.mjs $root
+}
+
 Step '主题契约（对比度/token）' {
   & node scripts/test-theme-contract.js
 }
@@ -49,6 +77,14 @@ Step '原生下拉门禁（0.6.8）' {
 
 Step 'Python 站点 id 映射一致性（0.9.1）' {
   & node qa/tmp/py-id-mapping.mjs $root
+}
+
+Step '同步桥大负载断言（HLS/大正文/Cache 阈值与文件通道，0.8.3）' {
+  & node qa/tmp/sync-bridge-large.mjs
+}
+
+Step '旧 WebView zip 导入降级（纯 JS inflate / 边界 / 炸弹）' {
+  & node qa/tmp/zip-fallback.mjs $root
 }
 
 Step '站点脚本防泄漏（私有脚本禁止入库）' {
@@ -140,6 +176,14 @@ Step 'engine-v2 Node runtime (headless, Node 18)' {
       & node qa/node-runtime-host-test.mjs --assets $assets
     }
   }
+}
+
+Step 'engine-v2 Node 独立进程/16KB（host JVM + 源码，0.8.3）' {
+  & node qa/node-isolation-test.mjs
+}
+
+Step 'engine-v2 Node 进程重启 IPC（host Node，0.8.3）' {
+  & node qa/node-process-ipc-test.mjs
 }
 
 if ($Shots) {

@@ -229,7 +229,7 @@
     var runtimeRows = Kit.el('div', 'rows');
     var rtNodeRow = Kit.row({
       title: 'Node 运行时',
-      desc: '真 Node 18.20.4 · 独立线程 · 127.0.0.1 JSON-Lines',
+      desc: '真 Node 18.20.4 · 独立 :node 进程 · Binder + 127.0.0.1 JSON-Lines',
       right: '详情',
       arrow: true,
       onClick: function () { openRuntimeSheet('node'); }
@@ -250,31 +250,17 @@
       onClick: function () { runRuntimeSelftest(); }
     }));
     runtimeRows.appendChild(Kit.row({
-      title: 'Node 重启（需重启 App）',
-      desc: 'node::Start 进程内只能调用一次；已启动过时不再进程内重启，点按后提供「重启 App」',
-      right: '重启 App',
+      title: 'Node 重启（:node 进程）',
+      desc: '结束旧 :node 进程并拉起新进程（新进程可再次 node::Start）；不再需要重启 App',
+      right: '重启',
       onClick: function () {
         var s = Runtime.status(true);
-        if (s.node && !s.node.native) { UI.toast('本包未带 Node'); return; }
+        if (s.node && !s.node.native) { UI.toast((s.node && s.node.nativeErr) || '本包未带 Node'); return; }
         var r = Runtime.restart('node');
         if (r && r.ok) {
-          UI.toast(r.message || 'Node 首次启动中…');
+          UI.toast(r.message || 'Node 进程重启中…');
           setTimeout(refreshRuntimeRows, 800);
           setTimeout(refreshRuntimeRows, 2200);
-          return;
-        }
-        if (r && r.code === 'restart-requires-app-restart') {
-          UI.sheet('<div class="sheet-hd">重启 Node 需重启 App</div>' +
-            '<div class="st-note">node::Start 在同一进程内只能安全调用一次；二次调用会在 node::InitializeOncePerProcess 崩溃（真机已复现 App 闪退）。点下面的按钮会重启 App（约 1 秒后自动重新打开），Node 随之全新启动。</div>' +
-            '<div class="d1-pad"><button class="btn pri block" data-rt-restart-app>立即重启 App</button></div>', {
-            onOpen: function (pb) {
-              var b = pb.querySelector('[data-rt-restart-app]');
-              if (b) b.onclick = function () {
-                UI.closeSheet();
-                if (!Runtime.restartApp()) UI.toast('重启 App 失败：请从最近任务划掉后重新打开');
-              };
-            }
-          });
           return;
         }
         UI.toast((r && (r.message || (r.error && r.error.message))) || '重启失败');
@@ -282,7 +268,7 @@
     }));
     runtimeRows.appendChild(Kit.row({
       title: '请求超时（看门狗）',
-      desc: '单个 Node 请求超过该时间判定失败并关闭连接；Node 不自动重启（需重启 App）',
+      desc: '单个 Node 请求超过该时间判定失败并结束当前 :node 进程，随后自动拉起新进程',
       right: '修改',
       arrow: true,
       onClick: openTimeoutPicker
@@ -315,14 +301,18 @@
       var p = s.python || {};
       var nd = rtNodeRow.querySelector('.ds');
       if (nd) {
-        nd.textContent = (!n.native)
-          ? ((n.pageSize === 16384 || n.pageSupported === false)
-            ? '本设备 16KB 页，Node 暂不支持，已用兼容模式'
-            : '本包未带 Node（lean 包）；纯 JS 站点会回退兼容模式，需要 Node 请装全量包')
-          : 'node ' + (n.node || '-') + ' · ' + (n.abi || '-') + ' · ' + (n.ok ? ('就绪 ' + (n.startMs || 0) + 'ms') : (n.state || '未启动')) +
+        if (!n.native) {
+          nd.textContent = (n.nativeErr && String(n.nativeErr).indexOf('16KB') >= 0)
+            ? '本设备 16KB 页，当前 libnode.so 对齐不支持，已用兼容模式'
+            : '本包未带 Node（lean 包）；纯 JS 站点会回退兼容模式，需要 Node 请装全量包';
+        } else {
+          nd.textContent = 'node ' + (n.node || '-') + ' · ' + (n.abi || '-') + ' · ' +
+            (n.ok ? ('就绪 ' + (n.startMs || 0) + 'ms') : (n.state || '未启动')) +
+            ' · 独立 :node 进程' +
             ' · RSS ' + Math.round((n.rssKb || 0) / 1024) + 'MB · 崩溃 ' + (n.crashTotal || 0) + ' 次' +
             (s.degraded ? ' · 已降级' : '') +
-            (n.startedEver ? ' · 重启需重启 App' : '');
+            ((n.autoRestarts || 0) > 0 ? ' · 自动重启 ' + n.autoRestarts + ' 次' : '');
+        }
       }
       var pd = rtPyRow.querySelector('.ds');
       if (pd) {
@@ -331,12 +321,10 @@
           : (p.linked ? ('未启动 / ' + (p.error || '')) : '本包未内置 Python');
       }
       rtNote.textContent = s.degraded
-        ? 'Node 连续崩溃 3 次，已临时降级为兼容模式；Node 进程内不能重启，请重启 App 恢复。'
-        : (n.pageSize === 16384 || n.pageSupported === false)
-          ? '本设备 16KB 页：libnode.so 暂不支持，已自动使用兼容模式（站点照常可用）。'
-          : (n.startedEver && n.canRestartInProcess === false)
-            ? 'Node 已启动过：node::Start 进程内只能调用一次，重启 Node 必须重启 App（开发选项里可一键重启）。'
-            : '默认兼容模式（与 0.7.1 一致）；站点设 runtime=node 时用 Node 执行，失败会自动回退并提示。';
+        ? 'Node 连续崩溃 3 次，已临时降级为兼容模式；可在上方「Node 重启」重启 :node 进程恢复。'
+        : (!n.native && n.nativeErr && String(n.nativeErr).indexOf('16KB') >= 0)
+          ? '本设备 16KB 页：当前 libnode.so 对齐不支持，已自动使用兼容模式（安装 16KB 对齐的 Node 运行时后可用）。'
+          : 'Node 运行在独立 :node 进程；崩溃/退出/超时只影响该进程，主进程会自动拉起（退避重启，60 秒内最多 5 次）。';
       try { if (Native && Native.runtimeConfig) Native.runtimeConfig(JSON.stringify({ jobTimeoutMs: Number((DB.cfg().runtime || {}).jobTimeoutMs) || 60000 })); } catch (e) { }
     }
 
@@ -367,19 +355,22 @@
       var rows = [];
       if (kind === 'node') {
         rows = [
-          ['状态', n.native ? (n.ok ? '就绪' : (n.state || '未启动')) : '本包未带 Node'],
+          ['状态', n.native ? (n.ok ? '就绪' : (n.state || '未启动')) : (n.nativeErr || '本包未带 Node')],
           ['版本', n.node || '—'],
           ['ABI', n.abi || '—'],
+          ['进程模型', n.processIsolated ? '独立 :node 进程（Binder + loopback JSON-Lines）' : '进程内'],
           ['启动耗时', (n.startMs || 0) + ' ms'],
-          ['进程 RSS', Math.round((n.rssKb || 0) / 1024) + ' MB（进程级）'],
+          ['进程 RSS', Math.round((n.rssKb || 0) / 1024) + ' MB（:node 进程级）'],
           ['Java 堆', Math.round((n.heapKb || 0) / 1024) + ' MB'],
           ['崩溃次数', String(n.crashTotal || 0) + (n.lastCrash ? '（最近：' + n.lastCrash + '）' : '')],
           ['连续崩溃', String(s.crashStreak || 0) + ' / 3' + (s.degraded ? '（已降级）' : '')],
-          ['已启动过', n.startedEver ? '是（node::Start 已调用 ' + (n.startCalls || 1) + ' 次）' : '否'],
-          ['进程内重启', n.canRestartInProcess ? '支持' : '不支持（重启 App 生效）'],
-          ['端口 / PID', (n.port || '—') + ' / ' + (n.pid || '—')],
-          ['页大小', String(n.pageSize || s.pageSize || 4096) + ' B' + (((n.pageSize || s.pageSize) === 16384) ? '（16KB 页：Node 不加载，已用兼容模式）' : '')],
-          ['16KB 页支持', (n.pageSupported === false) ? '否（自动兼容模式）' : '是'],
+          ['已启动过', n.startedEver ? '是（累计启动 ' + (n.startCalls || 1) + ' 次）' : '否'],
+          ['重启 Node', n.canRestartProcess ? '支持（重启 :node 进程，无需重启 App）' : '不支持'],
+          ['自动重启', String(n.autoRestarts || 0) + ' 次（60 秒内预算 ' + (n.autoRestartBudget || 5) + ' 次）'],
+          ['Service / PID', (n.serviceConnected ? '已连接' : '未连接') + ' / ' + (n.servicePid || '—') + ' / ' + (n.pid || '—')],
+          ['端口', n.port || '—'],
+          ['页大小', String(n.pageSize || s.pageSize || 4096) + ' B' + ((n.pageSupported === false) ? '（Node 不可加载，已用兼容模式）' : '')],
+          ['16KB 页支持', (n.pageSupported === false) ? '否（自动兼容模式）' : ('是（libnode 对齐 ' + (n.libnodeMaxPageSize || n.pageSize || 4096) + ' B）')],
           ['资产目录', n.dir || '—'],
         ];
         if (n.error) rows.push(['错误', n.error]);

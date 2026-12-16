@@ -4,6 +4,7 @@
    这是"按 docs/SCRIPT-STYLE.md 写一遍"的范本，不是某个真实站点的配置。
    覆盖页面：首页 /、列表 /page-N、详情 /t/<id>、搜索 /search?q=
    依赖：只用 App 内置能力（parse/Net 由运行时注入），不发额外请求也能跑
+   容器契约：parse() 只取数据；render(ctx) 自己画页面（0.8.1 起引擎不提供页面）
    已知限制：选择器按示例结构写；真实站点改版需同步改 §3 的选择器常量
    ============================================================ */
 
@@ -68,24 +69,15 @@ function parseList(html, base) {
   return cards;
 }
 
-/* parseDetail(html, base)：解析详情页，返回 detail 结构。
-   字段取舍：title/pic 必给；play 有直链就填，多集则填 eps；
-             两者都没有时留空，由 detail.blocks 里的按钮触发解析。 */
+/* parseDetail(html, base)：解析详情页，返回数据对象。
+   字段取舍：title/pic 必给；正文/选集等由渲染函数自己决定是否展示。 */
 function parseDetail(html, base) {
   const title = T((html.match(RE_H1) || [])[1]);
   const og = (html.match(RE_OG_IMAGE) || [])[1];
   return {
-    title: title,
+    title: title || '详情',
     pic: og ? abs(og, base) : '',
-    desc: '',
-    play: '',
-    eps: [],
-    /* blocks：需要图文混排时填组件数组；这里给一个最小示例。
-       组件类型见 docs/BLOCKS.md，写错类型会被静默忽略，不会崩页面。 */
-    blocks: title ? [
-      { type: 'title', text: title, size: 'lg' },
-      { type: 'text', text: '示例说明：此处可放简介、标签、按钮。', muted: true }
-    ] : []
+    desc: ''
   };
 }
 
@@ -106,7 +98,7 @@ export default {
     return this.site + '/search?q=' + encodeURIComponent(String(kw || ''));
   },
 
-  /* parse(url, html)：唯一入口，必须返回 home / list / detail / player 之一。
+  /* parse(url, html)：入口，只负责取数据（结构自由；引擎不按 type 分发页面）。
      url  = 请求最终地址（可能被重定向）
      html = 完整 HTML 文本 */
   parse(url, html) {
@@ -114,16 +106,60 @@ export default {
 
     /* ---------- 分支 1：详情页（路径含 /t/ 或 /video/） ---------- */
     if (/\/(t|video|detail)\//.test(url)) {
-      return { type: 'detail', detail: parseDetail(html, base) };
+      return parseDetail(html, base);
     }
 
     /* ---------- 分支 2：列表页（带 page/p 参数，或路径含 /list/） ---------- */
     if (/[?&](page|p)=|\/(list|page)\//.test(url)) {
-      return { type: 'list', title: '列表', cards: parseList(html, base) };
+      return { title: '列表', cards: parseList(html, base) };
     }
 
-    /* ---------- 分支 3：首页兜底 ---------- */
-    /* 想做首页推荐位就填 heroes/sections；不做就返回空结构，App 会显示分类入口。 */
-    return { type: 'home', heroes: [], cats: [], sections: [] };
+    /* ---------- 分支 3：首页数据 ---------- */
+    return { title: '首页', cards: [] };
+  },
+
+  /* render(ctx)：唯一页面出口；按 ctx.url 自己决定画什么。
+     返回 {html,css} / blocks / HTML 字符串；这里用 UI.C 拼整页 HTML。 */
+  render(ctx) {
+    const C = UI.C;
+    const base = baseOf(ctx.url);
+
+    /* ---------- 详情页：标题 + 封面 + 简介 ---------- */
+    if (/\/(t|video|detail)\//.test(ctx.url)) {
+      const d = ctx.data || {};
+      return {
+        html: '<div class="ref-detail">' +
+          C.title(d.title || '详情', { size: 'xl' }) +
+          (d.pic ? C.image(d.pic, { alt: d.title || '' }) : '') +
+          C.text(d.desc || '示例说明：此处可放简介、标签、按钮。', { muted: true }) +
+          '<button data-cb="back">返回</button>' +
+          '</div>',
+        css: '.ref-detail{padding:12px}'
+      };
+    }
+
+    /* ---------- 列表页：卡片列表 + 下一页 ---------- */
+    if (/[?&](page|p)=|\/(list|page)\//.test(ctx.url)) {
+      const cards = ctx.data.cards || [];
+      if (!cards.length) {
+        return { html: C.callout('没有解析到卡片', { kind: 'warn' }) };
+      }
+      return {
+        html: C.grid(2, cards.map(function (c) {
+          return C.card({
+            html: '<div data-u="' + ctx.esc(c.url) + '"><b>' + ctx.esc(c.title) + '</b></div>'
+          });
+        })),
+        css: '.ui-grid{padding:8px}'
+      };
+    }
+
+    /* ---------- 首页：入口按钮 ---------- */
+    return {
+      html: '<div class="ref-home">' + C.title('首页', { size: 'xl' }) +
+        C.button('列表', { href: base + '/list/1', style: 'pri' }) +
+        '</div>',
+      css: '.ref-home{padding:12px}'
+    };
   }
 };

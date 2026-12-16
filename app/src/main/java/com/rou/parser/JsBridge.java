@@ -102,6 +102,8 @@ public class JsBridge {
         this.web = web;
         this.term = new TermBridge(act, web);
         this.pip = new PipBridge(act, web);
+        /* 0.8.3：大负载文件通道需要的 filesDir/spool；未 attach 时网络层回退旧的同步内联路径。 */
+        try { NetClient.get().attachSpool(act.getApplicationContext()); } catch (Throwable ignore) { }
         attachRuntimeRouter();
     }
 
@@ -1127,6 +1129,10 @@ public class JsBridge {
                     } catch (Throwable ignored) { out = "{\"ok\":false,\"err\":\"py async failed\"}"; }
                 }
                 final String payload = out == null ? "{}" : out;
+                /* 0.8.3：>256KB 的 Python 结果（常见是大正文/大 HTML）写 spool，
+                   只把 {__svSpool, spoolPath} 信封经 evaluateJavascript 回传；pyr.js 异步分块读。 */
+                final String envelope = spoolEnvelopeIfLarge(payload);
+                final String delivered = envelope == null ? payload : envelope;
                 final WebView w = web;
                 if (w == null) return;
                 try {
@@ -1134,7 +1140,7 @@ public class JsBridge {
                         @Override public void run() {
                             try {
                                 w.evaluateJavascript("window.__pyCb&&window.__pyCb(" +
-                                        JSONObject.quote(id) + "," + JSONObject.quote(payload) + ");", null);
+                                        JSONObject.quote(id) + "," + JSONObject.quote(delivered) + ");", null);
                             } catch (Throwable ignored) { }
                         }
                     });
@@ -2362,6 +2368,214 @@ public class JsBridge {
         try { HlsDownloader.cancelAll(); } catch (Throwable ignored) { }
     }
 
+    /* ---------------- 0.8.3 大负载文件通道（filesDir/spool） ----------------
+       Java→JS：回调只带路径/摘要；JS 调 spoolRead，后台线程按 64KB 分块推
+       window.__spoolCb(id, seq, b64, eof, err)。每块 Base64 约 87KB，低于 256KB 阈值。
+       JS→Java：JS 按 64KB 分块调 spoolWriteChunk 写临时文件，再走异步导入/写入。 */
+
+    private File spoolDir() {
+        return SpoolStore.dir(act.getFilesDir());
+    }
+
+    /** 异步、分块读取 spool 文件（只允许 filesDir/spool 下的普通文件）。 */
+    @JavascriptInterface
+    public void spoolRead(final String id, final String path) {
+        final WebView w = web;
+        if (w == null) return;
+        final File dir;
+        try { dir = spoolDir(); } catch (Throwable e) {
+            postSpoolResult(w, id, 0, "", true, "spool-dir: " + e.getMessage());
+            return;
+        }
+        Thread t = new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    File f = new File(path == null ? "" : path);
+                    if (!f.isFile() || !SpoolStore.isInside(dir, f)) {
+                        throw new java.io.IOException("spool 文件无效");
+                    }
+                    long total = f.length();
+                    if (total <= 0) {
+                        postSpoolResult(w, id, 0, "", true, "");
+                        return;
+                    }
+                    long off = 0;
+                    int seq = 0;
+                    while (off < total) {
+                        int want = (int) Math.min((long) BridgePolicy.CHUNK_BYTES, total - off);
+                        byte[] chunk = SpoolStore.readChunk(f, off, want);
+                        if (chunk == null || chunk.length == 0) throw new java.io.IOException("spool 读取失败");
+                        boolean eof = off + chunk.length >= total;
+                        String b64 = Base64.encodeToString(chunk, Base64.NO_WRAP);
+                        postSpoolResult(w, id, seq++, b64, eof, "");
+                        off += chunk.length;
+                    }
+                } catch (Throwable e) {
+                    postSpoolResult(w, id, 0, "", true, String.valueOf(e.getMessage()));
+                }
+            }
+        }, "sv-spool-read");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private void postSpoolResult(final WebView w, final String id, final int seq,
+                                 final String b64, final boolean eof, final String err) {
+        if (w == null) return;
+        final String js = "window.__spoolCb&&window.__spoolCb("
+                + JSONObject.quote(id == null ? "" : id) + "," + seq + ","
+                + JSONObject.quote(b64 == null ? "" : b64) + ","
+                + (eof ? "true" : "false") + ","
+                + JSONObject.quote(err == null ? "" : err) + ");";
+        try {
+            w.post(new Runnable() {
+                @Override public void run() {
+                    try { w.evaluateJavascript(js, null); } catch (Throwable ignored) { }
+                }
+            });
+        } catch (Throwable ignored) { }
+    }
+
+    /** JS→Java 分块写：每块独立 Base64，写入 filesDir/spool/sp_<id>.bin 的 seq*64KB 处。 */
+    @JavascriptInterface
+    public String spoolWriteChunk(String id, int seq, String b64) {
+        try {
+            if (id == null || id.isEmpty() || seq < 0) return jsonFail("spool", "参数不完整");
+            File dir = spoolDir();
+            File f = SpoolStore.fileFor(dir, id);
+            if (!SpoolStore.isInside(dir, f)) return jsonFail("spool", "非法路径");
+            byte[] bytes = Base64.decode(b64 == null ? "" : b64, Base64.DEFAULT);
+            SpoolStore.writeChunk(f, seq, bytes);
+            if (seq == 0) SpoolStore.cleanup(dir);
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("path", f.getAbsolutePath());
+            o.put("bytes", f.length());
+            return o.toString();
+        } catch (Throwable e) {
+            return jsonFail("spool", String.valueOf(e.getMessage()));
+        }
+    }
+
+    /** 删除 spool 文件（只允许 filesDir/spool 下的路径）。 */
+    @JavascriptInterface
+    public String spoolDelete(String path) {
+        try {
+            File dir = spoolDir();
+            File f = new File(path == null ? "" : path);
+            if (!SpoolStore.isInside(dir, f)) return jsonFail("spool", "非法路径");
+            boolean ok = f.exists() && f.delete();
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("deleted", ok);
+            return o.toString();
+        } catch (Throwable e) {
+            return jsonFail("spool", String.valueOf(e.getMessage()));
+        }
+    }
+
+    /**
+     * 把一个可能 >256KB 的异步回调 JSON 写入 spool，返回小信封
+     * {__svSpool:true, spoolPath, bytes}；小负载返回 null（调用方直接回原 payload）。
+     * 供 pyAsync 等 evaluateJavascript 回调使用；JS 侧识别信封后分块异步读。
+     */
+    private String spoolEnvelopeIfLarge(String payload) {
+        try {
+            if (payload == null) return null;
+            byte[] bytes = payload.getBytes(StandardCharsets.UTF_8);
+            if (!BridgePolicy.isLarge(bytes.length)) return null;
+            File dir = spoolDir();
+            File f = SpoolStore.writeBytes(dir, SpoolStore.newName("cb"), bytes);
+            SpoolStore.cleanup(dir);
+            JSONObject env = new JSONObject();
+            env.put("__svSpool", true);
+            env.put("spoolPath", f.getAbsolutePath());
+            env.put("bytes", bytes.length);
+            return env.toString();
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    private void postCacheResult(final WebView w, final String cbId, final String json) {
+        if (w == null) return;
+        final String js = "window.__cacheCb&&window.__cacheCb("
+                + JSONObject.quote(cbId == null ? "" : cbId) + ","
+                + JSONObject.quote(json == null ? "{}" : json) + ");";
+        try {
+            w.post(new Runnable() {
+                @Override public void run() {
+                    try { w.evaluateJavascript(js, null); } catch (Throwable ignored) { }
+                }
+            });
+        } catch (Throwable ignored) { }
+    }
+
+    /* ---------------- 0.8.3 缓存大负载（文件通道） ---------------- */
+
+    /** 缓存元信息（不含正文，小 JSON）：JS 据此判断是否需要走文件通道。 */
+    @JavascriptInterface
+    public String cacheMeta(String key) {
+        try { return cacheBridge().cacheMeta(key); } catch (Throwable e) {
+            return jsonFail("cache", String.valueOf(e.getMessage()));
+        }
+    }
+
+    /** 异步把缓存正文导出到 spool（不把正文同步回传），完成后回调 window.__cacheCb。 */
+    @JavascriptInterface
+    public void cacheGetToFile(final String cbId, final String key) {
+        final WebView w = web;
+        Thread t = new Thread(new Runnable() {
+            @Override public void run() {
+                String result;
+                try {
+                    File dir = spoolDir();
+                    File f = new File(dir, SpoolStore.newName("cache"));
+                    result = cacheBridge().cacheExportToFile(key, f.getAbsolutePath());
+                    if (result == null) result = jsonFail("cache", "导出为空");
+                    if (!result.contains("\"spoolPath\"")) {
+                        try { f.delete(); } catch (Throwable ignored) { }
+                    }
+                } catch (Throwable e) {
+                    result = jsonFail("cache", String.valueOf(e.getMessage()));
+                }
+                postCacheResult(w, cbId, result);
+            }
+        }, "sv-cache-export");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** 异步从 spool 文件导入大缓存正文，完成后回调 window.__cacheCb 并删除临时文件。 */
+    @JavascriptInterface
+    public void cacheSetFromFile(final String cbId, final String id,
+                                 final String key, final String site, final String kind, final String url,
+                                 final int bytes, final int ttlSec, final int expectGen) {
+        final WebView w = web;
+        Thread t = new Thread(new Runnable() {
+            @Override public void run() {
+                String result;
+                File f = null;
+                try {
+                    File dir = spoolDir();
+                    f = SpoolStore.fileFor(dir, id);
+                    if (!SpoolStore.isInside(dir, f) || !f.isFile()) {
+                        throw new java.io.IOException("spool 文件不存在");
+                    }
+                    result = cacheBridge().cacheImportFromFile(key, site, kind, url,
+                            f.getAbsolutePath(), bytes, ttlSec, expectGen);
+                } catch (Throwable e) {
+                    result = jsonFail("cache", String.valueOf(e.getMessage()));
+                } finally {
+                    try { if (f != null) f.delete(); } catch (Throwable ignored) { }
+                }
+                postCacheResult(w, cbId, result);
+            }
+        }, "sv-cache-import");
+        t.setDaemon(true);
+        t.start();
+    }
+
     /** App 私有目录体积统计（设置页存储页）。 */
     @JavascriptInterface
     public String storageStats() {
@@ -2823,10 +3037,22 @@ public class JsBridge {
     private void fetchReply(String cbId, String url, String html, String finalUrl, String err) {
         try {
             if (web == null) return;
+            String h = html == null ? "" : html;
+            String spoolPath = "";
+            try {
+                byte[] bytes = h.getBytes(StandardCharsets.UTF_8);
+                if (BridgePolicy.isLarge(bytes.length)) {
+                    File dir = spoolDir();
+                    File f = SpoolStore.writeText(dir, SpoolStore.newName("wf"), h);
+                    SpoolStore.cleanup(dir);
+                    spoolPath = f.getAbsolutePath();
+                    h = "";
+                }
+            } catch (Throwable ignored) { }
             web.evaluateJavascript("window.__svWebFetchResult&&window.__svWebFetchResult(" +
-                JSONObject.quote(cbId) + "," + JSONObject.quote(html == null ? "" : html) + "," +
+                JSONObject.quote(cbId) + "," + JSONObject.quote(h) + "," +
                 JSONObject.quote(finalUrl == null ? "" : finalUrl) + "," +
-                JSONObject.quote(err == null ? "" : err) + ");", null);
+                JSONObject.quote(err == null ? "" : err) + "," + JSONObject.quote(spoolPath) + ");", null);
         } catch (Throwable ignored) { }
     }
 

@@ -60,7 +60,7 @@ settings.* 十二个页面
 ```text
 Engine 统一 dispatch
 规则：CSS 选择器
-JS：parse / home / search / parse_chapter
+JS：parse / render(ctx) / home / search
 Python：PyBridge / engine.py / PyBridge.java
 扩展包：语法/组件/主题/解析器/页面
 ```

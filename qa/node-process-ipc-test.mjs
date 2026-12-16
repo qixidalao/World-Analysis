@@ -162,7 +162,7 @@ function spawnNode(token) {
     '--token', token,
     '--root', runtimeRoot,
     '--abi', 'host-x64',
-    '--runtime-version', '18.20.4-4',
+    '--runtime-version', '18.20.4-5',
     '--sandbox', sandbox,
   ], { cwd: runtimeRoot, stdio: ['ignore', 'ignore', 'ignore'] });
   child._exited = new Promise((resolve) => child.on('exit', (code, signal) => resolve({ code, signal })));

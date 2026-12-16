@@ -131,11 +131,20 @@ check('JNI 不再导出 NodeRuntime 符号', !cpp.includes('Java_com_rou_parser_
 check('RuntimeRouter.dispatch 保留 node 分派与 degraded 降级', router.includes('if ("node".equals(k))') && router.includes('if (degraded)'));
 check('RuntimeRouter.restart 仍调用 NodeRuntime.restart', router.includes('NodeRuntime.get().restart(app)'));
 check('RuntimeRouter 成功重启后清 crashStreak/degraded', router.includes('crashStreak.set(0)') && router.includes('degraded = false'));
+check('手动 restart 重置自动重启预算',
+  /public String restart\(final Context context\)[\s\S]*?policy\.resetBudget\(System\.currentTimeMillis\(\)\)/.test(nodeRuntime));
+check('连续手动 restart 合并（manualRestartInFlight/coalesced），不被脚本刷爆预算',
+  nodeRuntime.includes('manualRestartInFlight') && nodeRuntime.includes('"coalesced"')
+  && nodeRuntime.includes('finally {\n                        manualRestartInFlight = false;'));
+check('hello 解析 libError/libDiagnostics 并镜像到 status/错误结果',
+  nodeRuntime.includes('o.optJSONObject("libError")') && nodeRuntime.includes('o.optJSONArray("libDiagnostics")')
+  && (nodeRuntime.match(/o\.put\("libError"/g) || []).length >= 2
+  && (nodeRuntime.match(/o\.put\("libDiagnostics"/g) || []).length >= 2);
 check('NodeStartGate 仍保留 per-process 单次启动语义', gate.includes('restart-requires-app-restart') && gate.includes('beginStart'));
 
 check('16KB 运行时探测存在（NodeElf + PageSizeGate 新语义）',
   nodeRuntime.includes('NodeElf.maxPageSize') && nodeRuntime.includes('PageSizeGate.nativeAllowed(sPageSize, maxAlign)'));
-check('RUNTIME_VERSION 标记 0.8.3 独立进程/16KB 运行时', /RUNTIME_VERSION = "18\.20\.4-4"/.test(nodeRuntime));
+check('RUNTIME_VERSION 标记独立进程/DOM 加载修复运行时', /RUNTIME_VERSION = "18\.20\.4-5"/.test(nodeRuntime));
 const nodePrep = read('scripts/node_prep.ps1');
 check('node_prep JNI 外壳也按 16KB 链接并校验对齐',
   nodePrep.includes('max-page-size=16384') && nodePrep.includes('Get-LibnodeMinLoadAlign $jniOut'));

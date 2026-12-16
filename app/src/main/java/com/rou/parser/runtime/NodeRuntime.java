@@ -98,8 +98,10 @@ public final class NodeRuntime {
      * 打包时写入的 runtime 资产版本；改了 assets/node 下的文件就加一，触发解压覆盖。
      * 升级检查同时带 APK lastUpdateTime，覆盖安装一定重解压。
      * 18.20.4-4：Node 独立进程 + 16KB 对齐 libnode（assets 未变，版本号标识运行时架构变更）。
+     * 18.20.4-5：bootstrap.js DOM 库加载修复（libnode --with-intl=none → Intl 缺失时用内置
+     * NumberFormat shim 加载 linkedom）+ hello/result/status 回传 libError/libDiagnostics，需重解压。
      */
-    public static final String RUNTIME_VERSION = "18.20.4-4";
+    public static final String RUNTIME_VERSION = "18.20.4-5";
     public static final String PROCESS_MODE = "isolated-service";
     public static final String IPC_DESCRIPTION = "binder(messenger)+loopback-jsonl";
 
@@ -300,11 +302,16 @@ public final class NodeRuntime {
     private volatile String capabilitiesJson = "{}";
     private volatile boolean nodeDegraded = false;
     private volatile String degradedReasonsJson = "[]";
+    /** hello 带回的 DOM 库加载诊断（有界）：libError 为首个失败库，libDiagnostics 为各库尝试记录。 */
+    private volatile String libErrorJson = "null";
+    private volatile String libDiagnosticsJson = "[]";
     private volatile boolean stopping = false;
     private volatile boolean startedEver = false;
     private volatile int startCalls = 0;
     private volatile String lastStartBlockReason = "";
     private volatile boolean timeoutRestart = true;
+    /** 手动 restart 进行中：脚本连续调用只合并成一次，避免排队杀进程/把启动失败记进自动重启预算。 */
+    private volatile boolean manualRestartInFlight = false;
 
     /* 控制器 / :node 进程连接状态 */
     private volatile boolean wantRunning = false;
@@ -508,6 +515,8 @@ public final class NodeRuntime {
             o.put("startCalls", startCalls);
             o.put("autoRestarts", policy.totalAutoRestarts());
             o.put("autoRestartBudget", NodeSupervisorPolicy.DEFAULT_MAX_AUTO_RESTARTS);
+            o.put("autoRestartAttempts", policy.attemptsInWindow(System.currentTimeMillis()));
+            o.put("manualRestartInFlight", manualRestartInFlight);
             o.put("lastStartBlockReason", lastStartBlockReason);
             o.put("wantRunning", wantRunning);
             try {
@@ -520,6 +529,17 @@ public final class NodeRuntime {
                 o.put("degradedReasons", new JSONArray(degradedReasonsJson));
             } catch (Throwable ignored) {
                 o.put("degradedReasons", new JSONArray());
+            }
+            /* DOM 库加载诊断：linkedom/nhp 的 exists/err/intl 状态，排障用（有界，来自 hello 与 result 镜像）。 */
+            try {
+                o.put("libError", "null".equals(libErrorJson) ? JSONObject.NULL : new JSONObject(libErrorJson));
+            } catch (Throwable ignored) {
+                try { o.put("libError", libErrorJson); } catch (Throwable ignored2) { }
+            }
+            try {
+                o.put("libDiagnostics", new JSONArray(libDiagnosticsJson));
+            } catch (Throwable ignored) {
+                o.put("libDiagnostics", new JSONArray());
             }
             /* 状态卡（设置 → 运行时 → Node）只读 lastError；degraded 时把原因放进 error，
                这样不需要改 UI 也能在状态卡/诊断 JSON 里看到 stage=dom。 */
@@ -562,6 +582,16 @@ public final class NodeRuntime {
 
     String degradedReasonsJson() {
         return degradedReasonsJson;
+    }
+
+    /** DOM 库加载诊断（hello 镜像）：首个失败库的 {name, exists, err, ...} JSON；全部成功为 "null"。 */
+    String libErrorJson() {
+        return libErrorJson;
+    }
+
+    /** DOM 库加载诊断（hello 镜像）：linkedom/nhp 的尝试记录数组 JSON。 */
+    String libDiagnosticsJson() {
+        return libDiagnosticsJson;
     }
 
     private long processRssKb() {
@@ -696,6 +726,8 @@ public final class NodeRuntime {
             capabilitiesJson = "{}";
             nodeDegraded = false;
             degradedReasonsJson = "[]";
+            libErrorJson = "null";
+            libDiagnosticsJson = "[]";
             stopping = false;
             generation++;
             gen = generation;
@@ -778,8 +810,23 @@ public final class NodeRuntime {
                         .put("canRestartProcess", true).toString();
             }
             synchronized (lock) {
+                if (manualRestartInFlight) {
+                    /* 脚本/UI 连续点击：合并到正在进行的这次手动重启，不排队重复杀 :node 进程；
+                       也不会因为重复启动失败把 60s/5 次的自动重启预算提前耗尽。 */
+                    return new JSONObject()
+                            .put("ok", true)
+                            .put("started", true)
+                            .put("restarting", true)
+                            .put("coalesced", true)
+                            .put("message", "Node 运行时进程重启已在进行中（请求已合并）")
+                            .put("processIsolated", true)
+                            .put("canRestartProcess", true)
+                            .toString();
+                }
+                manualRestartInFlight = true;
                 wantRunning = true;
                 cancelPendingRestartLocked();
+                /* 手动 restart 是显式动作：重置自动重启预算（60s 内 5 次的自动重启计数清零）。 */
                 policy.resetBudget(System.currentTimeMillis());
             }
             Thread t = new Thread(new Runnable() {
@@ -789,11 +836,18 @@ public final class NodeRuntime {
                         startInternal(true, true);
                     } catch (Throwable e) {
                         Log.w(TAG, "restart 失败: " + e);
+                    } finally {
+                        manualRestartInFlight = false;
                     }
                 }
             }, "rou-node-restart");
             t.setDaemon(true);
-            t.start();
+            try {
+                t.start();
+            } catch (Throwable e) {
+                manualRestartInFlight = false;
+                throw e;
+            }
             return new JSONObject()
                     .put("ok", true)
                     .put("started", true)
@@ -1530,6 +1584,13 @@ public final class NodeRuntime {
                 nodeDegraded = o.optBoolean("degraded", false);
                 JSONArray reasons = o.optJSONArray("degradedReasons");
                 degradedReasonsJson = reasons == null ? "[]" : reasons.toString();
+                JSONObject libErr = o.optJSONObject("libError");
+                libErrorJson = libErr == null ? "null" : libErr.toString();
+                JSONArray libDiag = o.optJSONArray("libDiagnostics");
+                libDiagnosticsJson = libDiag == null ? "[]" : libDiag.toString();
+                if (libErr != null) {
+                    Log.w(TAG, "Node DOM 库加载失败: " + libErr.toString());
+                }
                 if (nodeDegraded) {
                     Log.w(TAG, "Node 运行时 degraded（stage=dom）: " + degradedText());
                 }
@@ -1796,6 +1857,10 @@ public final class NodeRuntime {
             try { o.put("capabilities", new JSONObject(capabilitiesJson)); } catch (Throwable ignored) { }
             o.put("degraded", nodeDegraded);
             try { o.put("degradedReasons", new JSONArray(degradedReasonsJson)); } catch (Throwable ignored) { }
+            try {
+                o.put("libError", "null".equals(libErrorJson) ? JSONObject.NULL : new JSONObject(libErrorJson));
+            } catch (Throwable ignored) { }
+            try { o.put("libDiagnostics", new JSONArray(libDiagnosticsJson)); } catch (Throwable ignored) { }
         } catch (Throwable ignored) {
         }
         Sink s = sink;

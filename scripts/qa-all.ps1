@@ -178,6 +178,16 @@ Step 'engine-v2 Node runtime (headless, Node 18)' {
   }
 }
 
+Step 'engine-v2 :node DOM 库加载（Intl=none 模拟，Node 18）' {
+  $assets = Join-Path $root 'build/node/assets/node'
+  $node18 = 'C:\Users\one\apkdev\node-runtime\node18\node.exe'
+  if (Test-Path $node18) {
+    & $node18 qa/tmp/node-dom-load.mjs --assets $assets
+  } else {
+    & node qa/tmp/node-dom-load.mjs --assets $assets
+  }
+}
+
 Step 'engine-v2 Node 独立进程/16KB（host JVM + 源码，0.8.3）' {
   & node qa/node-isolation-test.mjs
 }

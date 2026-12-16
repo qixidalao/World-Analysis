@@ -1,5 +1,12 @@
 ﻿# 发布记录
 
+## 0.9.3 / 167
+
+- 修复 Node 侧 DOM 降级：nodejs-mobile 的 libnode 以 --with-intl=none 编译，全局 Intl 不存在，linkedom 在模块求值阶段 `new Intl.NumberFormat` 抛 TypeError → 加载失败。现在 tryRequire 仅在加载 DOM 库期间注入最小 Intl.NumberFormat shim（缺失时），加载后恢复 globalThis.Intl；DOM 库加载失败原因随 hello/status 回传（libError/libDiagnostics）并写 logcat。
+- NodeRuntime.RUNTIME_VERSION 18.20.4-4 → 18.20.4-5（触发真机重新解压 assets/node）。
+- 手动 restart 合并并发（manualRestartInFlight，返回 coalesced），避免脚本连点耗尽自动重启预算；手动 restart 重置预算。
+- 新增 qa/tmp/node-dom-load.mjs（Node 18 模拟 Intl 缺失/缺库/坏库/缺 nhp 四种场景）并接入 qa-all。
+
 ## 0.9.2 / 166
 
 - **Node 独立进程（:node）**：Node 运行在独立进程（NodeProcessService + NodeNative，Messenger 控制 + loopback JSON-Lines 数据面），崩溃/超时只影响 :node，主进程清理 pending 并自动拉起（300ms→5s，60s 内最多 5 次）；「重启 Node」不再重启 App；:node 内保留 node::Start 单次启动门禁（NodeStartGate）。

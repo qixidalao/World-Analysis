@@ -813,16 +813,165 @@ globalThis.fetch = guardedFetch;
 let linkedom = null;
 let nhp = null;
 
+/* 加载诊断（有界长度）：失败/缺失原因随 hello / result / status 回传，并 console.error 到
+   logcat（:node 的 stdout/stderr 由 rou_node.cpp 重定向到 RouNode tag）。连接建立前
+   log() 走 socket 会被丢，所以失败必须直写 stderr。 */
+const LIB_NAMES = ['linkedom.cjs', 'nhp.cjs'];
+const LIB_DIAG = {};
+
 function libPath(name) { return path.join(ROOT, 'lib', name); }
 
-function tryRequire(name) {
+function shortErr(e, max) {
+  const limit = max || 600;
+  let s = '';
+  if (e && e.stack) s = String(e.stack);
+  else s = String((e && e.message) || e);
+  return s.length > limit ? s.slice(0, limit) + '…' : s;
+}
+
+function intlState() {
+  let nf = 'missing';
   try {
-    if (!fs.existsSync(libPath(name))) return null;
-    return require(libPath(name));
-  } catch (e) {
-    log('warn', '加载 ' + name + ' 失败: ' + (e && e.message));
-    return null;
+    if (typeof Intl !== 'undefined' && Intl && typeof Intl.NumberFormat === 'function') nf = 'function';
+  } catch (e) { nf = 'error: ' + shortErr(e, 120); }
+  let i18n = null;
+  try {
+    i18n = process.config && process.config.variables
+      ? process.config.variables.v8_enable_i18n_support : null;
+  } catch (e) { i18n = null; }
+  return { intl: (typeof Intl === 'undefined' ? 'undefined' : typeof Intl), numberFormat: nf, i18nSupport: i18n };
+}
+
+/**
+ * nodejs-mobile 的 libnode 以 `--with-intl=none` 编译（真机 libnode.so 内嵌的
+ * process.config.variables.v8_enable_i18n_support=0），Node 18 的全局 Intl 不存在。
+ * linkedom 0.18.15 依赖的 cssomnom 在模块求值期执行
+ *   new Intl.NumberFormat('en-US', {useGrouping:false, minimumFractionDigits:0, maximumFractionDigits:6})
+ * 会在 :node 进程里抛 TypeError，导致 require('lib/linkedom.cjs') 失败、DOM 降级。
+ * 这里只在加载 DOM 库期间提供最小 NumberFormat（linkedom 只用无分组的小数格式化），
+ * require 返回后立刻恢复全局 Intl —— cssomnom 已持有 formatter 实例，之后不再查全局。
+ */
+function makeIntlNumberFormatShim(prevIntl) {
+  function NumberFormat(locales, options) {
+    if (!(this instanceof NumberFormat)) throw new TypeError('Intl.NumberFormat 需用 new 调用');
+    const o = options || {};
+    let min = Number(o.minimumFractionDigits);
+    let max = Number(o.maximumFractionDigits);
+    min = isFinite(min) && min > 0 ? Math.min(20, Math.floor(min)) : 0;
+    max = isFinite(max) && max >= min ? Math.min(20, Math.floor(max)) : Math.max(min, 6);
+    this._min = min;
+    this._max = max;
+    this._group = o.useGrouping !== false;
   }
+  NumberFormat.prototype.format = function (value) {
+    const n = Number(value);
+    if (!isFinite(n)) return String(n);
+    let s = Math.abs(n).toFixed(this._max);
+    const dot = s.indexOf('.');
+    if (dot >= 0) {
+      let frac = s.slice(dot + 1).replace(/0+$/, '');
+      if (frac.length < this._min) frac = s.slice(dot + 1, dot + 1 + this._min);
+      s = s.slice(0, dot) + (frac ? '.' + frac : '');
+    }
+    if (this._group) s = s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return (n < 0 ? '-' : '') + s;
+  };
+  NumberFormat.prototype.formatToParts = function (value) {
+    return [{ type: 'literal', value: this.format(value) }];
+  };
+  NumberFormat.prototype.resolvedOptions = function () {
+    return {
+      locale: 'en-US', minimumFractionDigits: this._min,
+      maximumFractionDigits: this._max, useGrouping: this._group,
+    };
+  };
+  const obj = prevIntl && typeof prevIntl === 'object' ? Object.create(prevIntl) : {};
+  obj.NumberFormat = NumberFormat;
+  return obj;
+}
+
+function tryRequire(name) {
+  const p = libPath(name);
+  const t0 = Date.now();
+  const d = {
+    name: name, path: p, exists: null, size: null, ok: false, err: '',
+    ms: 0, intlShim: false, intl: intlState(),
+  };
+  try {
+    d.exists = fs.existsSync(p);
+    if (d.exists) {
+      try { d.size = fs.statSync(p).size; } catch (e) { d.size = null; }
+    }
+  } catch (e) {
+    d.err = 'existsSync: ' + shortErr(e, 240);
+  }
+  if (d.exists === false) {
+    d.err = '文件不存在';
+  } else if (!d.err) {
+    let restore = null;
+    try {
+      const prevIntl = globalThis.Intl;
+      if (typeof prevIntl === 'undefined' || !prevIntl
+        || typeof prevIntl.NumberFormat !== 'function') {
+        globalThis.Intl = makeIntlNumberFormatShim(prevIntl);
+        d.intlShim = true;
+        restore = function () {
+          if (prevIntl === undefined) {
+            try { delete globalThis.Intl; } catch (e) { try { globalThis.Intl = prevIntl; } catch (x) { } }
+          } else {
+            globalThis.Intl = prevIntl;
+          }
+        };
+      }
+      const mod = require(p);
+      if (!mod) throw new Error('require 返回空值');
+      if (name === 'linkedom.cjs' && typeof mod.DOMParser !== 'function') {
+        throw new Error('linkedom 已加载但缺少 DOMParser 导出');
+      }
+      if (name === 'nhp.cjs' && typeof mod.parse !== 'function') {
+        throw new Error('node-html-parser 已加载但缺少 parse 导出');
+      }
+      d.ok = true;
+      d.ms = Date.now() - t0;
+      LIB_DIAG[name] = d;
+      if (d.intlShim) {
+        try {
+          console.warn('[bootstrap] Intl.NumberFormat 不可用（libnode --with-intl=none），'
+            + '加载 ' + name + ' 期间使用内置最小 shim（i18nSupport=' + d.intl.i18nSupport + '）');
+        } catch (e) { }
+      }
+      return mod;
+    } catch (e) {
+      d.err = shortErr(e, 600);
+    } finally {
+      if (restore) restore();
+      try { d.intlAfter = (typeof Intl === 'undefined' ? 'undefined' : typeof Intl); } catch (e) { d.intlAfter = '?'; }
+    }
+  }
+  d.ms = Date.now() - t0;
+  LIB_DIAG[name] = d;
+  try {
+    console.error('[bootstrap] DOM 库加载失败 ' + name + ': ' + JSON.stringify({
+      exists: d.exists, size: d.size, err: d.err, path: d.path, intl: d.intl,
+    }));
+  } catch (e) { }
+  return null;
+}
+
+/** 有界诊断：按名称顺序返回已尝试加载的库（含成功项，便于确认 intlShim 是否生效）。 */
+function libDiagnostics() {
+  const out = [];
+  for (const n of LIB_NAMES) if (LIB_DIAG[n]) out.push(LIB_DIAG[n]);
+  return out;
+}
+
+/** 首个失败库（优先 linkedom，DOM 关键路径）；全部成功返回 null。 */
+function libFailure() {
+  for (const n of LIB_NAMES) {
+    const d = LIB_DIAG[n];
+    if (d && !d.ok) return d;
+  }
+  return null;
 }
 
 function ensureLinkedom() {
@@ -873,13 +1022,21 @@ function detectCapabilities() {
 let CAPABILITIES = detectCapabilities();
 let DEGRADED_REASONS = [];
 
+/** 降级原因里附上加载诊断（单行、有界），让 status.error / 日志无需额外解析 libError 也能定位。 */
+function libHint(name) {
+  const d = LIB_DIAG[name];
+  if (!d || d.ok) return '';
+  const first = String(d.err || '').split('\n')[0].slice(0, 160);
+  return '（exists=' + d.exists + '，' + (first || '未知错误') + '）';
+}
+
 function computeDegradedReasons(caps) {
   const out = [];
   if (!caps.dom) {
-    out.push({ capability: 'dom', stage: 'dom', message: 'linkedom 未加载：DOMParser / render(ctx) / view.html sanitize 不可用' });
+    out.push({ capability: 'dom', stage: 'dom', message: 'linkedom 未加载：DOMParser / render(ctx) / view.html sanitize 不可用' + libHint('linkedom.cjs') });
   }
   if (!caps.htmlParser) {
-    out.push({ capability: 'htmlParser', stage: 'dom', message: 'node-html-parser 未加载：轻量 DOM 统计不可用' });
+    out.push({ capability: 'htmlParser', stage: 'dom', message: 'node-html-parser 未加载：轻量 DOM 统计不可用' + libHint('nhp.cjs') });
   }
   return out;
 }
@@ -1312,6 +1469,8 @@ function resultMeta() {
     capabilities: CAPABILITIES,
     degraded: isDegraded(),
     degradedReasons: DEGRADED_REASONS,
+    libError: libFailure(),
+    libDiagnostics: libDiagnostics(),
   };
 }
 
@@ -1329,6 +1488,8 @@ async function runJob(job) {
           capabilities: st.capabilities,
           degraded: st.degraded,
           degradedReasons: st.degradedReasons,
+          libError: libFailure(),
+          libDiagnostics: libDiagnostics(),
         },
         stats: { runtime: 'node', version: HOST_VERSION, abi: ABI, pid: process.pid, ms: Date.now() - t0 },
       };
@@ -1378,7 +1539,11 @@ async function runJob(job) {
 /* ---------------- 主循环 ---------------- */
 
 function start() {
-  if (isDegraded()) log('warn', 'Node 运行时 degraded（stage=dom）: ' + degradedSummary());
+  if (isDegraded()) {
+    /* 连接建立前 log() 的 socket 写会被丢，必须直写 stderr -> logcat（RouNode）。 */
+    try { console.error('[bootstrap] degraded: ' + degradedSummary() + ' libError=' + JSON.stringify(libFailure())); } catch (e) { }
+    log('warn', 'Node 运行时 degraded（stage=dom）: ' + degradedSummary());
+  }
   sock = net.connect({ host: '127.0.0.1', port: PORT }, function () {
     send({
       t: 'hello',
@@ -1392,6 +1557,8 @@ function start() {
       capabilities: CAPABILITIES,
       degraded: isDegraded(),
       degradedReasons: DEGRADED_REASONS,
+      libError: libFailure(),
+      libDiagnostics: libDiagnostics(),
     });
     log('info', 'node ' + process.versions.node + ' ready, root=' + ROOT + ' sandbox=' + SANDBOX
       + ' capabilities=' + JSON.stringify(CAPABILITIES));

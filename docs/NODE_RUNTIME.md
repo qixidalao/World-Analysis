@@ -232,10 +232,10 @@ node bootstrap.js --port <port> --token <token> --root <filesDir/node/...>
 - 数据面（127.0.0.1 JSON-Lines）：
   ```text
   Java -> Node : {t:'job', ...}
-  Node -> Java : {t:'hello', token, node, abi, pid, capabilities, degraded, degradedReasons}
+  Node -> Java : {t:'hello', token, node, abi, pid, capabilities, degraded, degradedReasons, libError, libDiagnostics}
                  {t:'log', level, job, msg}
                  {t:'rpc', id, op, ...args}
-                 {t:'result', id, ok, view?, logs?, stats?, error?, capabilities, degraded, degradedReasons}
+                 {t:'result', id, ok, view?, logs?, stats?, error?, capabilities, degraded, degradedReasons, libError, libDiagnostics}
   Java -> Node : {t:'rpc-result', id, ok, ...}
   ```
   一条 TCP 连接 = 一条 JSON/行；只监听 `127.0.0.1`，端口随机；每次 Node 启动生成新 token，写在
@@ -373,6 +373,15 @@ def parse(url, html):
   - 设置 → 运行时状态卡显示「降级（dom 缺失）」（`runtime.js:nodeStateText` 读 `node.degraded/degradedReasons`），诊断 JSON 的 `node.degraded` / `node.error` 也可读。
 - 自检（`selftest`）会把 `linkedom.DOMParser` / `node-html-parser` 标 FAIL，其余项照常；断言见 `qa/tmp/nodenet-dom-sanitize.mjs`。
 
+### 7.1.1 `:node` 进程里 DOM 库加载（`--with-intl=none`，0.9.2+）
+
+- **根因（真机已证实）**：Android 的 libnode 由 nodejs-mobile 以 `--with-intl=none` 编译（`nm-src/android_configure.py`），真机 `libnode.so` 内嵌的 `process.config.variables.v8_enable_i18n_support=0`，`process.versions.icu` 为空，**全局 `Intl` 不存在**。主机 Node 18 带 ICU，所以 `require('lib/linkedom.cjs')` 成功；`:node` 里 linkedom 0.18.15 经 `cssomnom` 在模块求值期执行 `new Intl.NumberFormat('en-US', {useGrouping:false, minimumFractionDigits:0, maximumFractionDigits:6})`，直接抛 `TypeError: Cannot read properties of undefined (reading 'NumberFormat')`，`tryRequire` 捕获后返回 null → `capabilities.dom=false`、`degraded`。
+- **修复**：`bootstrap.js` 的 `tryRequire()` 只在 `Intl`（或 `Intl.NumberFormat`）缺失时，临时注入一个最小 `Intl.NumberFormat`（en-US、无分组、0–6 位小数；linkedom 仅作 CSS 数值序列化），`require()` 返回/抛错后立刻恢复原 `globalThis.Intl`（cssomnom 已持有 formatter 实例，后续不再查全局）。linkedom 校验 `DOMParser`、nhp 校验 `parse` 导出，任一不满足都算加载失败并保留原因。**不缩小功能**：DOM 路径不再因缺 ICU 降级。
+- **诊断（有界）**：每次加载记录 `libDiagnostics[]`（`name/path/exists/size/ok/err/ms/intlShim/intl{intl,numberFormat,i18nSupport}/intlAfter`，`err` 截 600 字符）；`hello`、每个 `result`、`selftest.view` 都带 `libError`（首个失败库的 `{name,exists,err,...}`；全部成功为 `null`）与 `libDiagnostics`。Java `NodeRuntime` 在 hello 时解析并镜像到 `status.node.libError` / `status.node.libDiagnostics`，失败时 `Log.w(RouNode, "Node DOM 库加载失败: …")`；超时/崩溃的 Java 错误 result 也镜像。加载失败/缺失时 `console.error('[bootstrap] DOM 库加载失败 …')`，使用 shim 时 `console.warn`，加载完成后 `degraded` 再 `console.error` 汇总——`rou_node.cpp` 把 `:node` 的 stdout/stderr 重定向到 logcat tag `RouNode`，**连接建立前**（socket 还没连上、`log()` 会被丢弃）也能看到。
+- **资产版本**：bootstrap.js 变更必须 bump `NodeRuntime.RUNTIME_VERSION`（本次 `18.20.4-4` → `18.20.4-5`），否则 `files/node/<ver>@<apkStamp>/` 命中旧目录不重解压，真机继续用旧 bootstrap。
+- **断言**：`qa/tmp/node-dom-load.mjs`（已在 `scripts/qa-all.ps1`）用 host Node 18 启动 bootstrap，wrapper 令 `globalThis.Intl=undefined` 精确模拟 `:node`：A) DOM/nhp 加载成功、`intlShim=true`、加载后 `Intl` 恢复、selftest 的 linkedom/nhp PASS、parse 的 sanitize 与 render(ctx) 成功；B) 缺 linkedom → `libError{exists:false}` + stderr；C) 文件存在但抛错 → `libError{exists:true,err:原始异常}`；D) 缺 nhp → `dom=true`、`libError` 指向 nhp。
+- **排障顺序**：`status.node.libError` / `libDiagnostics` → logcat `adb logcat -d -s RouNode` 搜 `[bootstrap] DOM 库加载失败` / `Intl.NumberFormat 不可用` → 确认资产目录版本是 `18.20.4-5@…` 且 `lib/{linkedom,nhp}.cjs` 大小 529936 / 248111。`exists=false` 是解压/资产缺失；`exists=true` + `err=…Intl…NumberFormat…` 是仍在使用旧 bootstrap（升级包未重解压/设备目录为手工恢复）；`err=其他堆栈` 按原始异常处理。
+
 ### 7.2 view.html sanitize 与 CSP 建议
 
 - Node 返回的 `view.html` 在 `bootstrap.js` 内统一 sanitize（`assets/node/sanitize.js`），规则与 WebView 侧 `UI.sanitizeHtml`/`View.sanitize`（`core.js`）**同一套**：
@@ -395,7 +404,7 @@ def parse(url, html):
 
 设置 → 运行时（`settings-main`）与 设置 → 开发者选项（`settings-dev`）：
 
-- **Node 状态卡**（详情用 `UI.sheet`）：状态/版本/ABI/**进程模型（独立 :node 进程）**/启动耗时/`:node` 进程 RSS/Java 堆/崩溃次数/连续崩溃/**已启动过/重启 Node（:node 进程，无需重启 App）/自动重启次数与预算/Service 与 PID/端口/页大小与 libnode 对齐/资产目录**；进程能力降级（DOM 缺失）显示为「降级（dom 缺失）」，诊断 JSON 带 `node.processMode` / `node.processIsolated` / `node.ipc` / `node.servicePid` / `node.autoRestarts` / `node.libnodeMaxPageSize` / `node.degraded` / `node.capabilities` / `node.degradedReasons` / `node.startedEver` / `node.startCalls`；
+- **Node 状态卡**（详情用 `UI.sheet`）：状态/版本/ABI/**进程模型（独立 :node 进程）**/启动耗时/`:node` 进程 RSS/Java 堆/崩溃次数/连续崩溃/**已启动过/重启 Node（:node 进程，无需重启 App）/自动重启次数与预算/Service 与 PID/端口/页大小与 libnode 对齐/资产目录**；进程能力降级（DOM 缺失）显示为「降级（dom 缺失）」，诊断 JSON 带 `node.processMode` / `node.processIsolated` / `node.ipc` / `node.servicePid` / `node.autoRestarts` / `node.autoRestartAttempts` / `node.autoRestartBudget` / `node.manualRestartInFlight` / `node.libError` / `node.libDiagnostics` / `node.libnodeMaxPageSize` / `node.degraded` / `node.capabilities` / `node.degradedReasons` / `node.startedEver` / `node.startCalls`；
 - **Python 状态卡**：版本/ABI/用户脚本目录/协议说明；
 - **运行自检**：走 `selftest` 协议，逐项显示 PASS/FAIL（require、DOMParser、node-html-parser、sv 注入、fs 沙箱、cache 读写、info RPC…）；
 - **兼容模式（旧 JS 引擎）**：默认开启（与 0.7.1 完全一致）；关闭后未显式指定 runtime 的 JS 站点默认走 Node；
@@ -457,6 +466,8 @@ def parse(url, html):
 | 首次解析慢 | 状态卡「启动耗时」；logcat `首次/升级解压 Node assets` | 首启解压 + 绑定 `:node` + 1–3s 握手；再次应 ≤1.5s |
 | 超时 | 设置 → 请求超时；日志窗 `node` 分类 | 调大超时；watchdog 结束当前 `:node` 进程并自动拉起新进程（`autoRestarts` 增加） |
 | 连续崩溃降级 | 状态卡连续崩溃/最近崩溃/自动重启 | 看诊断 JSON 的 `lastCrash`/`stack`；自动重启预算用尽时可在设置里「Node 重启（:node 进程）」或重启 App |
+| **DOM 缺失（degraded，stage=dom）/ capabilities.dom=false** | `status.node.libError` / `libDiagnostics`；`adb logcat -d -s RouNode` 搜 `[bootstrap] DOM 库加载失败` / `Intl.NumberFormat 不可用`；状态卡资产目录 | 正常应为 `libError:null`、`capabilities.dom:true`、`degraded:false`；`exists=false` → 资产解压缺失；`exists=true` + `err` 含 `Intl`/`NumberFormat` → 仍是旧 bootstrap（确认目录为 `18.20.4-5@…`，删 `files/node` 重解压）；其他 err 按堆栈处理。断言 `qa/tmp/node-dom-load.mjs` |
+| 自动重启次数已用尽 | `node.autoRestartAttempts` / `autoRestartBudget` / `autoRestarts` / `manualRestartInFlight` | 手动「Node 重启（:node 进程）」会 `resetBudget`（60s/5 次清零）。连续脚本/双击 restart 只合并为一次（返回 `ok:true,coalesced:true`），不会排队重复杀 `:node` 进程；若是真实崩溃/超时连续 5 次则按预算停下，手动重启恢复 |
 | `:node` 服务未连接 | 状态卡 `serviceConnected/servicePid`；logcat `RouNode` | 检查 Manifest `android:process=":node"`、bindService 是否被系统拒绝；看 `nativeErr` 是否页对齐/lean |
 | 重启后旧 PID 仍在 | 诊断 JSON `servicePid/pid`；`adb shell ps -A \| grep rou.parser` | 主进程 `killServiceSync` 应 kill 旧进程并等 `/proc/<pid>` 消失；记录机型/系统版本 |
 | `sv.fetch` 401/403 | 诊断 JSON 的 net headers；站点 UA/Cookie | 站点级 UA/headers 是否配置；Cookie 是否被清除 |
@@ -475,6 +486,9 @@ node qa\node-isolation-test.mjs
 
 # 独立 Node 进程重启 IPC：SIGKILL 子进程后同端口/新 token 拉起新进程并 selftest
 node qa\node-process-ipc-test.mjs
+
+# :node DOM 库加载（Node 18，globalThis.Intl=undefined 模拟 --with-intl=none）
+C:\Users\one\apkdev\node-runtime\node18\node.exe qa\tmp\node-dom-load.mjs --assets build\node\assets\node
 
 # Node 22 16KB 对齐自建（WSL/Linux + Android NDK；见脚本头注释）
 # bash scripts/build_node_22_android.sh --ndk /path/to/android-ndk-r27b --abi arm64-v8a
@@ -524,7 +538,7 @@ powershell ... -Debuggable -WithNode -NodeAbi arm64-v8a -WithPython -PyAbi arm64
 7. **错误页**：找一个会 404 的地址（或在站点里改坏选择器）→ 期望出现错误态卡片，不闪退；日志窗有 `node/fetch` 或 `node/parse` 记录。
 8. **超时/重启**：设置 → 请求超时改为 15 秒；打开一个慢站点 → 期望 15s 后错误态；状态卡显示 `:node` 进程重启（`autoRestarts` 增加、pid 变化），无需重启 App；连续崩溃计数不应因超时累加到 3。
 9. **崩溃隔离**：连续触发 3 次 Node 失败（例如断网后反复进站点）→ 期望第 3 次后 toast「已降级为旧 JS 引擎」，App 不闪退；可在设置里「Node 重启（:node 进程）」恢复（不再需要重启 App）。
-10. **单次启动回归（P0）**：ready 状态下点两次「Node 重启（:node 进程）」→ 两次都成功；`Runtime.status().node.startCalls` 随每次新 `:node` 进程增加、`canRestartInProcess` 始终 false、`canRestartProcess=true`；`pidof com.rou.parser` 不消失、无 tombstone（主进程和 :node 进程 pid 分别记录；`adb shell ps -A | grep rou.parser` 应有主进程 + `:node` 两个条目）。
+10. **单次启动回归（P0）**：ready 状态下点两次「Node 重启（:node 进程）」→ 若两次请求重叠，第二次返回 `{ok:true,coalesced:true}`（手动重启进行中请求合并，不排队重复杀进程）；等回到 READY 后再点则各起一个新 `:node` 进程，`Runtime.status().node.startCalls` 随新进程增加、`canRestartInProcess` 始终 false、`canRestartProcess=true`；`pidof com.rou.parser` 不消失、无 tombstone（主进程和 :node 进程 pid 分别记录；`adb shell ps -A | grep rou.parser` 应有主进程 + `:node` 两个条目）。手动重启会清零自动重启预算（`autoRestartAttempts=0`），不会出现「脚本连点后预算用尽」。
 10. **Python 站点**：打开 `runtime=python` 的多文件站点（0.7.1 样例）→ 期望首页有条目、日志窗无 `ModuleNotFoundError`、`sv` 可用。
 11. **兼容模式**：默认开启（与 0.7.1 一致）→ 打开任意 JS 站点行为不变；关闭后默认走 Node；
     站点显式 `runtime=node` 时即使兼容模式开启也用 Node；失败自动回退并 toast。
@@ -535,6 +549,7 @@ powershell ... -Debuggable -WithNode -NodeAbi arm64-v8a -WithPython -PyAbi arm64
 14. **x86_64 包**：模拟器安装 `SourceVerse-0.8.1-x86_64.apk` → 重复 2/3/4。
 15. **debug 包**：安装 `qa-dbg-080.apk` → 确认 `application-debuggable` 且 Node 自检通过。
 16. **系统杀 `:node` 自动拉起**：取得 `Runtime.status().node.pid`/`servicePid` 后执行 `adb shell kill -9 <servicePid>`（或系统低内存回收）→ 期望主进程不崩、状态先 `exited` 再 `ready`、`autoRestarts` 增加、pid 变化；若 60 秒内连续杀 6 次，第 6 次后应停在 `failed`（预算用尽），点「Node 重启」可恢复。失败抓 logcat 与诊断 JSON。
+17. **`:node` DOM 库加载（0.9.2 真机回归，`--with-intl=none`）**：装新包后确认资产目录为 `files/node/18.20.4-5@<apkStamp>/`（bootstrap 变了必须重解压，旧目录 `18.20.4-4@…` 仍带旧 bootstrap）。`Runtime.status().node` 应满足 `capabilities.dom=true`、`capabilities.htmlParser=true`、`degraded=false`、`degradedReasons=[]`、`libError=null`、`libDiagnostics` 两条 `ok:true`（`linkedom.cjs` exists=true/ok=true/intlShim=true/size=529936；`nhp.cjs` ok=true）；`error` 为空。logcat 期望：`[node] node 18.20.4 ready, root=…/18.20.4-5@… capabilities={…"dom":true…}`，以及 `RouNode` 里的 `[bootstrap] Intl.NumberFormat 不可用（libnode --with-intl=none），加载 linkedom.cjs 期间使用内置最小 shim…`（仅在无 ICU 设备出现，属正常）；**不应再出现** `[bootstrap] DOM 库加载失败 linkedom.cjs` 或 `DOM 缺失（degraded，stage=dom）`。随后进 `runtime=node` 站点，首页/详情/render(ctx) 页面正常并带 `view.html`。若仍降级：抓 `status.node.libError`（`exists`/`err`）与 `adb logcat -d -s RouNode` 的 `[bootstrap]` 行；`err` 含 Intl/NumberFormat 说明仍是旧 bootstrap 未重解压。
 
 ## 14. 已知限制
 

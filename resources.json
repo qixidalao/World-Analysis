@@ -4,7 +4,7 @@
     "min": 163,
     "max": 999
   },
-  "notes": "热更新 2026.12.19",
+  "notes": "0.9.4: 修复编辑器组件库插入到 blocks",
   "files": {
     "css/docs.css": "sha256:b64cf60f0cf89c936b71a57d4e58e633ab3fba7bd506a1087b3d87ddfa0ff997",
     "css/extra-a.css": "sha256:71c7c4adc33a5be3028546cee126388ed6cb05f262ac734f711bdd7319e358b7",
@@ -111,5 +111,5 @@
     "js/view.js": "sha256:b25aceeac20256971791a6b4c0214e9a19207f0b5d37b6a80c98728de4146326",
     "js/widgets.js": "sha256:958736a1d7af6f04053b4959ced570866cb038503fe00bd767ef4a52ea637f12"
   },
-  "sig": "hmac-sha256:15e6c73329704600f3ce0a25d28c0be8262066b3e415eda73f355b82a5090279"
+  "sig": "hmac-sha256:81974fd030e832c7169bf4427e0874299f0a9051b99891104c85f41d9920fcce"
 }

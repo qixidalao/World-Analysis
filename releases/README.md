@@ -1,5 +1,10 @@
 ﻿# 发布包
 
+## 0.9.4 / 168
+
+- 修复编辑器「组件库 → 插入到 blocks」点击无反应：manifest 驱动的新组件库（openLibrary）在页面作用域调用 `insertBlock`，而 `insertBlock` / `blocksRange` / `showBlocksMissingHelp` / `openBlocksDoc` / `pretty` 被嵌套定义在旧卡片目录 `openBlocksLegacy` 内，点击时抛 `ReferenceError: insertBlock is not defined`（无提示、面板不关、源码不变）。现统一提到页面作用域（`pretty` 改名 `blocksPretty`），新旧组件库共用同一套插入逻辑。
+- 真机回归（0.9.3 debug 复现 → 0.9.4 debug 验证）：HLS `HlsMerger` 合并（3 片 1.1MB / master 变体选择 / 5 片 327KB）输出大小与 SHA-256 与源分片拼接逐字节一致、发布到公共 Downloads、私有 parts 目录已清理；编辑器组件库「插入到 blocks」实点后 `blocks` 数组新增一项且源码合法、面板关闭并提示已插入。
+
 ## 0.9.3 / 167
 
 - 修复 Node 侧 DOM 降级：nodejs-mobile 的 libnode 以 --with-intl=none 编译，全局 Intl 不存在，linkedom 在模块求值阶段 `new Intl.NumberFormat` 抛 TypeError → 加载失败。现在 tryRequire 仅在加载 DOM 库期间注入最小 Intl.NumberFormat shim（缺失时），加载后恢复 globalThis.Intl；DOM 库加载失败原因随 hello/status 回传（libError/libDiagnostics）并写 logcat。

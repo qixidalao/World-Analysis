@@ -1204,7 +1204,7 @@ const RULE_FORM = [
         return (M && M.types && M.types.length) ? M : null;
       }
       function libIsPy() { return type === 'py'; }
-      /* 自己的 JSON 美化：页面里的 pretty() 在另一个作用域，这里直接用会 ReferenceError */
+      /* 自己的 JSON 美化：页面里的 blocksPretty() 在另一个作用域，这里直接用会 ReferenceError */
       function libPretty(o) { try { return JSON.stringify(o, null, 2); } catch (e) { return String(o); } }
       function libExample(d) {
         return libIsPy() ? String(d.pyExample || '') : libPretty(d.example);
@@ -1421,6 +1421,201 @@ const RULE_FORM = [
         });
       }
 
+    /* 组件库代码格式化：JS / Python 字面量（新组件库插入与旧卡片目录共用，必须在页面作用域）。 */
+    const py = type === 'py';
+    const qs = (s) => py ? ("'" + String(s).replace(/'/g, "\\'") + "'") : JSON.stringify(s);
+    const lit = (v) => {
+      if (Array.isArray(v)) return '[' + v.map(lit).join(', ') + ']';
+      if (v && typeof v === 'object') {
+        return '{' + Object.keys(v).map(k => qs(k) + ': ' + lit(v[k])).join(', ') + '}';
+      }
+      if (typeof v === 'string') return qs(v);
+      if (typeof v === 'boolean') return py ? (v ? 'True' : 'False') : String(v);
+      return String(v);
+    };
+    function blocksPretty(v, ind) {
+      ind = ind || 0;
+      const pad = '  '.repeat(ind), pad2 = '  '.repeat(ind + 1);
+      if (Array.isArray(v)) {
+        if (!v.length) return '[]';
+        return '[\n' + v.map(x => pad2 + blocksPretty(x, ind + 1)).join(',\n') + '\n' + pad + ']';
+      }
+      if (v && typeof v === 'object') {
+        const ks = Object.keys(v);
+        if (!ks.length) return '{}';
+        return '{\n' + ks.map(k => pad2 + qs(k) + ': ' + blocksPretty(v[k], ind + 1)).join(',\n') + '\n' + pad + '}';
+      }
+      return lit(v);
+    }
+
+    /* 查找 blocks 数组：parse() 顶层、render(ctx) 返回对象、以及 blocks 变量赋值都支持。 */
+    function blocksRange(text) {
+      text = String(text || '');
+      var re = /["']?blocks["']?\s*:\s*\[|(?:\.\s*blocks|\[\s*["']blocks["']\s*\]|\bblocks)\s*=\s*\[/g, m, best = null;
+      while ((m = re.exec(text)) !== null) {
+        var start = text.indexOf('[', m.index);
+        if (start < 0) continue;
+        var depth = 0, quote = '', esc = false, end = -1;
+        for (var i = start; i < text.length; i++) {
+          var c = text.charAt(i);
+          if (quote) {
+            if (esc) { esc = false; continue; }
+            if (c === '\\') { esc = true; continue; }
+            if (c === quote) quote = '';
+            continue;
+          }
+          if (c === '"' || c === "'") { quote = c; continue; }
+          if (c === '[') depth++;
+          else if (c === ']') { depth--; if (depth === 0) { end = i; break; } }
+        }
+        if (end > start) best = { start: start, end: end, lineStart: text.lastIndexOf('\n', start) + 1 };
+      }
+      return best;
+    }
+
+    /* 组件库示例文档：JS / Python 两版并排，说明 blocks 放在哪里。
+       完整版在仓库 docs/BLOCKS.md（同一份内容，方便离线查阅）。 */
+    function openBlocksDoc() {
+      const jsEx = [
+        "export default {",
+        "  name: 'demo', site: 'https://example.com',",
+        "  async parse(url, html) {",
+        "    return { /* 数据 */ };",
+        "  },",
+        "  render(ctx) {",
+        "    return {",
+        "      blocks: [",
+        "        { type: 'title', text: '正文标题' },",
+        "        { type: 'text',  text: '一段说明文字。' },",
+        "        { type: 'image', url: 'https://x/cover.jpg', caption: '图注' },",
+        "        { type: 'btn',   text: '打开原站', url: SITE + '/a/1' }",
+        "      ]",
+        "    };",
+        "  }",
+        "};"
+      ].join('\n');
+      const pyEx = [
+        "NAME = 'demo'",
+        "SITE = 'https://example.com'",
+        "",
+        "def parse(url, html):",
+        "    return {",
+        "        'blocks': [",
+        "            {'type': 'title', 'text': '正文标题'},",
+        "            {'type': 'text',  'text': '一段说明文字。'},",
+        "            {'type': 'image', 'url': 'https://x/cover.jpg', 'caption': '图注'},",
+        "            {'type': 'btn',   'text': '打开原站', 'url': SITE + '/a/1'},",
+        "        ],",
+        "    }"
+      ].join('\n');
+      const code = function (t) {
+        return '<pre style="margin:6px 0 0;padding:9px 10px;background:var(--surface2);border-radius:9px;overflow:auto;font:11px/1.6 var(--mono);white-space:pre">' + esc(t) + '</pre>';
+      };
+      UI.sheet(
+        '<div class="d1-pad">' +
+        '<div class="d1-sheet-h">组件库示例文档</div>' +
+        '<div style="font:var(--cap);color:var(--txt3);line-height:1.7">' +
+        '组件是 <b>普通字典对象</b>，放在 <code>parse()</code> 顶层或 <code>render(ctx)</code> 返回的 <code>blocks</code> 数组里；' +
+        'App 用 <code>UI.blocks()</code> 按 <code>type</code> 渲染。' +
+        '<br>JS 与 Python 的写法只差引号与逗号，字段名完全一样。' +
+        '</div>' +
+        '<div class="sh-grp">JavaScript</div>' + code(jsEx) +
+        '<div class="sh-grp">Python</div>' + code(pyEx) +
+        '<div style="font:var(--cap);color:var(--txt3);margin-top:8px;line-height:1.7">' +
+        '完整字段表（24 个组件、93 个字段）：仓库 <code>docs/BLOCKS.md</code>；' +
+        '面板里点「预览」可以直接看渲染效果。' +
+        '</div>' +
+        '<div class="btn-row"><button class="btn ghost" data-doc-close>关闭</button></div></div>',
+        {
+          onOpen: function (pb) {
+            const c = $('[data-doc-close]', pb);
+            if (c) c.onclick = function () { UI.closeSheet(); };
+          }
+        }
+      );
+    }
+
+
+    /* 找不到 blocks 数组时：说清"它是什么、写在哪"，并直接把组件代码给到手
+       （用户反馈：只弹一句「仍没找到 blocks 数组」完全不知道前置条件）。 */
+    function showBlocksMissingHelp(def) {
+      const pyNow = type === 'py';
+      const sample = def ? blocksPretty(def.sample) : '';
+      const where = pyNow
+        ? "放在 parse() 返回的字典里（或 render 返回值里）：\nreturn {'blocks': [ …这里… ]}"
+        : "放在 parse() 顶层或 render(ctx) 返回对象里：\nreturn { blocks: [ …这里… ] }";
+      UI.sheet(
+        '<div class="d1-pad"><div class="d1-sheet-h">组件要插到哪里？</div>' +
+        '<div class="d1-note">组件库插入的是 <b>blocks</b> 数组里的一项。' +
+        '这个数组不是全局变量，它必须作为 parse() 顶层或 render(ctx) 返回的 blocks 存在——当前脚本里没找到它，所以没有可插入的位置。</div>' +
+        '<div class="d1-note" style="margin-top:8px">写法：</div>' +
+        '<pre style="margin:4px 0 0;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);font:10.5px/1.5 var(--mono-font);white-space:pre-wrap;word-break:break-word">' + esc(where) + '</pre>' +
+        (sample ? '<div class="d1-note" style="margin-top:8px">刚才选的组件代码（可直接粘进去）：</div>' +
+          '<pre style="margin:4px 0 0;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);font:10.5px/1.5 var(--mono-font);white-space:pre-wrap;word-break:break-word;max-height:120px;overflow:auto">' + esc(sample) + '</pre>' : '') +
+        '<div class="btn-row" style="margin-top:10px">' +
+          (sample ? '<button class="btn pri" data-copy>复制组件代码</button>' : '') +
+          '<button class="btn ghost" data-doc>看示例文档（JS/PY）</button>' +
+        '</div></div>',
+        {
+          onOpen: function (pb) {
+            const cp = pb.querySelector('[data-copy]');
+            if (cp) cp.onclick = function () {
+              UI.closeSheet();
+              UI.copyText(sample, '已复制，粘到 blocks 数组里即可');
+            };
+            const dc = pb.querySelector('[data-doc]');
+            if (dc) dc.onclick = function () { UI.closeSheet(); openBlocksDoc(); };
+          }
+        }
+      );
+    }
+
+    /* 插入到当前 blocks 数组末尾；用 replaceRange 保留撤销并定位光标。 */
+    function insertBlock(def) {
+      if (!ceEd) { UI.toast('编辑器未就绪'); return }
+      const text = String(ceEd.getValue() || '');
+      const r = blocksRange(text);
+      if (!r) {
+        showBlocksMissingHelp(def);
+        return;
+      }
+      const line = text.slice(r.lineStart, r.start);
+      const indent = (line.match(/^\s*/) || [''])[0];
+      const inner = text.slice(r.start + 1, r.end);
+      /* py 脚本要插 Python 字面量，js 脚本插 JS 对象字面量（由调用方给 literal） */
+      const body = def && def.literal ? String(def.literal) : blocksPretty(def.sample);
+      const trimmed = inner.trim();
+      const hasContent = !!trimmed;
+      /* 旧数组最后一项已带逗号时不再补逗号；插在最后一项之后、替换尾部空白，避免出现 "\n,"。 */
+      const needComma = hasContent && !/,$/.test(trimmed);
+      const tail = /\s*$/.exec(inner);
+      const at = hasContent ? r.end - (tail ? tail[0].length : 0) : r.start + 1;
+      const lead = indent + '  ';
+      const add = (needComma ? ',\n' : '\n') + lead + body.split('\n').join('\n' + lead) + '\n' + indent;
+      const bodyStart = at + (needComma ? 2 : 1) + lead.length;
+      try {
+        if (typeof ceEd.replaceRange === 'function') {
+          ceEd.replaceRange(at, r.end, add, bodyStart, bodyStart);
+        } else {
+          const next = text.slice(0, at) + add + text.slice(r.end);
+          ceEd.setValue(next);
+          if (ceShell && ceShell.select) ceShell.select(bodyStart, 0);
+          else if (ceEd.focus) ceEd.focus();
+        }
+      } catch (e) {
+        UI.toast('插入失败：' + ((e && e.message) || e));
+        return;
+      }
+      setDirty(true);
+      UI.closeSheet();
+      /* 关掉面板后再定位：光标放到刚插入的片段开头，并滚动到可见位置。 */
+      setTimeout(function () {
+        if (ceShell && ceShell.select) { try { ceShell.select(bodyStart, 0) } catch (e) { } }
+        else if (ceEd && ceEd.focus) { try { ceEd.focus() } catch (e) { } }
+      }, 60);
+      UI.toast('已插入「' + def.name + '」到 blocks 末尾');
+    }
+
     function openBlocks() {
       /* 有 manifest 时走新的折叠式组件库；否则退回旧的 24 组件卡片 */
       if (blocksM()) return openLibrary();
@@ -1429,31 +1624,6 @@ const RULE_FORM = [
 
     function openBlocksLegacy() {
       if (!ceEd) { UI.toast('编辑器未就绪'); return }
-      const py = type === 'py';
-      const qs = (s) => py ? ("'" + String(s).replace(/'/g, "\\'") + "'") : JSON.stringify(s);
-      const lit = (v) => {
-        if (Array.isArray(v)) return '[' + v.map(lit).join(', ') + ']';
-        if (v && typeof v === 'object') {
-          return '{' + Object.keys(v).map(k => qs(k) + ': ' + lit(v[k])).join(', ') + '}';
-        }
-        if (typeof v === 'string') return qs(v);
-        if (typeof v === 'boolean') return py ? (v ? 'True' : 'False') : String(v);
-        return String(v);
-      };
-      const pretty = (v, ind) => {
-        ind = ind || 0;
-        const pad = '  '.repeat(ind), pad2 = '  '.repeat(ind + 1);
-        if (Array.isArray(v)) {
-          if (!v.length) return '[]';
-          return '[\n' + v.map(x => pad2 + pretty(x, ind + 1)).join(',\n') + '\n' + pad + ']';
-        }
-        if (v && typeof v === 'object') {
-          const ks = Object.keys(v);
-          if (!ks.length) return '{}';
-          return '{\n' + ks.map(k => pad2 + qs(k) + ': ' + pretty(v[k], ind + 1)).join(',\n') + '\n' + pad + '}';
-        }
-        return lit(v);
-      };
 
       /* 每项：[字段名, 类型, 是否必填, 说明]；字段名与 core.js / component-lib.js 的读取键一致。 */
       const catalog = [
@@ -1735,7 +1905,7 @@ const RULE_FORM = [
       }
 
       function cardHTML(def, i) {
-        const code = pretty(def.sample);
+        const code = blocksPretty(def.sample);
         return '<section data-blk-card="' + i + '" style="border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden">' +
           '<div data-blk-head="' + i + '" style="display:flex;align-items:flex-start;gap:8px;padding:7px 10px;cursor:pointer">' +
             '<div style="flex:0 0 20px;font-size:16px;line-height:1.2;text-align:center">' + def.icon + '</div>' +
@@ -1850,173 +2020,6 @@ const RULE_FORM = [
         btn.textContent = '收起预览';
       }
 
-      /* 查找 blocks 数组：parse() 顶层、render(ctx) 返回对象、以及 blocks 变量赋值都支持。 */
-      function blocksRange(text) {
-        text = String(text || '');
-        var re = /["']?blocks["']?\s*:\s*\[|(?:\.\s*blocks|\[\s*["']blocks["']\s*\]|\bblocks)\s*=\s*\[/g, m, best = null;
-        while ((m = re.exec(text)) !== null) {
-          var start = text.indexOf('[', m.index);
-          if (start < 0) continue;
-          var depth = 0, quote = '', esc = false, end = -1;
-          for (var i = start; i < text.length; i++) {
-            var c = text.charAt(i);
-            if (quote) {
-              if (esc) { esc = false; continue; }
-              if (c === '\\') { esc = true; continue; }
-              if (c === quote) quote = '';
-              continue;
-            }
-            if (c === '"' || c === "'") { quote = c; continue; }
-            if (c === '[') depth++;
-            else if (c === ']') { depth--; if (depth === 0) { end = i; break; } }
-          }
-          if (end > start) best = { start: start, end: end, lineStart: text.lastIndexOf('\n', start) + 1 };
-        }
-        return best;
-      }
-
-      /* 组件库示例文档：JS / Python 两版并排，说明 blocks 放在哪里。
-         完整版在仓库 docs/BLOCKS.md（同一份内容，方便离线查阅）。 */
-      function openBlocksDoc() {
-        const jsEx = [
-          "export default {",
-          "  name: 'demo', site: 'https://example.com',",
-          "  async parse(url, html) {",
-          "    return { /* 数据 */ };",
-          "  },",
-          "  render(ctx) {",
-          "    return {",
-          "      blocks: [",
-          "        { type: 'title', text: '正文标题' },",
-          "        { type: 'text',  text: '一段说明文字。' },",
-          "        { type: 'image', url: 'https://x/cover.jpg', caption: '图注' },",
-          "        { type: 'btn',   text: '打开原站', url: SITE + '/a/1' }",
-          "      ]",
-          "    };",
-          "  }",
-          "};"
-        ].join('\n');
-        const pyEx = [
-          "NAME = 'demo'",
-          "SITE = 'https://example.com'",
-          "",
-          "def parse(url, html):",
-          "    return {",
-          "        'blocks': [",
-          "            {'type': 'title', 'text': '正文标题'},",
-          "            {'type': 'text',  'text': '一段说明文字。'},",
-          "            {'type': 'image', 'url': 'https://x/cover.jpg', 'caption': '图注'},",
-          "            {'type': 'btn',   'text': '打开原站', 'url': SITE + '/a/1'},",
-          "        ],",
-          "    }"
-        ].join('\n');
-        const code = function (t) {
-          return '<pre style="margin:6px 0 0;padding:9px 10px;background:var(--surface2);border-radius:9px;overflow:auto;font:11px/1.6 var(--mono);white-space:pre">' + esc(t) + '</pre>';
-        };
-        UI.sheet(
-          '<div class="d1-pad">' +
-          '<div class="d1-sheet-h">组件库示例文档</div>' +
-          '<div style="font:var(--cap);color:var(--txt3);line-height:1.7">' +
-          '组件是 <b>普通字典对象</b>，放在 <code>parse()</code> 顶层或 <code>render(ctx)</code> 返回的 <code>blocks</code> 数组里；' +
-          'App 用 <code>UI.blocks()</code> 按 <code>type</code> 渲染。' +
-          '<br>JS 与 Python 的写法只差引号与逗号，字段名完全一样。' +
-          '</div>' +
-          '<div class="sh-grp">JavaScript</div>' + code(jsEx) +
-          '<div class="sh-grp">Python</div>' + code(pyEx) +
-          '<div style="font:var(--cap);color:var(--txt3);margin-top:8px;line-height:1.7">' +
-          '完整字段表（24 个组件、93 个字段）：仓库 <code>docs/BLOCKS.md</code>；' +
-          '面板里点「预览」可以直接看渲染效果。' +
-          '</div>' +
-          '<div class="btn-row"><button class="btn ghost" data-doc-close>关闭</button></div></div>',
-          {
-            onOpen: function (pb) {
-              const c = $('[data-doc-close]', pb);
-              if (c) c.onclick = function () { UI.closeSheet(); };
-            }
-          }
-        );
-      }
-
-
-      /* 找不到 blocks 数组时：说清"它是什么、写在哪"，并直接把组件代码给到手
-         （用户反馈：只弹一句「仍没找到 blocks 数组」完全不知道前置条件）。 */
-      function showBlocksMissingHelp(def) {
-        const pyNow = type === 'py';
-        const sample = def ? pretty(def.sample) : '';
-        const where = pyNow
-          ? "放在 parse() 返回的字典里（或 render 返回值里）：\nreturn {'blocks': [ …这里… ]}"
-          : "放在 parse() 顶层或 render(ctx) 返回对象里：\nreturn { blocks: [ …这里… ] }";
-        UI.sheet(
-          '<div class="d1-pad"><div class="d1-sheet-h">组件要插到哪里？</div>' +
-          '<div class="d1-note">组件库插入的是 <b>blocks</b> 数组里的一项。' +
-          '这个数组不是全局变量，它必须作为 parse() 顶层或 render(ctx) 返回的 blocks 存在——当前脚本里没找到它，所以没有可插入的位置。</div>' +
-          '<div class="d1-note" style="margin-top:8px">写法：</div>' +
-          '<pre style="margin:4px 0 0;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);font:10.5px/1.5 var(--mono-font);white-space:pre-wrap;word-break:break-word">' + esc(where) + '</pre>' +
-          (sample ? '<div class="d1-note" style="margin-top:8px">刚才选的组件代码（可直接粘进去）：</div>' +
-            '<pre style="margin:4px 0 0;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);font:10.5px/1.5 var(--mono-font);white-space:pre-wrap;word-break:break-word;max-height:120px;overflow:auto">' + esc(sample) + '</pre>' : '') +
-          '<div class="btn-row" style="margin-top:10px">' +
-            (sample ? '<button class="btn pri" data-copy>复制组件代码</button>' : '') +
-            '<button class="btn ghost" data-doc>看示例文档（JS/PY）</button>' +
-          '</div></div>',
-          {
-            onOpen: function (pb) {
-              const cp = pb.querySelector('[data-copy]');
-              if (cp) cp.onclick = function () {
-                UI.closeSheet();
-                UI.copyText(sample, '已复制，粘到 blocks 数组里即可');
-              };
-              const dc = pb.querySelector('[data-doc]');
-              if (dc) dc.onclick = function () { UI.closeSheet(); openBlocksDoc(); };
-            }
-          }
-        );
-      }
-
-      /* 插入到当前 blocks 数组末尾；用 replaceRange 保留撤销并定位光标。 */
-      function insertBlock(def) {
-        if (!ceEd) { UI.toast('编辑器未就绪'); return }
-        const text = String(ceEd.getValue() || '');
-        const r = blocksRange(text);
-        if (!r) {
-          showBlocksMissingHelp(def);
-          return;
-        }
-        const line = text.slice(r.lineStart, r.start);
-        const indent = (line.match(/^\s*/) || [''])[0];
-        const inner = text.slice(r.start + 1, r.end);
-        /* py 脚本要插 Python 字面量，js 脚本插 JS 对象字面量（由调用方给 literal） */
-        const body = def && def.literal ? String(def.literal) : pretty(def.sample);
-        const trimmed = inner.trim();
-        const hasContent = !!trimmed;
-        /* 旧数组最后一项已带逗号时不再补逗号；插在最后一项之后、替换尾部空白，避免出现 "\n,"。 */
-        const needComma = hasContent && !/,$/.test(trimmed);
-        const tail = /\s*$/.exec(inner);
-        const at = hasContent ? r.end - (tail ? tail[0].length : 0) : r.start + 1;
-        const lead = indent + '  ';
-        const add = (needComma ? ',\n' : '\n') + lead + body.split('\n').join('\n' + lead) + '\n' + indent;
-        const bodyStart = at + (needComma ? 2 : 1) + lead.length;
-        try {
-          if (typeof ceEd.replaceRange === 'function') {
-            ceEd.replaceRange(at, r.end, add, bodyStart, bodyStart);
-          } else {
-            const next = text.slice(0, at) + add + text.slice(r.end);
-            ceEd.setValue(next);
-            if (ceShell && ceShell.select) ceShell.select(bodyStart, 0);
-            else if (ceEd.focus) ceEd.focus();
-          }
-        } catch (e) {
-          UI.toast('插入失败：' + ((e && e.message) || e));
-          return;
-        }
-        setDirty(true);
-        UI.closeSheet();
-        /* 关掉面板后再定位：光标放到刚插入的片段开头，并滚动到可见位置。 */
-        setTimeout(function () {
-          if (ceShell && ceShell.select) { try { ceShell.select(bodyStart, 0) } catch (e) { } }
-          else if (ceEd && ceEd.focus) { try { ceEd.focus() } catch (e) { } }
-        }, 60);
-        UI.toast('已插入「' + def.name + '」到 blocks 末尾');
-      }
 
       const cardsHTML = catalog.map(function (def, i) { return cardHTML(def, i); }).join('');
       const h = '<div style="padding-bottom:0">' +
@@ -2076,7 +2079,7 @@ const RULE_FORM = [
           insBtn.onclick = function () { insertBlock(catalog[selected]); };
           copyBtn.onclick = function () {
             const def = catalog[selected];
-            UI.copyText(pretty(def.sample), '已复制「' + def.name + '」示例代码');
+            UI.copyText(blocksPretty(def.sample), '已复制「' + def.name + '」示例代码');
           };
           $('[data-blk-done]', pb).onclick = function () { UI.closeSheet(); };
           setSelected(0);

@@ -1,8 +1,8 @@
 {
-  "versionName": "0.9.3",
-  "versionCode": 167,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.9.3/SourceVerse-0.9.3-arm64.apk",
-  "notes": "0.9.0：App 资源库热更新（设置内开关，默认开启；清单验签、增量下载、原子切换、启动失败自动回滚）＋ 站点脚本热更新（脚本 API 与站点配置双入口，API 优先并统一回显；auto/prompt/off 三模式、条件请求、编译校验、回滚）＋ 修复 URL 导入 zip 返回空。",
-  "at": "2026-12-14",
-  "version": "0.9.3"
+  "versionName": "0.9.4",
+  "versionCode": 168,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.9.4/SourceVerse-0.9.4-arm64.apk",
+  "notes": "0.9.4：修复编辑器组件库「插入到 blocks」ReferenceError（insertBlock 作用域），版本 0.9.4。",
+  "at": "2026-12-17",
+  "version": "0.9.4"
 }

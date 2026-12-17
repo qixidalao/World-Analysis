@@ -1,10 +1,10 @@
 {
-  "assets": "2026.12.18",
+  "assets": "2026.12.19",
   "shell": {
     "min": 163,
     "max": 999
   },
-  "notes": "热更新 2026.12.18",
+  "notes": "热更新 2026.12.19",
   "files": {
     "css/docs.css": "sha256:b64cf60f0cf89c936b71a57d4e58e633ab3fba7bd506a1087b3d87ddfa0ff997",
     "css/extra-a.css": "sha256:71c7c4adc33a5be3028546cee126388ed6cb05f262ac734f711bdd7319e358b7",
@@ -36,7 +36,7 @@
     "js/cache/stats.js": "sha256:c7d3e17d111ddb5c20d066fa8fbc0a729bb35e64ab13b5ca4f7f089bc4a96800",
     "js/code-intel.js": "sha256:7d5c73797e8af03718efc7ac0f143db23591a11d07e970115206798b6192fa6e",
     "js/component-lib.js": "sha256:26431f9434d575c916e6e8651780b3f5137f5d53a33f710bb122748dcfdaa394",
-    "js/core.js": "sha256:df990179a117465e5f2097a701d3b52909148f8a3cacc7428934ec1ffcbcb277",
+    "js/core.js": "sha256:dafb2e770bbfee309f6b4b07307737cf132112970144fd7828f551d9322b24fa",
     "js/css-reference.js": "sha256:d70f22a44b6edf76d4558870ef195f03aaf89d1c30576a504dba020a89eed361",
     "js/data.js": "sha256:9f634da746e3c7e406fa34487f2652c6827ef331731059e06b52a07b1872879b",
     "js/debug-hooks.js": "sha256:b43815a43018a6fed11ea942b44226c68838546f86ec864dc1219427822b9771",
@@ -75,7 +75,7 @@
     "js/pages/packdocs.js": "sha256:d7d15d3f1337062f2401714cf4134602b67061ea93ed1e5e79e77f3b7bdbaf8b",
     "js/pages/player.js": "sha256:21399a20719b1c718231bd479d9562117de3ff0b76599941b51bf73b755b5177",
     "js/pages/script-detail.js": "sha256:66c73d5371d378b09b3d3870d9afdff9c6601721b04430ff0a3e5ccf3472a91a",
-    "js/pages/script-edit.js": "sha256:81d872cf0c3f3013f900957de08be6dfc29865bed9e34d474a0fd67bcbf22937",
+    "js/pages/script-edit.js": "sha256:405b1efe2af8766e9a7b1ba86b63a55c688a57177116bd93d6e6686774cbc089",
     "js/pages/scripts-list.js": "sha256:a56d32ccaea2f6bc8184b56749d0c383c28f5a8b8ddb7a7d3ad92c2afd787fed",
     "js/pages/scripts-meta.js": "sha256:6efc977b2144f589ca2db2f5dd27892962a8eea7dbae843ba1889f629cf02397",
     "js/pages/scripts-utils.js": "sha256:2d1f2eb76743eda0001b86232acbf12d62ed66df569b566506cbe0d24733079e",
@@ -111,5 +111,5 @@
     "js/view.js": "sha256:b25aceeac20256971791a6b4c0214e9a19207f0b5d37b6a80c98728de4146326",
     "js/widgets.js": "sha256:958736a1d7af6f04053b4959ced570866cb038503fe00bd767ef4a52ea637f12"
   },
-  "sig": "hmac-sha256:2af605f84435e53edae616eb6666fe3fe1717bd99cf797203cb7c0749d8584b3"
+  "sig": "hmac-sha256:15e6c73329704600f3ce0a25d28c0be8262066b3e415eda73f355b82a5090279"
 }

@@ -533,6 +533,23 @@ return __ret;`;
     const s = String(src == null ? '' : src);
     const out = s.split('');
     let i = 0, q = '', esc = false;
+    const regexKeywords = /^(?:return|typeof|instanceof|in|of|new|delete|void|throw|case|do|else|yield|await)$/;
+    /* 正则字面量 /.../flags 里的 { } 不是代码花括号：/_requireTop 用它算顶层深度，
+       不掩掉的话 "/(?:\\{.../" 这类正则会让 export 被误判成「非模块顶层」。 */
+    const looksRegex = function (pos) {
+      let j = pos - 1;
+      while (j >= 0 && /\s/.test(s.charAt(j))) j--;
+      if (j < 0) return true;
+      const p = s.charAt(j);
+      if (/[\w$)\]]/.test(p)) {
+        if (/[A-Za-z_$]/.test(p)) {
+          const m = /[A-Za-z_$][\w$]*$/.exec(s.slice(Math.max(0, j - 12), j + 1));
+          return !!(m && regexKeywords.test(m[0]));
+        }
+        return false;
+      }
+      return true;
+    };
     while (i < s.length) {
       const c = s.charAt(i), n = s.charAt(i + 1);
       if (q) {
@@ -555,6 +572,24 @@ return __ret;`;
         }
         if (i < s.length) { out[i] = ' '; out[i + 1] = ' '; i += 2; }
         continue;
+      }
+      if (c === '/' && looksRegex(i)) {
+        let k = i + 1, inCls = false, closed = -1;
+        while (k < s.length && s.charAt(k) !== '\n') {
+          const ch = s.charAt(k);
+          if (ch === '\\') { k += 2; continue; }
+          if (ch === '[') inCls = true;
+          else if (ch === ']') inCls = false;
+          else if (ch === '/' && !inCls) { closed = k; break; }
+          k++;
+        }
+        if (closed > i) {
+          let f = closed + 1;
+          while (f < s.length && /[a-z]/i.test(s.charAt(f))) f++;
+          for (let t = i; t < f; t++) { if (s.charAt(t) !== '\n') out[t] = ' '; }
+          i = f;
+          continue;
+        }
       }
       if (c === '"' || c === "'" || c === '`') { q = c; out[i] = ' '; i++; continue; }
       i++;

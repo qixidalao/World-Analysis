@@ -1,10 +1,10 @@
 {
-  "assets": "2026.12.21",
+  "assets": "2026.12.22",
   "shell": {
     "min": 163,
     "max": 999
   },
-  "notes": "热更新 2026.12.21",
+  "notes": "热更新 2026.12.22",
   "files": {
     "css/docs.css": "sha256:b64cf60f0cf89c936b71a57d4e58e633ab3fba7bd506a1087b3d87ddfa0ff997",
     "css/extra-a.css": "sha256:71c7c4adc33a5be3028546cee126388ed6cb05f262ac734f711bdd7319e358b7",
@@ -43,7 +43,7 @@
     "js/docs-remote.js": "sha256:14d4e77144776bd8cc3709ed8c304a4e61bd0425cdc5bc1d7371221ad88f13c8",
     "js/editor-shell.js": "sha256:dbcd73f09468fcc7c6358af4c3124d56e0d70c6f9e3339aa0e8e7ef99d946b34",
     "js/editor.js": "sha256:8037361c39da5b935d65109fb29ac11e8c339f1bfc647cd863908261bf18ccb7",
-    "js/engine.js": "sha256:0558b80da19738f44ff397cf52fda9d42cdb977339b1750b1a5a52a935444a19",
+    "js/engine.js": "sha256:4807c1ae56b63d5d661896dd082ad6a99433b27ab9eeb0f2b50fece8ddeca04f",
     "js/home-presets.js": "sha256:f392cda384607ae42d9c44f331384bbda2ac36a33f2000484d755b37629b749c",
     "js/hot.js": "sha256:2206ed91e9e3b3e46f5e1842b189cfacd1c4bcd48cf62b2d89e12ec7515ecdcf",
     "js/import-pack.js": "sha256:da0319010648512e9fc4f661ccd16a8cf284c84c0bb00daa8feca9cc80f97e7c",
@@ -111,5 +111,5 @@
     "js/view.js": "sha256:5735fe6c01531806b23754273960a8b50eda489db6989bcb7801f44641b3e776",
     "js/widgets.js": "sha256:958736a1d7af6f04053b4959ced570866cb038503fe00bd767ef4a52ea637f12"
   },
-  "sig": "hmac-sha256:e02d5408135608e232eb7fe1cee3adf81981190b2fa972ace41dea0a58a70c0c"
+  "sig": "hmac-sha256:8ed9865bc69108f7b97d714ad2399b0209798b69a15de1ec6e185d9c571a323d"
 }

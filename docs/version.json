@@ -1,8 +1,8 @@
 {
-  "versionName": "0.9.6",
-  "versionCode": 170,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.9.6/SourceVerse-0.9.6-arm64.apk",
-  "notes": "0.9.6：修复多文件脚本保存误报「export 语句必须在模块顶层」（engine.js _maskCode 不掩正则字面量，正则里的花括号被当成代码花括号）；新增回归 engine-regex-mask。",
-  "at": "2026-12-17",
-  "version": "0.9.6"
+  "versionName": "0.9.7",
+  "versionCode": 171,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.9.7/SourceVerse-0.9.7-arm64.apk",
+  "notes": "0.9.7：修复二三级/下一页页面系统返回键要按两下（view.js 的 a[href] 与 data-u 双重绑定重复压栈）；ctx.open 加 120ms 同 URL 防抖。",
+  "at": "2026-12-18",
+  "version": "0.9.7"
 }

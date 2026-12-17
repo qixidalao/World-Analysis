@@ -10,13 +10,13 @@
 
 ## 当前版本
 
-**0.9.6 / versionCode 170**
+**0.9.7 / versionCode 171**
 
 | 包 | 适用 |
 |---|---|
-| [SourceVerse-0.9.6-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.9.6/SourceVerse-0.9.6-arm64.apk) | 手机、arm64 设备，含 Node 18.20.4 + CPython 3.14 |
-| [SourceVerse-0.9.6-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.9.6/SourceVerse-0.9.6-x86_64.apk) | x86_64 模拟器/设备，含 Node + Python |
-| [SourceVerse-0.9.6-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.9.6/SourceVerse-0.9.6-lean.apk) | 不含 Node / Python，体积最小；默认兼容模式与 0.7.1 一致 |
+| [SourceVerse-0.9.7-arm64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.9.7/SourceVerse-0.9.7-arm64.apk) | 手机、arm64 设备，含 Node 18.20.4 + CPython 3.14 |
+| [SourceVerse-0.9.7-x86_64.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.9.7/SourceVerse-0.9.7-x86_64.apk) | x86_64 模拟器/设备，含 Node + Python |
+| [SourceVerse-0.9.7-lean.apk](https://github.com/qixidalao/World-Analysis/releases/download/v0.9.7/SourceVerse-0.9.7-lean.apk) | 不含 Node / Python，体积最小；默认兼容模式与 0.7.1 一致 |
 
 校验值和安装说明见 [releases/README.md](releases/README.md)。
 
@@ -31,7 +31,7 @@ APK 不打进 Git 工作树（`.gitignore` 排除 `*.apk`），文件在 **GitHu
 - **电脑 / adb**：
 
   ```sh
-  adb install -r ~/Downloads/SourceVerse-0.9.6-arm64.apk
+  adb install -r ~/Downloads/SourceVerse-0.9.7-arm64.apk
   ```
 
 - minSdk：Python/Node 包 24，lean 23

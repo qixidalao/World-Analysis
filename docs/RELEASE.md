@@ -1,5 +1,10 @@
 ﻿# 发布记录
 
+## 0.9.7 / 171
+
+- 修复「二三级/下一页页面系统返回键要按两下」：`view.js` 的 `bind()` 对同时带真实 `href` 和 `data-u`（或 data-open/data-page/data-cb/data-play）的元素绑了两个 click（`a[href]` 与 `[data-u]`），一次点击压两次 `detail` 栈，返回自然要按两下。现 `a[href]` 绑定跳过已由 data-* 接管的元素。
+- `ctx.open` 增加同 URL 120ms 防抖（多绑定/脚本自身委托同时触发也只压一次栈）。
+- 回归：真机点 rou.video 卡片 → 只进栈 1 次（`["detail"]`），按一次系统返回即回到列表页。
 ## 0.9.6 / 170
 
 - 修复多文件脚本保存误报「export 语句必须在模块顶层」：engine.js 的 `_maskCode` 只掩字符串/注释、不掩正则字面量，`\{id:"…"` 这类正则里的花括号被 `_requireTop` 当成代码花括号计入深度，导致后面的顶层 `export function parseHome` 被误判为非顶层。现 `_maskCode` 识别正则字面量（含字符类 `[...]`、转义与 flags）并整段掩掉。

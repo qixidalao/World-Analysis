@@ -134,11 +134,12 @@ App.tabs['browse'] = function (root) {
       return stack.length ? document.getElementById('pageview') : document.getElementById('tabview');
     } catch (e) { return document.getElementById('tabview'); }
   }
-  function loading(on, text) {
+  /* 返回 start 的 token：onLoading(false, tok) 按代际结算，旧请求迟到不会关掉新加载（F1/F2/F4） */
+  function loading(on, text, tok) {
     try {
-      if (on) UI.loading.start({ mode: 'bar', text: text || '' });
-      else UI.loading.done();
-    } catch (e) { }
+      if (on) return UI.loading.start({ mode: 'bar', text: text || '' });
+      UI.loading.done(tok);
+    } catch (e) { return null; }
   }
   function reload(force) {
     if (killed) return;
@@ -155,9 +156,9 @@ App.tabs['browse'] = function (root) {
       try { return new URL(u, homeUrl()).href === new URL(homeUrl(), homeUrl()).href ? 'home' : 'list'; }
       catch (e) { return curUrl === homeUrl() ? 'home' : 'list'; }
     },
-    onLoading: function (on) {
-      if (on) loading(true, '加载中…');
-      else loading(false);
+    onLoading: function (on, tok) {
+      if (on) return loading(true, '加载中…');
+      loading(false, '', tok);
     },
     /* 脚本 ctx.page/ctx.load 原地换地址时也要同步 UI 状态与浏览地址记忆 */
     onNavigate: function (u) {

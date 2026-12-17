@@ -1,8 +1,8 @@
 {
-  "versionName": "0.9.5",
-  "versionCode": 169,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.9.5/SourceVerse-0.9.5-arm64.apk",
-  "notes": "0.9.5：修复交互缺陷——加载指示残留（切 Tab/返回自动收起）、UI.loading 代际 token（旧 done 不影响新加载）、输入法回车误提交、缓存过期加载指示、继续上次页面浮条；排查站点加载跳回主页（与加载残留同根因）。",
+  "versionName": "0.9.6",
+  "versionCode": 170,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.9.6/SourceVerse-0.9.6-arm64.apk",
+  "notes": "0.9.6：修复多文件脚本保存误报「export 语句必须在模块顶层」（engine.js _maskCode 不掩正则字面量，正则里的花括号被当成代码花括号）；新增回归 engine-regex-mask。",
   "at": "2026-12-17",
-  "version": "0.9.5"
+  "version": "0.9.6"
 }

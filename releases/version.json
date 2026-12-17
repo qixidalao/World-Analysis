@@ -1,8 +1,8 @@
 {
-  "versionName": "0.9.4",
-  "versionCode": 168,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.9.4/SourceVerse-0.9.4-arm64.apk",
-  "notes": "0.9.4：修复编辑器组件库「插入到 blocks」ReferenceError（insertBlock 作用域），版本 0.9.4。",
+  "versionName": "0.9.5",
+  "versionCode": 169,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.9.5/SourceVerse-0.9.5-arm64.apk",
+  "notes": "0.9.5：修复交互缺陷——加载指示残留（切 Tab/返回自动收起）、UI.loading 代际 token（旧 done 不影响新加载）、输入法回车误提交、缓存过期加载指示、继续上次页面浮条；排查站点加载跳回主页（与加载残留同根因）。",
   "at": "2026-12-17",
-  "version": "0.9.4"
+  "version": "0.9.5"
 }

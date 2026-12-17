@@ -37,11 +37,11 @@ App.pages['list'] = function (root, params, st) {
     el: body,
     url: url,
     intent: 'list',
-    onLoading: function (on) {
+    onLoading: function (on, tok) {
       try {
-        if (on) UI.loading.start({ mode: 'bar', text: '' });
-        else UI.loading.done();
-      } catch (e) { }
+        if (on) return UI.loading.start({ mode: 'bar', text: '' });
+        UI.loading.done(tok);
+      } catch (e) { return null; }
     }
   });
   if (st) st.cleanup = function () { killed = true; host.destroy(); };

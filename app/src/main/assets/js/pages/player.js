@@ -706,7 +706,11 @@
           UI.toast('解析失败：' + String((r && r.error) || '没有播放地址').slice(0, 40));
         } catch (e) { UI.toast('解析失败：' + String((e && e.message) || e).slice(0, 40)); }
       };
-      input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); play(input.value); } });
+      input.addEventListener('keydown', function (e) {
+        /* 输入法组词回车不提交（F3） */
+        if (e.isComposing || e.keyCode === 229) return;
+        if (e.key === 'Enter') { e.preventDefault(); play(input.value); }
+      });
       $$('[data-ridx]', box).forEach(function (b) {
         b.onclick = function () { const r = readRecent()[+b.dataset.ridx]; play(r && r.u); };
       });

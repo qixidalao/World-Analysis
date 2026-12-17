@@ -51,6 +51,11 @@ actions: {
 
 `ctx.loading` 方法：`start(opts)` / `progress(0..100)` / `text(str)` / `done()` / `fail(msg)`。
 
+> 代际 token（0.9.5）：`start()` 会返回一个 token（也可当句柄链式调用 `.progress()/.text()/.done()/.fail()`）。
+> 每次 `start()` 必须配一次 `done()`；`done(token)` 只结算对应那一次，旧请求迟到的 `done` 不会把新请求的加载指示关掉。
+> 不带参数的 `done()` 结算最早一次未完成的 `start`（FIFO）。切 Tab / 返回 / 跳转时 App 会自动 `cancel()` 全部代际并收起指示。
+> 页面数据加载命中过期缓存时会先画缓存，但加载指示保留到联网刷新结果回来；新鲜缓存命中则直接收起。
+
 ## 4. 用返回值声明（JS / Python 通用）
 
 动作回调返回 `loading` 字段时，App **先应用结果里的其它字段（如 `url`/`back`），再执行 loading**——

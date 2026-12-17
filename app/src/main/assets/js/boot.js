@@ -416,6 +416,8 @@ try {
   setTimeout(function () {
     try {
       if (location.hash) return;
+      /* 「继续上次页面」浮条只在主页出现；切 Tab / 跳转时由 App.setTab/go/back 统一收起（F6） */
+      if (App.tab !== 'home') return;
       if (App.stacks[App.tab] && App.stacks[App.tab].length) return;
       var sh0 = document.getElementById('sheet');
       if (sh0 && sh0.classList.contains('on')) return;

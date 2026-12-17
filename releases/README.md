@@ -1,5 +1,15 @@
 ﻿# 发布包
 
+## 0.9.5 / 169
+
+- 修复交互缺陷（F1/F2/F3/F4/F6）：
+  - F1 加载指示残留：view.js 宿主 destroy/被新请求顶替时交回 loading token；core.js App.go/back/home/setTab 统一 UI.loading.cancel()，切 Tab/返回后「加载中…」胶囊不再残留。
+  - F2 UI.loading 代际 token：start() 自增 gen 并登记 active；done(token) 只结算对应那次，旧请求迟到的 done 不会关掉新加载。
+  - F3 输入法回车：search.js / player.js / 查找替换 / picker 的 Enter 处理判断 e.isComposing / keyCode 229，中文选词回车不再误提交。
+  - F4 缓存过期命中：先画缓存但 loading 保留到联网刷新结束再收起。
+  - F6 「继续上次页面」浮条：切 Tab/跳转/返回时统一移除，且只在主页生成。
+- 排查「打开站点 → 加载中… → 跳回主页」：JS 侧无自动回主页路径；与 F1（切走时胶囊残留）同根因；原生热资源 probe 自动修复 / WebView 重载路径已记录待抓 logcat。
+- 新增 headless 回归 qa/tmp/interaction-fix-test.mjs（22/22 PASS）。
 ## 0.9.4 / 168
 
 - 修复编辑器「组件库 → 插入到 blocks」点击无反应：manifest 驱动的新组件库（openLibrary）在页面作用域调用 `insertBlock`，而 `insertBlock` / `blocksRange` / `showBlocksMissingHelp` / `openBlocksDoc` / `pretty` 被嵌套定义在旧卡片目录 `openBlocksLegacy` 内，点击时抛 `ReferenceError: insertBlock is not defined`（无提示、面板不关、源码不变）。现统一提到页面作用域（`pretty` 改名 `blocksPretty`），新旧组件库共用同一套插入逻辑。

@@ -44,6 +44,8 @@
     cancel.onclick = function () { App.back(); };
     go.onclick = function () { submit(input.value); };
     input.addEventListener('keydown', function (e) {
+      /* 中文输入法选词回车：isComposing / keyCode 229 时不能当成提交（F3） */
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Enter') { e.preventDefault(); submit(input.value); }
     });
     setTimeout(function () { try { input.focus(); } catch (e) { } }, 80);

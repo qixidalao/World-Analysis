@@ -369,6 +369,13 @@ const View = (function () {
     const intentOf = typeof o.intentOf === 'function' ? o.intentOf : null;
     let killed = false, seq = 0, api = null;
     let paintedView = false;
+    /* 当前在途加载的 token（UI.loading.start 的返回值）；结束时连同 token 一起交回，
+       迟到的旧请求 done 不会关掉新请求的加载指示（F2/F4）。 */
+    let curTok = null;
+    function endLoading(tok) {
+      if (!o.onLoading) return;
+      try { o.onLoading(false, tok); } catch (e) { }
+    }
 
     function fail(res) {
       const msg = (res && (res.error || (res.trace && String(res.trace).split('\n')[0]))) || '未知错误';
@@ -424,7 +431,8 @@ const View = (function () {
       paintedView = false;
       if (o.onNavigate) { try { o.onNavigate(curUrl); } catch (e) { } }
       const intent = intentOf ? intentOf(curUrl) : (o.intent || 'list');
-      if (o.onLoading) { try { o.onLoading(true); } catch (e) { } }
+      const tok = o.onLoading ? (function () { try { return o.onLoading(true); } catch (e) { return null; } })() : null;
+      curTok = tok;
       let res = null;
       const ttl = Number((DB.cfg() || {}).browseCache);
       const ttlMs = isFinite(ttl) && ttl > 0 ? ttl * 60000 : 0;
@@ -434,9 +442,13 @@ const View = (function () {
           const hot = (window.Cache && Cache.peek) ? Cache.peek(siteId, curUrl, sig) : null;
           if (hot && hot.d) {
             paint(hot.d, curUrl, '', intent);
-            if (o.onLoading) { try { o.onLoading(false); } catch (e) { } }
-            if (isFresh(hot, ttlMs)) return;
-            force = true;   /* 缓存过期：继续联网刷新；先显示缓存不闪骨架 */
+            if (isFresh(hot, ttlMs)) {
+              /* 命中新鲜缓存：不再联网，直接结束加载（F4） */
+              endLoading(tok);
+              if (curTok === tok) curTok = null;
+              return;
+            }
+            force = true;   /* 缓存过期：先显示缓存不闪骨架，但加载指示保留到联网结果回来（F4） */
           }
         } catch (e) { }
       }
@@ -445,8 +457,15 @@ const View = (function () {
       } catch (e) {
         res = { ok: false, error: (e && e.message) || String(e), trace: (e && e.stack) || '', code: (e && e.code) || '' };
       }
-      if (killed || my !== seq) return;
-      if (o.onLoading) { try { o.onLoading(false); } catch (e) { } }
+      if (killed || my !== seq) {
+        /* 被销毁/被新一次加载顶替：也要交回本次 token（F1）。
+           已被新 start/cancel 换代时 UI.loading 会忽略它；页面切走时则据此收起胶囊。 */
+        endLoading(tok);
+        if (curTok === tok) curTok = null;
+        return;
+      }
+      endLoading(tok);
+      curTok = null;
       if (!res || !res.ok) return fail(res);
       if (!res.data) return fail({ ok: false, error: '脚本没有返回数据' });
       if (ttlMs > 0 || o.alwaysCache) {
@@ -458,7 +477,11 @@ const View = (function () {
       load: load,
       reload: function (u, force) { return load(u || curUrl, force !== false); },
       get url() { return curUrl; },
-      destroy: function () { killed = true; seq++; },
+      destroy: function () {
+        killed = true; seq++;
+        /* 宿主销毁（切 Tab / 返回 / 重渲染）：立即交回在途 token，不等 Engine.run 超时（F1） */
+        if (curTok != null) { endLoading(curTok); curTok = null; }
+      },
       paint: paint
     };
     return api;

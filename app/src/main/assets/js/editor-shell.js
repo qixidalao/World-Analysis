@@ -543,6 +543,7 @@ function toggleComment() {
       /* 键盘：Enter = 下一个（Shift+Enter 上一个），替换框里 Enter = 替换并跳到下一个，
          Esc = 关闭并把焦点还给代码区（软键盘不要被莫名收起后无法继续输入） */
       fq.addEventListener('keydown', function (e) {
+        if (e.isComposing || e.keyCode === 229) return;
         if (e.key === 'Enter') {
           e.preventDefault();
           findNext(!!e.shiftKey, fq.value); refresh(); fq.focus();
@@ -551,6 +552,7 @@ function toggleComment() {
         if (e.key === 'Escape') { e.preventDefault(); closeFind(true); }
       });
       fr.addEventListener('keydown', function (e) {
+        if (e.isComposing || e.keyCode === 229) return;
         if (e.key === 'Enter') {
           e.preventDefault();
           findState.q = fq.value; findState.r = fr.value;

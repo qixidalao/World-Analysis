@@ -118,9 +118,25 @@ const App = {
     }
   },
 
+  /* 「继续上次页面」浮条只属于主页：任何主动跳转/切 Tab/返回都把它收起，
+     避免浮条盖在编辑器/设置/搜索等页面上（F6）。浮条本身由 boot.js 延迟生成。 */
+  _dropResumeBar() {
+    try {
+      const bar = document.getElementById('sv-resume');
+      if (bar) bar.remove();
+      document.documentElement.classList.remove('resume-bar-on');
+    } catch (e) { }
+  },
+  /* 收起加载指示并作废所有在途代际（切走/返回/跳转时调用；旧请求迟到的 done 不会误伤新加载） */
+  _cancelLoading() {
+    try { if (window.UI && UI.loading && UI.loading.cancel) UI.loading.cancel(); } catch (e) { }
+  },
+
   /* 第 2 层页面：压栈 */
   go(name, params) {
     if (!this.pages[name]) { console.warn('no page', name); return }
+    this._dropResumeBar();
+    this._cancelLoading();
     const st = this.stacks[this.tab];
     const box = $('#pageview');
     if (st.length) {
@@ -160,6 +176,8 @@ const App = {
     if (typeof window.__pageBack === 'function' && window.__pageBack()) return true;
     const st = this.stacks[this.tab];
     if (!st.length) return false;
+    this._dropResumeBar();
+    this._cancelLoading();
     const top = st[st.length - 1];
     try { if (window.Kernel) Kernel.runCleanup(top); } catch (e) { }
     try { top.cleanup && top.cleanup() } catch (e) { }
@@ -538,6 +556,8 @@ const App = {
 
   home() {
     this._homeDirty = true;
+    this._dropResumeBar();
+    this._cancelLoading();
     const st = this.stacks[this.tab];
     for (let i = 0; i < st.length; i++) { try { if (window.Kernel) Kernel.runCleanup(st[i]); } catch (e) { } try { st[i].cleanup && st[i].cleanup() } catch (e) { } }
     this.stacks[this.tab] = [];
@@ -554,6 +574,10 @@ const App = {
       el.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
+    /* 切 Tab 前清掉加载指示与浮条：旧 Tab 的宿主会被 cleanup 销毁，
+       它发起的加载不会再有 done（F1）；这里统一收口，任何来源的 loading 都不会残留到新 Tab。 */
+    this._dropResumeBar();
+    this._cancelLoading();
     /* 修复：每个 Tab 记住自己的滚动位置。以前共用 #tabview 的 scrollTop，
        在别处滚到底再切回主页会停在底部（看着像按百分比，其实是绝对残留）。
        只在 Tab 层记录；进入第 2 层页面栈时不记录。 */
@@ -823,9 +847,16 @@ const UI = {
   /* ---------- 加载指示（脚本可控） ----------
      默认：顶部细进度条（不确定态）；脚本可声明 mode / text，
      也可在 actions 里用 ctx.loading.progress()/text()/done() 实时控制。
-     mode: bar（默认，不确定进度）| progress（确定进度）| spinner（只显示文字胶囊）| none | custom（脚本 HTML） */
+     mode: bar（默认，不确定进度）| progress（确定进度）| spinner（只显示文字胶囊）| none | custom（脚本 HTML）
+     代际 token（0.9.5 交互修复 F2/F4）：
+       - start() 自增 _gen，返回一个带 gen 的句柄（仍可链式 .progress()/.text()/.done()/.fail()）；
+       - 每次 start 登记到 _active；done(token) 只结算对应的那一次，旧请求迟到的 done 不会
+         把新请求的加载指示关掉；不带 token 的 done() 结算最早一次未完成的 start（FIFO），
+         因此「旧的 done 晚于新的 start」同样不会误伤新加载；
+       - cancel() 立刻清空所有代际并收起（切 Tab / 返回 / 跳转时由 App 调用）。 */
   loading: {
     _bar: null, _fill: null, _pill: null, _custom: null, _mode: 'bar', _t0: 0, _hideTimer: 0,
+    _gen: 0, _cur: 0, _active: [],
     _ensure() {
       if (this._bar) return;
       const bar = document.createElement('div');
@@ -848,26 +879,38 @@ const UI = {
       o = o || {};
       this._mode = o.mode || 'bar';
       this._t0 = Date.now();
+      const gen = ++this._gen;
+      this._cur = gen;
+      this._active.push(gen);
+      const self = this;
+      /* 句柄：既能当 token 传给 done(handle)，也保留旧版 start() 返回 this 的链式调用习惯 */
+      const h = {
+        gen: gen,
+        progress: function (p) { self.progress(p); return h; },
+        text: function (t) { self.text(t); return h; },
+        done: function () { self.done(gen); return h; },
+        fail: function (m) { self.fail(m, gen); return h; }
+      };
       const bar = this._bar, pill = this._pill;
       bar.classList.remove('on', 'ind', 'fail');
       pill.classList.remove('on', 'fail');
       this._custom.classList.remove('on');
-      if (this._mode === 'none') return this;
+      if (this._mode === 'none') return h;
       if (this._mode === 'custom') {
         this._custom.innerHTML = String(o.html || '');
         this._custom.classList.add('on');
-        return this;
+        return h;
       }
       if (this._mode === 'spinner') {
         pill.classList.add('on');
         this._setText(o.text || '');
-        return this;
+        return h;
       }
       bar.classList.add('on');
       this._fill.style.width = (o.progress != null ? Math.max(0, Math.min(100, Number(o.progress))) : 30) + '%';
       if (o.progress == null) bar.classList.add('ind');
       if (o.text) { pill.classList.add('on'); this._setText(o.text); }
-      return this;
+      return h;
     },
     progress(p) {
       if (!this._bar) return this;
@@ -879,19 +922,54 @@ const UI = {
     },
     text(t) { this._ensure(); this._pill.classList.add('on'); this._setText(t); return this; },
     _setText(t) { const s = this._pill && this._pill.querySelector('span'); if (s) s.textContent = String(t == null ? '' : t); },
-    done() {
+    _hideNow() {
       if (!this._bar) return;
+      this._bar.classList.remove('on', 'ind', 'fail');
+      this._pill.classList.remove('on', 'fail');
+      this._custom.classList.remove('on');
+      this._fill.style.width = '0%';
+    },
+    /* 立刻清空所有加载代际（切 Tab / 返回 / 跳转时用）：旧定时器与迟到的 done 一并作废 */
+    cancel() {
+      if (!this._bar) return this;
+      clearTimeout(this._hideTimer);
+      this._active = [];
+      this._gen = (this._gen || 0) + 1;
+      this._cur = this._gen;
+      this._hideNow();
+      return this;
+    },
+    done(token) {
+      if (!this._bar) return this;
+      const tok = (token && typeof token === 'object' && token.gen != null) ? token.gen : token;
+      const active = this._active || (this._active = []);
+      if (tok != null) {
+        const i = active.indexOf(tok);
+        /* 未知 / 已完成 / 已被 cancel 的 token：忽略，绝不影响当前代际 */
+        if (i < 0) return this;
+        active.splice(i, 1);
+        /* 还有别的（更新的）加载在进行：不隐藏 */
+        if (active.length) return this;
+      } else if (active.length) {
+        /* 无 token：结算最早一次未完成的 start；仍有未完成的加载就不隐藏 */
+        active.shift();
+        if (active.length) return this;
+      }
+      const g = this._cur;
       const wait = Math.max(0, 320 - (Date.now() - this._t0));
       clearTimeout(this._hideTimer);
       this._hideTimer = setTimeout(() => {
-        this._bar.classList.remove('on', 'ind');
-        this._pill.classList.remove('on');
-        this._custom.classList.remove('on');
-        this._fill.style.width = '0%';
+        /* 期间又有新的 start / cancel：本次隐藏作废 */
+        if (g !== this._cur || (this._active && this._active.length)) return;
+        this._hideNow();
       }, wait);
+      return this;
     },
-    fail(msg) {
+    fail(msg, token) {
       if (!this._bar) return;
+      const tok = (token && typeof token === 'object' && token.gen != null) ? token.gen : token;
+      if (tok != null && this._active && this._active.indexOf(tok) < 0) return;
+      this._active = [];
       this._bar.classList.add('fail');
       this._bar.classList.remove('ind');
       this._fill.style.width = '100%';
@@ -971,6 +1049,7 @@ const UI = {
       if (resolveFn) resolveFn(v);
     }
     function onKey(e) {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') { e.preventDefault(); finish(null); return; }
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         if (!list.length) return;
@@ -2235,7 +2314,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '0.9.4', versionCode: 168, packageName: 'com.rou.parser' };
+App.info = { version: '0.9.5', versionCode: 169, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

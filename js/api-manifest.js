@@ -143,12 +143,12 @@
           {
             name: 'loading.start',
             sig: 'UI.loading.start(o?)',
-            doc: '开始加载指示：顶部进度条 / 文字胶囊 / 自定义 HTML',
+            doc: '开始加载指示：顶部进度条 / 文字胶囊 / 自定义 HTML；返回本次加载的 token（也支持 .progress()/.text()/.done() 链式调用）',
             params: [{
               name: 'o', type: 'object?',
               doc: "{ mode: 'bar'|'progress'|'spinner'|'none'|'custom', text, progress, html }"
             }],
-            ret: 'UI.loading',
+            ret: 'token',
             example: "UI.loading.start({ mode: 'spinner', text: '加载中' })"
           },
           {
@@ -169,11 +169,19 @@
           },
           {
             name: 'loading.done',
-            sig: 'UI.loading.done()',
-            doc: '结束加载指示（至少显示 320ms 后淡出）',
-            params: [],
+            sig: 'UI.loading.done(token?)',
+            doc: '结束本次加载指示（至少显示 320ms 后淡出）；传入 start 返回的 token 时只结算那一次，旧请求迟到的 done 不会关掉新加载；不传时结算最早一次未完成的 start',
+            params: [{ name: 'token', type: 'any?', doc: 'start() 返回的 token（可选）' }],
             ret: 'void',
             example: 'UI.loading.done()'
+          },
+          {
+            name: 'loading.cancel',
+            sig: 'UI.loading.cancel()',
+            doc: '立即收起加载指示并作废所有在途代际（切 Tab / 返回 / 跳转时由 App 自动调用）',
+            params: [],
+            ret: 'void',
+            example: 'UI.loading.cancel()'
           },
           {
             name: 'loading.fail',

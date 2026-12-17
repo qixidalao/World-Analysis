@@ -1,10 +1,10 @@
 {
-  "assets": "2026.12.20",
+  "assets": "2026.12.21",
   "shell": {
     "min": 163,
     "max": 999
   },
-  "notes": "热更新 2026.12.20",
+  "notes": "热更新 2026.12.21",
   "files": {
     "css/docs.css": "sha256:b64cf60f0cf89c936b71a57d4e58e633ab3fba7bd506a1087b3d87ddfa0ff997",
     "css/extra-a.css": "sha256:71c7c4adc33a5be3028546cee126388ed6cb05f262ac734f711bdd7319e358b7",
@@ -19,7 +19,7 @@
     "css/skins.css": "sha256:234db24d0d9565295aa86dcbca9e3dd4530709721c6fd7f461c99162e85bb0d4",
     "css/tokens.css": "sha256:b7da879ec877edb73738b4fa5cc0a18206cfcc2ac56f1e20b359d49a67974087",
     "css/ui.css": "sha256:c3386e182cd2c9278c9d87db1b169366a085f5c878377bb179ee3799c728e2a9",
-    "js/api-manifest.js": "sha256:4f96809fce70d7aca40805b8a14deba095c55cfb6c003e03faa1b90eb2b6755f",
+    "js/api-manifest.js": "sha256:464de42cdf98e49774934b58c12439983d07a6a4c5285b21d24dae929a568577",
     "js/app-project.js": "sha256:913e76eb89f6c8adae0116455a7d54bfa896d32995e4a070d3ca3f986580fbf0",
     "js/blocks-manifest.js": "sha256:4d8380995fc20c2c746b94323d04c4f763e6749198798b1a1de708d72eb24cf9",
     "js/boot.js": "sha256:fbcc45d6662718c24758b42a84222d0c7c7f17a582b9f9589ae375eacb3eaafc",
@@ -36,7 +36,7 @@
     "js/cache/stats.js": "sha256:c7d3e17d111ddb5c20d066fa8fbc0a729bb35e64ab13b5ca4f7f089bc4a96800",
     "js/code-intel.js": "sha256:7d5c73797e8af03718efc7ac0f143db23591a11d07e970115206798b6192fa6e",
     "js/component-lib.js": "sha256:26431f9434d575c916e6e8651780b3f5137f5d53a33f710bb122748dcfdaa394",
-    "js/core.js": "sha256:8d4ffdb3ba4e08c075d7a586e74e27af80744c6fa607af51b8d8bb0ffb957621",
+    "js/core.js": "sha256:146af088147a24865f24186af850b2e445e05488e25bf8c3cc6a13c4f764d074",
     "js/css-reference.js": "sha256:d70f22a44b6edf76d4558870ef195f03aaf89d1c30576a504dba020a89eed361",
     "js/data.js": "sha256:9f634da746e3c7e406fa34487f2652c6827ef331731059e06b52a07b1872879b",
     "js/debug-hooks.js": "sha256:b43815a43018a6fed11ea942b44226c68838546f86ec864dc1219427822b9771",
@@ -111,5 +111,5 @@
     "js/view.js": "sha256:5735fe6c01531806b23754273960a8b50eda489db6989bcb7801f44641b3e776",
     "js/widgets.js": "sha256:958736a1d7af6f04053b4959ced570866cb038503fe00bd767ef4a52ea637f12"
   },
-  "sig": "hmac-sha256:d6ed72188f07f9005c0a41d4f8d4cb324efeea175184d0f8bb07b4febd5af3aa"
+  "sig": "hmac-sha256:e02d5408135608e232eb7fe1cee3adf81981190b2fa972ace41dea0a58a70c0c"
 }

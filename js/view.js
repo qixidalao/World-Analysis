@@ -200,9 +200,13 @@ const View = (function () {
         ctx.open(u);
       });
     });
-    /* 普通 a[href]：站外→系统浏览器；站内→压栈打开脚本页（由脚本 render） */
+    /* 普通 a[href]：站外→系统浏览器；站内→压栈打开脚本页（由脚本 render）。
+       已经带 data-u / data-open / data-page / data-cb / data-play 的元素由上面的
+       专门绑定（或脚本自己的事件委托）处理，这里必须跳过——否则一个可点元素同时
+       有真实 href 和 data-u 时会绑两个 click，一次点击压两次栈，系统返回要按两下。 */
     qa('a[href]', root).forEach(function (el) {
-      if (el.__svA || el.hasAttribute('data-cb') || el.hasAttribute('data-cb-url') || el.hasAttribute('data-ui-href')) return;
+      if (el.__svA || el.hasAttribute('data-cb') || el.hasAttribute('data-cb-url') || el.hasAttribute('data-ui-href')
+        || el.hasAttribute('data-u') || el.hasAttribute('data-open') || el.hasAttribute('data-page') || el.hasAttribute('data-play')) return;
       const href = String(el.getAttribute('href') || '');
       if (!href || href.charAt(0) === '#') return;
       el.__svA = 1;
@@ -240,6 +244,12 @@ const View = (function () {
       blocks: function (list) { return blocksHtml(list); },
       open: function (u, params) {
         if (!u) return;
+        /* 防抖：同一次点击可能被多个绑定（data-u / a[href] / 脚本自己的委托）触发，
+           短时间内同一 URL 只压一次栈（0.9.7 返回键「要按两下」）。 */
+        const key = String(u) + '|' + JSON.stringify(params || {});
+        const now = Date.now();
+        if (o._lastOpen && o._lastOpen.key === key && now - o._lastOpen.t < 120) return;
+        o._lastOpen = { key: key, t: now };
         App.go('detail', Object.assign({ site: o.siteId, url: String(u) }, params || {}));
       },
       page: function (u) { if (u && o.host) return o.host.load(String(u)); },

@@ -714,3 +714,48 @@ body.code-editor-open #toast{z-index:var(--z-toast)}
 .ed-empty-d{font:var(--cap);color:var(--txt3)}
 /* 标签很多时“文件”按钮固定在右侧，避免横向滚动后找不到文件树入口 */
 .ed-filebar .ed-filemenu{position:sticky;right:0;z-index:2;background:var(--surface2)}
+
+/* ---------- App 资源库更新页（0.10.1 重做） ---------- */
+.upd{padding-bottom:var(--s5)}
+.upd-hero{margin:var(--s3) var(--pad) 0;padding:var(--s4);border:1px solid var(--line);
+  border-radius:var(--r-l);background:var(--grad-page),var(--surface);box-shadow:var(--shadow-1)}
+.upd-hero-top{display:flex;align-items:flex-start;gap:var(--s3)}
+.upd-hero-l{flex:1;min-width:0}
+.upd-eb{font:var(--cap);color:var(--txt3);letter-spacing:.6px}
+.upd-ver{margin-top:var(--s1);font:800 24px/30px var(--font);color:var(--txt);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.upd-sub{margin-top:var(--s1);font:var(--sub);color:var(--txt2);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.upd-pill{flex:0 0 auto;display:inline-flex;align-items:center;height:24px;padding:0 var(--s2);
+  border-radius:var(--r-full);border:1px solid var(--line);background:var(--surface2);
+  font:var(--cap);color:var(--txt2);white-space:nowrap}
+.upd-pill.ok{color:var(--ok-ink);border-color:color-mix(in srgb,var(--ok) 45%,transparent);
+  background:color-mix(in srgb,var(--ok) 12%,transparent)}
+.upd-pill.warn{color:var(--warn-ink);border-color:color-mix(in srgb,var(--warn) 45%,transparent);
+  background:color-mix(in srgb,var(--warn) 12%,transparent)}
+.upd-pill.err{color:var(--err-ink);border-color:color-mix(in srgb,var(--err) 45%,transparent);
+  background:color-mix(in srgb,var(--err) 12%,transparent)}
+.upd-pill.accent{color:var(--accent-ink);border-color:color-mix(in srgb,var(--accent) 45%,transparent);
+  background:var(--accent-soft)}
+.upd-pill.info{color:var(--info-ink);border-color:color-mix(in srgb,var(--info) 45%,transparent);
+  background:color-mix(in srgb,var(--info) 12%,transparent)}
+.upd-bar{margin-top:var(--s3);height:4px;border-radius:var(--r-full);background:var(--surface2);overflow:hidden}
+.upd-bar i{display:block;height:100%;width:0;border-radius:var(--r-full);background:var(--accent);transition:width var(--base)}
+.upd-err{margin-top:var(--s3);padding:var(--s2) var(--s3);border-radius:var(--r-m);
+  border:1px solid color-mix(in srgb,var(--err) 40%,transparent);
+  background:color-mix(in srgb,var(--err) 10%,transparent);
+  font:var(--cap);color:var(--err-ink);line-height:1.6;white-space:pre-wrap;word-break:break-all}
+.upd-sec{margin:var(--s4) var(--pad) var(--s2);font:var(--cap);color:var(--txt3);letter-spacing:.4px}
+.upd-card{margin:0 var(--pad);border:1px solid var(--line);border-radius:var(--r-m);
+  background:var(--surface);overflow:hidden}
+.upd-card .row{border-bottom:1px solid var(--line);background:transparent;min-height:48px;padding:var(--s2) var(--s4)}
+.upd-card .row:first-child{border-top:0}
+.upd-card .row:last-child{border-bottom:0}
+.upd-card .row .t .nm{font:var(--sub);color:var(--txt2)}
+.upd-card .row .v{max-width:58%;font:var(--sub);color:var(--txt)}
+.upd-card .switchrow .row{min-height:56px}
+.upd-acts{padding:0 var(--pad);display:flex;flex-direction:column;gap:var(--s2)}
+.upd-act-row{display:grid;grid-template-columns:repeat(2,1fr);gap:var(--s2)}
+.upd-act-row.three{grid-template-columns:repeat(3,1fr)}
+.upd-acts .btn{height:44px;white-space:nowrap;padding:0 var(--s2)}
+.upd-acts .btn.block{display:flex;width:100%}

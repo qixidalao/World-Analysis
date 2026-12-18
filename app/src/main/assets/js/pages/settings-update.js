@@ -119,17 +119,81 @@
     if (v) v.textContent = String(text == null ? '' : text);
   }
 
+  function stateKind(s) {
+    if (s === 'uptodate') return 'ok';
+    if (s === 'available') return 'accent';
+    if (s === 'pending' || s === 'rolledback' || s === 'not_applied') return 'warn';
+    if (s === 'error') return 'err';
+    if (s === 'check' || s === 'update' || s === 'downloading') return 'info';
+    return '';
+  }
+
+  function pillInfo(st) {
+    var s = String(st.state || 'idle');
+    if (s === 'downloading') {
+      var d = st.download || {};
+      var total = Number(d.total) || 0;
+      var done = Number(d.done) || 0;
+      var pct = Number(d.percent);
+      if (!isFinite(pct)) pct = total > 0 ? Math.round(done * 100 / total) : 0;
+      return { text: '下载中 ' + pct + '%', kind: 'info' };
+    }
+    if (s === 'pending') return { text: '待重启生效' + (st.appliedPending ? ' · ' + st.appliedPending : ''), kind: 'warn' };
+    if (s === 'available') return { text: '有新版 ' + (st.latest || ''), kind: 'accent' };
+    if (s === 'rolledback') return { text: '已回滚', kind: 'warn' };
+    if (s === 'not_applied') return { text: '热资源未生效', kind: 'warn' };
+    if (s === 'error') return { text: '检查失败', kind: 'err' };
+    return { text: STATE_TEXT[s] || '未检查', kind: stateKind(s) };
+  }
+
+  /* 错误/回滚/未生效的完整原因放在卡片下面单独一块，不挤在右侧值里。 */
+  function detailNote(st) {
+    var s = String(st.state || 'idle');
+    if (s === 'error') return stateText(st);
+    if (s === 'rolledback') return stateText(st);
+    if (s === 'not_applied') return stateText(st);
+    if (s === 'available' && st.latest) {
+      return '服务器版本 ' + st.latest + ' · 检查于 ' + fmtTime(st.lastCheck)
+        + (st.notes ? '\n' + st.notes : '');
+    }
+    return '';
+  }
+
   function renderSettingsUpdate(root) {
     var st = readStatus();
     root.innerHTML = '';
     root.appendChild(Kit.topbar({ title: 'App 资源库更新' }));
 
-    var body = Kit.el('div');
+    var body = Kit.el('div', 'upd');
+
+    /* ---------- 顶部：当前资源 + 状态胶囊 + 进度 ---------- */
+    var hero = Kit.el('div', 'upd-hero');
+    var heroTop = Kit.el('div', 'upd-hero-top');
+    var heroL = Kit.el('div', 'upd-hero-l');
+    heroL.appendChild(Kit.el('div', 'upd-eb', { text: '当前资源版本' }));
+    var verEl = Kit.el('div', 'upd-ver', { text: '' });
+    heroL.appendChild(verEl);
+    var subEl = Kit.el('div', 'upd-sub', { text: '' });
+    heroL.appendChild(subEl);
+    var pillEl = Kit.el('span', 'upd-pill', { text: '' });
+    heroTop.appendChild(heroL);
+    heroTop.appendChild(pillEl);
+    hero.appendChild(heroTop);
+    var barWrap = Kit.el('div', 'upd-bar');
+    var barFill = Kit.el('i');
+    barWrap.appendChild(barFill);
+    barWrap.style.display = 'none';
+    hero.appendChild(barWrap);
+    var errEl = Kit.el('div', 'upd-err', { text: '' });
+    errEl.style.display = 'none';
+    hero.appendChild(errEl);
+    body.appendChild(hero);
 
     /* ---------- 自动更新 ---------- */
-    body.appendChild(Kit.section('自动更新'));
+    body.appendChild(Kit.el('div', 'upd-sec', { text: '自动更新' }));
+    var autoCard = Kit.el('div', 'upd-card');
     var autoOn = st.auto !== false;   /* 默认开：原生 prefs 缺省 true，这里保持一致 */
-    body.appendChild(Kit.switchRow({
+    autoCard.appendChild(Kit.switchRow({
       title: '自动检查并更新',
       desc: '默认开启。启动后后台拉服务器清单（HMAC 验签），有新版就下载并标记待生效；关闭后只能手动检查。',
       on: autoOn,
@@ -150,40 +214,41 @@
         return true;
       }
     }));
+    body.appendChild(autoCard);
 
-    /* ---------- 状态 ---------- */
-    body.appendChild(Kit.section('状态'));
-    var rows = Kit.el('div', 'rows');
-    var rowCur = Kit.row({ title: '当前资源版本', desc: '正在生效的 App 前端资源；显示「内置」表示直接读 APK assets', right: '' });
-    var rowBuiltin = Kit.row({ title: '内置版本', desc: '当前 APK 打包的基础资源版本', right: '' });
-    var rowCheck = Kit.row({ title: '上次检查', desc: '最近一次向资源服务器查询的时间', right: '' });
-    var rowState = Kit.row({ title: '状态', desc: '已是最新 / 有新版 / 下载中 / 待重启生效 / 已回滚', right: '' });
+    /* ---------- 详情（只读） ---------- */
+    body.appendChild(Kit.el('div', 'upd-sec', { text: '详情' }));
+    var rows = Kit.el('div', 'upd-card');
+    var rowBuiltin = Kit.row({ title: '内置版本', right: '' });
+    var rowCheck = Kit.row({ title: '上次检查', right: '' });
     var rowProbe = Kit.row({ title: '生效自检', desc: '页面加载后实测热文件是否真的被加载', right: '' });
-    var rowRb = Kit.row({ title: '最近回滚', desc: '手动回滚或启动守卫触发，含原因', right: '' });
+    var rowRb = Kit.row({ title: '最近回滚', right: '' });
     var rowDir = Kit.row({ title: '热更新目录', desc: 'App 私有目录，仅诊断用', right: '' });
-    rows.appendChild(rowCur);
     rows.appendChild(rowBuiltin);
     rows.appendChild(rowCheck);
-    rows.appendChild(rowState);
     rows.appendChild(rowProbe);
     rows.appendChild(rowRb);
     rows.appendChild(rowDir);
     body.appendChild(rows);
 
     /* ---------- 操作 ---------- */
-    body.appendChild(Kit.section('操作'));
-    var btnRow = Kit.el('div', 'btn-row');
-    var bCheck = Kit.button({ label: '检查更新', onClick: doCheck });
+    body.appendChild(Kit.el('div', 'upd-sec', { text: '操作' }));
+    var acts = Kit.el('div', 'upd-acts');
+    var row1 = Kit.el('div', 'upd-act-row');
+    var bCheck = Kit.button({ label: '检查更新', variant: 'ghost', onClick: doCheck });
     var bUpdate = Kit.button({ label: '立即更新', variant: 'pri', onClick: doUpdate });
-    var bRestart = Kit.button({ label: '重启生效', onClick: doRestart });
-    var bRollback = Kit.button({ label: '回滚', onClick: doRollback });
+    row1.appendChild(bCheck);
+    row1.appendChild(bUpdate);
+    var row2 = Kit.el('div', 'upd-act-row three');
+    var bRestart = Kit.button({ label: '重启生效', variant: 'ghost', onClick: doRestart });
+    var bRollback = Kit.button({ label: '回滚', variant: 'ghost', onClick: doRollback });
     var bNotes = Kit.button({ label: '更新说明', variant: 'ghost', onClick: doNotes });
-    btnRow.appendChild(bCheck);
-    btnRow.appendChild(bUpdate);
-    btnRow.appendChild(bRestart);
-    btnRow.appendChild(bRollback);
-    btnRow.appendChild(bNotes);
-    body.appendChild(btnRow);
+    row2.appendChild(bRestart);
+    row2.appendChild(bRollback);
+    row2.appendChild(bNotes);
+    acts.appendChild(row1);
+    acts.appendChild(row2);
+    body.appendChild(acts);
 
     body.appendChild(Kit.el('div', 'st-note', {
       text: '只更新 App 自带的 js / css / 文档资源，不更新 java、native、.so 或 AndroidManifest；' +
@@ -194,10 +259,31 @@
     function paint(next) {
       if (!next || next.ok === false) next = readStatus();
       st = next;
-      setRight(rowCur, st.current ? st.current : '内置' + (st.builtin ? ' ' + st.builtin : ''));
+      var cur = st.current ? st.current : '内置';
+      setRight(null, '');
+      verEl.textContent = cur + (st.current ? '' : (st.builtin ? ' ' + st.builtin : ''));
+      subEl.textContent = '内置 ' + (st.builtin || '—') + ' · 上次检查 ' + fmtTime(st.lastCheck);
+      var pi = pillInfo(st);
+      pillEl.textContent = pi.text;
+      pillEl.className = 'upd-pill' + (pi.kind ? ' ' + pi.kind : '');
+      var note = detailNote(st);
+      if (note) { errEl.textContent = note; errEl.style.display = ''; }
+      else { errEl.style.display = 'none'; errEl.textContent = ''; }
+
+      var s = String(st.state || 'idle');
+      var d = st.download || {};
+      if (s === 'downloading') {
+        barWrap.style.display = '';
+        var total = Number(d.total) || 0, done = Number(d.done) || 0;
+        var pct = Number(d.percent);
+        if (!isFinite(pct)) pct = total > 0 ? Math.round(done * 100 / total) : 0;
+        barFill.style.width = Math.max(0, Math.min(100, pct)) + '%';
+      } else {
+        barWrap.style.display = 'none';
+      }
+
       setRight(rowBuiltin, st.builtin || '—');
       setRight(rowCheck, fmtTime(st.lastCheck));
-      setRight(rowState, stateText(st));
       var pr = st.probe || {};
       if (!st.current) setRight(rowProbe, '未启用（内置资源）');
       else if (!pr.present) setRight(rowProbe, '待页面加载后自检');
@@ -208,18 +294,17 @@
       rowRb.style.display = rbAt ? '' : 'none';
       if (rbAt) {
         setRight(rowRb, fmtTime(rbAt) + ' · ' + (st.lastRollbackReason || '已回滚')
-          + (st.lastRollbackFrom ? '（' + st.lastRollbackFrom + ' → '
-            + (st.lastRollbackTo || '内置') + '）' : ''));
+          + (st.lastRollbackFrom ? '（' + st.lastRollbackFrom + ' → ' + (st.lastRollbackTo || '内置') + '）' : ''));
       }
       setRight(rowDir, st.hotDir || '不可用');
-      var busy = st.busy === 'check' || st.busy === 'update' || st.state === 'downloading';
+      var busy = st.busy === 'check' || st.busy === 'update' || s === 'downloading';
       bCheck.disabled = busy;
       /* 有新版可更新；下载/校验失败后也允许「立即更新」重试（update 内部会重新检查）。 */
-      bUpdate.disabled = busy || !(st.state === 'available' || st.state === 'error') || !st.latest;
+      bUpdate.disabled = busy || !(s === 'available' || s === 'error') || !st.latest;
       bRestart.disabled = !st.appliedPending;
       bRollback.disabled = !st.rollbackAvailable;
       bNotes.disabled = !(st.latest || st.current);
-      var needPoll = st.state === 'downloading' || st.state === 'check' || st.state === 'update' || busy;
+      var needPoll = s === 'downloading' || s === 'check' || s === 'update' || busy;
       if (needPoll) startPoll(); else stopPoll();
     }
 

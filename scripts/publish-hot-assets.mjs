@@ -101,7 +101,12 @@ function collectAssets(assetsDir, include) {
       if (!st.isFile()) continue;
       if (!prefixes.some((p) => rel.startsWith(p))) continue;
       if (!isAllowedPath(rel)) continue;
-      const body = fs.readFileSync(full);
+      const raw = fs.readFileSync(full);
+      /* 0.10.1：热包按 LF 存（本仓库 core.autocrlf=true，git 入 index 时会把 CRLF 转成 LF，
+         raw.githubusercontent 取到的也是 LF 字节）。清单哈希必须对「真正发出去的字节」算，
+         否则客户端逐文件 sha256 必然不匹配 —— 就是界面上的「哈希不匹配: js/…」。 */
+      const isText = /\.(js|mjs|css|md|json|txt|html|svg)$/i.test(rel);
+      const body = isText ? Buffer.from(raw.toString('utf8').replace(/\r\n/g, '\n'), 'utf8') : raw;
       out.push({ rel, size: body.length, sha256: sha256Hex(body), body });
     }
   }

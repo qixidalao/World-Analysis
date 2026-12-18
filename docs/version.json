@@ -1,8 +1,8 @@
 {
-  "versionName": "0.10.0",
-  "versionCode": 174,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.10.0/SourceVerse-0.10.0-arm64.apk",
-  "notes": "0.10.0：事件绑定全面改为 App 兜底/脚本优先（view.bind 与 UI.bindBlocks 的点击全部 root 委托 + defaultPrevented 放行）；修掉父子双触发；保留 0.9.9 的 data-play 兜底规则。",
+  "versionName": "0.10.1",
+  "versionCode": 175,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.10.1/SourceVerse-0.10.1-arm64.apk",
+  "notes": "0.10.1：App 资源库更新页界面重做；修复热资源「哈希不匹配」（publish 按 LF 算哈希 + 写入 LF，清单与下发字节一致）；热包 2026.12.28 起可更新。",
   "at": "2026-12-18",
-  "version": "0.10.0"
+  "version": "0.10.1"
 }

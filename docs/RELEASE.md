@@ -1,5 +1,12 @@
 ﻿# 发布记录
 
+## 0.10.0 / 174
+
+- 事件绑定全面改为「App 兜底、脚本优先」（审计并修复所有可能抢脚本的地方）：
+  - `view.js bind()`：原来在元素上直接 `addEventListener('click')` 的 `[data-cb]`、`[data-open]`、`[data-page]`、`[data-u]`、`a[href]` 全部收拢成 **root 冒泡阶段的单一委托**；开头 `if (e.defaultPrevented) return`——脚本自己的根委托（render 时挂的，先注册先执行）处理过的点击 App 不再插手；嵌套的 data-* 也只按最近元素处理一次（不再父子双触发/重复压栈）。root 复用时委托闭包读取最新 ctx（`root.__svCtx`）。
+  - `core.js UI.bindBlocks`：`[data-cb-url]`、`[data-cb-play]`、`[data-act-type]` 从元素级 `el.onclick = …`（会覆盖脚本 inline onclick）改成 root 冒泡委托，同样 defaultPrevented 放行。
+- 不抢的保留：`data-ev`（blocks 显式声明的 app 事件契约）、App 自身组件（cb-menu / cb-spin / cb-split / cb-select / 下拉等）、`bindCards`/`externalLinks`（脚本主动调用的公开 API）、boot 的 `.row[data-swrow]` 与点击水波纹（仅可视）。
+- 真机验证（0.10.0 debug）：rou 卡片一次点击只压一次 detail 栈；`▶ 播放` 仍走 `App.go('player')` 兜底打开播放器。
 ## 0.9.9 / 173
 
 - 修复 0.9.8 回归：App 在元素上直接绑的 `[data-play]` 抢在脚本自己的委托之前（stopPropagation），把 rou `openPlay` 的 `App.replace('player')` 变成了 `App.go('player')` → 返回变成详情页（三级）而不是上一层（列表/首页）。

@@ -1,8 +1,8 @@
 {
-  "versionName": "0.9.9",
-  "versionCode": 173,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.9.9/SourceVerse-0.9.9-arm64.apk",
-  "notes": "0.9.9：data-play 改为 root 冒泡兜底（defaultPrevented 放行），不再抢脚本 openPlay 的 App.replace；0.9.8 的 ctx.play/ctx.play 保留。",
+  "versionName": "0.10.0",
+  "versionCode": 174,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.10.0/SourceVerse-0.10.0-arm64.apk",
+  "notes": "0.10.0：事件绑定全面改为 App 兜底/脚本优先（view.bind 与 UI.bindBlocks 的点击全部 root 委托 + defaultPrevented 放行）；修掉父子双触发；保留 0.9.9 的 data-play 兜底规则。",
   "at": "2026-12-18",
-  "version": "0.9.9"
+  "version": "0.10.0"
 }

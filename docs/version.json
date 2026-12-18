@@ -1,8 +1,8 @@
 {
-  "versionName": "0.10.2",
-  "versionCode": 176,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.10.2/SourceVerse-0.10.2-arm64.apk",
-  "notes": "0.10.2：ctx.play / data-play / data-cb-play 改为 App.replace(player)，与脚本 openPlay 一致；返回=上一层（首页/列表），不再多压一级。",
+  "versionName": "0.10.3",
+  "versionCode": 177,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.10.3/SourceVerse-0.10.3-arm64.apk",
+  "notes": "0.10.3：修复播放历史不记录（bootstrap 起播统一 pushHist；修 window.DB → DB）；真机验证历史与播放器首页卡片。",
   "at": "2026-12-18",
-  "version": "0.10.2"
+  "version": "0.10.3"
 }

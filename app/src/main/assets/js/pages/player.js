@@ -1877,6 +1877,16 @@
         await resolveMeta();
         if (gen !== bootGen) return;          /* 期间已换源/退出 */
         applyMeta();
+        /* 0.10.3：起播就记播放历史。以前只有 play 缺失、走 resolveMeta 解析时才 pushHist，
+           详情页/脚本直接给 play 的路径（ctx.play / App.replace / App.go）什么都不记 → 历史为空。 */
+        try {
+          if (state.play && typeof DB !== 'undefined' && typeof DB.pushHist === 'function') {
+            DB.pushHist({
+              url: state.url || state.play, title: state.title || '', pic: state.pic || '',
+              site: site, id: state.id || '', play: state.play, ep: state.ep || 0
+            });
+          }
+        } catch (e) { }
         const play = state.play;
         /* 直链 mp4 直接交给 video 流式播放；不要先下载 50MB 再生成 blob。 */
         if (isLocalMedia(play) || /\.(mp4|webm|mkv|m4v|ts)(?:[?#]|$)/i.test(play)) { await startDirect(play); return; }

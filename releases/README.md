@@ -1,5 +1,10 @@
 ﻿# 发布包
 
+## 0.10.3 / 177
+
+- 修「播放历史没有了」：`player.js` 的播放历史只在 `resolveMeta()` 走「解析详情页」分支和播放器首页的输入框/历史点击里 `DB.pushHist`；详情页/脚本直接给 `play` 的路径（`ctx.play` / `data-play` / `App.replace('player',{play})`）什么都不记 → 历史为空。现在 `bootstrap()` 起播（拿到 `state.play` 后）统一记一条：`{url, title, pic, site, id, play, ep}`（`DB.pushHist` 按 url 去重）。
+- 同时修正：判断写成了 `window.DB`，但 `data.js` 的 `DB` 是顶层 `const`（全局标识符，不是 window 属性）→ `window.DB` 恒为 undefined，第一次加的历史代码没执行；改用 `typeof DB !== 'undefined'`。
+- 真机验证（0.10.3 debug）：清空历史 → 列表进详情点「▶ 播放」→ `DB.hist()` = 1 条（母親的局 / url / play / site）；返回后进播放器首页，「播放历史」显示卡片「母親的局 3% · 剩 4 分钟」。
 ## 0.10.2 / 176
 
 - 修「详情页点▶播放进了三级」：`view.js` 的 `ctx.play()` 兜底改为 **`App.replace('player', …)`**，与脚本 `openPlay` 的写法（App.replace）一致；节点运行时下脚本自己的 `bindRoot` 委托不执行，App 兜底接手时必须保持同样语义。没有 replace 的老壳才退回 `App.go`。

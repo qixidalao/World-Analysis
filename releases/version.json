@@ -1,8 +1,8 @@
 {
-  "versionName": "0.9.8",
-  "versionCode": 172,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.9.8/SourceVerse-0.9.8-arm64.apk",
-  "notes": "0.9.8：ctx.play / [data-play] / data-cb-play 全部补齐（App.go(player) 压栈，返回=上一层详情页）；真机验证播放→返回；0.9.7 card 双压栈修复。",
+  "versionName": "0.9.9",
+  "versionCode": 173,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.9.9/SourceVerse-0.9.9-arm64.apk",
+  "notes": "0.9.9：data-play 改为 root 冒泡兜底（defaultPrevented 放行），不再抢脚本 openPlay 的 App.replace；0.9.8 的 ctx.play/ctx.play 保留。",
   "at": "2026-12-18",
-  "version": "0.9.8"
+  "version": "0.9.9"
 }

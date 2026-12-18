@@ -189,19 +189,22 @@ const View = (function () {
         ctx.page(u);
       });
     });
-    /* 脚本 HTML 里的 [data-play]：打开 App 内置播放器。
-       压栈（App.go('player')）——返回永远是上一层（详情页）；脚本想「替换详情页」请自己用 App.replace。
-       0.9.8：node 运行时下脚本自己的 bindRoot 委托不执行，data-play 原来没人接（点了没反应）。 */
-    qa('[data-play]', root).forEach(function (el) {
-      if (el.__svPlay) return;
-      el.__svPlay = 1;
-      el.addEventListener('click', function (e) {
-        if (e && e.preventDefault) e.preventDefault();
-        if (e && e.stopPropagation) e.stopPropagation();
+    /* 脚本 HTML 里的 [data-play] 兜底：只有没人处理时才由 App 打开播放器。
+       脚本自己的委托（如 rou 的 openPlay → App.replace('player')）在 root 上先注册、先执行并
+       preventDefault；这里挂在 root 冒泡阶段、见 defaultPrevented 就放行，绝不抢脚本的处理权。
+       （0.9.8 曾经在元素上直接绑 data-play，把脚本的 replace 抢成了 go → 返回变成详情页而不是列表。） */
+    if (!root.__svPlayBound) {
+      root.__svPlayBound = 1;
+      root.addEventListener('click', function (e) {
+        if (e && e.defaultPrevented) return;
+        const t = e && e.target;
+        const el = t && t.closest ? t.closest('[data-play]') : null;
+        if (!el) return;
+        if (e.preventDefault) e.preventDefault();
         const raw = el.getAttribute('data-play') || '';
         ctx.play(raw && raw !== '1' ? raw : '');
       });
-    });
+    }
     /* 普通 [data-u]（没有 data-cb / data-cb-url 的）：按压栈打开处理 */
     qa('[data-u]', root).forEach(function (el) {
       if (el.__svU || el.hasAttribute('data-cb') || el.hasAttribute('data-cb-url')) return;

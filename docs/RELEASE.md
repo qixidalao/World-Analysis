@@ -1,5 +1,10 @@
 ﻿# 发布记录
 
+## 0.9.9 / 173
+
+- 修复 0.9.8 回归：App 在元素上直接绑的 `[data-play]` 抢在脚本自己的委托之前（stopPropagation），把 rou `openPlay` 的 `App.replace('player')` 变成了 `App.go('player')` → 返回变成详情页（三级）而不是上一层（列表/首页）。
+  现改为 root 冒泡阶段的**兜底**：见 `e.defaultPrevented` 就放行（脚本委托先注册先执行并 preventDefault）；只有脚本没处理（node 运行时无 DOM 委托）时 App 才 `ctx.play()`（`App.go('player')` 压栈）。
+- 规则不变：返回永远是上一层；`App.go('player')` → 回详情；`App.replace('player')` → 回详情下面那一层。
 ## 0.9.8 / 172
 
 - 补齐播放页打开约定（返回永远是上一层）：

@@ -129,7 +129,7 @@ const View = (function () {
   function actionCtx(ctx, el) {
     return {
       siteId: ctx.siteId, el: el, data: ctx.data,
-      open: ctx.open, page: ctx.page, load: ctx.load, go: ctx.go, back: ctx.back,
+      open: ctx.open, play: ctx.play, page: ctx.page, load: ctx.load, go: ctx.go, back: ctx.back,
       external: ctx.external, reload: ctx.reload, rerender: function (d) { if (d) ctx.mount(d); },
       toast: ctx.toast, log: ctx.log, console: ctx.console, debugger: ctx.debugger,
       render: function (id, blocks) { if (UI && UI.renderTarget) UI.renderTarget(id, blocks || []); },
@@ -187,6 +187,19 @@ const View = (function () {
         if (!u) return;
         e.preventDefault();
         ctx.page(u);
+      });
+    });
+    /* 脚本 HTML 里的 [data-play]：打开 App 内置播放器。
+       压栈（App.go('player')）——返回永远是上一层（详情页）；脚本想「替换详情页」请自己用 App.replace。
+       0.9.8：node 运行时下脚本自己的 bindRoot 委托不执行，data-play 原来没人接（点了没反应）。 */
+    qa('[data-play]', root).forEach(function (el) {
+      if (el.__svPlay) return;
+      el.__svPlay = 1;
+      el.addEventListener('click', function (e) {
+        if (e && e.preventDefault) e.preventDefault();
+        if (e && e.stopPropagation) e.stopPropagation();
+        const raw = el.getAttribute('data-play') || '';
+        ctx.play(raw && raw !== '1' ? raw : '');
       });
     });
     /* 普通 [data-u]（没有 data-cb / data-cb-url 的）：按压栈打开处理 */
@@ -251,6 +264,24 @@ const View = (function () {
         if (o._lastOpen && o._lastOpen.key === key && now - o._lastOpen.t < 120) return;
         o._lastOpen = { key: key, t: now };
         App.go('detail', Object.assign({ site: o.siteId, url: String(u) }, params || {}));
+      },
+      /* 打开 App 内置播放器：压栈（返回=上一层详情页）。
+         规则：返回永远是上一层；go/play 压栈 → 回详情，脚本要「替换详情」自己用 App.replace。 */
+      play: function (u, opts) {
+        const d = (o.data || {});
+        const det = d.detail || d;
+        const si = String(u == null ? '' : u);
+        const src = (si && si !== '1') ? si : ((det.play && det.play.url) || d.play || '');
+        if (!src) return;
+        const pageUrl = (si && si !== '1') ? '' : (o.url || det.url || d.url || '');
+        try {
+          if (window.App && typeof App.go === 'function') {
+            App.go('player', Object.assign({
+              site: o.siteId, play: src, url: pageUrl, detailUrl: pageUrl,
+              title: det.title || d.title || ''
+            }, opts || {}));
+          }
+        } catch (e) { }
       },
       page: function (u) { if (u && o.host) return o.host.load(String(u)); },
       load: function (u) { if (u && o.host) return o.host.load(String(u)); },

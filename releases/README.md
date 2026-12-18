@@ -1,5 +1,11 @@
 ﻿# 发布包
 
+## 0.9.8 / 172
+
+- 补齐播放页打开约定（返回永远是上一层）：
+  - `ctx.play(url?)` 新增：没有参数时取当前页 `detail.play.url`（关闭/无播放源时无动作）；用 `App.go('player', …)` **压栈**——返回是上一层（详情页）；脚本要「替换详情页」自行用 `App.replace('player', …)`→返回替换前的下一层。
+  - `view.js bind()` 新增 `[data-play]` 绑定（node 运行时下脚本自己的委托不执行，原来 rou 详情页「▶ 播放」点了没反应）；`actionCtx` 透传 `play`，使 blocks 的 `action:'play'` → `data-cb-play` 也真正可用。
+- 真机验证（0.9.8 debug）：详情页点「▶ 播放」→ 栈 detail → player；按一次系统返回 → 回到 detail。
 ## 0.9.7 / 171
 
 - 修复「二三级/下一页页面系统返回键要按两下」：`view.js` 的 `bind()` 对同时带真实 `href` 和 `data-u`（或 data-open/data-page/data-cb/data-play）的元素绑了两个 click（`a[href]` 与 `[data-u]`），一次点击压两次 `detail` 栈，返回自然要按两下。现 `a[href]` 绑定跳过已由 data-* 接管的元素。

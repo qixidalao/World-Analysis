@@ -1,8 +1,8 @@
 {
-  "versionName": "0.9.7",
-  "versionCode": 171,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.9.7/SourceVerse-0.9.7-arm64.apk",
-  "notes": "0.9.7：修复二三级/下一页页面系统返回键要按两下（view.js 的 a[href] 与 data-u 双重绑定重复压栈）；ctx.open 加 120ms 同 URL 防抖。",
+  "versionName": "0.9.8",
+  "versionCode": 172,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.9.8/SourceVerse-0.9.8-arm64.apk",
+  "notes": "0.9.8：ctx.play / [data-play] / data-cb-play 全部补齐（App.go(player) 压栈，返回=上一层详情页）；真机验证播放→返回；0.9.7 card 双压栈修复。",
   "at": "2026-12-18",
-  "version": "0.9.7"
+  "version": "0.9.8"
 }

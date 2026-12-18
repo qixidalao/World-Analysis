@@ -1,5 +1,11 @@
 ﻿# 发布记录
 
+## 0.10.4 / 178
+
+- 「▶ 播放」改为 **页内播放**（直接改 `view.js` 的 `ctx.play()` 回调）：点击后把当前页面**顶部媒体区**原地换成内嵌播放器（复用 `App.pages['player']` + 现成的 `.pl-v3-mount` 样式），不再整页跳到播放器页去「解析播放源…」；找不到挂载点/播放器不可用时才退回 `App.replace('player', …)`。
+  - 挂载点选择：`[data-play-mount]` → `.rou-hero`（rou 详情顶部图）→ `.cb-banner` → 第一个 `figure/.rou-cover/img` 容器。
+  - 离开详情页时 `st.cleanup` 链会停掉内嵌播放器（并保留原 cleanup）；重复点击先停旧的。
+- 真机验证（0.10.4 debug）：rou 详情页点「▶ 播放」→ 顶部图片区域变成视频（268s，播放中），`App.replace/App.go` 调用 0 次，`stack` 仍是 `["detail"]`，截图确认。
 ## 0.10.3 / 177
 
 - 修「播放历史没有了」：`player.js` 的播放历史只在 `resolveMeta()` 走「解析详情页」分支和播放器首页的输入框/历史点击里 `DB.pushHist`；详情页/脚本直接给 `play` 的路径（`ctx.play` / `data-play` / `App.replace('player',{play})`）什么都不记 → 历史为空。现在 `bootstrap()` 起播（拿到 `state.play` 后）统一记一条：`{url, title, pic, site, id, play, ep}`（`DB.pushHist` 按 url 去重）。

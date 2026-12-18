@@ -254,11 +254,11 @@ const View = (function () {
         o._lastOpen = { key: key, t: now };
         App.go('detail', Object.assign({ site: o.siteId, url: String(u) }, params || {}));
       },
-      /* 打开 App 内置播放器：与脚本 openPlay 的语义一致 —— App.replace('player', …)。
-         返回永远是上一层：replace 后栈里仍是同一层，返回就是详情页下面那一层（列表/首页）。
-         0.9.8 曾用 App.go 压栈（返回详情），节点运行时下脚本自己的委托不挂 → 点「▶ 播放」
-         变成多压一层（三级），与脚本写法 openPlay→App.replace 不一致。0.10.2 改回 replace；
-         没有 replace（老壳）时才 go。ctx.go('player') 仍然压栈（返回详情），语义由调用方决定。 */
+      /* 打开 App 内置播放器（0.10.4 页内播放）：
+         优先把当前页面顶部媒体区（[data-play-mount] / .rou-hero / .cb-banner / 第一个 figure|img 容器）
+         原地换成内嵌播放器（复用 App.pages['player']，CSS 已有 .pl-v3-mount），不再整页跳走；
+         找不到挂载点或播放器不可用时才退回 App.replace('player', …)（与脚本 openPlay 一致的整页替换）。
+         返回永远是上一层：栈里仍是当前页；离开页面时 st.cleanup 会停掉内嵌播放器。 */
       play: function (u, opts) {
         const d = (o.data || {});
         const det = d.detail || d;
@@ -270,6 +270,48 @@ const View = (function () {
           site: o.siteId, play: src, url: pageUrl, detailUrl: pageUrl,
           title: det.title || d.title || ''
         }, opts || {});
+        /* --- 页内播放：顶部媒体区原地变播放器 --- */
+        try {
+          const root = o.root;
+          const page = (window.App && App.pages && App.pages['player']) || null;
+          if (root && root.querySelector && page) {
+            const box0 = root.querySelector('[data-play-mount]') || root.querySelector('.rou-hero')
+              || root.querySelector('.cb-banner');
+            let holder = box0;
+            if (!holder) {
+              const im = root.querySelector('figure, .rou-cover, img');
+              if (im) holder = (im.closest && im.closest('figure, .rou-cover')) || im.parentElement || im;
+            }
+            if (holder) {
+              window.__inlinePlayStop && window.__inlinePlayStop();
+              const mount = document.createElement('div');
+              mount.className = 'pl-v3-mount';
+              try {
+                const cs = window.getComputedStyle ? getComputedStyle(holder) : null;
+                if (cs && cs.position === 'static') holder.style.position = 'relative';
+                if (!holder.style.minHeight && !(holder.offsetHeight > 60)) holder.style.minHeight = '200px';
+              } catch (e) { }
+              holder.innerHTML = '';
+              holder.appendChild(mount);
+              const sub = {};
+              try {
+                page(mount, { site: params.site, url: params.url || src, detailUrl: params.url || src,
+                  play: src, title: params.title, startPos: 0, pic: det.pic || d.pic || '' }, sub);
+              } catch (e) { }
+              const stFrame = (App.stacks && App.stacks[App.tab] && App.stacks[App.tab].slice(-1)[0]) || null;
+              const prev = stFrame && stFrame.cleanup;
+              const stop = function () {
+                try { if (sub && typeof sub.cleanup === 'function') sub.cleanup(); } catch (e) { }
+                try { if (window.__rouPlayerCleanup) window.__rouPlayerCleanup(); } catch (e) { }
+                try { mount.remove(); } catch (e) { }
+              };
+              window.__inlinePlayStop = stop;
+              if (stFrame) stFrame.cleanup = function () { stop(); if (prev) { try { prev(); } catch (e) { } } };
+              return;
+            }
+          }
+        } catch (e) { }
+        /* --- 兜底：整页替换播放器（脚本 openPlay 的语义） --- */
         try {
           if (window.App && typeof App.replace === 'function') App.replace('player', params);
           else if (window.App && typeof App.go === 'function') App.go('player', params);

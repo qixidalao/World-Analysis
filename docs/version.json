@@ -1,8 +1,8 @@
 {
-  "versionName": "0.10.3",
-  "versionCode": 177,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.10.3/SourceVerse-0.10.3-arm64.apk",
-  "notes": "0.10.3：修复播放历史不记录（bootstrap 起播统一 pushHist；修 window.DB → DB）；真机验证历史与播放器首页卡片。",
+  "versionName": "0.10.4",
+  "versionCode": 178,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.10.4/SourceVerse-0.10.4-arm64.apk",
+  "notes": "0.10.4：详情页「▶ 播放」改为页内播放（ctx.play 回调把顶部媒体区原地换成内嵌播放器，不再跳播放器页）；真机验证通过。",
   "at": "2026-12-18",
-  "version": "0.10.3"
+  "version": "0.10.4"
 }

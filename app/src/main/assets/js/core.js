@@ -2328,7 +2328,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '0.10.3', versionCode: 177, packageName: 'com.rou.parser' };
+App.info = { version: '0.10.4', versionCode: 178, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

@@ -1,5 +1,10 @@
 ﻿# 发布记录
 
+## 0.10.2 / 176
+
+- 修「详情页点▶播放进了三级」：`view.js` 的 `ctx.play()` 兜底改为 **`App.replace('player', …)`**，与脚本 `openPlay` 的写法（App.replace）一致；节点运行时下脚本自己的 `bindRoot` 委托不执行，App 兜底接手时必须保持同样语义。没有 replace 的老壳才退回 `App.go`。
+  语义：`App.go('player')` 仍压栈 → 返回详情；`App.replace('player')` 替换 → 返回详情下面那一层（首页/列表）；`ctx.play()` / data-play / data-cb-play 都走 replace。
+- 真机验证（0.10.2 debug）：详情页点「▶ 播放」→ `replace:player`，栈 `["player"]`（不再 `["detail","player"]`）；按一次系统返回 → 回到列表页。
 ## 0.10.1 / 175
 
 - 「App 资源库更新」页重做（真机截图验证）：顶部资源版本 hero 卡（版本号 + 状态胶囊 + 回滚/错误原因单独一行）+ 下载进度条；自动更新独立卡片；只读详情收进圆角卡片（去掉挤在右侧的长说明）；操作区改为 2 列主按钮 + 3 列次按钮，不再两行折字；新增 `.upd-*` 样式（extra-d2.css）。

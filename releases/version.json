@@ -1,8 +1,8 @@
 {
-  "versionName": "0.10.1",
-  "versionCode": 175,
-  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.10.1/SourceVerse-0.10.1-arm64.apk",
-  "notes": "0.10.1：App 资源库更新页界面重做；修复热资源「哈希不匹配」（publish 按 LF 算哈希 + 写入 LF，清单与下发字节一致）；热包 2026.12.28 起可更新。",
+  "versionName": "0.10.2",
+  "versionCode": 176,
+  "url": "https://github.com/qixidalao/World-Analysis/releases/download/v0.10.2/SourceVerse-0.10.2-arm64.apk",
+  "notes": "0.10.2：ctx.play / data-play / data-cb-play 改为 App.replace(player)，与脚本 openPlay 一致；返回=上一层（首页/列表），不再多压一级。",
   "at": "2026-12-18",
-  "version": "0.10.1"
+  "version": "0.10.2"
 }

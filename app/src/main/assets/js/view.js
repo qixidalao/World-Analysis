@@ -254,8 +254,11 @@ const View = (function () {
         o._lastOpen = { key: key, t: now };
         App.go('detail', Object.assign({ site: o.siteId, url: String(u) }, params || {}));
       },
-      /* 打开 App 内置播放器：压栈（返回=上一层详情页）。
-         规则：返回永远是上一层；go/play 压栈 → 回详情，脚本要「替换详情」自己用 App.replace。 */
+      /* 打开 App 内置播放器：与脚本 openPlay 的语义一致 —— App.replace('player', …)。
+         返回永远是上一层：replace 后栈里仍是同一层，返回就是详情页下面那一层（列表/首页）。
+         0.9.8 曾用 App.go 压栈（返回详情），节点运行时下脚本自己的委托不挂 → 点「▶ 播放」
+         变成多压一层（三级），与脚本写法 openPlay→App.replace 不一致。0.10.2 改回 replace；
+         没有 replace（老壳）时才 go。ctx.go('player') 仍然压栈（返回详情），语义由调用方决定。 */
       play: function (u, opts) {
         const d = (o.data || {});
         const det = d.detail || d;
@@ -263,13 +266,13 @@ const View = (function () {
         const src = (si && si !== '1') ? si : ((det.play && det.play.url) || d.play || '');
         if (!src) return;
         const pageUrl = (si && si !== '1') ? '' : (o.url || det.url || d.url || '');
+        const params = Object.assign({
+          site: o.siteId, play: src, url: pageUrl, detailUrl: pageUrl,
+          title: det.title || d.title || ''
+        }, opts || {});
         try {
-          if (window.App && typeof App.go === 'function') {
-            App.go('player', Object.assign({
-              site: o.siteId, play: src, url: pageUrl, detailUrl: pageUrl,
-              title: det.title || d.title || ''
-            }, opts || {}));
-          }
+          if (window.App && typeof App.replace === 'function') App.replace('player', params);
+          else if (window.App && typeof App.go === 'function') App.go('player', params);
         } catch (e) { }
       },
       page: function (u) { if (u && o.host) return o.host.load(String(u)); },

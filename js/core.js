@@ -1968,50 +1968,64 @@ const UI = {
         inp.dispatchEvent(new Event('change', { bubbles: true }));
       };
     });
-    $$('[data-cb-url]', root).forEach(el => {
-      el.onclick = () => {
-        const u = el.dataset.cbUrl;
-        if (!u) return;
-        if (ctx && ctx.open) ctx.open(u);
-        else App.go('detail', { url: u, site: App.siteId });
-      };
-    });
-    $$('[data-cb-play]', root).forEach(el => {
-      el.onclick = () => { if (ctx && ctx.play) ctx.play() };
-    });
-    /* blocks 交互：action:{type:'load'|'detail'|'external'|'fn', url/name/args} */
-    $$('[data-act-type]', root).forEach(el => {
-      el.onclick = async (e) => {
-        if (e && e.preventDefault) e.preventDefault();
-        const type = el.getAttribute('data-act-type') || '';
-        const url = el.getAttribute('data-act-url') || '';
-        const name = el.getAttribute('data-act-name') || '';
-        let args = {};
-        try { args = JSON.parse(el.getAttribute('data-act-args') || '{}'); } catch (x) { args = {}; }
-        if (type === 'load') {
-          if (ctx && ctx.load) ctx.load(url);
-          else App.go('list', { site: App.siteId, url: url });
+    /* 0.10.0 事件审计：blocks 的点击（data-act-type / data-cb-url / data-cb-play）也改成
+       root 冒泡委托兜底——脚本自己的根委托先注册先执行，处理过（preventDefault）就不插手。 */
+    root.__cbCtx = ctx || {};
+    if (!root.__cbBound) {
+      root.__cbBound = 1;
+      root.addEventListener('click', async function (e) {
+        if (e && e.defaultPrevented) return;
+        const t = e && e.target;
+        if (!t || !t.closest) return;
+        let el = null;
+        try { el = t.closest('[data-act-type],[data-cb-url],[data-cb-play]'); } catch (x) { el = null; }
+        if (!el) return;
+        const c = root.__cbCtx || {};
+        if (el.hasAttribute('data-act-type')) {
+          if (e.preventDefault) e.preventDefault();
+          const type = el.getAttribute('data-act-type') || '';
+          const url = el.getAttribute('data-act-url') || '';
+          const name = el.getAttribute('data-act-name') || '';
+          let args = {};
+          try { args = JSON.parse(el.getAttribute('data-act-args') || '{}'); } catch (x) { args = {}; }
+          if (type === 'load') {
+            if (c && c.load) c.load(url);
+            else App.go('list', { site: App.siteId, url: url });
+            return;
+          }
+          if (type === 'detail') {
+            if (c && c.open) c.open(url);
+            else App.go('detail', { url: url, site: App.siteId });
+            return;
+          }
+          if (type === 'external') {
+            try { Native.openUrl ? Native.openUrl(url) : window.open(url, '_blank'); } catch (x) { }
+            return;
+          }
+          if (type === 'fn') {
+            let r = null;
+            const actx = UI.makeActionCtx(el, c);
+            try { r = await Engine.callAction(App.siteId, name, args, actx); }
+            catch (x) { r = { ok: false, error: String(x && x.message || x) }; }
+            if (!r || !r.ok) { try { UI.toast((r && r.error) || '动作执行失败'); } catch (x) { } return; }
+            UI.applyActionResult(r.result, el, actx);
+          }
           return;
         }
-        if (type === 'detail') {
-          if (ctx && ctx.open) ctx.open(url);
-          else App.go('detail', { url: url, site: App.siteId });
+        if (el.hasAttribute('data-cb-url')) {
+          const u = el.dataset.cbUrl;
+          if (!u) return;
+          if (e.preventDefault) e.preventDefault();
+          if (c && c.open) c.open(u);
+          else App.go('detail', { url: u, site: App.siteId });
           return;
         }
-        if (type === 'external') {
-          try { Native.openUrl ? Native.openUrl(url) : window.open(url, '_blank'); } catch (x) { }
-          return;
+        if (el.hasAttribute('data-cb-play')) {
+          if (e.preventDefault) e.preventDefault();
+          if (c && c.play) c.play();
         }
-        if (type === 'fn') {
-          let r = null;
-          const actx = UI.makeActionCtx(el, ctx);
-          try { r = await Engine.callAction(App.siteId, name, args, actx); }
-          catch (x) { r = { ok: false, error: String(x && x.message || x) }; }
-          if (!r || !r.ok) { try { UI.toast((r && r.error) || '动作执行失败'); } catch (x) { } return; }
-          UI.applyActionResult(r.result, el, actx);
-        }
-      };
-    });
+      });
+    }
     /* 组件事件：on:{click|dblclick|longpress|contextmenu|change|input|submit|focus|blur|keydown|drag…} */
     $$('[data-ev]', root).forEach(el => {
       let ev = {};
@@ -2314,7 +2328,7 @@ const UI = {
 
 window.App = App;
 window.UI = UI;
-App.info = { version: '0.9.9', versionCode: 173, packageName: 'com.rou.parser' };
+App.info = { version: '0.10.0', versionCode: 174, packageName: 'com.rou.parser' };
 try {
   if (window.Native && Native.appInfo) {
     const j = JSON.parse(Native.appInfo() || '{}');

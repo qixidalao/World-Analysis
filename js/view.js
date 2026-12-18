@@ -144,94 +144,80 @@ const View = (function () {
   function bind(root, ctx) {
     try { if (UI && UI.bindBlocks) UI.bindBlocks(root, actionCtx(ctx)); } catch (e) { logErr('bindBlocks: ' + ((e && e.message) || e)); }
     if (!root || !root.querySelectorAll) return root;
-    qa('[data-cb]', root).forEach(function (el) {
-      if (el.__svCb) return;
-      el.__svCb = 1;
-      el.addEventListener('click', function (e) {
-        /* 空白 # 链接：保持浏览器默认（不跳页），也不拦截 */
-        const cb = String(el.getAttribute('data-cb') || '').toLowerCase();
-        const u = el.getAttribute('data-u') || el.getAttribute('href') || el.getAttribute('data-url') || '';
-        if (!cb) return;
-        e.preventDefault();
-        if (cb === 'external') { ctx.external(u); return; }
-        if (cb === 'back') { ctx.back(); return; }
-        if (cb === 'page' || cb === 'load') { if (u) ctx.page(u); return; }
-        if (cb === 'fn') {
-          const fn = el.getAttribute('data-fn') || '';
-          if (!fn) return;
-          Promise.resolve().then(function () { return ctx.action(fn); }).then(function (r) {
-            try { if (UI && UI.applyActionResult) UI.applyActionResult(r && r.ok ? r.result : null, el, actionCtx(ctx, el)); } catch (x) { }
-            if (r && !r.ok) ctx.toast((r && r.error) || ('actions.' + fn + ' 未定义'));
-          });
-          return;
-        }
-        if (!u || u.charAt(0) === '#') return;
-        ctx.open(u);
-      });
-    });
-    qa('[data-open]', root).forEach(function (el) {
-      if (el.__svOpen) return;
-      el.__svOpen = 1;
-      el.addEventListener('click', function (e) {
-        const u = el.getAttribute('data-open') || '';
-        if (!u) return;
-        e.preventDefault();
-        ctx.open(u);
-      });
-    });
-    qa('[data-page]', root).forEach(function (el) {
-      if (el.__svPage) return;
-      el.__svPage = 1;
-      el.addEventListener('click', function (e) {
-        const u = el.getAttribute('data-page') || '';
-        if (!u) return;
-        e.preventDefault();
-        ctx.page(u);
-      });
-    });
-    /* 脚本 HTML 里的 [data-play] 兜底：只有没人处理时才由 App 打开播放器。
-       脚本自己的委托（如 rou 的 openPlay → App.replace('player')）在 root 上先注册、先执行并
-       preventDefault；这里挂在 root 冒泡阶段、见 defaultPrevented 就放行，绝不抢脚本的处理权。
-       （0.9.8 曾经在元素上直接绑 data-play，把脚本的 replace 抢成了 go → 返回变成详情页而不是列表。） */
-    if (!root.__svPlayBound) {
-      root.__svPlayBound = 1;
+    /* 0.10.0：root 复用（innerHTML 重写）时，委托闭包必须读到最新 ctx */
+    root.__svCtx = ctx;
+    /* 统一兜底（0.10.0 事件审计）：所有脚本 HTML 的点击都只在 root 冒泡阶段处理。
+       脚本自己的根委托（render 里挂的，如 rou 的 bindRoot）先注册先执行；只要它调用了
+       preventDefault（或 UI.bindBlocks 处理过），这里直接放行，绝不抢脚本的处理权。
+       只有脚本没处理（node 运行时无 DOM 委托）时，才按文档化 data-* 兜底。 */
+    if (!root.__svClickBound) {
+      root.__svClickBound = 1;
       root.addEventListener('click', function (e) {
+        const ctx = root.__svCtx || {};
         if (e && e.defaultPrevented) return;
         const t = e && e.target;
-        const el = t && t.closest ? t.closest('[data-play]') : null;
+        if (!t || !t.closest) return;
+        let el = null;
+        try { el = t.closest('[data-cb],[data-cb-url],[data-act-type],[data-open],[data-page],[data-play],[data-u],a[href]'); } catch (x) { el = null; }
         if (!el) return;
+        if (el.hasAttribute('data-cb-url') || el.hasAttribute('data-act-type')) return; /* 由 UI.bindBlocks 的委托兜底 */
+        if (el.hasAttribute('data-cb')) {
+          const cb = String(el.getAttribute('data-cb') || '').toLowerCase();
+          const u = el.getAttribute('data-u') || el.getAttribute('href') || el.getAttribute('data-url') || '';
+          if (!cb) return;
+          if (e.preventDefault) e.preventDefault();
+          if (cb === 'external') { ctx.external(u); return; }
+          if (cb === 'back') { ctx.back(); return; }
+          if (cb === 'page' || cb === 'load') { if (u) ctx.page(u); return; }
+          if (cb === 'fn') {
+            const fn = el.getAttribute('data-fn') || '';
+            if (!fn) return;
+            Promise.resolve().then(function () { return ctx.action(fn); }).then(function (r) {
+              try { if (UI && UI.applyActionResult) UI.applyActionResult(r && r.ok ? r.result : null, el, actionCtx(ctx, el)); } catch (x) { }
+              if (r && !r.ok) ctx.toast((r && r.error) || ('actions.' + fn + ' 未定义'));
+            });
+            return;
+          }
+          if (!u || u.charAt(0) === '#') return;
+          ctx.open(u);
+          return;
+        }
+        if (el.hasAttribute('data-open')) {
+          const u = el.getAttribute('data-open') || '';
+          if (!u) return;
+          if (e.preventDefault) e.preventDefault();
+          ctx.open(u);
+          return;
+        }
+        if (el.hasAttribute('data-page')) {
+          const u = el.getAttribute('data-page') || '';
+          if (!u) return;
+          if (e.preventDefault) e.preventDefault();
+          ctx.page(u);
+          return;
+        }
+        if (el.hasAttribute('data-play')) {
+          if (e.preventDefault) e.preventDefault();
+          const raw = el.getAttribute('data-play') || '';
+          ctx.play(raw && raw !== '1' ? raw : '');
+          return;
+        }
+        if (el.hasAttribute('data-u')) {
+          if (el.hasAttribute('data-cb')) return;
+          const u = el.getAttribute('data-u') || '';
+          if (!u) return;
+          if (e.preventDefault) e.preventDefault();
+          ctx.open(u);
+          return;
+        }
+        if (el.hasAttribute('data-ui-href')) return;
+        const href = String(el.getAttribute('href') || '');
+        if (!href || href.charAt(0) === '#') return;
         if (e.preventDefault) e.preventDefault();
-        const raw = el.getAttribute('data-play') || '';
-        ctx.play(raw && raw !== '1' ? raw : '');
-      });
-    }
-    /* 普通 [data-u]（没有 data-cb / data-cb-url 的）：按压栈打开处理 */
-    qa('[data-u]', root).forEach(function (el) {
-      if (el.__svU || el.hasAttribute('data-cb') || el.hasAttribute('data-cb-url')) return;
-      el.__svU = 1;
-      el.addEventListener('click', function (e) {
-        const u = el.getAttribute('data-u') || '';
-        if (!u) return;
-        e.preventDefault();
-        ctx.open(u);
-      });
-    });
-    /* 普通 a[href]：站外→系统浏览器；站内→压栈打开脚本页（由脚本 render）。
-       已经带 data-u / data-open / data-page / data-cb / data-play 的元素由上面的
-       专门绑定（或脚本自己的事件委托）处理，这里必须跳过——否则一个可点元素同时
-       有真实 href 和 data-u 时会绑两个 click，一次点击压两次栈，系统返回要按两下。 */
-    qa('a[href]', root).forEach(function (el) {
-      if (el.__svA || el.hasAttribute('data-cb') || el.hasAttribute('data-cb-url') || el.hasAttribute('data-ui-href')
-        || el.hasAttribute('data-u') || el.hasAttribute('data-open') || el.hasAttribute('data-page') || el.hasAttribute('data-play')) return;
-      const href = String(el.getAttribute('href') || '');
-      if (!href || href.charAt(0) === '#') return;
-      el.__svA = 1;
-      el.addEventListener('click', function (e) {
-        e.preventDefault();
         if (isExternal(href, ctx.site)) ctx.external(href);
         else ctx.open(href);
       });
-    });
+    }
     return root;
   }
 
